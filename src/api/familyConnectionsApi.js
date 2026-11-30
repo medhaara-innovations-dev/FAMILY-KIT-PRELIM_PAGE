@@ -34,6 +34,14 @@ export const foundingStatus = () => request("/founding", { publicRoute: true });
 export const listConnectedEvents = (signal) => request("/family-connection/events", { signal });
 export const listConnectedContacts = (signal) => request("/family-connection/contacts", { signal });
 export const familyConnection = (signal) => request("/family-connection", { signal });
+export function invitationShareUrl(token, previewId, origin = window.location.origin) {
+  const fragment = `#token=${encodeURIComponent(token)}`;
+  if (!import.meta.env.DEV && base && /^[a-f0-9]{64}$/.test(previewId || "")) {
+    return `${base}/invite-card/${previewId}${fragment}`;
+  }
+  return `${origin}/?invite=1${fragment}`;
+}
+
 export const createInvitation = (data) => request("/invitations", { data });
 export const previewInvitation = (token) => request("/invitations/preview", { data: { token }, publicRoute: true });
 export const updateInvitation = (action, token, details) => request(`/invitations/${action}`, { data: { token, ...details } });

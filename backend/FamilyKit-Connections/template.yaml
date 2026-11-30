@@ -68,6 +68,7 @@ Resources:
           PROFILE_PICTURES_BUCKET: !Ref ProfilePicturesBucketName
           MEMBERS_TABLE: !Ref MembersTableName
           USER_POOL_ID: !Ref UserPoolId
+          INVITATION_WEB_ORIGIN: !Ref WebOrigin
       Policies:
         - Statement:
             - Effect: Allow
@@ -172,6 +173,20 @@ Resources:
           Properties:
             ApiId: !Ref ConnectionsApi
             Path: /founding
+            Method: GET
+            Auth: { Authorizer: NONE }
+        InvitationCard:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ConnectionsApi
+            Path: /invite-card/{previewId}
+            Method: GET
+            Auth: { Authorizer: NONE }
+        InvitationCardImage:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ConnectionsApi
+            Path: /invite-card/{previewId}/image.jpg
             Method: GET
             Auth: { Authorizer: NONE }
         Preview:

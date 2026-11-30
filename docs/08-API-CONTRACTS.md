@@ -148,3 +148,5 @@ The local Connections API adds JWT-protected /dependent-profiles routes. Grants 
 ### Connected family events and contacts
 
 Event writes support the optional boolean familyEvent, which defaults to false. The Connections API provides authenticated read-only family-connection/events and family-connection/contacts reads for the other account in the current connection. Only explicitly marked family events are included, with private notes and reminders omitted. Diary and Notes remain owner-scoped.
+
+Invitation creation can return previewId for the public HTML and JPEG Open Graph endpoints under /invite-card. The acceptance token stays in the URL fragment. By default the thumbnail is branded and generic. If the inviter opts in, active invitations show their display name and account photo. Expired, cancelled, declined and accepted links serve a generic preview. The Lambda package includes Pillow and preview assets.

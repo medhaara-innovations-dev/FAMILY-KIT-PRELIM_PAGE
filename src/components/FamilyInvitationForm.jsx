@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { RELATIONSHIPS } from "../familyMemberOptions.js";
-import { createInvitation, updateInvitation } from "../api/familyConnectionsApi.js";
+import { createInvitation, invitationShareUrl, updateInvitation } from "../api/familyConnectionsApi.js";
 
 const relationships = [...RELATIONSHIPS, "Parent", "Child", "Sibling", "Grandchild"];
 
 export default function FamilyInvitationForm({ canInvite, existingInvitation, initialRelationship = "", memberId, onChange }) {
-  const [token, setToken] = useState("");
+  const [invitation, setInvitation] = useState(null);
+  const token = invitation?.token || "";
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const link = token ? `${location.origin}/?invite=1#token=${token}` : "";
+  const link = token ? invitationShareUrl(token, invitation.previewId) : "";
 
   async function run(action) {
     setBusy(true);
@@ -31,7 +32,10 @@ export default function FamilyInvitationForm({ canInvite, existingInvitation, in
           event.preventDefault();
           const fields = Object.fromEntries(new FormData(event.currentTarget));
           run(async () => {
-            setToken((await createInvitation({ ...fields, ...(memberId && { memberId }) })).token);
+            const { personalizePreview, ...relationships } = fields;
+            setInvitation(await createInvitation({
+              ...relationships, personalizePreview: personalizePreview === "on", ...(memberId && { memberId }),
+            }));
             setMessage("");
           });
         }}>
@@ -45,6 +49,10 @@ export default function FamilyInvitationForm({ canInvite, existingInvitation, in
               {relationships.map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
+          <label>
+            <input type="checkbox" name="personalizePreview" /> Include my name and photo in the link preview
+          </label>
+          <small>Messaging apps and anyone with the preview link can see the personalization.</small>
           <button type="submit" disabled={busy}>Create invitation link</button>
           <p>Once accepted, both accounts can see each other&apos;s profile details and photo. Documents stay private.</p>
           <p>Creating a new link replaces any previous unused link.</p>
@@ -67,7 +75,7 @@ export default function FamilyInvitationForm({ canInvite, existingInvitation, in
           })}>I’ve shared the invitation</button>
           <button type="button" disabled={busy} onClick={() => run(async () => {
             await updateInvitation("cancel", token);
-            setToken("");
+            setInvitation(null);
             setMessage("Invitation cancelled.");
           })}>Cancel invitation</button>
         </>

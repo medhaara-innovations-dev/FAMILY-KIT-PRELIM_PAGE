@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
+from invitation_card import render_invitation_card
 from botocore.exceptions import ClientError
 
 db = boto3.resource("dynamodb")
@@ -370,6 +371,10 @@ def lambda_handler(event, _context):
         if not isinstance(body, dict):
             raise ValueError("Invalid request.")
         now = int(time.time())
+        if route in {"GET /invite-card/{previewId}", "GET /invite-card/{previewId}/image.jpg"}:
+            return render_invitation_card(event, get=get, active_invite=active_invite, now=now,
+                                          web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""),
+                                          members=members, s3=s3, photo_bucket=photo_bucket)
         if route == "POST /invitations/preview":
             invitation = get(invite_key(body.get("token")))
             if not active_invite(invitation, now):
@@ -513,7 +518,8 @@ def lambda_handler(event, _context):
                 update(family["pk"], "SET inviteKey = :key", guard, values),
                 put({"pk": key, "familyKey": family["pk"], "inviter": user,
                      "inviterName": account.get("yourName") or "A family member", "state": "PENDING",
-                     "expiresAt": now + 7 * 86400, "relationship": relationship, "reverseRelationship": reverse, **linked}),
+                     "expiresAt": now + 7 * 86400, "relationship": relationship, "reverseRelationship": reverse,
+                     "previewPersonalized": body.get("personalizePreview") is True, **linked}),
                 *changes,
             )
             if delivery_address:
@@ -531,7 +537,7 @@ def lambda_handler(event, _context):
                                   ConditionExpression="attribute_exists(pk)",
                                   ExpressionAttributeValues={":now": int(time.time())})
                 return reply(201, {"sent": True})
-            return reply(201, {"token": token})
+            return reply(201, {"token": token, "previewId": key.removeprefix("INVITE#")})
 
         if route in {"POST /invitations/shared", "POST /invitations/cancel", "POST /invitations/decline", "POST /invitations/accept", "POST /invitations/review"}:
             token = body.get("token")
