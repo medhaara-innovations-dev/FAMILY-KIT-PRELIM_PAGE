@@ -28,7 +28,7 @@ FORMATS = {"application/pdf": ("pdf", 10 * 1024**2, b"%PDF-"),
            "image/png": ("png", 3_750_000, b"\x89PNG\r\n\x1a\n")}
 POLICY_FIELDS = ("insurer", "planName", "policyNumber", "policyholder", "coverageType", "startDate",
                  "expiryDate", "renewalDate", "sumInsured", "premium", "paymentFrequency")
-AADHAAR_FIELDS = ("fullName", "dateOfBirth", "yearOfBirth", "gender", "address")
+AADHAAR_FIELDS = ("fullName", "dateOfBirth", "address")
 DOCUMENT_TYPES = {
     "Aadhaar Card": ("Identity & Personal", ()),
     "PAN Card": ("Identity & Personal", ("Full name", "Date of birth", "PAN last four")),
@@ -59,10 +59,10 @@ coveredMembers is an array of names. advisorContact has name and mobile, only fo
 identified advisor or agent. nominees is an array of objects with name, relationship and share.
 Separate covered members and nominees. Return null for unclear values; do not infer them.
 For Aadhaar, set documentType to "Aadhaar Card" and return aadhaar fields: fullName, dateOfBirth,
-yearOfBirth, gender, address and lastFourDigits. Use only visibly printed values. Return a year alone
-in yearOfBirth if a full birth date is unavailable. For an unmasked Aadhaar number include
+address and Aadhaar number only. Use only visibly printed values. If only the year is printed,
+return that year in dateOfBirth. For an unmasked Aadhaar number include
 aadhaar.number with exactly 12 printed digits. For a masked number include only lastFourDigits.
-Never include virtual ID or QR data. Leave insurance fields empty.
+Never include gender, virtual ID or QR data. Leave insurance fields empty.
 Also return typeKey, category, and subject (name and dateOfBirth).
 Subject means the primary holder, patient, student, registered owner, or policyholder.
 Never use an advisor, nominee, parent named on a child's record, or other incidental person.

@@ -14,7 +14,7 @@ function Fields({ fields }) {
   ))}</dl>;
 }
 
-function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
+export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
   const [number, setNumber] = useState("");
   const [error, setError] = useState("");
 
@@ -64,9 +64,7 @@ export default function ScanDetails({ document, onClose }) {
         <h3>Aadhaar details</h3>
         {data.aadhaar ? <Fields fields={{
           "Full name": data.aadhaar.fullName,
-          "Date of birth": data.aadhaar.dateOfBirth,
-          "Year of birth": data.aadhaar.yearOfBirth,
-          "Gender": data.aadhaar.gender,
+          "Date of birth": data.aadhaar.dateOfBirth || data.aadhaar.yearOfBirth,
           "Address": data.aadhaar.address,
         }} /> : <p>This earlier scan saved only the document type and title.</p>}
         {data.aadhaar?.lastFourDigits && <AadhaarNumber key={document.documentId}

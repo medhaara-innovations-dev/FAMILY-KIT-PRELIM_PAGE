@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronRight, FileText, TriangleAlert } from "lucide-reac
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { downloadScan, saveScanReview, scannerRequest } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
-import ScanDetails from "./ScanDetails.jsx";
+import ScanDetails, { AadhaarNumber } from "./ScanDetails.jsx";
 import ScanProgress from "./ScanProgress.jsx";
 import "./ScanReview.css";
 
@@ -37,31 +37,58 @@ export function suggestMember(subject, profiles) {
   return matches.length === 1 && !matches[0].dateOfBirth ? matches[0].memberId : "";
 }
 
-function missingFieldCount(data) {
+const legacyAadhaarField = (group, field) => group === "aadhaar" && ["gender", "yearOfBirth"].includes(field);
+
+function missingFieldCount(data, group) {
   return Object.entries(data).reduce((count, [key, value]) => {
-    if (["lastFourDigits", "label"].includes(key)) return count;
-    if (value && typeof value === "object") return count + missingFieldCount(value);
-    return count + (value == null || value === "" ? 1 : 0);
+    if (["lastFourDigits", "label"].includes(key) || legacyAadhaarField(group, key)) return count;
+    if (value && typeof value === "object") return count + missingFieldCount(value, key);
+    return count + (!value && !(group === "aadhaar" && key === "dateOfBirth" && data.yearOfBirth) ? 1 : 0);
   }, 0);
 }
 
-function ReviewFields({ data, onChange }) {
-  if (Array.isArray(data)) return data.map((value, index) => (
-    <fieldset key={index}><legend>Entry {index + 1}</legend>
-      {typeof value === "object" && value !== null
-        ? <ReviewFields data={value} onChange={(next) => onChange(data.map((old, i) => i === index ? next : old))} />
-        : <input aria-label={`Entry ${index + 1}`} maxLength={500} value={value ?? ""}
-          onChange={(event) => onChange(data.map((old, i) => i === index ? event.target.value : old))} />}
-    </fieldset>
-  ));
+const shortField = /(?:\bdate\b|\byear\b|last four|gender|grade|sum insured|premium|amount due|^total$)/i;
+const multilineField = /\b(address|directions|notes|reported result|medicines|description)\b/i;
+
+function ReviewField({ label, value, onChange, compact = false }) {
+  const multiline = multilineField.test(label);
+  const Control = multiline ? "textarea" : "input";
+  return <label className="fk-extracted-field"
+    data-paired={!multiline && (compact || shortField.test(label)) ? "true" : undefined}
+    data-missing={!value ? "true" : undefined}>
+    {label}
+    <Control value={value ?? ""} placeholder="Not found" maxLength={500}
+      rows={multiline ? 3 : undefined} onChange={(event) => onChange(event.target.value)} />
+  </label>;
+}
+
+function ReviewFields({ data, onChange, group }) {
+  if (Array.isArray(data)) return data.map((value, index) => {
+    const update = (next) => onChange(data.map((old, i) => i === index ? next : old));
+    if (group === "details" && value?.label) {
+      return <ReviewField key={index} label={value.label} value={value.value}
+        onChange={(next) => update({ ...value, value: next })} />;
+    }
+    const label = group === "coveredMembers" ? `Covered member ${index + 1}`
+      : group === "nominees" ? `Nominee ${index + 1}` : `Entry ${index + 1}`;
+    if (value && typeof value === "object") {
+      return <fieldset className="fk-review-field-group" key={index}><legend>{label}</legend>
+        <ReviewFields data={value} onChange={update} />
+      </fieldset>;
+    }
+    return <ReviewField key={index} label={label} value={value} onChange={update} />;
+  });
   return Object.entries(data).map(([field, value]) => {
-    if (field === "lastFourDigits" || field === "label") return null;
+    if (field === "lastFourDigits" || field === "label" || legacyAadhaarField(group, field)) return null;
     const label = field === "value" && data.label ? data.label : fieldsLabel(field);
     const update = (next) => onChange({ ...data, [field]: next });
-    return value && typeof value === "object" ? (Array.isArray(value) && !value.length ? null :
-      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} onChange={update} /></fieldset>
-    ) : <label key={field} className="fk-extracted-field" data-missing={value == null || value === "" ? "true" : undefined}>{label}<input value={value ?? ""} placeholder="Not found" maxLength={500}
-      onChange={(event) => update(event.target.value)} /></label>;
+    if (value && typeof value === "object") {
+      if (Array.isArray(value) && !value.length) return null;
+      return <fieldset key={field} className="fk-review-field-group"><legend>{label}</legend>
+        <ReviewFields data={value} onChange={update} group={field} />
+      </fieldset>;
+    }
+    return <ReviewField key={field} label={label} value={group === "aadhaar" && field === "dateOfBirth" ? value ?? data.yearOfBirth : value} onChange={update} compact={group === "advisorContact"} />;
   });
 }
 
@@ -145,7 +172,8 @@ export default function ScanReview({ scan, profiles, onDone, onRestart }) {
     }
   }
 
-  const missing = fields ? missingFieldCount(fields) : 0;
+  const missing = fields?.aadhaar ? missingFieldCount(fields.aadhaar, "aadhaar") + Number(!fields.aadhaar.lastFourDigits)
+    : fields ? missingFieldCount(fields) : 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(detail?.extracted ?? null);
   const title = fields?.title || detail?.fileName || scan.fileName;
   const relatedNames = [...(fields?.coveredMembers || []), ...(fields?.nominees || []).map(({ name }) => name)].filter(Boolean);
@@ -181,7 +209,17 @@ export default function ScanReview({ scan, profiles, onDone, onRestart }) {
               : missing ? "Check any blank fields against the original." : "Check the details against the original before saving."}</p>
           </div>
         </div>
-        {fields && <div className="fk-review-field-grid"><ReviewFields data={fields} onChange={setFields} /></div>}
+        {fields && <div className="fk-review-field-grid">
+          {fields.aadhaar ? <>
+            <div className="fk-review-field-group fk-review-aadhaar-fields">
+              <ReviewFields data={fields.aadhaar} group="aadhaar"
+                onChange={(aadhaar) => setFields({ ...fields, aadhaar })} />
+            </div>
+            {fields.aadhaar.lastFourDigits ? <AadhaarNumber documentId={scan.documentId}
+              lastFourDigits={fields.aadhaar.lastFourDigits} canReveal={detail?.canRevealAadhaar} />
+              : <p>Aadhaar number: Not found</p>}
+          </> : <ReviewFields data={fields} onChange={setFields} />}
+        </div>}
         <fieldset className="fk-review-filing"><legend>Filing details</legend>
         <label>Record belongs to<select value={memberId} onChange={(event) => {
           const id = event.target.value;
