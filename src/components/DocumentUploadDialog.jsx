@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, FileText, Image, X } from "lucide-react";
+import { FileText, Image, ScanLine, X } from "lucide-react";
 import { getFamilyKitProfile } from "../auth/authService.js";
 import { getValidAccessToken } from "../auth/sessionManager.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
@@ -26,6 +26,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const choosingMethod = !scan && !mode && !pending;
 
   useEffect(() => {
     const element = dialog.current;
@@ -100,12 +101,12 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
   }
 
   return (
-    <dialog ref={dialog} className="fk-document-dialog" aria-labelledby="fk-document-dialog-title"
+    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
-        <X size={20} aria-hidden="true" />
+        <span><X size={14} aria-hidden="true" /></span>
       </button>
-      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : "Add a document"}</h2>
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? "Scan document" : "Add a document"}</h2>
       {scan ? <ScanReview scan={scan} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
@@ -114,11 +115,11 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
             <option value={SELF_PROFILE_ID}>Me</option>
             {members?.map((profile) => <option key={profile.memberId} value={profile.memberId}>{profile.name}</option>)}
           </select></>}
-          {!members && (error ? <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Retry loading profiles</button>
+          {!members && (!scannerAvailable || Boolean(pending)) && (error ? <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Retry loading profiles</button>
             : <p role="status">Loading family profiles...</p>)}
           {mode ? <>
             <CapturePages pages={pages} setPages={setPages} camera={mode === "camera"} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
-            <button type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
+            <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
             <h3>Review Pages</h3>
             <DocumentPreview file={pending.file} contentType={pending.contentType} />
@@ -126,16 +127,18 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
               Choose another file
             </button>
           </> : <>
-          <p>Scan a paper document or upload a file.</p>
-          <button type="button" className="fk-document-primary" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("camera")}>
-            <Camera size={20} aria-hidden="true" /> Scan Document
+          <p className="fk-document-sheet-description">Scan a paper document or upload a file.</p>
+          <button type="button" className="fk-document-primary fk-document-scan" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("camera")}>
+            <ScanLine size={20} aria-hidden="true" /> Scan Document
           </button>
-          <div className="fk-document-options">
-            <label className="fk-document-file"><FileText size={20} aria-hidden="true" /> Upload PDF
+          <div className="fk-document-divider" aria-hidden="true">Or</div>
+          <p className="fk-document-device-label">Upload from your device</p>
+          <div className="fk-document-options" role="group" aria-label="Upload from your device">
+            <label className="fk-document-file"><span className="fk-document-tile-icon"><FileText size={18} aria-hidden="true" /></span> Upload PDF
               <input type="file" accept=".pdf,application/pdf" disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
             </label>
             <button type="button" className="fk-document-file" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("images")}>
-              <Image size={20} aria-hidden="true" /> Upload Image
+              <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Image
             </button>
           </div>
           </>}

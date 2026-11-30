@@ -1,9 +1,13 @@
 ﻿import { useEffect, useRef, useState } from "react";
+import { Camera, Check, Images, Plus, ScanLine, Zap, ZapOff } from "lucide-react";
 import DocumentPreview from "./DocumentPreview.jsx";
 
 export default function CapturePages({ pages, setPages, camera, onExtract, disabled }) {
   const [active, setActive] = useState(0);
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState(camera);
+  const [ready, setReady] = useState(false);
+  const [torch, setTorch] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [crop, setCrop] = useState(5);
@@ -15,13 +19,19 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
 
   useEffect(() => {
     if (!live) return;
+    setReady(false);
+    setTorch(false);
+    setTorchSupported(false);
     let stream;
     let closed = false;
     (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
         if (closed) stream.getTracks().forEach((track) => track.stop());
-        else video.current.srcObject = stream;
+        else {
+          video.current.srcObject = stream;
+          setTorchSupported(Boolean(stream.getVideoTracks()[0]?.getCapabilities?.().torch));
+        }
       } catch {
         if (!closed) {
           setLive(false);
@@ -32,7 +42,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     return () => { closed = true; stream?.getTracks().forEach((track) => track.stop()); };
   }, [live]);
 
-  function add(file) {
+  function add(file, keepCamera = false) {
     if (!file) return;
     if (!/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
       setError("Choose a JPEG or PNG image up to 10 MB.");
@@ -42,7 +52,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     if (!replace && pages.length >= 8) return;
     setPages(replace ? pages.map((item, i) => i === index ? file : item) : [...pages, file]);
     setActive(replace ? index : pages.length);
-    setLive(false);
+    if (!keepCamera) setLive(false);
     setError("");
   }
 
@@ -60,13 +70,26 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   }
 
   async function capture() {
-    if (!video.current?.videoWidth) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.current.videoWidth;
-    canvas.height = video.current.videoHeight;
-    canvas.getContext("2d").drawImage(video.current, 0, 0);
-    try { add(await canvasFile(canvas, "Scanned page.jpg")); }
-    catch (failure) { setError(failure.message); }
+    if (working || disabled || !video.current?.videoWidth || pages.length >= 8 && !replacing.current) return;
+    setWorking(true);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.current.videoWidth;
+      canvas.height = video.current.videoHeight;
+      canvas.getContext("2d").drawImage(video.current, 0, 0);
+      add(await canvasFile(canvas, "Scanned page.jpg"), true);
+      replacing.current = false;
+    } catch (failure) { setError(failure.message); }
+    finally { setWorking(false); }
+  }
+
+  async function toggleTorch() {
+    const track = video.current?.srcObject?.getVideoTracks()[0];
+    if (!track || !torchSupported) return;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: !torch }] });
+      setTorch(!torch);
+    } catch { setError("The camera light is unavailable."); }
   }
 
   async function transform(rotate) {
@@ -114,15 +137,39 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   }
 
   const locked = disabled || working;
-  return <section className="fk-scan-review" aria-label={live ? "Scan document" : "Review Pages"}>
+  return <section className={live ? "fk-camera-screen" : "fk-scan-review"} aria-label={live ? "Scan document" : "Review Pages"}>
     <input ref={input} hidden type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"
       capture={camera ? "environment" : undefined} onChange={(event) => { add(event.target.files[0]); event.target.value = ""; }} />
     {live ? <>
-      <h3>Scan Document</h3>
-      <p>Keep all four corners visible.</p>
-      <div className="fk-capture-view"><video ref={video} autoPlay playsInline muted /></div>
-      <button type="button" className="fk-document-primary" onClick={capture}>Capture page</button>
-      <button type="button" onClick={() => setLive(false)}>Back</button>
+      <div className="fk-camera-stage">
+        <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} />
+        <p className="fk-camera-hint"><ScanLine size={15} aria-hidden="true" /> Keep all four corners visible</p>
+        <div className="fk-camera-guide" aria-hidden="true"><i /><i /><i /><i /></div>
+        {!ready && <p className="fk-camera-loading" role="status">Opening camera...</p>}
+      </div>
+      <div className="fk-camera-controls">
+        <div className="fk-camera-page-count" aria-label="Captured pages">
+          {Array.from({ length: Math.max(2, pages.length) }, (_, i) => pages[i]
+            ? <button key={i} type="button" className="fk-camera-page-captured" disabled={locked}
+                aria-label={`Review page ${i + 1}`} onClick={() => { setActive(i); setLive(false); }}>
+                {i + 1}<Check size={12} aria-hidden="true" />
+              </button>
+            : <span key={i}>{i + 1}</span>)}
+          {pages.length < 8 && <span aria-hidden="true"><Plus size={15} /></span>}
+        </div>
+        <div className="fk-camera-actions">
+          <button type="button" disabled={!torchSupported || locked} aria-label="Camera light" aria-pressed={torch} onClick={toggleTorch}>
+            {torch ? <Zap size={20} /> : <ZapOff size={20} />}
+          </button>
+          <button type="button" className="fk-camera-shutter" aria-label="Capture page"
+            disabled={!ready || locked || (pages.length >= 8 && !replacing.current)} onClick={capture}><Camera size={26} /></button>
+          <button type="button" disabled={locked} aria-label={pages.length ? "Review captured pages" : "Choose an image"}
+            onClick={() => pages.length ? setLive(false) : choose(false, false)}>
+            {pages.length ? <Check size={22} /> : <Images size={20} />}
+          </button>
+        </div>
+        <p className="fk-camera-status" role="status">{pages.length ? `${pages.length} captured` : ""}</p>
+      </div>
     </> : <>
       <h3>Review Pages</h3>
       <p>Check that each page is clear and readable.</p>
