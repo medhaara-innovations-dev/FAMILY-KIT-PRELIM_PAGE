@@ -1,10 +1,33 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Images, Plus, ScanLine, Zap, ZapOff } from "lucide-react";
+import { Camera, Check, CircleCheck, Crop, Images, Plus, RotateCcw, RotateCw, ScanLine, Sparkles, Trash2, TriangleAlert, Zap, ZapOff } from "lucide-react";
 import DocumentPreview from "./DocumentPreview.jsx";
+
+function looksBlurry(canvas) {
+  const sample = document.createElement("canvas");
+  const scale = Math.min(1, 320 / Math.max(canvas.width, canvas.height));
+  sample.width = Math.max(3, Math.round(canvas.width * scale));
+  sample.height = Math.max(3, Math.round(canvas.height * scale));
+  const context = sample.getContext("2d", { willReadFrequently: true });
+  context.drawImage(canvas, 0, 0, sample.width, sample.height);
+  const { data } = context.getImageData(0, 0, sample.width, sample.height);
+  const gray = (i) => .299 * data[4 * i] + .587 * data[4 * i + 1] + .114 * data[4 * i + 2];
+  let energy = 0;
+  let count = 0;
+  for (let y = 1; y < sample.height - 1; y += 1) {
+    for (let x = 1; x < sample.width - 1; x += 1) {
+      const i = y * sample.width + x;
+      const edge = 4 * gray(i) - gray(i - 1) - gray(i + 1) - gray(i - sample.width) - gray(i + sample.width);
+      energy += edge * edge;
+      count += 1;
+    }
+  }
+  return energy / count < 35;
+}
 
 export default function CapturePages({ pages, setPages, camera, onExtract, disabled }) {
   const [active, setActive] = useState(0);
   const [live, setLive] = useState(camera);
+  const [blurry, setBlurry] = useState(null);
   const [ready, setReady] = useState(false);
   const [torch, setTorch] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
@@ -77,7 +100,13 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       canvas.width = video.current.videoWidth;
       canvas.height = video.current.videoHeight;
       canvas.getContext("2d").drawImage(video.current, 0, 0);
-      add(await canvasFile(canvas, "Scanned page.jpg"), true);
+      const file = await canvasFile(canvas, "Scanned page.jpg");
+      if (looksBlurry(canvas)) {
+        setBlurry(file);
+        setLive(false);
+        return;
+      }
+      add(file);
       replacing.current = false;
     } catch (failure) { setError(failure.message); }
     finally { setWorking(false); }
@@ -137,10 +166,23 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   }
 
   const locked = disabled || working;
-  return <section className={live ? "fk-camera-screen" : "fk-scan-review"} aria-label={live ? "Scan document" : "Review Pages"}>
+  return <section className={live ? "fk-camera-screen" : blurry ? "fk-camera-blur" : camera ? "fk-scan-review fk-camera-review" : "fk-scan-review"} aria-label={live ? "Scan document" : "Review Pages"}>
     <input ref={input} hidden type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"
       capture={camera ? "environment" : undefined} onChange={(event) => { add(event.target.files[0]); event.target.value = ""; }} />
-    {live ? <>
+    {blurry ? <>
+      <div className="fk-camera-blur-preview">
+        <DocumentPreview file={blurry} contentType="image/jpeg" />
+        <div className="fk-camera-blur-message" role="status">
+          <TriangleAlert size={26} aria-hidden="true" />
+          <strong>This page looks blurry</strong>
+          <p>Retake for best results.</p>
+        </div>
+      </div>
+      <button className="fk-document-primary fk-camera-retake" type="button" onClick={() => {
+        setBlurry(null);
+        setLive(true);
+      }}><RotateCcw size={17} aria-hidden="true" />Retake Photo</button>
+    </> : live ? <>
       <div className="fk-camera-stage">
         <video ref={video} autoPlay playsInline muted onLoadedData={() => setReady(true)} />
         <p className="fk-camera-hint"><ScanLine size={15} aria-hidden="true" /> Keep all four corners visible</p>
@@ -172,26 +214,32 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       </div>
     </> : <>
       <h3>Review Pages</h3>
-      <p>Check that each page is clear and readable.</p>
+      {!camera && <p>Check that each page is clear and readable.</p>}
       {page && <>
-        <DocumentPreview file={page} contentType={page.type || "image/jpeg"} />
-        <div className="fk-capture-pages" aria-label="Captured pages">
-          {pages.map((file, i) => <button type="button" key={i} aria-pressed={index === i} disabled={locked}
-            onClick={() => setActive(i)}><DocumentPreview file={file} contentType={file.type || "image/jpeg"} />Page {i + 1}</button>)}
+        <div className="fk-camera-review-preview">
+          <DocumentPreview file={page} contentType={page.type || "image/jpeg"} />
+          {camera && <p><CircleCheck size={16} aria-hidden="true" />Make sure all details are clear</p>}
         </div>
         <div className="fk-capture-actions">
-          <button type="button" disabled={locked} onClick={() => choose(true)}>{camera ? "Retake" : "Replace"}</button>
-          <button type="button" disabled={locked} onClick={() => transform(true)}>Rotate</button>
-          <button type="button" disabled={locked} onClick={() => setPages(pages.filter((_, i) => i !== index))}>Delete page</button>
+          <button type="button" disabled={locked} onClick={() => choose(true)}><RotateCcw size={18} aria-hidden="true" />{camera ? "Retake" : "Replace"}</button>
+          <button type="button" disabled={locked} onClick={() => transform(true)}><RotateCw size={18} aria-hidden="true" />Rotate</button>
+          <button type="button" disabled={locked} onClick={() => setPages(pages.filter((_, i) => i !== index))}><Trash2 size={18} aria-hidden="true" />Delete</button>
         </div>
-        <details><summary>Crop</summary><label>Trim edges ({crop}%)
+        <details><summary><Crop size={18} aria-hidden="true" />Crop</summary><label>Trim edges ({crop}%)
           <input type="range" min="1" max="30" value={crop} onChange={(event) => setCrop(Number(event.target.value))} /></label>
           <button type="button" disabled={locked} onClick={() => transform(false)}>Apply crop</button>
         </details>
+        <div className="fk-capture-pages" aria-label="Captured pages">
+          {pages.map((file, i) => <button type="button" key={i} aria-pressed={index === i} disabled={locked}
+            onClick={() => setActive(i)}><DocumentPreview file={file} contentType={file.type || "image/jpeg"} />Page {i + 1}</button>)}
+          {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false)}>
+            <Plus size={20} aria-hidden="true" />Add page
+          </button>}
+        </div>
       </>}
-      <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false)}>{camera && !pages.length ? "Open camera" : "Add page"}</button>
+      {(!camera || !page) && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false)}>{camera && !pages.length ? "Open camera" : "Add page"}</button>}
       {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false, false)}>Use device camera or choose image</button>}
-      {page && <button type="button" className="fk-document-primary" disabled={locked} onClick={extract}>{locked ? "Preparing document…" : "Extract Details"}</button>}
+      {page && <button type="button" className="fk-document-primary" disabled={locked} onClick={extract}><Sparkles size={17} aria-hidden="true" />{locked ? "Preparing document…" : "Extract Details"}</button>}
     </>}
     {error && <p role="alert">{error}</p>}
   </section>;

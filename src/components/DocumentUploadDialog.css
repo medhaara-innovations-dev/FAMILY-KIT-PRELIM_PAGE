@@ -187,3 +187,65 @@
 @media (max-width: 700px) {
   .fk-document-dialog:has(.fk-camera-screen) { inset: 0; margin: auto; max-height: 100dvh; }
 }
+
+.fk-document-dialog:has(:is(.fk-camera-blur, .fk-camera-review)) {
+  width: min(100%, 500px);
+  padding: 0;
+  border: 0;
+  background: var(--lavender, #ebe6f7);
+}
+.fk-document-dialog:has(:is(.fk-camera-blur, .fk-camera-review)) h2 {
+  margin: 0;
+  padding: 18px 48px;
+  text-align: center;
+  font-size: 16px;
+  background: linear-gradient(var(--fk-focus, #b294ff), var(--lavender, #ebe6f7));
+}
+.fk-document-dialog:has(:is(.fk-camera-blur, .fk-camera-review)) .fk-document-close {
+  inset: 4px auto auto 4px;
+  width: 44px;
+  height: 44px;
+}
+.fk-document-dialog:has(.fk-camera-blur) .fk-capture-back { display: none; }
+.fk-camera-blur-preview { position: relative; background: #eeebf1; }
+.fk-camera-blur-preview .fk-document-preview { padding: 0; border: 0; margin: 0; }
+.fk-camera-blur-preview .fk-document-preview p,
+.fk-camera-review .fk-document-preview p { display: none; }
+.fk-camera-blur-preview img { display: block; width: 100%; height: clamp(240px, 55dvh, 520px); max-height: none; object-fit: contain; opacity: .3; }
+.fk-camera-blur-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  color: var(--ink, #050011);
+}
+.fk-camera-blur-message p { margin: 0; }
+.fk-camera-blur-message svg { color: #a94d13; }
+.fk-camera-retake, .fk-camera-review > .fk-document-primary {
+  width: min(80%, 280px);
+  margin: 12px auto;
+  border-radius: 999px;
+}
+.fk-camera-review { padding: 0 14px 12px; }
+.fk-camera-review h3 { text-align: center; }
+.fk-camera-review-preview { background: white; border-radius: 16px; padding: 6px; }
+.fk-camera-review-preview .fk-document-preview { margin: 0; border: 0; padding: 0; }
+.fk-camera-review-preview img { display: block; width: 100%; max-height: 42dvh; object-fit: contain; }
+.fk-camera-review-preview > p { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; text-align: center; }
+.fk-camera-review-preview > p svg { color: #167340; flex-shrink: 0; }
+.fk-camera-review .fk-capture-actions button, .fk-camera-review summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--fk-primary, #2d0b84);
+}
+.fk-camera-review .fk-capture-pages button { min-height: 48px; }
+.fk-camera-review .fk-capture-pages .fk-document-preview { padding: 0; border: 0; margin: 0; }
+.fk-document-dialog:has(.fk-camera-review) .fk-capture-back { margin: 0 14px 14px; min-height: 44px; }
+@media (max-width: 700px) {
+  .fk-document-dialog:has(:is(.fk-camera-blur, .fk-camera-review)) { inset: 0; margin: auto; max-height: 100dvh; }
+}
