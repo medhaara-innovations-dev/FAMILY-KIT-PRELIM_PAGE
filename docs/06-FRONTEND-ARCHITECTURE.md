@@ -34,7 +34,7 @@ The public landing offers to install FamilyKit when a secure browser signals tha
 
 Shared app motion in `src/responsive.css` adds short screen, card, and dialog entrances, desktop hover lifts, and mobile press and navigation feedback. The rules follow the device’s reduced-motion setting. The public landing manages its own animations.
 
-The Categories member filter uses the shared ProfileAvatar component to show the same profile photos as My Family. The All Family option has no avatar.
+The Categories member filter uses the shared ProfileAvatar component to show the same profile photos as My Family. The All Family option has no avatar. Shared dependent profiles appear in Categories and Documents with their relationship labels. Documents includes the read-only files permitted by the dependent sharing grant.
 
 Family Member Profile and the read-only self profile use the same compact card, actions and Connected Documents controls at every viewport width. Wider viewports increase card width, spacing and action sizes. A family member’s email and address are available under Profile actions on all devices.
 

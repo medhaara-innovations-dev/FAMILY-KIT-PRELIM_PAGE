@@ -426,8 +426,15 @@ export default function FamilyMembersPage() {
                         <strong>{dependent.name}</strong>
                         <small>{dependent.relationship}</small>
                       </span>
-                      <ChevronRight className="fk-family-chevron" size={20} aria-hidden="true" />
                     </button>
+                    <div className="fk-family-member-trailing">
+                      {renderContactActions(dependent)}
+                      <button type="button" className="fk-family-chevron-button"
+                        onClick={() => navigate(`/family/shared/${encodeURIComponent(dependent.memberId)}`)}
+                        aria-label={`Open ${dependent.name} profile`}>
+                        <ChevronRight size={20} aria-hidden="true" />
+                      </button>
+                    </div>
                   </article>
                 ))}
 

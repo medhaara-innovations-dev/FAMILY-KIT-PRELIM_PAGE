@@ -31,7 +31,7 @@ import useDocuments from "./components/useDocuments.js";
 import { scannerAvailable } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import { deleteDocument, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
-import { CONNECTED_PROFILE_ID } from "./api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 
@@ -191,21 +191,13 @@ function buildFamilyFilters(members) {
   );
   const relationshipOf = (member) =>
     String(member.relationship || "Family Member").trim() || "Family Member";
-  const counts = new Map();
-  valid.forEach((member) => {
-    const key = relationshipOf(member).toLowerCase();
-    counts.set(key, (counts.get(key) || 0) + 1);
-  });
   return [...DEFAULT_FAMILY_FILTERS, ...valid.map((member) => {
     const relationship = relationshipOf(member);
     return {
       id: member.memberId,
       name: member.name,
-      relationship,
-      connectedPhotoUrl: member.isConnected ? member.photoUrl || null : undefined,
-      label: (member.linkedMemberId || member.memberId === CONNECTED_PROFILE_ID || counts.get(relationship.toLowerCase()) > 1) && member.name
-        ? `${relationship} (${member.name})`
-        : relationship,
+      connectedPhotoUrl: member.isConnected || member.shared ? member.photoUrl || null : undefined,
+      label: relationship,
     };
   })];
 }
@@ -229,11 +221,53 @@ export default function CategoriesPage() {
   const [selectedFamily, setSelectedFamily] =
     useState(state?.selectedFamily || "all-family");
   const [managedMembers, setManagedMembers] = useState([]);
+  const [sharedMembers, setSharedMembers] = useState([]);
+  const [sharedDocuments, setSharedDocuments] = useState([]);
+  const [sharedError, setSharedError] = useState("");
+  const [sharedDocumentsError, setSharedDocumentsError] = useState("");
   const [familyError, setFamilyError] = useState("");
   const [familyRetry, setFamilyRetry] = useState(0);
   const connectedMember = useConnectedFamilyMember(true, familyRetry);
-  const familyFilters = buildFamilyFilters(connectedMember ? [connectedMember, ...managedMembers.filter(({ memberId }) => memberId !== connectedMember.linkedMemberId)] : managedMembers);
+  const familyFilters = buildFamilyFilters([
+    ...(connectedMember ? [connectedMember] : []),
+    ...managedMembers.filter(({ memberId }) => memberId !== connectedMember?.linkedMemberId),
+    ...sharedMembers.map((member) => ({ ...member, memberId: `shared:${member.memberId}`, shared: true })),
+  ]);
   const [categoryRecords, setCategoryRecords] = useState({});
+
+  useEffect(() => {
+    if (!connectionsEnabled) return;
+    const controller = new AbortController();
+    setSharedError("");
+    listDependentProfiles(controller.signal).then(({ members }) => {
+      if (controller.signal.aborted) return;
+      setSharedMembers(members);
+      setSelectedFamily((previous) => previous.startsWith("shared:") &&
+        !members.some(({ memberId }) => previous === `shared:${memberId}`) ? "all-family" : previous);
+    }).catch(() => { if (!controller.signal.aborted) setSharedError("Unable to load shared family profiles."); });
+    return () => controller.abort();
+  }, [familyRetry]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const applicable = sharedMembers.filter(({ memberId }) =>
+      selectedFamily === "all-family" || selectedFamily === `shared:${memberId}`);
+    setSharedDocuments([]);
+    setSharedDocumentsError("");
+    if (!applicable.length) return;
+    Promise.allSettled(applicable.map(async ({ memberId }) => {
+      const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
+      return permitted.map(({ id, fileName }) => ({
+        documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`,
+        sharedSource: { memberId, documentId: id },
+      }));
+    })).then((results) => {
+      if (controller.signal.aborted) return;
+      setSharedDocuments(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
+      if (results.some((result) => result.status === "rejected")) setSharedDocumentsError("Some shared documents could not be loaded.");
+    });
+    return () => controller.abort();
+  }, [sharedMembers, selectedFamily]);
 
   useEffect(() => {
     if (documentsOpen) return;
@@ -263,7 +297,7 @@ export default function CategoriesPage() {
       const filters = buildFamilyFilters(members);
       setManagedMembers(members);
       setSelectedFamily((previous) =>
-        previous === CONNECTED_PROFILE_ID || filters.some((filter) => filter.id === previous) ? previous : "all-family"
+        previous === CONNECTED_PROFILE_ID || previous.startsWith("shared:") || filters.some((filter) => filter.id === previous) ? previous : "all-family"
       );
     }).catch(() => {
       if (!cancelled) setFamilyError("Unable to load family members.");
@@ -295,7 +329,7 @@ export default function CategoriesPage() {
   // CATEGORY NAVIGATION
   // ==========================================
 
-  const selectedDocuments = documents?.filter(
+  const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
     ({ memberId }) => selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID && memberId === selectedFamily)
   );
   const documentCount = documentsError ? null : selectedDocuments?.length;
@@ -347,7 +381,17 @@ export default function CategoriesPage() {
 
   function profileLabel(memberId) {
     const profile = familyFilters.find(({ id }) => id === memberId);
-    return profile?.name ? `${profile.name} ? ${profile.label}` : profile?.label || "Profile unavailable";
+    return profile?.label || "Profile unavailable";
+  }
+
+  async function openSharedDocument(source) {
+    setDownloadError("");
+    try {
+      const { url } = await dependentProfileAction("document", source);
+      window.location.assign(url);
+    } catch (error) {
+      setDownloadError(error.message);
+    }
   }
 
   async function openDocument(documentId) {
@@ -500,10 +544,11 @@ export default function CategoriesPage() {
                     </span>
                   )}
 
-                  <span>{documentsOpen ? filter.label : filter.relationship || filter.label}</span>
+                  <span>{filter.label}</span>
                 </button>
               ))}
             </div>
+            {sharedError && <p className="fk-cat-filter-label" role="alert">{sharedError}</p>}
             {familyError && (
               <p className="fk-cat-filter-label" role="alert">
                 {familyError}{" "}
@@ -530,7 +575,14 @@ export default function CategoriesPage() {
               {documentsError ? <p role="alert">{documentsError}</p>
                 : !matches ? <p role="status">Loading documents...</p>
                 : recordId ? (record ? (
-                  <section className="fk-cat-document-group fk-cat-document-detail">
+                  record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
+                    <FileText size={32} aria-hidden="true" />
+                    <h3>{record.fileName}</h3>
+                    <p>{profileLabel(record.memberId)}</p>
+                    <div className="fk-cat-document-actions">
+                      <button type="button" onClick={() => openSharedDocument(record.sharedSource)}>View shared document</button>
+                    </div>
+                  </section> : <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>
                     <p>{profileLabel(record.memberId)}</p>
@@ -592,6 +644,7 @@ export default function CategoriesPage() {
                     <ChevronRight size={17} aria-hidden="true" />
                   </button>;
                 })}
+              {sharedDocumentsError && <p role="alert">{sharedDocumentsError}</p>}
               {downloadError && <p role="alert">{downloadError}</p>}
             </div>
           ) : <>

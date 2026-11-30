@@ -99,6 +99,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             if item and grant and grant.get("familyKey") == family["pk"] and grant.get("profileAccess") in {"view", "edit"}:
                 result.append({"memberId": member_id, "name": item.get("name", "Family member"),
                                "relationship": grant["relationship"],
+                               "mobile": json_profile(item).get("mobile"),
                                "photoUrl": profile_photo(peer, member_id, item)})
         return reply(200, {"members": result})
     if not peer:

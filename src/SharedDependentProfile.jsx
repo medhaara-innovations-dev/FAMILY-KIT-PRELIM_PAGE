@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { ChevronLeft, UserRound } from "lucide-react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, EllipsisVertical, Pencil, UserRound, X } from "lucide-react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
@@ -16,6 +16,8 @@ const editFields = [
 
 export default function SharedDependentProfile() {
   const { memberId } = useParams();
+  const navigate = useNavigate();
+  const profileActions = useRef(null);
   const fromHome = useLocation().state?.fromHome === true;
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
@@ -88,9 +90,34 @@ export default function SharedDependentProfile() {
   const member = data?.member;
   return <div className="fk-profile-page">
     <header className="fk-profile-header fk-glass-header">
-      <Link to={fromHome ? "/my-family" : "/family"} aria-label={fromHome ? "Back to Home" : "Back to My Family"}><ChevronLeft /></Link>
-      <h1>Family Member Profile</h1><span className="fk-profile-header-space" />
+      <button type="button" onClick={() => navigate(fromHome ? "/my-family" : "/family")}
+        aria-label={fromHome ? "Back to Home" : "Back to My Family"}>
+        <ChevronLeft size={22} aria-hidden="true" />
+      </button>
+      <h1>Family Member Profile</h1>
+      {member?.profileAccess === "edit" && !form ? (
+        <button type="button" className="fk-profile-header-actions" aria-label="Profile actions"
+          aria-haspopup="dialog" disabled={busy} onClick={() => profileActions.current?.showModal()}>
+          <EllipsisVertical size={22} aria-hidden="true" />
+        </button>
+      ) : <span className="fk-profile-header-space" />}
     </header>
+    {member?.profileAccess === "edit" && <dialog ref={profileActions} className="fk-family-actions-dialog"
+      aria-labelledby="fk-shared-profile-actions-title">
+      <header>
+        <h2 id="fk-shared-profile-actions-title">Profile actions</h2>
+        <button type="button" aria-label="Close" onClick={() => profileActions.current?.close()}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </header>
+      <button type="button" className="fk-family-action-choice" onClick={() => {
+        profileActions.current?.close();
+        setError("");
+        setForm(Object.fromEntries(editFields.map(([key]) => [key, member[key] || ""])));
+      }}>
+        <Pencil size={20} aria-hidden="true" /><strong>Edit profile</strong>
+      </button>
+    </dialog>}
     <main className="fk-profile-main">
       {error && <p role="alert">{error}</p>}
       {!member ? !error && <p role="status">Loading shared profile...</p> : <>
@@ -107,10 +134,6 @@ export default function SharedDependentProfile() {
             <MobileProfileActions member={member} mobile={member.mobile} canShare={false} />
           </div>
         </section>
-        {member.profileAccess === "edit" && !form && <button type="button" className="fk-document-primary"
-          onClick={() => setForm(Object.fromEntries(editFields.map(([key]) => [key, member[key] || ""])))}>
-          Edit shared profile
-        </button>}
         {form && <form onSubmit={save} className="fk-profile-card fk-family-invitation-controls">
           {editFields.map(([key, label, type]) => <label key={key}>{label}
             <input type={type || "text"} value={form[key]} required={key === "name"} disabled={busy}
