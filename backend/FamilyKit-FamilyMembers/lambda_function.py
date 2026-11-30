@@ -349,6 +349,18 @@ def lambda_handler(event, context):
         if method == "POST" and not member_id:
 
             body = parse_body(event)
+            request_id = body.get("documentDraftId")
+            if request_id is not None:
+                request_id = str(uuid.UUID(request_id)) if isinstance(request_id, str) else ""
+                if not request_id:
+                    raise ValueError("Invalid document draft ID.")
+                stable_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"familykit:{user_id}:{request_id}"))
+                existing = table.get_item(Key={"userId": user_id, "memberId": stable_id},
+                                          ConsistentRead=True).get("Item")
+                if existing:
+                    return respond(200, {"member": existing})
+            else:
+                stable_id = str(uuid.uuid4())
             values = clean(body, create=True)
 
             now = datetime.now(
@@ -357,7 +369,7 @@ def lambda_handler(event, context):
 
             item = {
                 "userId": user_id,
-                "memberId": str(uuid.uuid4()),
+                "memberId": stable_id,
                 "createdAt": now,
                 "updatedAt": now,
                 **values
@@ -475,6 +487,10 @@ def lambda_handler(event, context):
                 })
 
             body = parse_body(event)
+            expected_name = body.get("expectedDocumentProfileName")
+            if expected_name is not None and (not isinstance(expected_name, str) or not expected_name.strip() or
+                                              len(expected_name) > 500 or not isinstance(body.get("name"), str)):
+                raise ValueError("Invalid document rename request.")
             values = clean(body, create=False)
 
             names = {
@@ -508,6 +524,16 @@ def lambda_handler(event, context):
                 current = table.get_item(Key=key, ConsistentRead=True).get("Item")
                 if not current:
                     return respond(404, {"message": "Family member not found"})
+                if expected_name is not None:
+                    if current.get("name") == values["name"]:
+                        return respond(200, {"member": current})
+                    if current.get("name") != expected_name:
+                        return respond(409, {"message": "The profile name changed. Review it again before renaming."})
+                    names["#nameHistory"] = "nameHistory"
+                    attrs[":emptyHistory"] = []
+                    attrs[":nameChange"] = [{"previousName": expected_name, "newName": values["name"],
+                                             "changedAt": attrs[":updatedAt"], "source": "documentReview"}]
+                    expression += ", #nameHistory = list_append(if_not_exists(#nameHistory, :emptyHistory), :nameChange)"
                 profile = {**current, **values}
                 if any(field in values for field in ("mobile", "dateOfBirth", "relationship")):
                     validate_mobile_requirement(profile)

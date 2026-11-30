@@ -9,6 +9,8 @@ import {
   Download,
   ScanLine,
   IdCard,
+  Coins,
+  Folder,
   Search,
   Plus,
   CalendarDays,
@@ -156,14 +158,33 @@ const categories = [
 const documentSections = [
   ["Identity & Personal", IdCard, "Documents"],
   ["Education & Career", GraduationCap, "Education"],
-  ["Finance & Tax", Landmark, "Finance"],
+  ["Finance & Tax", Coins, "Finance"],
   ["Insurance", HandHeart, "Insurance"],
   ["Property & Home", Houses, "Property"],
   ["Health & Records", HeartPulse, "Health & Reports"],
   ["Legal & Family", Scale, "Legal"],
   ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
-  ["Other Documents", FileText, "Documents"],
+  ["Other Documents", Folder, "Documents"],
 ];
+
+// Keep this catalog aligned with DOCUMENT_TYPES in the scanner Lambda.
+const supportedDocumentTypes = {
+  "Identity & Personal": ["Aadhaar Card", "PAN Card", "Driving Licence", "Voter Card", "Birth Certificate", "Caste Certificate", "Income Certificate", "Bank Passbook", "Passport", "Ration Card"],
+  "Education & Career": ["Education Certificate"],
+  "Insurance": ["Health Insurance Policy", "Life Insurance Policy", "Vehicle Insurance Policy", "Other Insurance Policy"],
+  "Other Documents": ["Vehicle Registration"],
+  "Finance & Tax": ["Bank Statement", "Tax Record"],
+  "Property & Home": ["Property Record"],
+  "Health & Records": ["Medical Report", "Prescription"],
+  "Legal & Family": ["Legal Agreement"],
+  "Bills & Warranties": ["Utility Bill", "Invoice", "Warranty"],
+};
+
+function documentTypeKey(value) {
+  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return ({ aadhaar: "aadhaar card", aadhar: "aadhaar card", "aadhar card": "aadhaar card",
+    pan: "pan card", "driving license": "driving licence", "voter id": "voter card", "voter id card": "voter card", "rice card": "ration card" })[key] || key;
+}
 
 function documentSection(document) {
   return documentSections.find(([name]) => name === document.category)?.[0] || "Other Documents";
@@ -612,7 +633,7 @@ export default function CategoriesPage() {
                     </div>
                   </section>
                 ) : <p role="status">This document is unavailable for the selected profile.</p>)
-                : !(section ? sectionDocuments : matches).length ? (
+                : section && !sectionDocuments.length ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />
                     <p role="status">No Results</p>
@@ -632,17 +653,24 @@ export default function CategoriesPage() {
                     <span><strong>{document.fileName}</strong><small>{profileLabel(document.memberId)}</small></span>
                     <ChevronRight size={17} aria-hidden="true" />
                   </button>;
-                }) : documentSections.map(([name, Icon, theme]) => {
-                  const count = matches.filter((document) => documentSection(document) === name).length;
-                  const colors = categories.find((category) => category.name === theme);
-                  return <button className="fk-cat-document-tile" type="button" key={name} onClick={() => openSection(name)}>
-                    <span className="fk-cat-document-tile-icon" style={{ background: colors.background, color: colors.color }}>
-                      <Icon size={20} aria-hidden="true" />
-                    </span>
-                    <span><strong>{name}</strong><small>{count} {count === 1 ? "document" : "documents"}</small></span>
-                    <ChevronRight size={17} aria-hidden="true" />
-                  </button>;
-                })}
+                }) : <div className="fk-cat-doc-icon-grid">
+                  {documentSections.map(([name, Icon, theme]) => {
+                    const types = new Set((supportedDocumentTypes[name] || []).map(documentTypeKey));
+                    const covered = new Set(selectedDocuments.filter((document) => documentSection(document) === name)
+                      .map((document) => documentTypeKey(document.subcategory))
+                      .filter((type) => types.has(type))).size;
+                    const colors = categories.find((category) => category.name === theme);
+                    return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
+                      aria-label={`${name}, ${types.size} supported, ${covered} uploaded`}>
+                      <span className="fk-cat-doc-icon-circle" style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
+                        <Icon size={24} aria-hidden="true" />
+                        <span className="fk-cat-doc-icon-badge">{covered}</span>
+                      </span>
+                      <strong>{name}</strong>
+                      <small>{types.size} {types.size === 1 ? "type" : "types"}</small>
+                    </button>;
+                  })}
+                </div>}
               {sharedDocumentsError && <p role="alert">{sharedDocumentsError}</p>}
               {downloadError && <p role="alert">{downloadError}</p>}
             </div>

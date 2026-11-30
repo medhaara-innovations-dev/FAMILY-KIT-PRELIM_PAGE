@@ -80,7 +80,9 @@ const STEP_TITLES = [
 export default function AddFamilyMemberPage() {
 
   const navigate = useNavigate();
-  const returnToLauncher = useLocation().state?.returnToLauncher === true;
+  const locationState = useLocation().state;
+  const returnToLauncher = locationState?.returnToLauncher === true;
+  const documentDraft = locationState?.documentDraft;
 
   const fileInputRef = useRef(null);
 
@@ -88,7 +90,8 @@ export default function AddFamilyMemberPage() {
 
   const [step, setStep] = useState(1);
 
-  const [form, setForm] = useState(INITIAL_FORM);
+  const [form, setForm] = useState(() => documentDraft ? { ...INITIAL_FORM, name: documentDraft.name || "",
+    dateOfBirth: /^\d{4}-\d{2}-\d{2}$/.test(documentDraft.dateOfBirth || "") ? documentDraft.dateOfBirth : "" } : INITIAL_FORM);
   const [familyMembers, setFamilyMembers] = useState(null);
   const [relationshipLoadError, setRelationshipLoadError] = useState("");
   const [relationshipRefresh, setRelationshipRefresh] = useState(0);
@@ -455,6 +458,7 @@ export default function AddFamilyMemberPage() {
 
 
       const { relationshipDetail, ...details } = form;
+      if (documentDraft?.id) details.documentDraftId = documentDraft.id;
       const member = await addFamilyMember(form.relationship === "Other"
         ? { ...details, relationshipDetail: relationshipDetail.trim() }
         : details);
@@ -486,7 +490,13 @@ export default function AddFamilyMemberPage() {
         }
       }
 
-      navigate("/family", { replace: true, state: { memberAdded: true, photoUploadFailed } });
+      if (documentDraft?.id) {
+        navigate("/documents/scanner", { replace: true, state: {
+          resumeDocumentId: documentDraft.id, createdMemberId: member.memberId,
+        } });
+      } else {
+        navigate("/family", { replace: true, state: { memberAdded: true, photoUploadFailed } });
+      }
 
     } catch (error) {
       if (error.code === "PARENT_RELATIONSHIP_TAKEN") {

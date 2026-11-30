@@ -649,6 +649,10 @@ def handle_update_profile_api(event):
         return api_response(401, {"success": False, "message": "Unauthorized."})
 
     body = parse_json_object(event)
+    expected_name = body.pop("expectedDocumentProfileName", None)
+    if expected_name is not None and (not isinstance(expected_name, str) or not expected_name.strip() or
+                                      len(expected_name) > 500 or set(body) != {"yourName"}):
+        raise ValueError("Invalid document rename request.")
     if body.keys() - PROFILE_FIELDS.keys():
         raise ValueError("Unsupported profile field.")
 
@@ -667,7 +671,7 @@ def handle_update_profile_api(event):
             raise ValueError(f"Invalid {field} profile link.")
         values[field] = value
 
-    if not values.get("yourName") or not values.get("familyName"):
+    if not values.get("yourName") or (expected_name is None and not values.get("familyName")):
         raise ValueError("Full name and family name are required.")
     if values.get("mobile") and not re.fullmatch(r"\+?[0-9]{10,15}", values["mobile"]):
         raise ValueError("Enter a valid mobile number.")
@@ -685,10 +689,21 @@ def handle_update_profile_api(event):
     names = {f"#field{i}": field for i, field in enumerate(values)}
     placeholders = {f":value{i}": value for i, value in enumerate(values.values())}
     assignments = [f"{name} = {value}" for name, value in zip(names, placeholders)]
+    condition = "attribute_exists(userId)"
+    if expected_name is not None:
+        if expected_name == values["yourName"]:
+            return handle_get_profile_api(event)
+        condition += " AND #field0 = :oldName"
+        names["#nameHistory"] = "nameHistory"
+        placeholders[":oldName"] = expected_name
+        placeholders[":emptyHistory"] = []
+        placeholders[":nameChange"] = [{"previousName": expected_name, "newName": values["yourName"],
+                                         "changedAt": values["updatedAt"], "source": "documentReview"}]
+        assignments.append("#nameHistory = list_append(if_not_exists(#nameHistory, :emptyHistory), :nameChange)")
     try:
         updated = table.update_item(
             Key={"userId": user_id},
-            ConditionExpression="attribute_exists(userId)",
+            ConditionExpression=condition,
             UpdateExpression="SET " + ", ".join(assignments),
             ExpressionAttributeNames=names,
             ExpressionAttributeValues=placeholders,
@@ -696,6 +711,12 @@ def handle_update_profile_api(event):
         )
     except ClientError as error:
         if error.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            if expected_name is not None:
+                current = table.get_item(Key={"userId": user_id}, ConsistentRead=True,
+                                         ProjectionExpression="yourName").get("Item", {})
+                if current.get("yourName") == values["yourName"]:
+                    return handle_get_profile_api(event)
+                return api_response(409, {"success": False, "message": "The profile name changed. Review it again before renaming."})
             return api_response(404, {"success": False, "message": "Profile not found."})
         raise
     return profile_response(updated["Attributes"])

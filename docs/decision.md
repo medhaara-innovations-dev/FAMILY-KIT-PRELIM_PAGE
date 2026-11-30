@@ -1,0 +1,60 @@
+﻿# FamilyKit design decisions
+
+Append approved decisions in ascending order. Preserve earlier entries. The latest applicable decision takes precedence over [DESIGN_RULES.md](DESIGN_RULES.md) and approved screen references. Decisions apply to the scope stated in each entry.
+
+## D-001 · 2026-11-30 · Adopt the strict UI workflow
+
+- **Decision** — Use the owner-provided UI workflow as recorded in [DESIGN_RULES.md](DESIGN_RULES.md). Preserve approved screens, reuse approved tokens and components, and check phone and laptop layouts together. Ask for explicit approval when the rules leave a choice open.
+- **Why** — Keep implementation consistent with the approved FamilyKit design and make new design choices visible to the owner.
+- **Replaces** — No earlier numbered decision. The [design audit](03-UI-DESIGN-SYSTEM.md) remains the source for the verified design inventory.
+
+## Entry format
+
+```text
+D-### · YYYY-MM-DD · Title
+Decision:
+Why:
+Replaces:
+```
+
+## D-002 · 2026-11-30 · Use the circular Documents category grid
+
+- **Decision** — Display the nine Documents categories in the owner-provided three-column circular icon layout, using existing category colours. For Identity & Personal, show the number of registered types below the label and the distinct supported types uploaded for the selected family filter in the badge. Keep the existing document counts for the other categories until their type counts are defined.
+- **Why** — Match the Documents reference while introducing type coverage one category at a time.
+- **Replaces** — The list layout on the Documents category overview. Subcategory and document detail layouts retain their existing patterns.
+
+## D-003 · 2026-11-30 · Confirm uncertain document filing matches
+
+- **Decision** — Preselect a unique exact holder match when there is no birth date conflict. Suggest close matches for explicit confirmation. Use the existing review dialog and profile selector for missing or unmatched names, with explicit confirmation before discarding an unmatched draft.
+- **Why** — Reduce manual filing while keeping uncertain documents out of the wrong profile.
+- **Replaces** — Exact-name-only suggestions in document review.
+
+## D-004 · 2026-11-30 · Restore exact-match document filing
+
+- **Decision** — Restore the previous exact-name profile suggestion and standard profile selector. Remove close-match suggestions and the new missing-name and unmatched-name prompts from review.
+- **Why** — The owner requested undoing the latest matching change.
+- **Replaces** — D-003.
+
+## D-005 · 2026-11-30 · Restore the pre-Aadhaar-field baseline locally
+
+- **Decision** — Restore the affected Documents and scanner files to commit `a348156`, the version before Aadhaar extraction was narrowed to four fields.
+- **Why** — The owner requested a rollback to that point.
+- **Replaces** — The later Documents grid and matching decisions for the restored local implementation. The earlier decisions remain in the log.
+
+## D-006 · 2026-11-30 · Show document type coverage across all categories
+
+- **Decision** — Use the approved three-column circular icon grid on the Documents overview. Each category shows its supported type count and a badge for distinct registered types uploaded for the selected family filter.
+- **Why** — Show category coverage without counting duplicate uploads twice.
+- **Replaces** — The Documents overview list restored by D-005. The scanner and document-detail rollback still applies.
+
+## D-007 · 2026-11-30 · Review possible document name variations
+
+- **Decision** — Add a name difference notice to the existing document review for plausible matches. Show the scanned and profile names separately. Require confirmation before filing to a suggested profile. In this step the customer can retain the profile name and file the document, or choose another profile.
+- **Why** — Help customers distinguish name variations from different people without changing profile data.
+- **Replaces** — The exact-match-only suggestion rule in D-004 for document review. Automatic renames, profile creation, and merges remain outside this step.
+
+## D-008 · 2026-11-30 · Reconcile document names with explicit confirmation
+
+- **Decision** — Offer a confirmed rename or the existing add-family-member form from the document review. Retain the original document and audit the prior profile name. Resume the same upload for explicit filing.
+- **Why** — Resolve name differences without bypassing profile validation or asking for a second upload.
+- **Replaces** — The first-step limit in D-007. Existing-name filing remains available.

@@ -30,3 +30,8 @@ Business records are scoped to the Cognito subject as `userId`. Preserve that bo
 The repository owner-profile update adds optional profile details to the existing `FamilyKitPinCredentials` item. The owner-profile route is deployed. Existing items remain readable without those attributes, and the update does not change the key or credential fields. See the [owner profile API contract](08-API-CONTRACTS.md#pin-and-identity--gwy0jd7fs1).
 
 Sources: [tracked handlers](../backend), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [API contracts](08-API-CONTRACTS.md).
+
+
+## Scanner field configuration observation
+
+The scanner record may have optional extractionMetadata and reviewMetadata attributes when document configuration observation is enabled. They record configuration version, document type, timestamp, field validation states, available provenance, and which configured fields were corrected. They contain no extracted values. Existing partition and sort keys, original objects, and API response shapes are unchanged. No migration is required.

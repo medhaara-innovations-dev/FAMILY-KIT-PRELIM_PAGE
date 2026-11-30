@@ -16,9 +16,11 @@ function Fields({ fields }) {
 
 export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
   const [number, setNumber] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function toggle() {
+    if (busy) return;
     if (number) {
       setNumber("");
       return;
@@ -56,7 +58,7 @@ export default function ScanDetails({ document, onClose }) {
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
   return <section className="fk-scanner-card" aria-label="Saved scan details">
-    <h2>{data?.title || document.fileName}</h2>
+    <h2>{data?.title?.trim() || data?.documentType || document.fileName}</h2>
     {data ? <>
       <p>Document type: {data.documentType}</p>
       <p>Check these extracted details against the original.</p>
@@ -82,6 +84,11 @@ export default function ScanDetails({ document, onClose }) {
         <dl>{data.details.map(({ label, value }, index) =>
           <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
         )}</dl>
+        {data.familyMembers?.length > 0 && <>
+          <h3>Family members</h3>
+          {data.familyMembers.map(({ name, idNumber }, index) =>
+            <Fields key={index} fields={{ Name: name, "ID number": idNumber }} />)}
+        </>}
       </> : <p>No additional details were saved for this document.</p>}
     </> : <p>{statusLabels[document.scanStatus]}</p>}
     <button type="button" onClick={onClose}>Close details</button>

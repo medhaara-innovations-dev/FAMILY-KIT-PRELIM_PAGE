@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import { DOCUMENT_SAVED } from "./api/documentsApi.js";
@@ -13,6 +13,8 @@ export { ScanDetails, statusLabels };
 export default function DocumentScannerPage() {
   const [profiles, setProfiles] = useState([]);
   const [profileError, setProfileError] = useState("");
+  const routeState = useLocation().state;
+  const [resume, setResume] = useState(() => routeState?.resumeDocumentId ? routeState : null);
   const [upload, setUpload] = useState(null);
   const [drafts, setDrafts] = useState([]);
   const [documents, setDocuments] = useState(null);
@@ -56,6 +58,13 @@ export default function DocumentScannerPage() {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [revision]);
 
+  useEffect(() => {
+    if (!resume || !documents) return;
+    const draft = drafts.find(({ documentId }) => documentId === resume.resumeDocumentId);
+    if (draft) setUpload({ scan: draft, memberId: resume.createdMemberId });
+    setResume(null);
+  }, [documents, drafts, resume]);
+
   async function removeDocument({ documentId, fileName }) {
     if (deleting || !window.confirm(`Permanently delete "${fileName}" and its scanned details?`)) return;
     setDeleting(true);
@@ -86,7 +95,7 @@ export default function DocumentScannerPage() {
     <header><Link to="/documents">Back to Documents</Link><h1>Document Scanner</h1></header>
     {!scannerAvailable ? <p>The scanner is unavailable in this environment.</p> : <>
       <button className="fk-document-primary" type="button" onClick={() => setUpload({})}>Add a document</button>
-      {upload && <DocumentUploadDialog initialScan={upload.scan}
+      {upload && <DocumentUploadDialog initialScan={upload.scan} initialMemberId={upload.memberId}
         onClose={() => { setUpload(null); setRevision((value) => value + 1); }} />}
       {profileError && <p role="status">{profileError}</p>}
       {drafts.length > 0 && <section aria-label="Document drafts">

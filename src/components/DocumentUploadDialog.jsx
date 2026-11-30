@@ -13,7 +13,7 @@ import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 
-export default function DocumentUploadDialog({ onClose, initialScan = null }) {
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId }) {
   const dialog = useRef(null);
   const [scan, setScan] = useState(initialScan);
   const [mode, setMode] = useState("");
@@ -27,6 +27,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const choosingMethod = !scan && !mode && !pending;
+  const reviewingUpload = !scan && (mode === "images" || Boolean(pending));
 
   useEffect(() => {
     const element = dialog.current;
@@ -101,13 +102,13 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
   }
 
   return (
-    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
+    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload ? "fk-document-dialog fk-upload-review" : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
         <span><X size={14} aria-hidden="true" /></span>
       </button>
-      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? <><span className="fk-camera-title">Scan document</span><span className="fk-camera-review-title">Review Pages</span></> : "Add a document"}</h2>
-      {scan ? <ScanReview scan={scan} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? <><span className="fk-camera-title">Scan document</span><span className="fk-camera-review-title">Review Pages</span></> : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
+      {scan ? <ScanReview scan={scan} initialMemberId={initialMemberId} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
@@ -121,7 +122,6 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
             <CapturePages pages={pages} setPages={setPages} camera={mode === "camera"} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
             <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
-            <h3>Review Pages</h3>
             <DocumentPreview file={pending.file} contentType={pending.contentType} />
             <button type="button" disabled={busy} onClick={() => { setPending(null); setError(""); }}>
               Choose another file

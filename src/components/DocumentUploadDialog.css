@@ -276,3 +276,29 @@
 .fk-camera-review .fk-capture-actions button:last-child { color: #b91c36; }
 .fk-camera-review .fk-capture-pages { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
 .fk-camera-review .fk-capture-pages button { flex: 0 0 4rem; }
+
+.fk-document-dialog.fk-upload-review {
+  background: var(--hero);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.fk-upload-review h2 { text-align: center; padding-inline: 24px; }
+.fk-upload-review :is(form, .fk-scan-review) { gap: var(--fk-space-1); }
+.fk-upload-review button:not(.fk-document-close, .fk-document-primary) {
+  min-height: 44px;
+  border: 1px solid var(--fk-primary);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fk-primary);
+  padding: var(--fk-space-1);
+  font: 500 13px/1.25 Poppins, sans-serif;
+}
+.fk-upload-review button:not(.fk-document-close):disabled { opacity: .6; }
+.fk-upload-review .fk-document-preview {
+  padding: var(--fk-space-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.fk-upload-review .fk-document-preview a { color: var(--fk-primary); }
+.fk-upload-review .fk-scan-review > h3 { display: none; }
