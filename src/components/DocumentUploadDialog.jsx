@@ -106,7 +106,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null }) {
       <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
         <span><X size={14} aria-hidden="true" /></span>
       </button>
-      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? "Scan document" : "Add a document"}</h2>
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? <><span className="fk-camera-title">Scan document</span><span className="fk-camera-review-title">Review Pages</span></> : "Add a document"}</h2>
       {scan ? <ScanReview scan={scan} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>

@@ -249,3 +249,30 @@
 @media (max-width: 700px) {
   .fk-document-dialog:has(:is(.fk-camera-blur, .fk-camera-review)) { inset: 0; margin: auto; max-height: 100dvh; }
 }
+
+.fk-camera-review-title,
+.fk-document-dialog:has(.fk-camera-review) .fk-camera-title,
+.fk-camera-crop-settings > summary,
+.fk-document-dialog:has(.fk-camera-review) .fk-capture-back { display: none; }
+.fk-document-dialog:has(.fk-camera-review) .fk-camera-review-title { display: inline; }
+.fk-camera-review-preview img {
+  height: clamp(180px, 48dvh, 460px);
+  max-height: none;
+  border-radius: 12px;
+  background: var(--line, #edeaf3);
+}
+.fk-camera-review .fk-capture-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.fk-camera-review .fk-capture-actions button {
+  flex-direction: column;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  font: 500 12px/1.25 Poppins, sans-serif;
+}
+.fk-camera-review .fk-capture-actions button:last-child { color: #b91c36; }
+.fk-camera-review .fk-capture-pages { flex-wrap: nowrap; overflow-x: auto; padding: 4px; }
+.fk-camera-review .fk-capture-pages button { flex: 0 0 4rem; }

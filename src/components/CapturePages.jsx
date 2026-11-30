@@ -33,6 +33,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   const [torchSupported, setTorchSupported] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [showCrop, setShowCrop] = useState(false);
   const [crop, setCrop] = useState(5);
   const video = useRef(null);
   const input = useRef(null);
@@ -65,7 +66,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     return () => { closed = true; stream?.getTracks().forEach((track) => track.stop()); };
   }, [live]);
 
-  function add(file, keepCamera = false) {
+  function add(file) {
     if (!file) return;
     if (!/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
       setError("Choose a JPEG or PNG image up to 10 MB.");
@@ -75,7 +76,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     if (!replace && pages.length >= 8) return;
     setPages(replace ? pages.map((item, i) => i === index ? file : item) : [...pages, file]);
     setActive(replace ? index : pages.length);
-    if (!keepCamera) setLive(false);
+    setLive(false);
     setError("");
   }
 
@@ -213,7 +214,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         <p className="fk-camera-status" role="status">{pages.length ? `${pages.length} captured` : ""}</p>
       </div>
     </> : <>
-      <h3>Review Pages</h3>
+      {!camera && <h3>Review Pages</h3>}
       {!camera && <p>Check that each page is clear and readable.</p>}
       {page && <>
         <div className="fk-camera-review-preview">
@@ -222,12 +223,13 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         </div>
         <div className="fk-capture-actions">
           <button type="button" disabled={locked} onClick={() => choose(true)}><RotateCcw size={18} aria-hidden="true" />{camera ? "Retake" : "Replace"}</button>
+          {camera && <button type="button" disabled={locked} aria-expanded={showCrop} onClick={() => setShowCrop(!showCrop)}><Crop size={18} aria-hidden="true" />Crop</button>}
           <button type="button" disabled={locked} onClick={() => transform(true)}><RotateCw size={18} aria-hidden="true" />Rotate</button>
           <button type="button" disabled={locked} onClick={() => setPages(pages.filter((_, i) => i !== index))}><Trash2 size={18} aria-hidden="true" />Delete</button>
         </div>
-        <details><summary><Crop size={18} aria-hidden="true" />Crop</summary><label>Trim edges ({crop}%)
+        <details open={camera ? showCrop : undefined} className={camera ? "fk-camera-crop-settings" : undefined}><summary><Crop size={18} aria-hidden="true" />Crop</summary><label>Trim edges ({crop}%)
           <input type="range" min="1" max="30" value={crop} onChange={(event) => setCrop(Number(event.target.value))} /></label>
-          <button type="button" disabled={locked} onClick={() => transform(false)}>Apply crop</button>
+          <button type="button" disabled={locked} onClick={() => { transform(false); setShowCrop(false); }}>Apply crop</button>
         </details>
         <div className="fk-capture-pages" aria-label="Captured pages">
           {pages.map((file, i) => <button type="button" key={i} aria-pressed={index === i} disabled={locked}

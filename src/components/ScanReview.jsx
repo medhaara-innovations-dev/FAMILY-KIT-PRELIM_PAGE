@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { downloadScan, saveScanReview, scannerRequest } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
@@ -37,6 +37,14 @@ export function suggestMember(subject, profiles) {
   return matches.length === 1 && !matches[0].dateOfBirth ? matches[0].memberId : "";
 }
 
+function missingFieldCount(data) {
+  return Object.entries(data).reduce((count, [key, value]) => {
+    if (["lastFourDigits", "label"].includes(key)) return count;
+    if (value && typeof value === "object") return count + missingFieldCount(value);
+    return count + (value == null || value === "" ? 1 : 0);
+  }, 0);
+}
+
 function ReviewFields({ data, onChange }) {
   if (Array.isArray(data)) return data.map((value, index) => (
     <fieldset key={index}><legend>Entry {index + 1}</legend>
@@ -52,7 +60,7 @@ function ReviewFields({ data, onChange }) {
     const update = (next) => onChange({ ...data, [field]: next });
     return value && typeof value === "object" ? (Array.isArray(value) && !value.length ? null :
       <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} onChange={update} /></fieldset>
-    ) : <label key={field}>{label}<input value={value ?? ""} placeholder="Not found" maxLength={500}
+    ) : <label key={field} className="fk-extracted-field" data-missing={value == null || value === "" ? "true" : undefined}>{label}<input value={value ?? ""} placeholder="Not found" maxLength={500}
       onChange={(event) => update(event.target.value)} /></label>;
   });
 }
@@ -137,6 +145,8 @@ export default function ScanReview({ scan, profiles, onDone, onRestart }) {
     }
   }
 
+  const missing = fields ? missingFieldCount(fields) : 0;
+  const edited = JSON.stringify(fields) !== JSON.stringify(detail?.extracted ?? null);
   const title = fields?.title || detail?.fileName || scan.fileName;
   const relatedNames = [...(fields?.coveredMembers || []), ...(fields?.nominees || []).map(({ name }) => name)].filter(Boolean);
   const normalize = (value) => value.trim().toLocaleLowerCase();
@@ -151,20 +161,28 @@ export default function ScanReview({ scan, profiles, onDone, onRestart }) {
     setPhase("connections");
   }
 
-  return <div className="fk-scan-review">
+  return <div className={phase === "details" ? "fk-scan-review fk-extracted-review" : "fk-scan-review"}>
     {phase === "scan" ? <ScanProgress scan={scan} onDone={loadDetails} doneLabel="Review details" /> : <>
       <ol className="fk-scan-progress-steps" aria-label="Document steps">
         <li><span>1</span>Capture</li><li aria-current={["details", "connections"].includes(phase) ? "step" : undefined}>
           <span>2</span>Review</li><li aria-current={["ready", "saving", "saved"].includes(phase) ? "step" : undefined}><span>3</span>Save</li>
       </ol>
       {phase === "details" && <>
-        <h3 id="fk-scan-review-heading" tabIndex={-1}>Review Details</h3>
-        <strong>{title}</strong>
-        <button type="button" onClick={original}>View original</button>
-        <h4>Extracted Details</h4>
-        <p>{fields ? "Check the extracted details and correct anything that needs attention."
-          : "No details were extracted. You can still file the original."}</p>
-        {fields && <ReviewFields data={fields} onChange={setFields} />}
+        <button className="fk-review-original" type="button" onClick={original}>
+          <span className="fk-review-file-icon"><FileText size={18} aria-hidden="true" /></span>
+          <span><strong>{title}</strong><small>View original</small></span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+        <h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
+        <div className="fk-review-notice" data-tone={!fields || missing ? "attention" : "ready"} role="status">
+          {!fields || missing ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
+          <div><strong>{!fields || missing ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
+            <p>{!fields ? "No details were extracted. You can still file the original."
+              : missing ? "Check any blank fields against the original." : "Check the details against the original before saving."}</p>
+          </div>
+        </div>
+        {fields && <div className="fk-review-field-grid"><ReviewFields data={fields} onChange={setFields} /></div>}
+        <fieldset className="fk-review-filing"><legend>Filing details</legend>
         <label>Record belongs to<select value={memberId} onChange={(event) => {
           const id = event.target.value;
           setMemberId(id);
@@ -178,9 +196,17 @@ export default function ScanReview({ scan, profiles, onDone, onRestart }) {
         </select></label>
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
 
-        {!memberId && <p>Choose the family profile this document belongs to.</p>}
-        <button type="button" className="fk-document-primary" disabled={!memberId} onClick={save}>Save document</button>
-        <button type="button" disabled={!memberId} onClick={reviewConnections}>Review connections</button>
+        </fieldset>
+        <footer className="fk-review-footer">
+          {!memberId && <p>Choose the family profile this document belongs to.</p>}
+          <div className="fk-review-footer-actions">
+            <button className="fk-review-secondary" type="button" disabled={!memberId} onClick={reviewConnections}>Review connections</button>
+            <button type="button" className="fk-document-primary" disabled={!memberId} onClick={save}>
+              {edited ? "Save changes" : "Save document"}
+            </button>
+          </div>
+          <small>Make sure all the details are right.</small>
+        </footer>
       </>}
       {phase === "connections" && <>
         <h3>Review Connections</h3>
