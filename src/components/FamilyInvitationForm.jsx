@@ -45,10 +45,6 @@ export default function FamilyInvitationForm({ canInvite, existingInvitation, in
               {relationships.map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
-          {memberId && <label>Recipient's FamilyKit sign-in email
-            <input type="email" name="verifiedAccountEmail" required maxLength={254} />
-            <small>Used to verify who can review this profile. Share the link yourself.</small>
-          </label>}
           <button type="submit" disabled={busy}>Create invitation link</button>
           <p>Once accepted, both accounts can see each other&apos;s profile details and photo. Documents stay private.</p>
           <p>Creating a new link replaces any previous unused link.</p>

@@ -491,10 +491,7 @@ def lambda_handler(event, _context):
                 if delivery_address is not None:
                     raise ValueError("Share linked profile invitations manually.")
                 managed = managed_profile(user, body["memberId"])
-                address = body.get("verifiedAccountEmail", "")
-                if not isinstance(address, str) or len(address) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", address.strip()):
-                    raise ValueError("Enter the email the recipient will verify with FamilyKit.")
-                linked = {"linkedMemberId": managed["memberId"], "recipientDigest": email_digest(address.strip().lower())}
+                linked = {"linkedMemberId": managed["memberId"]}
             elif delivery_address:
                 linked["recipientDigest"] = email_digest(delivery_address)
             token = secrets.token_urlsafe(32)
@@ -560,8 +557,9 @@ def lambda_handler(event, _context):
             if not owner_action and invitation.get("reservedFor") not in (None, user):
                 return reply(403, {"message": "This invitation is reserved for another account."})
             linked_id = invitation.get("linkedMemberId")
+            requires_profile_review = bool(linked_id and invitation.get("recipientDigest"))
             if route.endswith("/review"):
-                if not linked_id:
+                if not requires_profile_review:
                     return reply(200, {"reviewRequired": False})
                 managed = managed_profile(invitation["inviter"], linked_id)
                 hints = {}
@@ -618,12 +616,15 @@ def lambda_handler(event, _context):
                                  ":reverse": invitation["reverseRelationship"], ":invite": key}
                 family_expression = "SET secondUser = :user, relationship = :relation, reverseRelationship = :reverse"
                 if linked_id:
+                    managed_profile(invitation["inviter"], linked_id)
+                    family_values[":member"] = linked_id
+                    family_expression += ", linkedMemberId = :member"
+                if requires_profile_review:
                     if body.get("reviewed") is not True:
                         raise ValueError("Review the profile details before accepting.")
-                    managed_profile(invitation["inviter"], linked_id)
                     reviewed = review_values(body)
-                    family_values.update({":member": linked_id, ":fields": [field for field, value in reviewed.items() if value]})
-                    family_expression += ", linkedMemberId = :member, sharedProfileFields = :fields"
+                    family_values[":fields"] = [field for field, value in reviewed.items() if value]
+                    family_expression += ", sharedProfileFields = :fields"
                     if reviewed:
                         membership_changes.append(profile_update(user, reviewed))
                 transact(
