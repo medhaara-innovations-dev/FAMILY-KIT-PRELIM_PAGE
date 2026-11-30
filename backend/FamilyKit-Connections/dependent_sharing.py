@@ -60,10 +60,9 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         )
         for source, name, id_field, path_field, bucket in sources:
             fields = f"{id_field}, {path_field}, memberId, fileName, createdAt"
-            if source == "upload":
-                fields += ", deleted"
+            fields += ", deleted" if source == "upload" else ", reviewPending"
             for item in query(db.Table(name), Key("userId").eq(owner), fields):
-                if item.get("memberId") != member_id or item.get("deleted"):
+                if item.get("memberId") != member_id or item.get("deleted") or item.get("reviewPending"):
                     continue
                 doc_id = item[id_field]
                 object_key = item.get(path_field)

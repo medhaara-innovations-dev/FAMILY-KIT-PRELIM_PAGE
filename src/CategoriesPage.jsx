@@ -166,7 +166,6 @@ const documentSections = [
 ];
 
 function documentSection(document) {
-  if (document.scanStatus) return "Other Documents";
   return documentSections.find(([name]) => name === document.category)?.[0] || "Other Documents";
 }
 

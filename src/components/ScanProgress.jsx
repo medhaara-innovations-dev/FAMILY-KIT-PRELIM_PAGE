@@ -4,7 +4,7 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import "./ScanProgress.css";
 
-export default function ScanProgress({ scan, onDone }) {
+export default function ScanProgress({ scan, onDone, doneLabel = "Done" }) {
   const [status, setStatus] = useState(scan.scanStatus);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -25,7 +25,7 @@ export default function ScanProgress({ scan, onDone }) {
         setStatus(scanStatus);
         if (scanStatus === "QUEUED" || scanStatus === "SCANNING") {
           timer = window.setTimeout(refresh, 2500);
-        } else {
+        } else if (!scan.reviewPending) {
           window.dispatchEvent(new Event(DOCUMENT_SAVED));
         }
       } catch (failure) {
@@ -37,7 +37,7 @@ export default function ScanProgress({ scan, onDone }) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [pending, retry, scan.documentId]);
+  }, [pending, retry, scan.documentId, scan.reviewPending]);
 
   return <section className="fk-scan-progress" aria-label="Scan progress">
     <ol className="fk-scan-progress-steps" aria-label="Document steps">
@@ -53,17 +53,17 @@ export default function ScanProgress({ scan, onDone }) {
       <h3>{ready ? "Scan complete" : pending ? "Reading your document" : "Scan did not finish"}</h3>
       <p>{ready ? "Your scanned details are ready to view."
         : pending ? "FamilyKit is finding important details in your document."
-        : "Your original file is still available in Documents."}</p>
+        : scan.reviewPending ? "You can still review and save the original." : "Your original file is still available in Documents."}</p>
     </div>
     <ul className="fk-scan-progress-tasks">
       <li><CheckCircle2 size={18} /><div><strong>Reading the document</strong><small>Pages received</small></div></li>
       <li>{ready ? <CheckCircle2 size={18} /> : <span aria-hidden="true" className="fk-scan-task-dot" />}
-        <div><strong>Extracting important details</strong><small>{ready ? "Details saved" : status === "QUEUED"
+        <div><strong>Extracting important details</strong><small>{ready ? "Details extracted" : status === "QUEUED"
           ? "Waiting for the scanner" : status === "SCANNING" ? "Identifying the document" : "Scan incomplete"}</small></div>
       </li>
     </ul>
     {error && <><p role="alert">{error}</p><button className="fk-document-primary" type="button"
       onClick={() => { setError(""); setRetry((value) => value + 1); }}>Retry status check</button></>}
-    {(!pending || error) && <button className="fk-document-primary" type="button" onClick={onDone}>Done</button>}
+    {!pending && <button className="fk-document-primary" type="button" onClick={onDone}>{doneLabel}</button>}
   </section>;
 }

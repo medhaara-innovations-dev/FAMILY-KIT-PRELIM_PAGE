@@ -1,0 +1,16 @@
+.fk-scan-review, .fk-scan-review fieldset, .fk-scan-review label { display: grid; gap: 8px; min-width: 0; }
+.fk-scan-review { gap: 12px; }
+.fk-scan-review fieldset { margin: 0; border: 1px solid #e0d3fa; border-radius: 12px; padding: 10px; }
+.fk-scan-review label > :is(input:not([type="checkbox"]), select) {
+  width: 100%; min-width: 0; border: 1px solid #e0d3fa; border-radius: 8px; padding: 8px; font: inherit;
+}
+.fk-scan-review .fk-scan-review-check { display: flex; align-items: center; }
+.fk-scan-review .fk-scan-review-check input { width: auto; min-height: 0; }
+.fk-scan-review :is(h3, h4, p) { margin: 0; }
+.fk-capture-view { position: relative; overflow: hidden; border-radius: 1rem; }
+.fk-capture-view video { display: block; width: 100%; max-height: 48dvh; object-fit: contain; }
+.fk-capture-view::after { content: ""; position: absolute; inset: 10%; border: 2px dashed white; border-radius: .5rem; pointer-events: none; }
+.fk-capture-pages, .fk-capture-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.fk-capture-pages button { display: grid; justify-items: center; width: 4rem; padding: .25rem; }
+.fk-capture-pages [aria-pressed="true"] { outline: 2px solid currentColor; }
+.fk-capture-pages img { width: 100%; height: 3rem; object-fit: contain; }

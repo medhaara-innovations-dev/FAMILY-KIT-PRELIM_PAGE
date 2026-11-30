@@ -32,3 +32,5 @@
 .fk-document-file:focus-within { outline: 2px solid #4b239e; outline-offset: 2px; }
 .fk-document-primary { background: #2d0b84; color: #fff; }
 .fk-document-primary:disabled, .fk-document-file:has(input:disabled) { opacity: .6; cursor: wait; }
+.fk-document-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+.fk-document-dialog :is(button, input, select):focus-visible { outline: 2px solid #4b239e; outline-offset: 2px; }

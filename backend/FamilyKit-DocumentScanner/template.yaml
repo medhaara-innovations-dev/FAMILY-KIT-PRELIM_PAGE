@@ -143,6 +143,9 @@ Resources:
         Complete:
           Type: HttpApi
           Properties: { ApiId: !Ref ScannerApi, Path: "/scans/{documentId}/complete", Method: POST }
+        Review:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ScannerApi, Path: "/scans/{documentId}/review", Method: POST }
         View:
           Type: HttpApi
           Properties: { ApiId: !Ref ScannerApi, Path: "/scans/{documentId}", Method: GET }

@@ -15,8 +15,9 @@ export async function scannerRequest(path, { data, signal, method = data ? "POST
   return payload;
 }
 
-export async function stageScan(file, mime) {
-  const { documentId, upload } = await scannerRequest("/upload", { data: { mime } });
+export async function stageScan(file, mime, reviewRequired = false) {
+  const { documentId, upload, reviewSupported, autoAssignSupported } = await scannerRequest("/upload", { data: { mime } });
+  if (reviewRequired && (!reviewSupported || !autoAssignSupported)) throw new Error("The document review service needs an update before this flow can be used.");
   const form = new FormData();
   Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
   form.append("file", file);
@@ -40,8 +41,8 @@ export function scanFileMime(file) {
   return format[0];
 }
 
-export function completeScan(id, fileName, mime, memberId) {
-  return scannerRequest(`/${encodeURIComponent(id)}/complete`, { data: { fileName, mime, memberId } });
+export function completeScan(id, fileName, mime, memberId, reviewPending = false) {
+  return scannerRequest(`/${encodeURIComponent(id)}/complete`, { data: { fileName, mime, memberId, reviewPending } });
 }
 
 export function deleteScan(documentId) {
@@ -50,4 +51,8 @@ export function deleteScan(documentId) {
 
 export async function downloadScan(documentId) {
   return (await scannerRequest(`/${encodeURIComponent(documentId)}/original`)).url;
+}
+
+export function saveScanReview(id, details) {
+  return scannerRequest(`/${encodeURIComponent(id)}/review`, { data: details });
 }
