@@ -39,3 +39,5 @@ Tracked code stores salted PBKDF2 verification material and allows five failed P
 These findings are open and shared by the compared implementations. SEC-06 concerns the shared photo dependency. The static assessment did not test exploitation or production customer impact and did not confirm cross-account family member or photo access. Effective permissions and some runtime controls remain unverified. Adopting GitHub as the baseline resolves the source discrepancy only. See the [proposed remediation backlog](14-ROADMAP.md#security-remediation-backlog).
 
 Sources: [authService.js](../src/auth/authService.js), [PIN handler](../backend/familykit-pin-service/lambda_function.py), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [testing checklist](12-TESTING-CHECKLIST.md).
+
+Installed FamilyKit remembers only the sign-in email and Cognito subject on the device for PIN-only launch. PIN verification uses the existing server authentication flow and checks the returned subject before saving session tokens in sessionStorage. The installed app also locks when returning from the background. Explicit sign-out clears the remembered account.

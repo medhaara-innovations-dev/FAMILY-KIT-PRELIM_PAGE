@@ -9,7 +9,9 @@ import {
   getStoredSessionSubject,
   getValidAccessToken,
   getVerifiedAccountContacts,
+  saveSessionTokens,
 } from "./sessionManager";
+import { getInstalledAccount, isInstalledFamilyKit } from "./installedAccount.js";
 import "./InactivityLock.css";
 
 const IDLE_LIMIT_MS = 10 * 60 * 1000;
@@ -39,7 +41,10 @@ function SessionLock({ storageKey }) {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef(null);
-  const email = getVerifiedAccountContacts().email;
+  const installed = isInstalledFamilyKit();
+  const remembered = getInstalledAccount();
+  const email = getVerifiedAccountContacts().email ||
+    (remembered?.subject === getStoredSessionSubject() ? remembered?.email : undefined);
   const canVerify = Boolean(email) && failures.current < MAX_ATTEMPTS;
 
   useLayoutEffect(() => {
@@ -73,15 +78,21 @@ function SessionLock({ storageKey }) {
     for (const event of ACTIVITY_EVENTS) {
       window.addEventListener(event, recordActivity, { capture: true, passive: true });
     }
-    document.addEventListener("visibilitychange", checkIdle);
+    let wasHidden = document.hidden;
+    function handleVisibility() {
+      if (!document.hidden && wasHidden && installed && email) setLocked(true);
+      else checkIdle();
+      wasHidden = document.hidden;
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("pageshow", checkIdle);
     return () => {
       window.clearTimeout(timer);
       for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, recordActivity, true);
-      document.removeEventListener("visibilitychange", checkIdle);
+      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("pageshow", checkIdle);
     };
-  }, [locked, storageKey]);
+  }, [locked, storageKey, installed, email]);
 
   function signInAgain() {
     sessionStorage.removeItem(storageKey);
@@ -101,7 +112,7 @@ function SessionLock({ storageKey }) {
     setError("");
     try {
       try {
-        await getValidAccessToken();
+        if (!installed) await getValidAccessToken();
       } catch (failure) {
         if (sessionMatches() && (failure.name === "SessionExpiredError" || !getStoredRefreshToken())) {
           signInAgain();
@@ -121,6 +132,7 @@ function SessionLock({ storageKey }) {
       sessionStorage.setItem(storageKey, String(lastActivity.current));
       sessionStorage.removeItem(`${storageKey}:failures`);
       failures.current = 0;
+      if (installed) saveSessionTokens(proof);
       dialog.current?.close();
       setLocked(false);
     } catch (failure) {

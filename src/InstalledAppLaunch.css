@@ -176,3 +176,6 @@
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.fk-pwa-pin-form { display: grid; gap: 12px; width: 100%; }
+.fk-pwa-pin-form input { width: 100%; min-height: 48px; border: 1px solid #e0d3fa; border-radius: 12px; font: inherit; text-align: center; letter-spacing: .5em; }

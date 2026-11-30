@@ -27,9 +27,7 @@ const slides = [
   },
 ];
 
-export function isInstalledFamilyKit() {
-  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-}
+export { isInstalledFamilyKit } from "./auth/installedAccount.js";
 
 function completedTour() {
   try {

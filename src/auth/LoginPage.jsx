@@ -1,3 +1,5 @@
+import { rememberInstalledAccount } from "./installedAccount.js";
+import { getAccessTokenSubject } from "./sessionManager.js";
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import { ChevronLeft } from "lucide-react";
 
@@ -124,7 +126,7 @@ export default function LoginPage() {
   // Store Cognito authentication tokens
   // --------------------------------------------------
 
-  const storeAuthenticationTokens = (result) => {
+  const storeAuthenticationTokens = (result, loginEmail) => {
     if (!result?.accessToken) {
       throw new Error(
         "Authentication completed without an access token."
@@ -154,6 +156,7 @@ export default function LoginPage() {
         result.refreshToken
       );
     }
+    rememberInstalledAccount(loginEmail, getAccessTokenSubject(result.accessToken));
   };
 
   // --------------------------------------------------
@@ -203,7 +206,7 @@ export default function LoginPage() {
         pin
       );
 
-      storeAuthenticationTokens(result);
+      storeAuthenticationTokens(result, cleanEmail);
 
       console.log("FamilyKit login successful.");
 

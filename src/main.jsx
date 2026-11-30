@@ -1,4 +1,5 @@
 import FamilyInvitationPage from "./FamilyInvitationPage.jsx";
+import InstalledPinGate from "./auth/InstalledPinGate.jsx";
 import InstalledAppLaunch, { isInstalledFamilyKit } from "./InstalledAppLaunch.jsx";
 
 import { lazy, StrictMode, Suspense } from "react";
@@ -62,6 +63,7 @@ function LandingRoute() {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
+      <InstalledPinGate>
       <Routes>
         <Route path="/" element={<LandingRoute />} />
         <Route path="/signup" element={<SignupPage />} />
@@ -99,6 +101,7 @@ createRoot(document.getElementById("root")).render(
         />
       </Routes>
       <InactivityLock />
+      </InstalledPinGate>
     </BrowserRouter>
   </StrictMode>
 );

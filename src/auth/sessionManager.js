@@ -1,4 +1,5 @@
 
+import { forgetInstalledAccount } from "./installedAccount.js";
 import { refreshCognitoSession } from "./authService.js";
 
 // ======================================================
@@ -132,6 +133,7 @@ export function saveSessionTokens(tokens) {
 // ======================================================
 
 export function clearFamilyKitSession() {
+  forgetInstalledAccount();
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   sessionStorage.removeItem(ID_TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
