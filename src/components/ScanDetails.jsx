@@ -51,6 +51,12 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
   </div></dl>;
 }
 
+export function hideMissingPanFather(type, field) {
+  return /^PAN(?: Card)?$/i.test(type || "") &&
+    /^father[\u2019']?s? (?:full )?name$/i.test(field?.label?.trim() || "") &&
+    !field?.value?.trim();
+}
+
 export default function ScanDetails({ document, onClose }) {
   const data = document.extracted;
   const isAadhaar = /aadhaar|aadhar/i.test(data?.documentType || "");
@@ -81,7 +87,7 @@ export default function ScanDetails({ document, onClose }) {
         : <p>None extracted.</p>}
       </> : data.details?.length ? <>
         <h3>Document details</h3>
-        <dl>{data.details.map(({ label, value }, index) =>
+        <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field)).map(({ label, value }, index) =>
           <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
         )}</dl>
         {data.familyMembers?.length > 0 && <>

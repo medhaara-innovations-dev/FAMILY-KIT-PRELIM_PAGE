@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
+  Bell,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -30,9 +31,10 @@ import {
 
 import { ImportantContactsIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
 import useDocuments from "./components/useDocuments.js";
-import { scannerAvailable } from "./api/documentScannerApi.js";
+import { scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
+import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
-import { deleteDocument, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
+import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
@@ -167,23 +169,19 @@ const documentSections = [
   ["Other Documents", Folder, "Documents"],
 ];
 
-// Keep this catalog aligned with DOCUMENT_TYPES in the scanner Lambda.
-const supportedDocumentTypes = {
-  "Identity & Personal": ["Aadhaar Card", "PAN Card", "Driving Licence", "Voter Card", "Birth Certificate", "Caste Certificate", "Income Certificate", "Bank Passbook", "Passport", "Ration Card"],
-  "Education & Career": ["Education Certificate"],
-  "Insurance": ["Health Insurance Policy", "Life Insurance Policy", "Vehicle Insurance Policy", "Other Insurance Policy"],
-  "Other Documents": ["Vehicle Registration"],
-  "Finance & Tax": ["Bank Statement", "Tax Record"],
-  "Property & Home": ["Property Record"],
-  "Health & Records": ["Medical Report", "Prescription"],
-  "Legal & Family": ["Legal Agreement"],
-  "Bills & Warranties": ["Utility Bill", "Invoice", "Warranty"],
-};
+const identitySection = "Identity & Personal";
+const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
+  "Income Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport"];
+const identityAliases = new Map([
+  ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],
+  ["driving license", "driving licence"], ["rice card", "ration card"], ["pan", "pan card"],
+  ["voter id", "voter card"], ["voter id card", "voter card"],
+]);
 
-function documentTypeKey(value) {
-  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return ({ aadhaar: "aadhaar card", aadhar: "aadhaar card", "aadhar card": "aadhaar card",
-    pan: "pan card", "driving license": "driving licence", "voter id": "voter card", "voter id card": "voter card", "rice card": "ration card" })[key] || key;
+function identityType(document) {
+  const label = document.subcategory || document.identitySummary?.documentType;
+  const key = label?.trim().toLowerCase();
+  return identityTypes.find((name) => name.toLowerCase() === (identityAliases.get(key) || key)) || "Other identity documents";
 }
 
 function documentSection(document) {
@@ -232,9 +230,42 @@ export default function CategoriesPage() {
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
+  const identityOpen = section?.[0] === identitySection;
+  const selectedType = identityOpen ? params.get("type") : null;
   const recordId = documentsOpen ? params.get("record") : null;
   const showRecordDetails = params.get("view") === "1";
   const { documents, error: documentsError } = useDocuments(true, true, documentsOpen);
+  const showingAttention = documentsOpen && params.get("attention") === "1";
+  const [attention, setAttention] = useState([]);
+  const [attentionError, setAttentionError] = useState("");
+  useEffect(() => {
+    if (!documentsOpen || !scannerAvailable) return;
+    let controller;
+    let timer;
+    function refresh() {
+      window.clearTimeout(timer);
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      scannerRequest("?attention=1", { signal: request.signal }).then((result) => {
+        if (request.signal.aborted) return;
+        setAttention(result.attention || []);
+        setAttentionError("");
+        if (result.pending) timer = window.setTimeout(refresh, 3000);
+      }).catch(() => {
+        if (!request.signal.aborted) setAttentionError("Document alerts are unavailable.");
+      });
+    }
+    refresh();
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      controller?.abort();
+      window.removeEventListener(DOCUMENT_SAVED, refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [documentsOpen]);
   const [downloadError, setDownloadError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
 
@@ -350,8 +381,17 @@ export default function CategoriesPage() {
   // ==========================================
 
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
-    ({ memberId }) => selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID && memberId === selectedFamily)
+    ({ memberId, linkedMemberIds }) => selectedFamily === "all-family" ||
+      (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
+        (documentsOpen && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
+  const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
+    selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
+      (memberId === selectedFamily || linkedMemberIds?.includes(selectedFamily))))
+    .map((item) => [item.documentId, item])).values()];
+  const visibleAttention = section
+    ? scopedAttention.filter((item) => documentSection(item) === section[0]) : scopedAttention;
+
   const documentCount = documentsError ? null : selectedDocuments?.length;
   const otherFamilySelected = !["all-family", SELF_PROFILE_ID].includes(selectedFamily);
   const isPersonalCategory = (category) => category.route === "/diary" || category.route === "/notes";
@@ -369,15 +409,21 @@ export default function CategoriesPage() {
   }
   const query = searchText.trim().toLowerCase();
   const matches = selectedDocuments?.filter(({ fileName }) => fileName.toLowerCase().includes(query));
-  const sectionDocuments = matches?.filter((document) => documentSection(document) === section?.[0]);
-  const record = selectedDocuments?.find(({ documentId, scanStatus }) => !scanStatus && documentId === recordId);
+  const identityOverview = identityOpen && !selectedType;
+  const sectionDocuments = matches?.filter((document) => documentSection(document) === section?.[0] &&
+    (!selectedType || identityType(document) === selectedType));
+  const identityRecords = selectedDocuments?.filter((document) => documentSection(document) === identitySection) || [];
+  const identityTiles = identityRecords.some((item) => identityType(item) === "Other identity documents")
+    ? [...identityTypes, "Other identity documents"] : identityTypes;
+  const record = selectedDocuments?.find(({ documentId, scanStatus }) => documentId === recordId && (identityOpen || !scanStatus));
   const selectedLabel = familyFilters.find(({ id }) => id === selectedFamily)?.label || "All Family";
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
 
-  function openSection(name, id) {
+  function openSection(name, id, type = null) {
     const next = {};
     if (name) next.section = name;
     if (id) next.record = id;
+    if (type) next.type = type;
     setDownloadError("");
     setParams(next);
   }
@@ -394,7 +440,8 @@ export default function CategoriesPage() {
   function goBack() {
     setDownloadError("");
     if (!documentsOpen) navigate("/my-family");
-    else if (recordId) openSection(section?.[0]);
+    else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
+    else if (selectedType) openSection(identitySection);
     else if (section) openSection();
     else navigate("/categories", { state: { selectedFamily } });
   }
@@ -592,10 +639,38 @@ export default function CategoriesPage() {
           aria-labelledby={recordId ? undefined : "all-categories-heading"} aria-label={recordId ? "Document details" : undefined}>
           {documentsOpen ? (
             <div className="fk-cat-document-groups">
+              {!recordId && !showingAttention && visibleAttention.length > 0 &&
+                <button type="button" className="fk-cat-document-tile fk-doc-attention-banner" onClick={() => {
+                  setParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.set("attention", "1");
+                    return next;
+                  });
+                }}>
+                  <Bell size={20} aria-hidden="true" />
+                  <span>{visibleAttention.length} {visibleAttention.length === 1 ? "document needs" : "documents need"} your attention</span>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button>}
+              {!recordId && attentionError && <p role="status">{attentionError}</p>}
               {documentsError ? <p role="alert">{documentsError}</p>
                 : !matches ? <p role="status">Loading documents...</p>
-                : recordId ? (record ? (
-                  record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
+                : showingAttention ? (
+                  <section className="fk-cat-document-groups" aria-label="Documents needing attention">
+                    {visibleAttention.length === 0 && <p role="status">No documents need attention.</p>}
+                    {visibleAttention.map((item) => <div key={item.documentId} className="fk-cat-document-group">
+                      {item.reviewPending && <strong>{item.fileName}</strong>}
+                      <p>{item.memberId ? profileLabel(item.memberId) : "Unassigned"} / {documentSection(item)}</p>
+                      <ul>{item.reasons.map(({ code, label, date }) => <li key={code}>
+                        {label}{date && ` (${date})`}
+                      </li>)}</ul>
+                      {item.reviewPending ? <Link to="/documents/scanner" state={{ resumeDocumentId: item.documentId }}>Resume review</Link>
+                        : <ScannedDocumentCard item={item} profileName={profileLabel(item.memberId)} />}
+                    </div>)}
+                  </section>
+                ) : recordId ? (record ? (
+                  record.scanStatus ? <SavedDocumentPreview key={record.documentId} item={record}
+                    title={selectedType || identityType(record)} onDeleted={() => openSection(identitySection, null, selectedType)} />
+                  : record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>
                     <p>{profileLabel(record.memberId)}</p>
@@ -633,7 +708,28 @@ export default function CategoriesPage() {
                     </div>
                   </section>
                 ) : <p role="status">This document is unavailable for the selected profile.</p>)
-                : section && !sectionDocuments.length ? (
+                : identityOverview ? (
+                  <div className="fk-cat-document-groups" aria-label="Identity and Personal document types">
+                    {identityTiles.filter((name) => !query || name.toLowerCase().includes(query) ||
+                      matches.some((item) => documentSection(item) === identitySection && identityType(item) === name)).map((name) => {
+                      const records = identityRecords.filter((item) => identityType(item) === name);
+                      const latest = records.reduce((current, item) => !current || (item.createdAt || "") > (current.createdAt || "") ? item : current, null);
+                      const owner = latest && familyFilters.find(({ id }) => id === latest.memberId);
+                      const holder = latest?.identitySummary?.holderName || owner?.name;
+                      const suffix = latest?.identitySummary?.identifierSuffix;
+                      return <button className="fk-cat-document-tile" key={name} type="button"
+                        onClick={() => { setSearchText(""); openSection(identitySection, null, name); }}>
+                        <span className="fk-cat-document-tile-icon"><IdCard size={20} aria-hidden="true" /></span>
+                        <span>
+                          <strong>{name}</strong>
+                          {latest && <small>{holder && `${holder} / `}{profileLabel(latest.memberId)}</small>}
+                          {suffix && <small>Ending in {suffix}</small>}
+                        </span>
+                        <ChevronRight size={17} aria-hidden="true" />
+                      </button>;
+                    })}
+                  </div>
+                ) : section && !sectionDocuments.length ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />
                     <p role="status">No Results</p>
@@ -642,32 +738,32 @@ export default function CategoriesPage() {
                     </button>
                   </div>
                 ) : section ? sectionDocuments.map((document) => {
-                  if (document.scanStatus) {
+                  if (document.scanStatus && !identityOpen) {
                     return <ScannedDocumentCard key={document.documentId} item={document}
                       profileName={profileLabel(document.memberId)} />;
                   }
                   const Icon = section[1];
                   return <button className="fk-cat-document-tile" type="button" key={document.documentId}
-                    onClick={() => openSection(section[0], document.documentId)}>
+                    onClick={() => openSection(section[0], document.documentId, selectedType)}>
                     <span className="fk-cat-document-tile-icon"><Icon size={20} aria-hidden="true" /></span>
                     <span><strong>{document.fileName}</strong><small>{profileLabel(document.memberId)}</small></span>
                     <ChevronRight size={17} aria-hidden="true" />
                   </button>;
                 }) : <div className="fk-cat-doc-icon-grid">
                   {documentSections.map(([name, Icon, theme]) => {
-                    const types = new Set((supportedDocumentTypes[name] || []).map(documentTypeKey));
-                    const covered = new Set(selectedDocuments.filter((document) => documentSection(document) === name)
-                      .map((document) => documentTypeKey(document.subcategory))
-                      .filter((type) => types.has(type))).size;
+                    const total = new Set(selectedDocuments
+                      .filter((document) => documentSection(document) === name)
+                      .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
+                    const actions = scopedAttention.filter((item) => documentSection(item) === name).length;
                     const colors = categories.find((category) => category.name === theme);
                     return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
-                      aria-label={`${name}, ${types.size} supported, ${covered} uploaded`}>
-                      <span className="fk-cat-doc-icon-circle" style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
+                      style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
+                      <span className="fk-cat-doc-icon-circle">
                         <Icon size={24} aria-hidden="true" />
-                        <span className="fk-cat-doc-icon-badge">{covered}</span>
+                        {actions > 0 && <span className="fk-cat-doc-icon-badge" aria-label={`${actions} need attention`}>{actions}</span>}
                       </span>
                       <strong>{name}</strong>
-                      <small>{types.size} {types.size === 1 ? "type" : "types"}</small>
+                      <small>{total} {total === 1 ? "document" : "documents"}</small>
                     </button>;
                   })}
                 </div>}

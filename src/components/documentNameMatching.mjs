@@ -17,29 +17,90 @@ function spellingNear(a, b) {
   return mismatch < 0 || shorter.slice(mismatch).every((letter, i) => letter === longer[mismatch + i + 1]);
 }
 
-const fullBirthDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.slice(0, 10))
-  ? value.slice(0, 10) : "";
+function birthDate(value) {
+  return typeof value === "string" ? value.match(/^\d{4}(?:-\d{2}-\d{2})?(?=$|T)/)?.[0] || "" : "";
+}
 
-export function nameVariationCandidates(subject, profiles) {
-  const documentName = foldName(subject?.name);
-  if (!documentName.length) return [];
-  const documentDate = fullBirthDate(subject.dateOfBirth);
-  const candidates = [];
-  for (const profile of profiles) {
-    const displayName = profile.matchName ?? profile.name;
-    const name = foldName(displayName);
-    if (!name.length || name.join(" ") === documentName.join(" ")) continue;
-    const profileDate = fullBirthDate(profile.dateOfBirth);
-    if (documentDate && profileDate && documentDate !== profileDate) continue;
-    const sameDate = Boolean(documentDate && documentDate === profileDate);
-    const shared = documentName.filter((token) => token.length > 1 && name.includes(token)).length;
-    const first = documentName[0] === name[0];
-    const similar = documentName.some((token) => name.some((other) => spellingNear(token, other)));
-    const initials = documentName.length === name.length && documentName.every((token, i) =>
-      token === name[i] || (Math.min(token.length, name[i].length) === 1 && token[0] === name[i][0]));
-    if (first || shared >= 2 || (shared && (initials || similar || sameDate)) || (sameDate && (similar || initials))) {
-      candidates.push({ profile, displayName, score: Number(sameDate) * 4 + shared + Number(initials) });
+function joinAdjacentInitials(tokens) {
+  const components = [];
+  let initials = "";
+  for (const token of tokens) {
+    if (Array.from(token).length === 1) {
+      initials += token;
+    } else {
+      if (initials) components.push(initials);
+      components.push(token);
+      initials = "";
     }
   }
-  return candidates.sort((a, b) => b.score - a.score).slice(0, 3);
+  if (initials) components.push(initials);
+  return components;
+}
+
+function comparison(documentName, profileName, sameDate) {
+  const ordered = (tokens) => [...tokens].sort().join(" ");
+  if (documentName.join(" ") === profileName.join(" ")) return 4;
+  if (ordered(documentName) === ordered(profileName)) return 3;
+  if (documentName.join("") === profileName.join("")) return 3;
+  const sharedFullComponent = documentName.some((token) =>
+    Array.from(token).length > 1 && profileName.includes(token));
+  if (sharedFullComponent &&
+      ordered(joinAdjacentInitials(documentName)) === ordered(joinAdjacentInitials(profileName))) return 3;
+
+  const [shorterName, longerName] = documentName.length <= profileName.length
+    ? [documentName, profileName] : [profileName, documentName];
+  const unused = [...longerName];
+  const partial = shorterName.length < longerName.length && sharedFullComponent && shorterName.every((token) => {
+    const index = unused.indexOf(token);
+    if (index < 0) return false;
+    unused.splice(index, 1);
+    return true;
+  });
+  if (partial) return 0.5;
+
+  // Require a matching full birth date for spelling changes or expansions.
+  if (!sameDate) return 0;
+  const remaining = [...profileName];
+  const unmatched = documentName.filter((token) => {
+    const index = remaining.indexOf(token);
+    if (index < 0) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
+  if (unmatched.length !== 1 || remaining.length !== 1) return 0;
+  const [left] = unmatched;
+  const [right] = remaining;
+  if (spellingNear(left, right)) return 1;
+  if (sharedFullComponent && Array.from(left).length > 1 && Array.from(right).length > 1) return 0.5;
+  const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
+  return sharedFullComponent && longer.startsWith(shorter) &&
+    (Array.from(shorter).length === 1 || Array.from(shorter).length >= 3) ? 1 : 0;
+}
+
+export function profileNameCandidates(subject, profiles) {
+  const documentName = foldName(subject?.name);
+  if (!documentName.some((token) => Array.from(token).length > 1)) return [];
+  const documentDate = birthDate(subject.dateOfBirth);
+  const candidates = new Map();
+
+  for (const profile of profiles) {
+    if (!profile.memberId) continue;
+    const displayName = profile.matchName ?? profile.name;
+    const profileDate = birthDate(profile.dateOfBirth);
+    if (documentDate && profileDate &&
+        (documentDate.slice(0, 4) !== profileDate.slice(0, 4) ||
+         (documentDate.length === 10 && profileDate.length === 10 && documentDate !== profileDate))) continue;
+    const sameDate = documentDate.length === 10 && documentDate === profileDate;
+    const aliases = Array.isArray(profile.confirmedAliases) ? profile.confirmedAliases : [];
+    const quality = Math.max(...[displayName, ...aliases].map((value) => {
+      const tokens = foldName(value);
+      return tokens.length ? comparison(documentName, tokens, sameDate) : 0;
+    }));
+    if (!quality) continue;
+    const score = quality + Number(sameDate) * 4;
+    if ((candidates.get(profile.memberId)?.score ?? 0) < score) {
+      candidates.set(profile.memberId, { profile, displayName, score });
+    }
+  }
+  return [...candidates.values()].sort((a, b) => b.score - a.score);
 }

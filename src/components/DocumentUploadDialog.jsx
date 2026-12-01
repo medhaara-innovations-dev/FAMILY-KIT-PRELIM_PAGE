@@ -108,7 +108,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
         <span><X size={14} aria-hidden="true" /></span>
       </button>
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? <><span className="fk-camera-title">Scan document</span><span className="fk-camera-review-title">Review Pages</span></> : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
-      {scan ? <ScanReview scan={scan} initialMemberId={initialMemberId} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+      {scan ? <ScanReview scan={scan} initialMemberId={initialMemberId} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>

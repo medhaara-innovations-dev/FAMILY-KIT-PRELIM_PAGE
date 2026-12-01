@@ -26,6 +26,8 @@ import { CameraIcon } from "./components/ReferenceIcons.jsx";
 
 
 import { addFamilyMember, getFamilyMembers } from "./api/familyMembersApi.js";
+import { saveScanReview, takeProfileFiling } from "./api/documentScannerApi.js";
+import { DOCUMENT_SAVED } from "./api/documentsApi.js";
 
 import { uploadProfilePicture } from "./api/profilePicturesApi.js";
 
@@ -491,6 +493,20 @@ export default function AddFamilyMemberPage() {
       }
 
       if (documentDraft?.id) {
+        const filing = takeProfileFiling(documentDraft.id);
+        if (filing) {
+          try {
+            await saveScanReview(documentDraft.id, {
+              ...filing, memberId: member.memberId,
+              linkedMemberIds: filing.linkedMemberIds.filter((id) => id !== member.memberId),
+            });
+            window.dispatchEvent(new Event(DOCUMENT_SAVED));
+            navigate("/documents/scanner", { replace: true });
+            return;
+          } catch {
+            // The profile already exists. Resume filing without creating it again.
+          }
+        }
         navigate("/documents/scanner", { replace: true, state: {
           resumeDocumentId: documentDraft.id, createdMemberId: member.memberId,
         } });
@@ -1303,7 +1319,7 @@ export default function AddFamilyMemberPage() {
 
                   : "Adding Member..."
 
-                : "Add Member"}
+                : documentDraft?.id ? "Add member and file document" : "Add Member"}
 
 
 

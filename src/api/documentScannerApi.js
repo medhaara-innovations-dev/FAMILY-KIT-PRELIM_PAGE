@@ -56,3 +56,16 @@ export async function downloadScan(documentId) {
 export function saveScanReview(id, details) {
   return scannerRequest(`/${encodeURIComponent(id)}/review`, { data: details });
 }
+
+let pendingProfileFiling;
+
+export function stageProfileFiling(documentId, details) {
+  pendingProfileFiling = { documentId, details };
+}
+
+export function takeProfileFiling(documentId) {
+  if (pendingProfileFiling?.documentId !== documentId) return null;
+  const { details } = pendingProfileFiling;
+  pendingProfileFiling = undefined;
+  return details;
+}

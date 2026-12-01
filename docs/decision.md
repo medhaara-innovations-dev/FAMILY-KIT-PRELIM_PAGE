@@ -64,3 +64,45 @@ Replaces:
 - **Decision** — Use the existing idle deadline on refresh and foreground return. Skip the installed-app launch PIN gate when a resumable session is present. Use the login PIN box style on both unlock screens.
 - **Why** — Let users return to a signed-in session without another PIN prompt before the idle deadline.
 - **Replaces** — Immediate locking on installed-app foreground return or reload with a resumable session.
+
+## D-010 · 2026-12-01 · Show uploaded document totals on Documents cards
+
+- **Decision** — Use the approved bordered circular-icon cards. Count distinct uploaded records in the selected family scope. Reserve badges for actionable documents and remove the previous type-coverage badge.
+- **Why** — Make uploaded counts clear and keep status badges meaningful.
+- **Replaces** — The displayed type counts and badges from D-006.
+
+## D-011 · 2026-12-01 · Show actionable documents in the Documents overview
+
+- **Decision** — Count distinct actionable scanner records in each category badge and the selected-scope attention banner. Include completed drafts awaiting review and documents with expiry dates within the configurable 30-day window. Keep draft counts separate from saved upload totals.
+- **Why** — Direct users to records that need attention and preserve the uploaded document count.
+- **Replaces** — The reserved badge behavior in D-010. Uploaded record totals continue to apply.
+
+## D-012 · 2026-12-01 · Group Identity and Personal records by document type
+
+- **Decision** — Show one tile for each of the ten supported Identity and Personal document types. Empty types show the icon and heading. Populated types show the available holder, relationship and masked identifier. Opening a type shows its matching records for the selected family scope.
+- **Why** — Make the document inventory visible before uploading and keep repeat uploads under the same heading.
+- **Replaces** — The flat Identity and Personal record list.
+
+## D-013 · 2026-12-01 · Preview saved identity document pages
+
+- **Decision** — Open a page preview from saved identity scanner records. Use the existing owner-authorized original URL, show one page per image or PDF page, and label two-page Aadhaar previews Front and Back. Use the existing category card and action styles.
+- **Why** — Make saved document sides visible without a separate upload or download.
+- **Replaces** — The generic scanner action card as the entry point for saved identity records.
+
+## D-014 · 2026-12-01 · Confirm document profile matches before filing
+
+- **Decision** — Use one client-side matcher over authorized filing profiles. Show both names for suggested matches and require an explicit profile choice. Keep manual filing available and leave profile names unchanged. Alias persistence requires separate approval.
+- **Why** — Reduce filing effort without assuming that similar names identify the same person.
+- **Replaces** — Automatic preselection and the name reconciliation actions within document review.
+
+## D-015 · 2026-12-01 · Review people named in any scanned document
+
+- **Decision** — Use one name matcher for primary and related people in every scanner category. Show document roles in the existing review controls and require an explicit choice for each profile link.
+- **Why** — Keep filing and related links under the user's control when a document names several people.
+- **Replaces** — Automatic suggestions selected in Review Connections. The confirmation and privacy requirements of D-014 still apply.
+
+## D-016 · 2026-12-01 · Resolve document identity in review
+
+- **Decision** — Reuse the document review notice for same person, different person, and uncertain choices. Allow an explicitly confirmed audit-backed name update. Reuse Add Family Member to create and file the existing draft.
+- **Why** — Let users resolve identity without losing the original upload or changing profiles implicitly.
+- **Replaces** — D-014 for explicitly approved profile rename and profile creation within document review. Confirmation and access checks still apply.

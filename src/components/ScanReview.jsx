@@ -5,10 +5,10 @@ import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
 import { CheckCircle2, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
-import { downloadScan, saveScanReview, scannerRequest } from "../api/documentScannerApi.js";
+import { downloadScan, saveScanReview, scannerRequest, stageProfileFiling } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
-import ScanDetails, { AadhaarNumber } from "./ScanDetails.jsx";
-import { nameVariationCandidates } from "./documentNameMatching.mjs";
+import ScanDetails, { AadhaarNumber, hideMissingPanFather } from "./ScanDetails.jsx";
+import { profileNameCandidates } from "./documentNameMatching.mjs";
 import ScanProgress from "./ScanProgress.jsx";
 import "./ScanReview.css";
 
@@ -28,20 +28,6 @@ function suggestedCategory(type = "") {
   return "Other Documents";
 }
 
-const nameKey = (value) => (value || "").normalize("NFKC").toLocaleLowerCase()
-  .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
-
-export function suggestMember(subject, profiles) {
-  const name = nameKey(subject?.name);
-  if (!name) return "";
-  const matches = profiles.filter((profile) => nameKey(profile.matchName ?? profile.name) === name);
-  const birthDate = subject?.dateOfBirth;
-  if (!birthDate) return matches.length === 1 ? matches[0].memberId : "";
-  const sameBirthDate = matches.filter((profile) => profile.dateOfBirth?.slice(0, 10) === birthDate);
-  if (sameBirthDate.length === 1) return sameBirthDate[0].memberId;
-  return matches.length === 1 && !matches[0].dateOfBirth ? matches[0].memberId : "";
-}
-
 function reviewDefaults(extracted) {
   if (extracted && Object.hasOwn(extracted, "title") && !extracted.title?.trim() && extracted.documentType) {
     return { ...extracted, title: extracted.documentType };
@@ -49,19 +35,19 @@ function reviewDefaults(extracted) {
   return extracted ?? null;
 }
 
-function missingFieldCount(data) {
+function missingFieldCount(data, documentType) {
   return Object.entries(data).reduce((count, [key, value]) => {
-    if (["lastFourDigits", "label", "title"].includes(key)) return count;
-    if (value && typeof value === "object") return count + missingFieldCount(value);
+    if (["lastFourDigits", "label", "title"].includes(key) || hideMissingPanFather(documentType, value)) return count;
+    if (value && typeof value === "object") return count + missingFieldCount(value, documentType);
     return count + (value == null || value === "" ? 1 : 0);
   }, 0);
 }
 
-function ReviewFields({ data, onChange, group }) {
-  if (Array.isArray(data)) return data.map((value, index) => (
+function ReviewFields({ data, onChange, group, documentType }) {
+  if (Array.isArray(data)) return data.map((value, index) => hideMissingPanFather(documentType, value) ? null : (
     <fieldset key={index}><legend>Entry {index + 1}</legend>
       {typeof value === "object" && value !== null
-        ? <ReviewFields data={value} onChange={(next) => onChange(data.map((old, i) => i === index ? next : old))} />
+        ? <ReviewFields data={value} documentType={documentType} onChange={(next) => onChange(data.map((old, i) => i === index ? next : old))} />
         : <input aria-label={`Entry ${index + 1}`} maxLength={500} value={value ?? ""}
           onChange={(event) => onChange(data.map((old, i) => i === index ? event.target.value : old))} />}
     </fieldset>
@@ -72,25 +58,31 @@ function ReviewFields({ data, onChange, group }) {
     const update = (next) => onChange({ ...data, [field]: next });
     const optional = field === "title";
     return value && typeof value === "object" ? (Array.isArray(value) && !value.length ? null :
-      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} onChange={update} group={field} /></fieldset>
+      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} documentType={documentType} onChange={update} group={field} /></fieldset>
     ) : <label key={field} className="fk-extracted-field" data-missing={!optional && (value == null || value === "") ? "true" : undefined}>{label}<input value={value ?? ""} placeholder={optional ? data.documentType : "Not found"} maxLength={500}
       onChange={(event) => update(event.target.value)} /></label>;
   });
 }
 
-export default function ScanReview({ scan, profiles, onDone, onRestart, initialMemberId }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId }) {
   const navigate = useNavigate();
-  const [renameChoice, setRenameChoice] = useState("");
   const [phase, setPhase] = useState("scan");
   const [detail, setDetail] = useState(null);
   const [fields, setFields] = useState(null);
-  const [selectedMember, setMemberId] = useState(initialMemberId ?? (scan.autoAssign ? null : scan.memberId));
-  const subject = detail?.filingSuggestion?.subject;
-  const memberId = selectedMember ?? suggestMember(subject, profiles);
-  const variations = !memberId && selectedMember === null ? nameVariationCandidates(subject, profiles) : [];
+  const [selectedMember, setMemberId] = useState(initialMemberId ?? "");
+  const [resolution, setResolution] = useState(null);
+  const [rejected, setRejected] = useState([]);
+  const filing = detail?.filingSuggestion;
+  const people = filing?.people ?? [];
+  const primaryPeople = people.filter(({ filingRole }) => filingRole === "primary" || filingRole === "joint");
+  if (!primaryPeople.length && filing?.subject?.name) primaryPeople.push(filing.subject);
+  const memberId = profiles.some((profile) => profile.memberId === selectedMember) ? selectedMember : "";
+  const primarySuggestions = memberId ? [] : primaryPeople.map((person) => ({
+    person, matches: profileNameCandidates(person, profiles).filter(({ profile }) =>
+      !rejected.some((entry) => entry.person === person && entry.id === profile.memberId)),
+  }));
   const [category, setCategory] = useState("Other Documents");
   const [subcategory, setSubcategory] = useState("");
-  const [suggested, setSuggested] = useState(false);
   const [links, setLinks] = useState([]);
   const [reminder, setReminder] = useState("");
   const [saved, setSaved] = useState(null);
@@ -132,19 +124,21 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
     }
   }
 
-  async function confirmRename(profile, displayName) {
-    if (busy || !subject?.name || renameChoice !== profile.memberId) return;
+  function selectMember(id) {
+    setMemberId(id);
+    setResolution(null);
+    setLinks((current) => current.filter((value) => value !== id));
+  }
+
+  async function renameProfile() {
+    const { person, profile, displayName } = resolution;
     setBusy(true);
     setError("");
     try {
-      const expectedDocumentProfileName = displayName;
       const result = profile.memberId === SELF_PROFILE_ID
-        ? await updateFamilyKitProfile({ yourName: subject.name, expectedDocumentProfileName })
-        : await updateFamilyMember(profile.memberId, { name: subject.name, expectedDocumentProfileName });
-      if (result) {
-        setMemberId(profile.memberId);
-        setRenameChoice("");
-      }
+        ? await updateFamilyKitProfile({ yourName: person.name, expectedDocumentProfileName: displayName })
+        : await updateFamilyMember(profile.memberId, { name: person.name, expectedDocumentProfileName: displayName });
+      if (result) selectMember(profile.memberId);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -152,9 +146,12 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
     }
   }
 
-  function createProfileFromScan() {
+  function createProfile(person) {
+    stageProfileFiling(scan.documentId, {
+      category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
+    });
     navigate("/family/add", { state: { documentDraft: {
-      id: scan.documentId, name: subject.name, dateOfBirth: subject.dateOfBirth,
+      id: scan.documentId, name: person.name, dateOfBirth: person.dateOfBirth,
     } } });
   }
 
@@ -188,21 +185,24 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
     }
   }
 
-  const missing = fields ? missingFieldCount(fields) : 0;
+  const missing = fields ? missingFieldCount(fields, fields.documentType) : 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
-  const relatedNames = [...(fields?.coveredMembers || []), ...(fields?.nominees || []).map(({ name }) => name)].filter(Boolean);
-  const normalize = (value) => value.trim().toLocaleLowerCase();
-  const unmatched = relatedNames.filter((related) =>
-    !profiles.some(({ name }) => typeof name === "string" && normalize(related) === normalize(name)));
-  function reviewConnections() {
-    if (!suggested) {
-      setLinks(profiles.filter(({ memberId: id, name }) => id !== memberId && typeof name === "string" &&
-        relatedNames.some((related) => normalize(related) === normalize(name))).map(({ memberId: id }) => id));
-      setSuggested(true);
-    }
-    setPhase("connections");
+  const relatedPeople = people.filter(({ filingRole }) => filingRole === "related");
+  const knownPeople = new Set([...primaryPeople, ...relatedPeople].map(({ name }) => name.trim().toLowerCase()));
+  const legacyNames = [...(detail?.extracted?.coveredMembers ?? []),
+    ...(detail?.extracted?.nominees ?? []).map(({ name }) => name)];
+  for (const name of legacyNames) {
+    if (typeof name !== "string" || !name.trim()) continue;
+    const key = name.trim().toLowerCase();
+    if (knownPeople.has(key)) continue;
+    relatedPeople.push({ name });
+    knownPeople.add(key);
   }
+  const connectionProfiles = profiles.filter(({ memberId: id }) => id !== memberId);
+  const connectionSuggestions = phase === "connections" ? [...primaryPeople, ...relatedPeople].map((person) => ({
+    person, matches: profileNameCandidates(person, profiles).filter(({ profile }) => profile.memberId !== memberId),
+  })) : [];
 
   return <div className={phase === "details" ? "fk-scan-review fk-extracted-review" : "fk-scan-review"}>
     {phase === "scan" ? <ScanProgress scan={scan} onDone={loadDetails} doneLabel="Review details" /> : <>
@@ -225,41 +225,67 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
           </div>
         </div>
         {fields && <div className="fk-review-field-grid">
-          <ReviewFields data={fields} onChange={setFields} />
+          <ReviewFields data={fields} documentType={fields.documentType} onChange={setFields} />
           {fields.aadhaar && (fields.aadhaar.lastFourDigits
             ? <AadhaarNumber documentId={scan.documentId} lastFourDigits={fields.aadhaar.lastFourDigits}
                 canReveal={detail?.canRevealAadhaar} />
             : <p>Aadhaar number: Not found</p>)}
         </div>}
         <fieldset className="fk-review-filing"><legend>Filing details</legend>
-        {variations.map(({ profile, displayName }) => (
-          <div className="fk-review-notice" data-tone="attention" key={profile.memberId}>
+        {primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
+          <div className="fk-review-notice" data-tone="attention" key={index}>
+          <TriangleAlert size={18} aria-hidden="true" />
+          <div>
+            <strong>{matches.length === 1 ? "Possible profile match" : "Multiple possible profile matches"}</strong>
+            <p>Name on document: {person.name}{person.role ? ` (${person.role})` : ""}</p>
+            {matches.map(({ profile, displayName }) => (
+              <div key={profile.memberId}>
+                <p>Name in FamilyKit: {displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>
+                <button type="button" className="fk-review-secondary" disabled={busy}
+                  onClick={() => {
+                    if (person.name === displayName) selectMember(profile.memberId);
+                    else setResolution({ person, profile, displayName, step: "compare" });
+                  }}>Review this profile</button>
+              </div>
+            ))}
+          </div>
+        </div>))}
+        {resolution && <fieldset disabled={busy}>
+          <legend>Name difference detected</legend>
+          <p><strong>Name on uploaded document</strong></p>
+          <p>{resolution.person.name} ({detail?.extracted?.documentType || "Document"})</p>
+          <p><strong>Existing FamilyKit profile</strong></p>
+          <p>{resolution.displayName}{resolution.profile.relationship ? ` (${resolution.profile.relationship})` : ""}</p>
+          {resolution.profile.dateOfBirth && <p>Date of birth: {resolution.profile.dateOfBirth.slice(0, 10)}</p>}
+          {resolution.step === "compare" ? <>
+            <p>Are both names referring to the same person?</p>
+            <button type="button" className="fk-review-secondary" onClick={() => setResolution({ ...resolution, step: "name" })}>Yes, same person</button>
+            <button type="button" className="fk-review-secondary" onClick={() => {
+              const { person, profile } = resolution;
+              setRejected((previous) => [...previous, { person, id: profile.memberId }]);
+              setResolution(null);
+            }}>No, different person</button>
+            <button type="button" className="fk-review-secondary" onClick={onDone}>I am not sure. Keep as draft</button>
+          </> : <>
+            <p>Which name should FamilyKit use for this profile?</p>
+            <button type="button" className="fk-review-secondary" onClick={() => selectMember(resolution.profile.memberId)}>Keep existing profile name</button>
+            {resolution.step === "rename" ? <button type="button" className="fk-review-secondary" onClick={renameProfile}>Confirm profile name update</button>
+              : <button type="button" className="fk-review-secondary" onClick={() => setResolution({ ...resolution, step: "rename" })}>Use document name</button>}
+            <button type="button" className="fk-review-secondary" onClick={() => setResolution({ ...resolution, step: "compare" })}>Back</button>
+          </>}
+        </fieldset>}
+        {profilesReady && !resolution && primarySuggestions.filter(({ matches }) => !matches.length).map(({ person }, index) => (
+          <div key={index} className="fk-review-notice" data-tone="attention">
             <TriangleAlert size={18} aria-hidden="true" />
             <div>
-              <strong>Name difference detected</strong>
-              <p>Name on document: {subject.name}</p>
-              <p>Name in FamilyKit: {displayName}</p>
-              <p>{profile.matchName ? "Are both names yours?" : "Do both names refer to the same person?"}</p>
-              <button type="button" className="fk-review-secondary" disabled={busy} onClick={() => { setRenameChoice(""); setMemberId(profile.memberId); }}>
-                Confirm and keep profile name
-              </button>
-              {renameChoice === profile.memberId ? <>
-                <p>Proposed profile name: {subject.name}</p>
-                <button type="button" className="fk-review-secondary" disabled={busy} onClick={() => confirmRename(profile, displayName)}>Confirm profile rename</button>
-                <button type="button" className="fk-review-secondary" disabled={busy} onClick={() => setRenameChoice("")}>Cancel rename</button>
-              </> : <button type="button" className="fk-review-secondary" disabled={busy}
-                onClick={() => setRenameChoice(profile.memberId)}>Update profile name</button>}
-
+              <strong>No matching family profile found</strong>
+              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. Would you like to add one?</p>
+              <button type="button" className="fk-review-secondary" disabled={busy}
+                onClick={() => createProfile(person)}>Create a family member profile</button>
             </div>
           </div>
         ))}
-        {subject?.name && !memberId && <button type="button" className="fk-review-secondary" disabled={busy}
-          onClick={createProfileFromScan}>Create a family member profile</button>}
-        <label>Record belongs to<select value={memberId} onChange={(event) => {
-          const id = event.target.value;
-          setMemberId(id);
-          setLinks((current) => current.filter((value) => value !== id));
-        }}>
+        <label>Record belongs to<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
           <option value="">Choose a family profile</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>
@@ -272,7 +298,7 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
         <footer className="fk-review-footer">
           {!memberId && <p>Choose the family profile this document belongs to.</p>}
           <div className="fk-review-footer-actions">
-            <button className="fk-review-secondary" type="button" disabled={!memberId} onClick={reviewConnections}>Review connections</button>
+            <button className="fk-review-secondary" type="button" disabled={!memberId} onClick={() => setPhase("connections")}>Review connections</button>
             <button type="button" className="fk-document-primary" disabled={!memberId} onClick={save}>
               {edited ? "Save changes" : "Save document"}
             </button>
@@ -283,14 +309,16 @@ export default function ScanReview({ scan, profiles, onDone, onRestart, initialM
       {phase === "connections" && <>
         <h3>Review Connections</h3>
         <fieldset><legend>People linked</legend>
-          {profiles.filter(({ memberId: id }) => id !== memberId).map(({ memberId: id, name }) => <label key={id} className="fk-scan-review-check">
+          {connectionProfiles.map(({ memberId: id, name }) => <label key={id} className="fk-scan-review-check">
             <input type="checkbox" checked={links.includes(id)} onChange={(event) => {
               const checked = event.target.checked;
               setLinks((current) => checked ? [...current, id] : current.filter((value) => value !== id));
             }} /> {name}
           </label>)}
-          {relatedNames.length > 0 && <p>Names found in the document: {relatedNames.join(", ")}</p>}
-          {unmatched.length > 0 && <p>No family profile matched: {unmatched.join(", ")}</p>}
+          {connectionSuggestions.map(({ person, matches }, index) => <p key={index}>
+            {person.name}{person.role ? ` (${person.role})` : ""}{matches.length > 0 &&
+              `: Possible profiles: ${matches.map(({ displayName }) => displayName).join(", ")}`}
+          </p>)}
           <p>Links organize the record. Document access is managed separately.</p>
         </fieldset>
         {fields?.advisorContact?.name && <p>Advisor: {fields.advisorContact.name} {fields.advisorContact.mobile || ""}</p>}

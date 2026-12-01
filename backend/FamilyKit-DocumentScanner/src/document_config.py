@@ -43,9 +43,9 @@ DOCUMENT_CONFIG = {
                     "aadhaar_suffix": "aadhaar.lastFourDigits", "address": "aadhaar.address"},
     },
     "PAN Card": {
-        "verification": ("name", "father_name", "birth_date", "pan_number"),
+        "verification": ("name", "birth_date", "pan_number"),
         "details": ("name", "father_name", "birth_date", "pan_number"),
-        "optional": (),
+        "optional": ("father_name",),
         "sources": {"name": "details.Name", "father_name": "details.Father's name",
                     "birth_date": "details.Date of birth", "pan_number": "details.PAN number"},
     },
