@@ -36,3 +36,9 @@ Record date, revision, environment, case, result, and gaps without sensitive pay
 For responsive and PWA checks, build and serve with `npm run preview`. Check narrow phone and foldable widths, portrait and landscape tablet layouts, and wide desktop navigation. Check forms with the keyboard open and verify zoom, focus, safe-area spacing, and fixed navigation. On each supported install surface, open online first, install and launch in standalone mode, then test reopening offline and reconnecting. Check browser Cache Storage for build assets and the offline screen only. Real-device installation and private-data flows need browser verification.
 
 See [user journeys](04-USER-JOURNEYS.md), [design system](03-UI-DESIGN-SYSTEM.md), and [deployment](11-DEPLOYMENT-GUIDE.md).
+
+For scanner duplicate review, test renamed identical uploads, matching references across formats, different members and billing periods, cancelling the incoming upload, retaining both possible matches, replacement under the existing ID, stale revisions, repeat submissions and S3 cleanup failures. Confirm signed-in users cannot view or replace another account's records. Verify duplicate warnings at phone and desktop widths.
+
+Check all ten Identity & Personal types under All Family and individual filters. Verify title-only family cards, available individual summaries, zero and multiple records, counts, preview navigation and untyped document access.
+
+Test account-wide scanner duplicate warnings, original and edited identity comparisons, cross-profile replacement rejection, draft-only cancel, uncertain identity acknowledgment and version preservation. Use synthetic documents for authenticated verification once approved.

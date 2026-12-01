@@ -93,7 +93,9 @@ const FORM_FIELDS = [...EDITABLE_FIELDS, ...socialProfileFields.map(([field]) =>
 export default function FamilyMemberProfile() {
 
   const navigate = useNavigate();
-  const fromHome = useLocation().state?.fromHome === true;
+  const { state } = useLocation();
+  const fromHome = state?.fromHome === true;
+  const manageDocumentAccess = state?.manageDocumentAccess === true;
   const backPath = fromHome ? "/my-family" : "/family";
   const backLabel = fromHome ? "Back to Home" : "Back to My Family";
 
@@ -120,6 +122,13 @@ export default function FamilyMemberProfile() {
   const [removeError, setRemoveError] = useState("");
   const profileActions = useRef(null);
   const [actionInfo, setActionInfo] = useState("");
+  useEffect(() => {
+    const dialog = profileActions.current;
+    if (manageDocumentAccess && dialog && !dialog.open) {
+      setActionInfo("access");
+      dialog.showModal();
+    }
+  }, [manageDocumentAccess]);
   const [invitationState, setInvitationState] = useState(null);
   const [invitationError, setInvitationError] = useState("");
   const [invitationRevision, setInvitationRevision] = useState(0);

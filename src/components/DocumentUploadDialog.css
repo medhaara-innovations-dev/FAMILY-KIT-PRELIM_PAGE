@@ -284,7 +284,7 @@
 }
 .fk-upload-review h2 { text-align: center; padding-inline: 24px; }
 .fk-upload-review :is(form, .fk-scan-review) { gap: var(--fk-space-1); }
-.fk-upload-review button:not(.fk-document-close, .fk-document-primary) {
+.fk-upload-review :is(button:not(.fk-document-close, .fk-document-primary), .fk-pdf-preview-action) {
   min-height: 44px;
   border: 1px solid var(--fk-primary);
   border-radius: 12px;
@@ -300,5 +300,13 @@
   border-radius: 12px;
   background: var(--bg);
 }
-.fk-upload-review .fk-document-preview a { color: var(--fk-primary); }
+.fk-upload-review:has(.fk-document-preview--pdf) { padding-inline: var(--fk-space-2); }
+.fk-upload-review:has(.fk-document-preview--pdf) form { gap: var(--fk-space-2); min-width: 0; }
+.fk-upload-review .fk-document-preview--pdf { padding: var(--fk-space-1); }
+.fk-upload-review .fk-document-preview--pdf .fk-pdf-preview-action {
+  display: flex;
+  margin-block-start: var(--fk-space-2);
+  text-decoration: none;
+}
+.fk-pdf-preview-action:focus-visible { outline: 2px solid var(--fk-primary); outline-offset: 2px; }
 .fk-upload-review .fk-scan-review > h3 { display: none; }

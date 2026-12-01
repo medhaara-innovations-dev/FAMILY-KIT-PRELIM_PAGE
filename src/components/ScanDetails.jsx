@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import "../DocumentScannerPage.css";
 
@@ -38,12 +38,14 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
     }
   }
 
-  return <dl><div>
+  return <dl className="fk-aadhaar-field"><div>
     <dt>Aadhaar number</dt>
     <dd>
-      {number ? number.replace(/([0-9]{4})(?=[0-9])/g, "$1 ") : `XXXX XXXX ${lastFourDigits}`}
+      <span className="fk-aadhaar-value">
+        {number ? number.replace(/([0-9]{4})(?=[0-9])/g, "$1 ") : `XXXX XXXX ${lastFourDigits}`}
+      </span>
       {canReveal && <button type="button" disabled={busy}
-        aria-label={number ? "Hide Aadhaar number" : "Show Aadhaar number"} onClick={toggle}>
+        aria-label={number ? "Hide Aadhaar number" : "Show Aadhaar number"} aria-pressed={Boolean(number)} onClick={toggle}>
         {number ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
       </button>}
       {error && <span role="alert">{error}</span>}
@@ -63,11 +65,16 @@ export default function ScanDetails({ document, onClose }) {
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
-  return <section className="fk-scanner-card" aria-label="Saved scan details">
-    <h2>{data?.title?.trim() || data?.documentType || document.fileName}</h2>
+  return <section className="fk-scanner-card fk-saved-scan-details" aria-label="Saved scan details">
+    <div className="fk-saved-scan-heading">
+      <span className="fk-saved-scan-icon"><FileText size={20} aria-hidden="true" /></span>
+      <div>
+        <h2>{data?.title?.trim() || data?.documentType || document.fileName}</h2>
+        {data && <p>Document type: {data.documentType}</p>}
+      </div>
+    </div>
     {data ? <>
-      <p>Document type: {data.documentType}</p>
-      <p>Check these extracted details against the original.</p>
+      <p className="fk-saved-scan-hint">Check these extracted details against the original.</p>
       {isAadhaar ? <>
         <h3>Aadhaar details</h3>
         {data.aadhaar ? <Fields fields={{

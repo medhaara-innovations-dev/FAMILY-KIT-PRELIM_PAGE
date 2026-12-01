@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
-import { CheckCircle2, ChevronRight, FileText, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileText, ScanLine, TriangleAlert } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
-import { downloadScan, saveScanReview, scannerRequest, stageProfileFiling } from "../api/documentScannerApi.js";
+import { downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
 import ScanDetails, { AadhaarNumber, hideMissingPanFather } from "./ScanDetails.jsx";
 import { profileNameCandidates } from "./documentNameMatching.mjs";
@@ -64,6 +64,33 @@ function ReviewFields({ data, onChange, group, documentType }) {
   });
 }
 
+function identityFields(extracted) {
+  const values = new Map();
+  for (const [label, value] of Object.entries({
+    Name: extracted?.aadhaar?.fullName || extracted?.policy?.policyholder,
+    "Date of birth": extracted?.aadhaar?.dateOfBirth,
+    "Identifier ending": extracted?.aadhaar?.lastFourDigits,
+  })) if (value) values.set(label, value);
+  for (const { label, value } of extracted?.details ?? []) {
+    if (!label || !value) continue;
+    if (/number|reference|identifier/i.test(label)) values.set(label, `Ending in ${value.slice(-4)}`);
+    else if (/name|birth|issuer|date|validity|expiry/i.test(label)) values.set(label, value);
+  }
+  return values;
+}
+
+function IdentityComparison({ previous, incoming }) {
+  const before = identityFields(previous);
+  const after = identityFields(incoming);
+  return <dl>{[...new Set([...before.keys(), ...after.keys()])].map((label) => (
+    <div key={label}>
+      <dt>{label}{before.get(label) !== after.get(label) ? " (changed)" : ""}</dt>
+      <dd>Saved: {before.get(label) || "Unavailable"}</dd>
+      <dd>New: {after.get(label) || "Unavailable"}</dd>
+    </div>
+  ))}</dl>;
+}
+
 export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -90,6 +117,51 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [busy, setBusy] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const [error, setError] = useState("");
+  const [duplicate, setDuplicate] = useState(null);
+  const [replacementId, setReplacementId] = useState("");
+  const [comparison, setComparison] = useState(null);
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [identityVerified, setIdentityVerified] = useState(false);
+  const replacement = duplicate?.candidates.find(({ documentId }) => documentId === replacementId);
+  const owner = profiles.find(({ memberId: id }) => id === replacement?.memberId);
+  const ownerName = owner?.matchName || owner?.name;
+  const conflict = Boolean(replacement && memberId && replacement.memberId !== memberId);
+
+  function showDuplicate(warning) {
+    setDuplicate(warning);
+    setComparison(null);
+    setReplacementId(warning.candidates.length === 1 ? warning.candidates[0].documentId : "");
+    setPhase("duplicate");
+  }
+
+  async function discardDuplicate() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await saveScanReview(scan.documentId, { duplicateAction: "cancel" });
+      if (!result.cancelled) setError("This upload has already been filed. No saved document was removed.");
+      else if (result.cleanupPending) setError("Try cancelling again to finish removing this upload.");
+      else onDone();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function continueDuplicate() {
+    if (!replacement) return;
+    setBusy(true);
+    setError("");
+    try {
+      setComparison(await scannerRequest(`/${encodeURIComponent(replacement.documentId)}`));
+      setPhase("details");
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const profileName = profiles.find((profile) => profile.memberId === memberId)?.name || "the selected profile";
 
   async function loadDetails() {
@@ -103,7 +175,24 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const category = record.filingSuggestion?.category;
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
-      setPhase("details");
+      const resumed = initialMemberId ? takeProfileFiling(scan.documentId) : null;
+      if (resumed) {
+        setFields(resumed.extracted);
+        setCategory(resumed.category);
+        setSubcategory(resumed.subcategory);
+        setLinks(resumed.linkedMemberIds.filter((id) => id !== initialMemberId));
+      }
+      if (resumed?.duplicate) {
+        showDuplicate(resumed.duplicate);
+        return;
+      }
+      try {
+        await saveScanReview(scan.documentId, { duplicateAction: "check" });
+        setPhase("details");
+      } catch (failure) {
+        if (!failure.duplicate) throw failure;
+        showDuplicate(failure.duplicate);
+      }
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -128,6 +217,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     setMemberId(id);
     setResolution(null);
     setLinks((current) => current.filter((value) => value !== id));
+
   }
 
   async function renameProfile() {
@@ -155,16 +245,35 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     } } });
   }
 
-  async function save() {
+  async function save(action) {
     if (busy || !memberId) return;
+    const decision = typeof action === "string" ? action : undefined;
     setPhase("saving");
     setBusy(true);
     setError("");
     try {
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
+        identityVerified,
+        ...(decision && { duplicateAction: decision }),
+        ...(decision === "replace" && replacement && {
+          replacementId: replacement.documentId, replacementRevision: replacement.revision,
+        }),
+        ...(decision === "keepBoth" && {
+          reviewedDuplicates: Object.fromEntries(duplicate.candidates.map(({ documentId, revision }) => [documentId, revision])),
+        }),
       });
+      setDuplicate(null);
+      if (record.cancelled) {
+        if (record.cleanupPending) {
+          setError("The existing document is unchanged. Try cancelling again to finish cleaning up this upload.");
+          setPhase("duplicate");
+          setDuplicate(duplicate);
+        } else onDone();
+        return;
+      }
       setSaved(record);
+      if (record.cleanupPending) setError("Document replaced. Cleanup of the previous file is pending.");
       window.dispatchEvent(new Event(DOCUMENT_SAVED));
       if (reminder) {
         try {
@@ -178,8 +287,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       }
       setPhase("saved");
     } catch (failure) {
-      setError(failure.message);
-      setPhase("details");
+      if (failure.duplicate) {
+        showDuplicate(failure.duplicate);
+      } else {
+        setError(failure.message);
+        setPhase(duplicate ? "duplicate" : "details");
+      }
     } finally {
       setBusy(false);
     }
@@ -233,14 +346,17 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </div>}
         <fieldset className="fk-review-filing"><legend>Filing details</legend>
         {primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
-          <div className="fk-review-notice" data-tone="attention" key={index}>
-          <TriangleAlert size={18} aria-hidden="true" />
+          <div className="fk-review-notice fk-profile-match-notice" data-tone="attention" key={index}>
           <div>
-            <strong>{matches.length === 1 ? "Possible profile match" : "Multiple possible profile matches"}</strong>
-            <p>Name on document: {person.name}{person.role ? ` (${person.role})` : ""}</p>
+            <div className="fk-profile-match-heading">
+              <TriangleAlert size={18} aria-hidden="true" />
+              <strong>{matches.length === 1 ? "Possible profile match" : "Possible profile matches"}</strong>
+              {matches.length === 1 && <span className="fk-profile-match-name">{matches[0].displayName}</span>}
+            </div>
+            {(matches.length > 1 || matches[0].displayName !== person.name) && <p>Document name: {person.name}</p>}
             {matches.map(({ profile, displayName }) => (
-              <div key={profile.memberId}>
-                <p>Name in FamilyKit: {displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>
+              <div className="fk-profile-match-candidate" key={profile.memberId}>
+                {matches.length > 1 && <p>{displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>}
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
                     if (person.name === displayName) selectMember(profile.memberId);
@@ -295,13 +411,34 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
 
         </fieldset>
+        {comparison && replacement && <fieldset className="fk-review-filing">
+          <legend>Document ownership and replacement</legend>
+          <p>Existing document owner: {ownerName || "Profile unavailable"}</p>
+          <p>Currently selected family member: {memberId ? profileName : "No profile selected"}</p>
+          <p>Saved document: {comparison.extracted?.title || comparison.fileName}</p>
+          <p>New document: {title}</p>
+          <IdentityComparison previous={comparison.extracted} incoming={fields} />
+          {conflict && <p role="alert">Ownership conflict. This document belongs to another family member. Replacing it cannot transfer ownership.</p>}
+          {owner && memberId !== replacement.memberId && <button type="button" className="fk-review-secondary"
+            onClick={() => selectMember(replacement.memberId)}>Confirm existing document owner</button>}
+          <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Cancel replacement</button>
+          {duplicate.kind === "possible" && <button type="button" className="fk-review-secondary" disabled={!memberId || busy}
+            onClick={() => save("keepBoth")}>Confirm this is a separate document</button>}
+          <button type="button" className="fk-document-primary" disabled={busy || !memberId || conflict ||
+            duplicate.candidates.filter(({ match }) => match === "exact" || match === "identity").length > 1}
+            onClick={() => save("replace")}>Replace existing document</button>
+        </fieldset>}
+        {verificationRequired && <label className="fk-scan-review-check">
+          <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
+          I checked the original and confirmed this is a separate document.
+        </label>}
         <footer className="fk-review-footer">
           {!memberId && <p>Choose the family profile this document belongs to.</p>}
           <div className="fk-review-footer-actions">
             <button className="fk-review-secondary" type="button" disabled={!memberId} onClick={() => setPhase("connections")}>Review connections</button>
-            <button type="button" className="fk-document-primary" disabled={!memberId} onClick={save}>
+            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || (verificationRequired && !identityVerified)} onClick={save}>
               {edited ? "Save changes" : "Save document"}
-            </button>
+            </button>}
           </div>
           <small>Make sure all the details are right.</small>
         </footer>
@@ -329,17 +466,49 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <h3>Ready to Save</h3><p>{title} will be filed under {profileName} in {category}.</p>
         <label>Reminder date (optional)<input type="date" value={reminder} onChange={(event) => setReminder(event.target.value)} /></label>
         <button type="button" onClick={() => setPhase("connections")}>Back</button>
-        <button type="button" className="fk-document-primary" onClick={save}>Save document</button>
+        {!comparison && <button type="button" className="fk-document-primary" disabled={verificationRequired && !identityVerified} onClick={save}>Save document</button>}
       </>}
       {phase === "saving" && <p role="status">Saving your document, reviewed details and connections...</p>}
+      {phase === "duplicate" && duplicate && <>
+        <div className="fk-review-notice" data-tone="attention" role="alert">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <div>
+            <h3>{duplicate.kind === "verification" ? "Verify document identity" : duplicate.kind === "verified"
+              ? `${replacement?.documentType || "Document"} already exists` : "Possible duplicate document"}</h3>
+            <p>{duplicate.kind === "verification"
+              ? "FamilyKit could not verify the document identity. Compare the extracted details with the original and check your saved documents before filing."
+              : ownerName ? `A matching document is already attached to ${ownerName}. Would you like to continue?`
+                : "Review the matching saved document before continuing."}</p>
+          </div>
+        </div>
+        {duplicate.candidates.length > 0 && <label>Saved document<select value={replacementId} onChange={(event) => setReplacementId(event.target.value)}>
+          <option value="">Choose a saved document</option>
+          {duplicate.candidates.map((candidate) => <option key={candidate.documentId} value={candidate.documentId}>
+            {candidate.fileName || candidate.documentType || "Document"} ({candidate.match === "exact" ? "Identical file" : "Matching details"})
+          </option>)}
+        </select></label>}
+        <div className="fk-review-footer-actions">
+          <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Cancel</button>
+          {duplicate.kind === "verification"
+            ? <button type="button" className="fk-document-primary" disabled={busy} onClick={() => {
+              setDuplicate(null); setVerificationRequired(true); setPhase("details");
+            }}>Review details</button>
+            : <button type="button" className="fk-document-primary" disabled={!replacementId || busy} onClick={continueDuplicate}>Continue</button>}
+        </div>
+      </>}
       {phase === "saved" && <>
         <CheckCircle2 size={36} aria-hidden="true" /><h3>Document Saved!</h3>
         <p>{title} was filed under {profileName} in {category}{subcategory ? ` / ${subcategory}` : ""}.</p>
         {reminderSaved && <p>Reminder created for {reminder}.</p>}
-        <button type="button" onClick={() => setRecordOpen((open) => !open)}>{recordOpen ? "Hide record" : "View record"}</button>
+        <button type="button" className="fk-review-secondary fk-saved-review-action" aria-expanded={recordOpen}
+          onClick={() => setRecordOpen((open) => !open)}>
+          <FileText size={18} aria-hidden="true" /> {recordOpen ? "Hide record" : "View record"}
+        </button>
         {recordOpen && <ScanDetails document={saved} onClose={() => setRecordOpen(false)} />}
-        <button type="button" onClick={onRestart}>Scan another document</button>
-        <button type="button" className="fk-document-primary" onClick={onDone}>Done</button>
+        <button type="button" className="fk-review-secondary fk-saved-review-action" onClick={onRestart}>
+          <ScanLine size={18} aria-hidden="true" /> Scan another document
+        </button>
+        <button type="button" className="fk-document-primary fk-saved-review-done" onClick={onDone}>Done</button>
       </>}
     </>}
     {busy && phase === "scan" && <p role="status">Loading extracted details...</p>}

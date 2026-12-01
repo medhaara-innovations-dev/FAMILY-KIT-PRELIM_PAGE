@@ -1,5 +1,6 @@
 """Owner-scoped scanner API and DynamoDB stream consumer."""
 import json
+import hashlib
 import logging
 import os
 import re
@@ -9,11 +10,12 @@ from uuid import UUID, uuid4
 
 import boto3
 from boto3.dynamodb.conditions import Key
-from boto3.dynamodb.types import TypeDeserializer
+from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 import document_config
+import document_duplicates
 
 logger = logging.getLogger(__name__)
 observe_config = os.environ.get("DOCUMENT_CONFIG_OBSERVE") == "1"
@@ -28,6 +30,8 @@ bedrock_field_retry = boto3.client("bedrock-runtime", config=Config(
     connect_timeout=3, read_timeout=12, retries={"total_max_attempts": 1}))
 model = os.environ["BEDROCK_MODEL_ID"]
 decode = TypeDeserializer().deserialize
+encode = TypeSerializer().serialize
+transaction_client = boto3.client("dynamodb")
 
 FORMATS = {"application/pdf": ("pdf", 10 * 1024**2, b"%PDF-"),
            "image/jpeg": ("jpeg", 3_750_000, b"\xff\xd8\xff"),
@@ -581,11 +585,189 @@ def reviewed_fields(original, edited):
     return safe_text(edited)
 
 
+def attributes(values):
+    return {name: encode(value) for name, value in values.items()}
+
+
+def scanner_transaction(*actions):
+    transaction_client.transact_write_items(TransactItems=[{
+        kind: {"TableName": scans.name, **{field: attributes(value) if field in
+               {"Key", "Item", "ExpressionAttributeValues"} else value for field, value in params.items()}}
+    } for kind, params in actions])
+
+
+def cleanup_receipt(key, item):
+    """Objects in a receipt are no longer referenced by a visible record."""
+    try:
+        for object_key in item.get("cleanupKeys", []):
+            s3.delete_object(Bucket=bucket, Key=object_key)
+        if item.get("cleanupKeys"):
+            scans.update_item(Key=key, UpdateExpression="REMOVE cleanupKeys",
+                              ConditionExpression="internalKind = :receipt",
+                              ExpressionAttributeValues={":receipt": "receipt"})
+        return False
+    except (ClientError, BotoCoreError):
+        logger.warning("Scanner duplicate cleanup is pending")
+        return True
+
+
+def duplicate_matches(incoming, original=None):
+    args = {"KeyConditionExpression": Key("userId").eq(incoming["userId"]), "ConsistentRead": True}
+    matches = {}
+    legacy_reads = 0
+    while True:
+        page = scans.query(**args)
+        for saved in page["Items"]:
+            if (saved.get("internalKind") or saved.get("reviewPending") or
+                    not saved.get("memberId") or not saved.get("objectKey") or
+                    saved["documentId"] == incoming["documentId"]):
+                continue
+            if incoming.get("fileSha256") and not saved.get("fileSha256") and legacy_reads < 3:
+                legacy_reads += 1
+                try:
+                    body = s3.get_object(Bucket=bucket, Key=saved["objectKey"])["Body"]
+                    try:
+                        saved["fileSha256"] = hashlib.sha256(body.read(10 * 1024**2 + 1)).hexdigest()
+                    finally:
+                        body.close()
+                except (ClientError, BotoCoreError):
+                    logger.warning("Older scanner file could not be compared")
+            kinds = {document_duplicates.match(incoming, saved, across_profiles=True)}
+            if original is not None and incoming.get("extracted") != original.get("extracted"):
+                kinds.add(document_duplicates.match(original, saved, across_profiles=True))
+            if kind := next((value for value in ("exact", "identity", "possible") if value in kinds), None):
+                matches[saved["documentId"]] = (kind, saved)
+        if "LastEvaluatedKey" not in page:
+            return matches
+        args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
+def duplicate_payload(matches):
+    verified = any(kind in {"exact", "identity"} for kind, _ in matches.values())
+    return {"duplicate": {
+        "kind": "verified" if verified else "possible",
+        "candidates": [{"documentId": item["documentId"], "documentType": item.get("subcategory") or item.get("category"),
+                        "memberId": item["memberId"], "fileName": item.get("fileName"), "match": kind,
+                        "createdAt": item.get("createdAt"), "revision": item.get("revision", "")}
+                       for kind, item in matches.values() if not verified or kind in {"exact", "identity"}],
+    }}
+
+
+def finish_duplicate_review(key, item, data, values):
+    user, member = key["userId"], values[":member"]
+    action = data.get("duplicateAction")
+    if action not in (None, "replace", "keepBoth", "cancel"):
+        raise InvalidRequest("Choose a valid duplicate action.")
+    guard_key = key_for(user, "_filing#owner")
+    guard = scans.get_item(Key=guard_key, ConsistentRead=True).get("Item")
+    incoming = {**item, "memberId": member, "category": values[":category"], "subcategory": values[":sub"],
+                "linkedMemberIds": values[":links"], "reviewedAt": values[":reviewed"], "revision": str(uuid4())}
+    for attr, value_key in (("extracted", ":extracted"), ("reviewMetadata", ":reviewMetadata")):
+        if value_key in values:
+            incoming[attr] = values[value_key]
+    matches = {} if action == "cancel" else duplicate_matches(incoming, item)
+    if matches and action is None:
+        return duplicate_payload(matches)
+    if action == "keepBoth" and any(kind in {"exact", "identity"} for kind, _ in matches.values()):
+        return duplicate_payload(matches)
+    if action != "cancel" and not matches and document_duplicates.needs_verification(incoming) and data.get("identityVerified") is not True:
+        return {"duplicate": {"kind": "verification", "candidates": []}}
+    if action == "keepBoth" and matches:
+        seen = data.get("reviewedDuplicates")
+        current = {doc: candidate.get("revision", "") for doc, (_, candidate) in matches.items()}
+        if seen != current:
+            return duplicate_payload(matches)
+    target = None
+    if action == "replace":
+        if item["scanStatus"] != "READY" or not incoming.get("extracted"):
+            raise InvalidRequest("The scan must finish successfully before replacing a saved document.")
+        target_id = data.get("replacementId")
+        if not isinstance(target_id, str) or target_id not in matches:
+            raise InvalidRequest("The replacement target changed. Review the document again.")
+        _, target = matches[target_id]
+        if len([kind for kind, _ in matches.values() if kind in {"exact", "identity"}]) > 1:
+            raise InvalidRequest("More than one saved record matches. Resolve the existing duplicates before replacing a document.")
+        if target["memberId"] != member:
+            raise InvalidRequest("Confirm the existing document owner before replacing it. Documents cannot be transferred here.")
+        if target.get("revision", "") != data.get("replacementRevision"):
+            raise InvalidRequest("The saved document was updated. Review it again before replacing it.")
+        if any(kind in {"exact", "identity"} for kind, _ in matches.values()) and matches[target_id][0] not in {"exact", "identity"}:
+            return duplicate_payload(matches)
+    guard_write = {"Item": {**guard_key, "internalKind": "guard", "revision": str(uuid4())},
+                   "ConditionExpression": "revision = :before" if guard else "attribute_not_exists(documentId)"}
+    if guard:
+        guard_write["ExpressionAttributeValues"] = {":before": guard["revision"]}
+    draft_write = {"ConditionExpression": "reviewPending = :pending AND scanStatus = :status AND objectKey = :object",
+                   "ExpressionAttributeValues": {":pending": True, ":status": item["scanStatus"], ":object": item["objectKey"]}}
+    for field in ("reviewPending", "autoAssign", "filingSuggestion"):
+        incoming.pop(field, None)
+    if ":failed" in values:
+        incoming["scanStatus"] = values[":failed"]
+    if target or action == "cancel":
+        cleanup_keys = [] if target else [item["objectKey"]]
+        cleanup_keys.append(f"uploads/{user}/{key['documentId']}")
+        receipt = {**key, "internalKind": "receipt", "cleanupKeys": cleanup_keys}
+        if target:
+            receipt["replacementId"] = target["documentId"]
+        draft_write["Item"] = receipt
+    else:
+        draft_write["Item"] = incoming
+    actions = [("Put", guard_write), ("Put", draft_write)]
+    if target:
+        history = {**key_for(user, f"_version#{target['documentId']}#{key['documentId']}"),
+                   "internalKind": "version", "versionOf": target["documentId"], "archivedAt": now(),
+                   "snapshot": {field: value for field, value in target.items() if field not in ("userId", "documentId")}}
+        actions.append(("Put", {"Item": history, "ConditionExpression": "attribute_not_exists(documentId)"}))
+        replacement = {**target}
+        for field in ("fileName", "mime", "objectKey", "fileSha256", "scanStatus", "extracted", "aadhaarNumber",
+                      "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt"):
+            replacement.pop(field, None)
+            if field in incoming:
+                replacement[field] = incoming[field]
+        replacement.update(revision=incoming["revision"], reviewedAt=incoming["reviewedAt"], updatedAt=now())
+        condition = ("memberId = :member AND objectKey = :object AND attribute_not_exists(reviewPending) AND " +
+                     ("revision = :before" if target.get("revision") else "attribute_not_exists(revision)"))
+        target_values = {":member": member, ":object": target["objectKey"]}
+        if target.get("revision"):
+            target_values[":before"] = target["revision"]
+        actions.append(("Put", {"Item": replacement, "ConditionExpression": condition,
+                                "ExpressionAttributeValues": target_values}))
+    try:
+        scanner_transaction(*actions)
+    except transaction_client.exceptions.TransactionCanceledException:
+        raise InvalidRequest("A document changed while you were reviewing it. Please try again.") from None
+    if target or action == "cancel":
+        pending = cleanup_receipt(key, receipt)
+        if not target:
+            return {"cancelled": True, "cleanupPending": pending}
+        return {**public(replacement, details=True), "cleanupPending": pending}
+    return public(incoming, details=True)
+
+
 def save_review(key, item, data):
+    if item.get("internalKind") == "receipt":
+        pending = cleanup_receipt(key, item)
+        if target := item.get("replacementId"):
+            replacement = record(key_for(key["userId"], target))
+            if replacement and not replacement.get("internalKind"):
+                return {**public(replacement, details=True), "cleanupPending": pending}
+            raise InvalidRequest("The saved replacement is no longer available.")
+        return {"cancelled": True, "cleanupPending": pending}
     if not item.get("reviewPending"):
         return public(item, details=True)
     if public(item)["scanStatus"] not in {"READY", "FAILED", "STALLED"}:
         raise InvalidRequest("Wait for the scan to finish.")
+    if data.get("duplicateAction") == "check":
+        matches = duplicate_matches({**item, "subcategory": (item.get("filingSuggestion") or {}).get("subcategory")})
+        if matches:
+            return duplicate_payload(matches)
+        return {"duplicate": {"kind": "verification", "candidates": []}
+                if document_duplicates.needs_verification(item) else None}
+    if data.get("duplicateAction") == "cancel":
+        return finish_duplicate_review(key, item, data, {
+            ":member": item.get("memberId") or "PROFILE#SELF", ":category": "", ":sub": "",
+            ":links": [], ":reviewed": now(),
+        })
     member, category = data.get("memberId"), data.get("category")
     linked = data.get("linkedMemberIds", [])
     if not owns_member(key["userId"], member) or not isinstance(category, str) or category not in DOCUMENT_CATEGORIES:
@@ -595,11 +777,8 @@ def save_review(key, item, data):
     values = {":pending": True, ":member": member, ":category": category, ":sub": safe_text(data.get("subcategory")) or "",
               ":links": list(dict.fromkeys(value for value in linked if value != member)), ":reviewed": now(),
               ":status": item["scanStatus"]}
-    expression = "SET memberId = :member, category = :category, subcategory = :sub, linkedMemberIds = :links, reviewedAt = :reviewed"
-    condition = "reviewPending = :pending AND scanStatus = :status"
     if item["scanStatus"] in {"QUEUED", "SCANNING"}:
         values[":failed"] = "FAILED"
-        expression += ", scanStatus = :failed"
     if "extracted" in item:
         reviewed = reviewed_fields(item["extracted"], data.get("extracted"))
         if item["extracted"].get("documentType") == "PAN Card":
@@ -611,30 +790,19 @@ def save_review(key, item, data):
                     raise InvalidRequest("Enter all ten characters of the PAN number: five letters, four digits, then one letter.")
                 after["value"] = number
         values[":extracted"] = reviewed
-        expression += ", extracted = :extracted"
         initial_metadata = item.get("extractionMetadata") or {}
         if observe_config and initial_metadata.get("configVersion") == document_config.CONFIG_VERSION:
             metadata = document_config.observation(reviewed, values[":reviewed"], corrected=item["extracted"])
             if metadata is not None:
                 values[":reviewMetadata"] = metadata
-                expression += ", reviewMetadata = :reviewMetadata"
-    try:
-        result = scans.update_item(Key=key, UpdateExpression=expression + " REMOVE reviewPending, autoAssign, filingSuggestion",
-                                   ConditionExpression=condition, ExpressionAttributeValues=values,
-                                   ReturnValues="ALL_NEW")
-    except ClientError as error:
-        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
-            raise
-        current = record(key)
-        if not current or current.get("reviewPending"):
-            raise InvalidRequest("This document is no longer ready to save.") from None
-        return public(current, details=True)
-    return public(result["Attributes"], details=True)
+    return finish_duplicate_review(key, item, data, values)
 
 
 def finalize(key, data):
     prior = record(key)
     if prior:
+        if prior.get("internalKind"):
+            raise InvalidRequest("This upload has already been closed.")
         return public(prior)
     mime, member = data.get("mime"), data.get("memberId")
     filename = safe_text(data.get("fileName"))
@@ -662,9 +830,15 @@ def finalize(key, data):
     except ClientError as exc:
         if exc.response["Error"]["Code"] != "PreconditionFailed":
             raise
-        if s3.head_object(Bucket=bucket, Key=final_path)["ContentType"] != mime:
-            raise InvalidRequest("The document was already finalized with a different file type.")
+        previous = s3.get_object(Bucket=bucket, Key=final_path)
+        previous_body = previous["Body"]
+        try:
+            if previous["ContentType"] != mime or previous_body.read(max_bytes + 1) != content:
+                raise InvalidRequest("This upload was already finalized with different content.")
+        finally:
+            previous_body.close()
     item = {**key, "memberId": member, "fileName": filename, "mime": mime, "objectKey": final_path,
+            "fileSha256": hashlib.sha256(content).hexdigest(),
             "scanStatus": "QUEUED", "createdAt": now()}
     if data.get("reviewPending") is True:
         item["reviewPending"] = True
@@ -753,6 +927,8 @@ def api(event):
         while True:
             page = scans.query(**args)
             for item in page["Items"]:
+                if item.get("internalKind"):
+                    continue
                 if attention:
                     pending = pending or public(item)["scanStatus"] in {"QUEUED", "SCANNING"}
                     summary = document_attention(item, today, expiry_days)
@@ -784,14 +960,24 @@ def api(event):
     item = record(key)
     if route == "DELETE /scans/{documentId}":
         if item:
-            s3.delete_object(Bucket=bucket, Key=f"uploads/{user}/{doc}")
-            s3.delete_object(Bucket=bucket, Key=item["objectKey"])
-            scans.delete_item(Key=key)
+            if item.get("internalKind") == "receipt":
+                return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, item)})
+            receipt = {**key, "internalKind": "receipt",
+                       "cleanupKeys": [item["objectKey"], f"uploads/{user}/{doc}"]}
+            try:
+                scans.put_item(Item=receipt, ConditionExpression="objectKey = :object",
+                               ExpressionAttributeValues={":object": item["objectKey"]})
+            except scans.meta.client.exceptions.ConditionalCheckFailedException:
+                return response(409, {"message": "The document changed. Refresh before deleting it."})
+            return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, receipt)})
         return response(200, {"deleted": True})
     if not item:
         return response(404, {"message": "Document not found."})
     if route == "POST /scans/{documentId}/review":
-        return response(200, save_review(key, item, json.loads(event.get("body") or "{}")))
+        result = save_review(key, item, json.loads(event.get("body") or "{}"))
+        return response(409 if result.get("duplicate") else 200, result)
+    if item.get("internalKind"):
+        return response(404, {"message": "Document not found."})
     if route == "GET /scans/{documentId}":
         return response(200, public(item, details=True))
     if route == "POST /scans/{documentId}/aadhaar/reveal":

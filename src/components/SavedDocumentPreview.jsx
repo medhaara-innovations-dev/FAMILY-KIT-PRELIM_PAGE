@@ -1,17 +1,28 @@
-import { useEffect, useState } from "react";
-import { Download, Share2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 
-export default function SavedDocumentPreview({ item, title, onDeleted }) {
+export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
+  onActionsClose, onProfile, onReplace, onManage }) {
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
   const [total, setTotal] = useState(0);
+  const [imageScan, setImageScan] = useState(item.mime !== "application/pdf");
   const [shown, setShown] = useState(4);
   const [error, setError] = useState("");
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
+  const actions = useRef(null);
+  useEffect(() => {
+    if (actionsOpen && actions.current && !actions.current.open) actions.current.showModal();
+  }, [actionsOpen]);
+
+  function fromMenu(callback) {
+    actions.current?.close();
+    callback();
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,8 +63,14 @@ export default function SavedDocumentPreview({ item, title, onDeleted }) {
       task = pdfjs.getDocument({ data, isEvalSupported: false });
       const pdf = await task.promise;
       if (stopped) return;
+      const { info } = await pdf.getMetadata().catch(() => ({}));
+      if (stopped) return;
+      const captured = info?.Subject === "FamilyKit captured images" ||
+        (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
+      setImageScan(captured);
       setTotal(pdf.numPages);
-      for (let index = 1; index <= Math.min(shown, pdf.numPages); index += 1) {
+      const visiblePages = captured ? Math.min(shown, pdf.numPages) : 1;
+      for (let index = 1; index <= visiblePages; index += 1) {
         const page = await pdf.getPage(index);
         if (stopped) return;
         const dimensions = page.getViewport({ scale: 1 });
@@ -78,7 +95,7 @@ export default function SavedDocumentPreview({ item, title, onDeleted }) {
       task?.destroy().catch(() => {});
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [original, shown]);
+  }, [original, shown, item.fileName]);
 
   async function action(kind) {
     if (busy) return;
@@ -100,32 +117,53 @@ export default function SavedDocumentPreview({ item, title, onDeleted }) {
   }
 
   const canShare = original && navigator.canShare?.({ files: [original] });
+  const holder = item.identitySummary?.holderName;
+  const suffix = item.identitySummary?.identifierSuffix;
   return <section className="fk-cat-document-groups fk-saved-preview" aria-label="Uploaded document pages">
-    <div className="fk-saved-preview-summary"><strong>Uploaded images</strong>
-      {total > 0 && <small>{total} {total === 1 ? "page" : "pages"}</small>}
+    {(holder || profileLabel || suffix) && <div className="fk-saved-preview-summary">
+      <span>{holder}{holder && profileLabel ? " · " : ""}{profileLabel}</span>
+      {suffix && <small>•••• {suffix}</small>}
+    </div>}
+    <div className="fk-saved-preview-summary"><strong>{imageScan ? "Uploaded images" : "Document preview"}</strong>
+      {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}
     </div>
     {!pages && !error && <p role="status">Loading preview...</p>}
     {pages?.map((url, index) => {
-      const label = /aadhaar|aadhar/i.test(title) && total === 2 ? ["Front", "Back"][index] : `Page ${index + 1}`;
+      const label = imageScan
+        ? total === 2 ? ["Front", "Back"][index] : total === 1 ? "Uploaded image" : `Image ${index + 1}`
+        : title;
       return <article key={url} className="fk-cat-document-group">
         <strong>{label}</strong>
         <img src={url} alt={label} />
       </article>;
     })}
-    {pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {
+    {imageScan && pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {
       setPages(null);
       setShown((value) => value + 4);
     }}>Show more pages</button>}
     {error && <p role="alert">{error}</p>}
     <footer className="fk-cat-document-group">
-      <strong>{item.fileName}</strong>
+      <div className="fk-saved-preview-summary"><strong>{item.fileName}</strong>
+        {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}
+      </div>
       <div className="fk-cat-document-actions">
         <button type="button" disabled={busy} onClick={() => action("download")}><Download size={18} aria-hidden="true" /> Download</button>
         {canShare && <button type="button" className="fk-document-primary" disabled={busy} onClick={() => action("share")}><Share2 size={18} aria-hidden="true" /> Share</button>}
-        {item.scanStatus === "READY" && <button type="button" disabled={busy} onClick={() => action("details")}>Extracted details</button>}
-        <button type="button" disabled={busy} onClick={() => action("delete")}>Delete</button>
       </div>
+      {item.scanStatus === "READY" && <div className="fk-cat-document-actions">
+        <button type="button" className="fk-document-primary" disabled={busy} onClick={() => action("details")}>Extracted details</button>
+      </div>}
     </footer>
     {details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
+    <dialog ref={actions} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More actions" onClose={onActionsClose}>
+      <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => actions.current?.close()}><X size={18} aria-hidden="true" /></button>
+      <h2>More actions</h2>
+      <button type="button" disabled aria-describedby="fk-edit-saved-details-help"><Pencil size={18} aria-hidden="true" /> Edit details</button>
+      <p id="fk-edit-saved-details-help">Saved details are read-only.</p>
+      <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View profile</button>
+      <button type="button" onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
+      <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
+      <button type="button" disabled={busy} onClick={() => fromMenu(() => action("delete"))}><Trash2 size={18} aria-hidden="true" /> Remove</button>
+    </dialog>
   </section>;
 }

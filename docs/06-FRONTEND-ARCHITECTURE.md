@@ -53,3 +53,5 @@ Categories displays the saved document count for the selected family filter. The
 Both My Family's Add menu and the managed member's profile actions open the same invitation form. The profile entry point prefills the relationship. Both check the same invitation slot and let the inviter copy or share the generated link.
 
 Launching the installed PWA at the root opens its first-run splash and three onboarding slides. Skip and Get Started record completion on the device and open the account entry screen. Later standalone launches open Home when a session is available, or the account entry screen when signed out. The public landing and invitation entry remain available in their existing routes.
+
+CategoriesPage uses the same family-filtered records for Identity & Personal type lists and record counts. It reuses SavedDocumentPreview for typed scan records and keeps untyped records available in Other Documents.

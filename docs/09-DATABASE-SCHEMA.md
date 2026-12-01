@@ -35,3 +35,7 @@ Sources: [tracked handlers](../backend), [AWS inventory](07-AWS-INFRASTRUCTURE.m
 ## Scanner field configuration observation
 
 The scanner record may have optional extractionMetadata and reviewMetadata attributes when document configuration observation is enabled. They record configuration version, document type, timestamp, field validation states, available provenance, and which configured fields were corrected. They contain no extracted values. Existing partition and sort keys, original objects, and API response shapes are unchanged. No migration is required.
+
+Scanner review stores a private fileSha256 and revision. Owner-and-member guard items and closed draft receipts use the existing scanner partition and sort keys with internalKind. Guards serialize concurrent reviews. Receipts keep the replacement document ID and, until cleanup succeeds, obsolete S3 keys. Internal records are excluded from public document lists. Existing scanner documents remain readable. Exact comparisons read at most three older unfingerprinted originals per review, and separate legacy uploader records are outside this lookup.
+
+The scanner uses an owner-wide filing guard. Replacing a document writes an internal version item atomically with the update. The version item stores the prior extraction, owner association and S3 pointer inside a private snapshot. These records have no top-level member or object pointer and are excluded from listing and sharing. This change does not define a history retention schedule or add a history screen.

@@ -106,3 +106,45 @@ Replaces:
 - **Decision** — Reuse the document review notice for same person, different person, and uncertain choices. Allow an explicitly confirmed audit-backed name update. Reuse Add Family Member to create and file the existing draft.
 - **Why** — Let users resolve identity without losing the original upload or changing profiles implicitly.
 - **Replaces** — D-014 for explicitly approved profile rename and profile creation within document review. Confirmation and access checks still apply.
+
+## D-017 · 2026-12-01 · Confirm scanner duplicate replacement
+
+- **Decision** — Use the existing review dialog for duplicate warnings. Cancel discards the incoming draft. Confirmed duplicates require replacement or cancellation. Allow keeping both only for possible duplicates.
+- **Why** — Keep the saved document safe while giving users control over uncertain matches.
+- **Replaces** — Unconditional filing of separately uploaded scanner drafts.
+
+## D-018 · 2026-12-01 · Separate family and individual identity document views
+
+- **Decision** — Show title-only identity type cards for All Family and available record summaries for an individual. All Family opens the type list. Individual views open a single record directly and use the list for zero or multiple records. Keep untyped records accessible in Other Documents.
+- **Why** — Keep personal summaries off the family overview while preserving convenient access to individual records.
+- **Replaces** — The All Family summary and always-open-list behavior in D-012.
+
+## D-019 · 2026-12-01 · Check scanner duplicates before review
+
+- **Decision** — Keep a confirmed destination during scanner upload. Check owner-scoped documents when Review Details opens and again at Save. Confirm same-profile replacement before review and discard cross-profile duplicates before choosing a different file.
+- **Why** — Protect saved documents and keep the selected destination through a retry.
+- **Replaces** — D-017 for warning timing and cross-profile duplicate handling.
+
+## D-020 · 2026-12-01 · Restore upload-first scanner review
+
+- **Decision** — Restore scan-first profile suggestions and confirmation. Check for duplicate documents in the confirmed profile at Save.
+- **Why** — Let users upload before choosing a destination and retain the existing same-profile replacement workflow.
+- **Replaces** — D-019.
+
+## D-021 · 2026-12-01 · Review account-wide duplicate documents
+
+- **Decision** — Keep upload-first scanning. Warn in the existing review dialog before displaying extracted details. Require explicit replacement confirmation and retain prior versions under the original owner.
+- **Why** — Prevent duplicate active records and preserve ownership and earlier extracts.
+- **Replaces** — D-020 for duplicate scope and warning timing. Upload-first profile matching remains in place.
+
+## D-022 · 2026-12-01 · Show identity document counts and profile labels
+
+- **Decision** — Show a count and profile relationship labels on populated Identity & Personal type tiles. In a type list, show All Family and only profile filters with saved records of that type.
+- **Why** — Show which profiles have records and remove filters that cannot return a record for this type.
+- **Replaces** — The title-only family overview in D-018. Existing filing, individual summaries, and navigation remain in place.
+
+## D-023 · 2026-12-01 · Preview original documents by upload type
+
+- **Decision** — Show one preview card for uploaded PDFs and single images. Label paired captured images Front and Back. Put Extracted details below the original file actions.
+- **Why** — Make image sides clear while giving PDFs one preview and retaining the full original for download.
+- **Replaces** — D-013 for the arrangement of original previews.

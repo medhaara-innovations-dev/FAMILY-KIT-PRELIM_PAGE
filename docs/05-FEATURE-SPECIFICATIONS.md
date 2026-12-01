@@ -37,3 +37,5 @@ In the local mobile frontend, the registered owner and additional family members
 Needs verification: release scope, international contact requirements, household sharing, and which statuses can be promoted after [Step 6 testing](12-TESTING-CHECKLIST.md).
 
 Accepted connections also appear in the Home family row and Categories and Documents family filters. Securely connected cards open the standard Family Member Profile in read-only mode with the name and relationship returned by the authenticated connection API. Connected profiles use the shared profile details, action row and Connected Documents section. Unavailable fields display placeholders, and connecting does not grant document access.
+
+Identity & Personal type cards show personal summaries only in individual views. The type list shows accessible saved documents and an empty state with the existing upload action.

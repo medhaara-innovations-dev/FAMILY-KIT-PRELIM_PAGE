@@ -153,6 +153,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       else {
         const { PDFDocument } = await import("pdf-lib");
         const pdf = await PDFDocument.create();
+        pdf.setSubject("FamilyKit captured images");
         for (const file of pages) {
           const bytes = await file.arrayBuffer();
           const image = /\.png$/i.test(file.name) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);

@@ -11,7 +11,11 @@ export async function scannerRequest(path, { data, signal, method = data ? "POST
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || "The document scanner is unavailable.");
+  if (!response.ok) {
+    const error = new Error(payload.message || "The document scanner is unavailable.");
+    if (response.status === 409 && payload.duplicate) error.duplicate = payload.duplicate;
+    throw error;
+  }
   return payload;
 }
 

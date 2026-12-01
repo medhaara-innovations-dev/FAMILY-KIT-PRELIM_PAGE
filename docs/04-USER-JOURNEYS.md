@@ -62,3 +62,5 @@ The Diary, Notes, Events and Important Contacts back arrows return to Categories
 On Home, Upcoming Events shows up to three pending event cards and a **View All** link. Selecting a card opens that event’s details. **Add Event** appears when the event list loads successfully and there are no upcoming events.
 
 Sources: [dashboard](../src/MyFamilyPage.jsx), [member form](../src/AddFamilyMemberPage.jsx), [photo wrapper](../src/api/profilePicturesApi.js), and [feature specs](05-FEATURE-SPECIFICATIONS.md).
+
+In Identity & Personal, All Family shows ten document-type headings. Opening a type lists accessible records. Selecting an individual shows available summaries and opens a single record directly.

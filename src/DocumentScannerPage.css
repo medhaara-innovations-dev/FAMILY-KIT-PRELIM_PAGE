@@ -31,3 +31,84 @@
 .fk-scanner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .fk-scanner-card dl { display: grid; gap: 8px; }
 .fk-scanner-card dt { font-weight: 700; text-transform: capitalize; }
+.fk-aadhaar-field {
+  margin: 0;
+  padding: var(--fk-space-1, 8px) var(--fk-space-2, 12px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.fk-aadhaar-field dt { color: var(--muted); font: 600 12px/1.35 Mulish, sans-serif; }
+.fk-aadhaar-field dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--fk-space-1, 8px);
+  margin: 0;
+}
+.fk-aadhaar-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 600 14px/1.4 Poppins, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.fk-aadhaar-field dd > button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lavender);
+  color: var(--fk-primary);
+  cursor: pointer;
+}
+.fk-aadhaar-field dd > button:focus-visible { outline: 2px solid var(--fk-focus); outline-offset: 2px; }
+.fk-aadhaar-field dd > [role="alert"] { flex-basis: 100%; overflow-wrap: anywhere; }
+
+.fk-saved-scan-details {
+  gap: var(--fk-space-2, 12px);
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px/1.5 Mulish, sans-serif;
+}
+.fk-saved-scan-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fk-space-1, 8px);
+  min-width: 0;
+  padding: var(--fk-space-2, 12px);
+  border-radius: 12px;
+  background: var(--lavender);
+  color: var(--fk-primary);
+}
+.fk-saved-scan-heading > div { min-width: 0; }
+.fk-saved-scan-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.fk-saved-scan-details h2 { font: 600 clamp(18px, 3vw, 24px)/1.3 Poppins, sans-serif; }
+.fk-saved-scan-details h3 { color: var(--fk-primary); font: 600 14px/1.4 Poppins, sans-serif; }
+.fk-saved-scan-heading p,
+.fk-saved-scan-details .fk-saved-scan-hint { color: var(--muted); font-size: 13px; }
+.fk-saved-scan-details dl:not(.fk-aadhaar-field) {
+  gap: 0;
+  padding-inline: var(--fk-space-2, 12px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.fk-saved-scan-details dl:not(.fk-aadhaar-field) > div { padding-block: var(--fk-space-1, 8px); }
+.fk-saved-scan-details dl:not(.fk-aadhaar-field) > div + div { border-block-start: 1px solid var(--line); }
+.fk-saved-scan-details dt { color: var(--muted); font: 600 12px/1.35 Mulish, sans-serif; text-transform: none; }
+.fk-saved-scan-details dd { overflow-wrap: anywhere; }
+.fk-saved-scan-details > button { font: 600 13px/1.25 Poppins, sans-serif; }
