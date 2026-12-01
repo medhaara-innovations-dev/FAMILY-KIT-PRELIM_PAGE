@@ -216,7 +216,12 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       </div>
     </> : <>
       {!camera && <h3>Review Pages</h3>}
-      {!camera && <p>Check that each page is clear and readable.</p>}
+      {!camera && (page ? <p className="fk-image-upload-hint">Check that each page is clear and readable.</p>
+        : <div className="fk-image-upload-empty">
+          <span><Images size={24} aria-hidden="true" /></span>
+          <strong>Choose images to upload</strong>
+          <p>Add clear JPG or PNG images of your document.</p>
+        </div>)}
       {page && <>
         <div className="fk-camera-review-preview">
           <DocumentPreview file={page} contentType={page.type || "image/jpeg"} />
@@ -240,7 +245,11 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
           </button>}
         </div>
       </>}
-      {(!camera || !page) && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false)}>{camera && !pages.length ? "Open camera" : "Add page"}</button>}
+      {(!camera || !page) && <button type="button" className={!camera && !page ? "fk-document-primary" : undefined}
+        disabled={locked || pages.length >= 8} onClick={() => choose(false)}>
+        {!camera && <Plus size={17} aria-hidden="true" />}
+        {camera && !pages.length ? "Open camera" : page ? "Add page" : "Choose image"}
+      </button>}
       {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false, false)}>Use device camera or choose image</button>}
       {page && <button type="button" className="fk-document-primary" disabled={locked} onClick={extract}><Sparkles size={17} aria-hidden="true" />{locked ? "Preparing document…" : "Extract Details"}</button>}
     </>}

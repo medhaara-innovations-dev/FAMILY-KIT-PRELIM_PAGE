@@ -102,7 +102,8 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   }
 
   return (
-    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload ? "fk-document-dialog fk-upload-review" : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
+    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload
+      ? `fk-document-dialog fk-upload-review${mode === "images" ? " fk-image-upload-review" : ""}` : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
         <span><X size={14} aria-hidden="true" /></span>
