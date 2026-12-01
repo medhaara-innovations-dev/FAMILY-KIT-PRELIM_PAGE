@@ -12,6 +12,7 @@ import {
   saveSessionTokens,
 } from "./sessionManager";
 import { getInstalledAccount, isInstalledFamilyKit } from "./installedAccount.js";
+import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 import "./InactivityLock.css";
 
 const IDLE_LIMIT_MS = 10 * 60 * 1000;
@@ -37,7 +38,8 @@ function SessionLock({ storageKey }) {
   const lastActivity = useRef(Number(sessionStorage.getItem(storageKey)) || Date.now());
   const failures = useRef(Number(sessionStorage.getItem(`${storageKey}:failures`)) || 0);
   const [locked, setLocked] = useState(() => Date.now() - lastActivity.current >= IDLE_LIMIT_MS);
-  const [pin, setPin] = useState("");
+  const [digits, setDigits] = useState(emptyPin);
+  const pin = digits.join("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef(null);
@@ -78,21 +80,15 @@ function SessionLock({ storageKey }) {
     for (const event of ACTIVITY_EVENTS) {
       window.addEventListener(event, recordActivity, { capture: true, passive: true });
     }
-    let wasHidden = document.hidden;
-    function handleVisibility() {
-      if (!document.hidden && wasHidden && installed && email) setLocked(true);
-      else checkIdle();
-      wasHidden = document.hidden;
-    }
-    document.addEventListener("visibilitychange", handleVisibility);
+    document.addEventListener("visibilitychange", checkIdle);
     window.addEventListener("pageshow", checkIdle);
     return () => {
       window.clearTimeout(timer);
       for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, recordActivity, true);
-      document.removeEventListener("visibilitychange", handleVisibility);
+      document.removeEventListener("visibilitychange", checkIdle);
       window.removeEventListener("pageshow", checkIdle);
     };
-  }, [locked, storageKey, installed, email]);
+  }, [locked, storageKey]);
 
   function signInAgain() {
     sessionStorage.removeItem(storageKey);
@@ -132,7 +128,11 @@ function SessionLock({ storageKey }) {
       sessionStorage.setItem(storageKey, String(lastActivity.current));
       sessionStorage.removeItem(`${storageKey}:failures`);
       failures.current = 0;
-      if (installed) saveSessionTokens(proof);
+      if (installed) {
+        saveSessionTokens(proof);
+        const newIdentity = getStoredSessionIdentity();
+        if (newIdentity) sessionStorage.setItem(`familykit_idle:${newIdentity}`, String(lastActivity.current));
+      }
       dialog.current?.close();
       setLocked(false);
     } catch (failure) {
@@ -145,7 +145,7 @@ function SessionLock({ storageKey }) {
         setError("FamilyKit couldn’t verify your PIN. Please try again.");
       }
     } finally {
-      setPin("");
+      setDigits(emptyPin());
       setChecking(false);
     }
   }
@@ -169,18 +169,8 @@ function SessionLock({ storageKey }) {
         </p>
         {canVerify && (
           <>
-            <label htmlFor="fk-unlock-pin">FamilyKit PIN</label>
-            <input
-              id="fk-unlock-pin"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={4}
-              autoFocus
-              disabled={checking}
-              value={pin}
-              onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
-            />
+            <span id="fk-unlock-pin-label">FamilyKit PIN</span>
+            <UnlockPinBoxes id="fk-unlock-pin-label" digits={digits} onChange={setDigits} disabled={checking} />
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={checking || pin.length !== 4}>
               {checking ? "Checking PIN…" : "Unlock"}

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { loginWithFamilyKitPin } from "./authService.js";
-import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getVerifiedAccountContacts,
+import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
   saveSessionTokens } from "./sessionManager.js";
 import { getInstalledAccount, isInstalledFamilyKit, rememberInstalledAccount } from "./installedAccount.js";
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import "../InstalledAppLaunch.css";
+import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 
 export default function InstalledPinGate({ children }) {
   const location = useLocation();
@@ -14,14 +15,12 @@ export default function InstalledPinGate({ children }) {
     if (!isInstalledFamilyKit()) return null;
     if (["/login", "/signup", "/forgot-pin", "/invite"].includes(location.pathname) ||
         new URLSearchParams(location.search).get("invite") === "1") return null;
-    const currentEmail = getVerifiedAccountContacts().email;
-    const currentSubject = getStoredSessionSubject();
-    if (currentEmail && currentSubject) {
-      return { email: currentEmail, subject: currentSubject };
-    }
+    const access = getStoredAccessToken();
+    if (getStoredSessionSubject() && (getStoredRefreshToken() || !isAccessTokenExpired(access, 0))) return null;
     return getInstalledAccount();
   });
-  const [pin, setPin] = useState("");
+  const [digits, setDigits] = useState(emptyPin);
+  const pin = digits.join("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,7 +44,7 @@ export default function InstalledPinGate({ children }) {
     } catch (failure) {
       setError(failure.message || "Unable to unlock FamilyKit. Try again.");
     } finally {
-      setPin("");
+      setDigits(emptyPin());
       setBusy(false);
     }
   }
@@ -61,10 +60,9 @@ export default function InstalledPinGate({ children }) {
       <img src="/icons/familykit-192.png" alt="" width="64" height="64" />
       <h1>Unlock FamilyKit</h1>
       <form className="fk-pwa-pin-form" onSubmit={unlock}>
-        <label htmlFor="fk-pwa-pin">Enter your 4-digit PIN</label>
-        <input id="fk-pwa-pin" type="password" inputMode="numeric" maxLength={4} pattern="[0-9]{4}"
-          value={pin} autoComplete="current-password" disabled={busy}
-          onChange={(event) => { setPin(event.target.value.replace(/[^0-9]/g, "")); setError(""); }} />
+        <span id="fk-pwa-pin-label">Enter your 4-digit PIN</span>
+        <UnlockPinBoxes id="fk-pwa-pin-label" digits={digits} disabled={busy}
+          onChange={(next) => { setDigits(next); setError(""); }} />
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="fk-pwa-primary" disabled={busy || pin.length !== 4}>
           {busy ? "Unlocking..." : "Unlock"}

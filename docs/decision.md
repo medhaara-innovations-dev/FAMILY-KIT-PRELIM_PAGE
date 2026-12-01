@@ -58,3 +58,9 @@ Replaces:
 - **Decision** — Offer a confirmed rename or the existing add-family-member form from the document review. Retain the original document and audit the prior profile name. Resume the same upload for explicit filing.
 - **Why** — Resolve name differences without bypassing profile validation or asking for a second upload.
 - **Replaces** — The first-step limit in D-007. Existing-name filing remains available.
+
+## D-009 · 2026-12-01 · Lock signed-in sessions after ten minutes of inactivity
+
+- **Decision** — Use the existing idle deadline on refresh and foreground return. Skip the installed-app launch PIN gate when a resumable session is present. Use the login PIN box style on both unlock screens.
+- **Why** — Let users return to a signed-in session without another PIN prompt before the idle deadline.
+- **Replaces** — Immediate locking on installed-app foreground return or reload with a resumable session.
