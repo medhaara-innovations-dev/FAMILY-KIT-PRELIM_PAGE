@@ -4,8 +4,16 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import "./ScanProgress.css";
 
-export default function ScanProgress({ scan, onDone, doneLabel = "Done" }) {
+const validationWarnings = {
+  different_types: ["Multiple documents detected", "This upload contains different document types. Upload one document at a time."],
+  different_people: ["Documents belong to different people", "The pages appear to belong to different people. Upload one person’s document at a time."],
+  separate_documents: ["Multiple separate documents detected", "This upload contains more than one document of the same type. Upload them separately."],
+  uncertain: ["Check the uploaded pages", "FamilyKit couldn’t verify that all pages belong to one document. Check the pages and upload them again."],
+};
+
+export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, restartBusy, doneLabel = "Done" }) {
   const [status, setStatus] = useState(scan.scanStatus);
+  const [validation, setValidation] = useState(scan.validation);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const pending = status === "QUEUED" || status === "SCANNING";
@@ -18,10 +26,11 @@ export default function ScanProgress({ scan, onDone, doneLabel = "Done" }) {
     let timer;
     async function refresh() {
       try {
-        const { scanStatus } = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`, {
+        const { scanStatus, validation: result } = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
+        setValidation(result);
         setStatus(scanStatus);
         if (scanStatus === "QUEUED" || scanStatus === "SCANNING") {
           timer = window.setTimeout(refresh, 2500);
@@ -38,6 +47,17 @@ export default function ScanProgress({ scan, onDone, doneLabel = "Done" }) {
       window.clearTimeout(timer);
     };
   }, [pending, retry, scan.documentId, scan.reviewPending]);
+
+  if (status === "VALIDATION_BLOCKED") {
+    const [title, message] = validationWarnings[validation?.verdict] || validationWarnings.uncertain;
+    return <section className="fk-scan-progress" aria-label="Document validation">
+      <div className="fk-review-notice" data-tone="attention" role="alert">
+        <div><strong>{title}</strong><p>{message}</p></div>
+      </div>
+      <button className="fk-document-primary" type="button" disabled={restartBusy}
+        onClick={onChooseAnotherUpload}>Choose another upload</button>
+    </section>;
+  }
 
   return <section className="fk-scan-progress" aria-label="Scan progress">
     <ol className="fk-scan-progress-steps" aria-label="Document steps">

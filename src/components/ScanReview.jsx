@@ -5,7 +5,7 @@ import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
 import { CheckCircle2, ChevronRight, FileText, ScanLine, TriangleAlert } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
-import { downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
+import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
 import ScanDetails, { AadhaarNumber, hideMissingPanFather } from "./ScanDetails.jsx";
 import { profileNameCandidates } from "./documentNameMatching.mjs";
@@ -37,7 +37,7 @@ function reviewDefaults(extracted) {
 
 function missingFieldCount(data, documentType) {
   return Object.entries(data).reduce((count, [key, value]) => {
-    if (["lastFourDigits", "label", "title"].includes(key) || hideMissingPanFather(documentType, value)) return count;
+    if (["lastFourDigits", "label", "fieldKey", "title"].includes(key) || hideMissingPanFather(documentType, value)) return count;
     if (value && typeof value === "object") return count + missingFieldCount(value, documentType);
     return count + (value == null || value === "" ? 1 : 0);
   }, 0);
@@ -46,7 +46,7 @@ function missingFieldCount(data, documentType) {
 function hasExtractedValues(value) {
   if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
   return Object.entries(value).some(([key, entry]) =>
-    !["title", "documentType", "label"].includes(key) && hasExtractedValues(entry));
+    !["title", "documentType", "label", "fieldKey"].includes(key) && hasExtractedValues(entry));
 }
 
 function ReviewFields({ data, onChange, group, documentType }) {
@@ -59,7 +59,7 @@ function ReviewFields({ data, onChange, group, documentType }) {
     </fieldset>
   ));
   return Object.entries(data).map(([field, value]) => {
-    if (field === "lastFourDigits" || field === "label" || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
+    if (field === "lastFourDigits" || field === "label" || field === "fieldKey" || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
     const label = field === "value" && data.label ? data.label : fieldsLabel(field);
     const update = (next) => onChange({ ...data, [field]: next });
     const optional = field === "title";
@@ -77,10 +77,10 @@ function identityFields(extracted) {
     "Date of birth": extracted?.aadhaar?.dateOfBirth,
     "Identifier ending": extracted?.aadhaar?.lastFourDigits,
   })) if (value) values.set(label, value);
-  for (const { label, value } of extracted?.details ?? []) {
+  for (const { label, fieldKey, value } of extracted?.details ?? []) {
     if (!label || !value) continue;
-    if (/number|reference|identifier/i.test(label)) values.set(label, `Ending in ${value.slice(-4)}`);
-    else if (/name|birth|issuer|date|validity|expiry/i.test(label)) values.set(label, value);
+    if (/number|reference|identifier/i.test(fieldKey || label)) values.set(label, `Ending in ${value.slice(-4)}`);
+    else if (/name|birth|issuer|date|validity|expiry/i.test(fieldKey || label)) values.set(label, value);
   }
   return values;
 }
@@ -208,6 +208,21 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     }
   }
 
+  async function chooseAnotherUpload() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await deleteScan(scan.documentId);
+      if (result.cleanupPending) throw new Error("FamilyKit couldn’t finish clearing the upload. Try again.");
+      onRestart();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (phase !== "details") return;
     document.getElementById("fk-scan-review-heading")?.focus();
@@ -328,7 +343,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   })) : [];
 
   return <div className={phase === "details" ? "fk-scan-review fk-extracted-review" : "fk-scan-review"}>
-    {phase === "scan" ? <ScanProgress scan={scan} onDone={loadDetails} doneLabel="Review details" /> : <>
+    {phase === "scan" ? <ScanProgress scan={scan} onDone={loadDetails} onChooseAnotherUpload={chooseAnotherUpload}
+      restartBusy={busy} doneLabel="Review details" /> : <>
       <ol className="fk-scan-progress-steps" aria-label="Document steps">
         <li><span>1</span>Capture</li><li aria-current={["details", "connections"].includes(phase) ? "step" : undefined}>
           <span>2</span>Review</li><li aria-current={["ready", "saving", "saved"].includes(phase) ? "step" : undefined}><span>3</span>Save</li>

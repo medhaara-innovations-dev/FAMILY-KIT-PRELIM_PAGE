@@ -154,3 +154,9 @@ Replaces:
 - **Decision** — Return Home when the scanner successfully files a document for a newly created family member. If the save needs retry or confirmation, reopen the existing draft review over Home. Redirect the former standalone scanner route to Documents.
 - **Why** — Keep the profile creation handoff in the document flow and make filing errors visible.
 - **Replaces** — Navigation to the standalone Document Scanner page after profile creation.
+
+## D-025 · 2026-12-02 · Distinguish supported document types from uploaded files
+
+- **Decision** — On the Documents overview, show the number of configured scanner types below each category. Show the number of saved uploads in the icon badge for the active family filter, and hide the badge when the count is zero.
+- **Why** — Distinguish the types FamilyKit supports from the files a family has saved.
+- **Replaces** — D-011 for the category-card badge. The separate attention banner remains available.

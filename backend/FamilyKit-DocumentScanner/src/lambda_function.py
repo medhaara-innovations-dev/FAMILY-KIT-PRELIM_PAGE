@@ -16,6 +16,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 import document_config
 import document_duplicates
+import document_validation
 
 logger = logging.getLogger(__name__)
 observe_config = os.environ.get("DOCUMENT_CONFIG_OBSERVE") == "1"
@@ -28,6 +29,8 @@ s3 = boto3.client("s3", endpoint_url=f"https://s3.{os.environ['AWS_REGION']}.ama
 bedrock = boto3.client("bedrock-runtime", config=Config(read_timeout=90, retries={"total_max_attempts": 1}))
 bedrock_field_retry = boto3.client("bedrock-runtime", config=Config(
     connect_timeout=3, read_timeout=12, retries={"total_max_attempts": 1}))
+bedrock_validation = boto3.client("bedrock-runtime", config=Config(
+    connect_timeout=3, read_timeout=24, retries={"total_max_attempts": 1}))
 model = os.environ["BEDROCK_MODEL_ID"]
 decode = TypeDeserializer().deserialize
 encode = TypeSerializer().serialize
@@ -85,16 +88,20 @@ These keys describe the information, independent of the words printed on the car
 Use the document layout to identify each value even if no label is printed. Distinguish the
 cardholder from the father. Father's name is optional. Return it only if clearly printed, regardless
 of the printed label. Copy only readable values and use null for unreadable values.
-For Driving Licence, keep the printed relationship and relative name together. Label separate
-transport and non-transport validity dates in Validity date. On Indian Union cards, read the date
-directly under Validity (NT) as Non-transport and under Validity (TR) as Transport. Leave an empty
-column out and never use Issue Date as validity. Also return a drivingLicenceValidity object with
-nonTransport and transport keys for these two printed dates. Use null for an empty column.
-For example, a date only under Validity (NT) must populate nonTransport even though transport is
-null. Read the complete licence number even if the
-number is printed without a DL No. label. For Licence type return a comma-separated
-list of the applicable printed classes mapped to 2-wheeler, 3-wheeler, 4-wheeler or Heavy vehicle.
-A generic transport endorsement alone does not establish Heavy vehicle.
+For Driving Licence, return a drivingLicence object with holderName, dateOfBirth,
+licenceNumber (all printed characters), relative (the printed relationship and relative
+name together, only when present), address, and vehicleClasses (a comma-separated string).
+Identify these by meaning, layout and context, regardless of printed wording, script or
+missing captions. Use both sides when available. Distinguish the holder from relatives.
+Map readable vehicle classes or codes to 2-wheeler, 3-wheeler, 4-wheeler or Heavy vehicle.
+Include all supported classes shown. A transport endorsement alone does not identify a class.
+Also return a drivingLicenceLabels object keyed by those same fields and "validity".
+Use the actual printed caption for each extracted value where available, in its original
+language. When no caption is printed or several captions describe a combined value,
+infer a short display label from the document. Do not copy personal values into labels.
+Return drivingLicenceValidity with nonTransport and transport for the printed expiry dates
+for private (NT) and commercial (TR) use respectively. Follow the column alignment. Do not
+substitute the issue date, birth date or class endorsement date. Use null when unclear.
 For Ration Card, also return familyMembers containing objects with name and idNumber, paired
 by the same printed row. Count members only if the complete roster is visible or a total is printed.
 Use the issuance date, not the download date. For Bank Passbook, never include balances or transactions.
@@ -151,6 +158,11 @@ def public(item, details=False):
     for field in ("reviewPending", "autoAssign", "category", "subcategory", "linkedMemberIds"):
         if field in item:
             result[field] = item[field]
+    if "validation" in item:
+        validation = dict(item["validation"])
+        if "pageCount" in validation:
+            validation["pageCount"] = int(validation["pageCount"])
+        result["validation"] = validation
     if result["scanStatus"] in ("QUEUED", "SCANNING"):
         elapsed = datetime.now(timezone.utc) - datetime.fromisoformat(item.get("startedAt", item["createdAt"]))
         if elapsed.total_seconds() > 600:
@@ -290,7 +302,7 @@ def read_extraction(client, media, prompt, max_tokens):
 def retry_licence_fields(media, missing_name, missing_validity):
     requested = []
     if missing_name:
-        requested.append("holderName: copy the holder's own name from the Name line; ignore all relatives")
+        requested.append("holderName: identify the holder's own name by context, irrespective of printed wording; ignore all relatives")
     if missing_validity:
         requested.extend((
             "nonTransport: copy the date directly below Validity (NT) or Non-transport validity",
@@ -471,6 +483,18 @@ def extract(content, mime):
                         fields[canonical] = fields[alias]
                         break
         if type_key == "Driving Licence":
+            semantic_fields = {
+                "name": "holderName",
+                "licence number": "licenceNumber",
+                "date of birth": "dateOfBirth",
+                "relationship and relatives name": "relative",
+                "address": "address",
+                "licence type": "vehicleClasses",
+            }
+            semantic = named_fields(value.get("drivingLicence"), tuple(semantic_fields.values()))
+            for field, key in semantic_fields.items():
+                if semantic[key]:
+                    fields[field] = (fields.get(field, (None, None))[0], semantic[key])
             if not fields.get("relationship and relatives name", (None, None))[1]:
                 for alias, relation in (("s o", "Son of"), ("w o", "Wife of"), ("d o", "Daughter of"),
                                         ("son of", "Son of"), ("wife of", "Wife of"), ("mother of", "Mother of")):
@@ -510,14 +534,26 @@ def extract(content, mime):
             if type_key in DOCUMENT_TYPES else
             [{"label": label, "value": detail} for label, detail in list(fields.values())[:5] if detail]
         )
+    if type_key == "Driving Licence":
+        label_keys = {**semantic_fields, "validity date": "validity"}
+        display_labels = named_fields(value.get("drivingLicenceLabels"), tuple(label_keys.values()))
+        for field in extracted["details"]:
+            field_key = detail_label_key(field["label"])
+            field["fieldKey"] = field["label"].casefold()
+            caption = display_labels[label_keys[field_key]] or fields.get(field_key, (None, None))[0]
+            field["label"] = caption[:80] if caption else ""
+        extracted["details"] = [
+            field for field in extracted["details"]
+            if field["fieldKey"] != "relationship and relative's name" or field["value"]
+        ]
     if type_key == "PAN Card":
         extracted["details"] = pan_details(media, value, subject, extracted["details"])
     if type_key in IDENTITY_TYPE_NAMES.values():
         details = extracted["details"]
         holder = details[0]["value"]
-        birth_date = next((field["value"] for field in details if field["label"].casefold() == "date of birth"), None)
+        birth_date = next((field["value"] for field in details if field.get("fieldKey", field["label"].casefold()) == "date of birth"), None)
         for field in details:
-            label = field["label"].casefold()
+            label = field.get("fieldKey", field["label"].casefold())
             if label in MASKED_DETAIL_LABELS:
                 field["value"] = last_four_characters(field["value"])
             elif label == "licence type":
@@ -542,6 +578,26 @@ def extract(content, mime):
     return extracted, None, filing
 
 
+class UploadValidationBlocked(Exception):
+    pass
+
+
+def validate_upload(content, media_format):
+    try:
+        total = document_validation.page_count(content, media_format)
+        if not total:
+            return {"verdict": "uncertain"}
+        if media_format == "pdf":
+            media = {"document": {"format": "pdf", "name": "Uploaded document", "source": {"bytes": content}}}
+        else:
+            media = {"image": {"format": media_format, "source": {"bytes": content}}}
+        result = read_extraction(bedrock_validation, media, document_validation.validation_prompt(total), 2048)
+        return document_validation.validate_result(result, total)
+    except Exception as exc:
+        logger.warning("Document validation could not finish (%s)", type(exc).__name__)
+        return {"verdict": "uncertain"}
+
+
 def scan(item):
     key = key_for(item["userId"], item["documentId"])
     try:
@@ -557,9 +613,18 @@ def scan(item):
     try:
         body = s3.get_object(Bucket=bucket, Key=item["objectKey"])["Body"]
         try:
-            extracted, aadhaar_number, filing = extract(body.read(), item["mime"])
+            content = body.read()
         finally:
             body.close()
+        media_format = FORMATS[item["mime"]][0]
+        validation = validate_upload(content, media_format)
+        values[":validation"] = validation
+        update += ", validation = :validation"
+        if validation["verdict"] != "single_document":
+            values.update({":status": "VALIDATION_BLOCKED", ":pending": True})
+            update += ", reviewPending = :pending"
+            raise UploadValidationBlocked()
+        extracted, aadhaar_number, filing = extract(content, item["mime"])
         values.update({":status": "READY", ":output": extracted, ":filing": filing})
         update += ", extracted = :output, filingSuggestion = :filing"
         values[":people"] = {"subject": filing["subject"], "people": filing["people"]}
@@ -572,6 +637,8 @@ def scan(item):
         if aadhaar_number:
             values[":number"] = aadhaar_number
             update += ", aadhaarNumber = :number"
+    except UploadValidationBlocked:
+        pass
     except Exception as exc:
         logger.warning("Scan failed (%s)", type(exc).__name__)
     values[":now"] = now()
@@ -597,7 +664,7 @@ def reviewed_fields(original, edited):
     if isinstance(original, dict):
         if not isinstance(edited, dict) or set(edited) != set(original):
             raise InvalidRequest("Review fields must match the extracted document.")
-        return {field: original[field] if field in {"lastFourDigits", "label"} else reviewed_fields(original[field], edited[field])
+        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey"} else reviewed_fields(original[field], edited[field])
                 for field in original}
     if isinstance(original, list):
         if not isinstance(edited, list) or len(edited) != len(original):
@@ -743,7 +810,7 @@ def finish_duplicate_review(key, item, data, values):
         actions.append(("Put", {"Item": history, "ConditionExpression": "attribute_not_exists(documentId)"}))
         replacement = {**target}
         for field in ("fileName", "mime", "objectKey", "fileSha256", "scanStatus", "extracted", "aadhaarNumber",
-                      "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt"):
+                      "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt", "validation"):
             replacement.pop(field, None)
             if field in incoming:
                 replacement[field] = incoming[field]
@@ -778,6 +845,8 @@ def save_review(key, item, data):
         return {"cancelled": True, "cleanupPending": pending}
     if not item.get("reviewPending"):
         return public(item, details=True)
+    if item.get("scanStatus") == "VALIDATION_BLOCKED":
+        raise InvalidRequest("Choose a new upload containing only one document before continuing.")
     if public(item)["scanStatus"] not in {"READY", "FAILED", "STALLED"}:
         raise InvalidRequest("Wait for the scan to finish.")
     if data.get("duplicateAction") == "check":
@@ -879,7 +948,7 @@ def finalize(key, data):
 def identity_list_summary(item):
     extracted = item.get("extracted") or {}
     aadhaar = extracted.get("aadhaar") or {}
-    details = {row["label"].casefold(): row.get("value") for row in (extracted.get("details") or [])
+    details = {row.get("fieldKey", row["label"].casefold()): row.get("value") for row in (extracted.get("details") or [])
                if isinstance(row, dict) and isinstance(row.get("label"), str)}
     holder_labels = ("name", "full name", "applicant's full name", "account holder's name", "family head's name")
     number_labels = ("pan number", "licence number", "voter card number", "passport number", "registration number",
@@ -896,11 +965,13 @@ def document_attention(item, today, expiry_days):
     reasons = []
     if item.get("reviewPending") and summary["scanStatus"] in {"READY", "FAILED", "STALLED"}:
         reasons.append({"code": "review", "label": "Review required"})
+    if item.get("reviewPending") and summary["scanStatus"] == "VALIDATION_BLOCKED":
+        reasons.append({"code": "validation", "label": "Check the uploaded pages"})
     extracted = item.get("extracted") or {}
     policy = extracted.get("policy") or {}
     expiry_values = [policy.get("expiryDate")]
     expiry_values.extend(row.get("value") for row in (extracted.get("details") or [])
-                         if row.get("label", "").casefold() in {"expiry date", "validity date", "validity or expiry date"})
+                         if row.get("fieldKey", row.get("label", "").casefold()) in {"expiry date", "validity date", "validity or expiry date"})
     expiry_dates = set()
     for value in expiry_values:
         if not isinstance(value, str):

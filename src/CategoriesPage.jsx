@@ -169,11 +169,25 @@ const documentSections = [
   ["Legal & Family", Scale, "Legal"],
   ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
   ["Other Documents", Folder, "Documents"],
+  ["Vehicle & Travel", VehiclesIcon, "Vehicles"],
 ];
 
 const identitySection = "Identity & Personal";
 const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
   "Income Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport"];
+// Counts of registered scanner types. Other Documents also accepts unclassified uploads.
+const documentTypeCounts = {
+  [identitySection]: identityTypes.length,
+  "Education & Career": 1,
+  "Finance & Tax": 2,
+  Insurance: 4,
+  "Property & Home": 1,
+  "Health & Records": 2,
+  "Legal & Family": 1,
+  "Bills & Warranties": 3,
+  "Other Documents": 0,
+  "Vehicle & Travel": 1,
+};
 const identityAliases = new Map([
   ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],
   ["driving license", "driving licence"], ["rice card", "ration card"], ["pan", "pan card"],
@@ -187,6 +201,8 @@ function identityType(document) {
 }
 
 function documentSection(document) {
+  if ((!document.category || document.category === "Other Documents") &&
+      document.subcategory?.trim().toLowerCase() === "vehicle registration") return "Vehicle & Travel";
   if (document.category === identitySection && identityType(document) === "Other identity documents") return "Other Documents";
   return documentSections.find(([name]) => name === document.category)?.[0] || "Other Documents";
 }
@@ -813,16 +829,16 @@ export default function CategoriesPage() {
                     const total = new Set(selectedDocuments
                       .filter((document) => documentSection(document) === name)
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
-                    const actions = scopedAttention.filter((item) => documentSection(item) === name).length;
+                    const types = documentTypeCounts[name];
                     const colors = categories.find((category) => category.name === theme);
                     return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
                       style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
                       <span className="fk-cat-doc-icon-circle">
                         <Icon size={26} aria-hidden="true" />
-                        {actions > 0 && <span className="fk-cat-doc-icon-badge" aria-label={`${actions} need attention`}>{actions}</span>}
+                        {total > 0 && <span className="fk-cat-doc-icon-badge" aria-label={`${total} uploaded ${total === 1 ? "document" : "documents"}`}>{total}</span>}
                       </span>
                       <strong>{name}</strong>
-                      <small>{total} {total === 1 ? "document" : "documents"}</small>
+                      <small>{types} {types === 1 ? "document type" : "document types"}</small>
                     </button>;
                   })}
                 </div>}

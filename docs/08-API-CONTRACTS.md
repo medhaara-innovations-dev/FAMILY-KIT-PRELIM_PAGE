@@ -156,6 +156,8 @@ Invitation creation can return previewId for the public HTML and JPEG Open Graph
 
 ## Scanner field configuration observation
 
+New scanner uploads undergo a grouping check before field extraction. The existing scan detail response can include a `validation` summary. `VALIDATION_BLOCKED` requires a new upload when grouping is uncertain or the file contains separate documents. A blocked scan remains an owner-only draft and cannot be filed. The client uses the existing delete route to discard that draft. PDF page coverage is checked against the page count read by `pypdf`, which must be bundled with the scanner Lambda. Existing upload limits still apply.
+
 Phase 1 adds an opt-in observation mode for versioned scanner field configuration. With DOCUMENT_CONFIG_OBSERVE=1, the worker records internal field validation metadata for configured types. The current extraction prompt, review fields, filing rules, endpoints, and response shapes continue to apply. No confidence score or source page is inferred when unavailable. Older records remain readable. Phase 1 does not enable admin editing or automatic filing.
 
 

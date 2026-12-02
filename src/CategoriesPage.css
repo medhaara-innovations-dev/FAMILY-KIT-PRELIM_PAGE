@@ -941,6 +941,8 @@
 }
 .fk-cat-doc-icon-tile {
   display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto 1fr;
   justify-items: center;
   align-content: start;
@@ -955,8 +957,19 @@
   text-align: center;
   cursor: pointer;
 }
-.fk-cat-doc-icon-tile strong { font: 600 12px/1.35 Poppins, sans-serif; overflow-wrap: anywhere; }
-.fk-cat-doc-icon-tile small { font: 400 12px/1.35 Mulish, sans-serif; color: var(--muted); }
+.fk-cat-doc-icon-tile strong {
+  max-width: 100%;
+  font: 600 12px/1.35 Poppins, sans-serif;
+  min-block-size: 2lh;
+  overflow-wrap: anywhere;
+}
+.fk-cat-doc-icon-tile small {
+  max-width: 100%;
+  font: 400 12px/1.35 Mulish, sans-serif;
+  font-size: clamp(8px, 11.5cqi, 12px);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .fk-cat-doc-icon-circle {
   position: relative;
   display: grid;

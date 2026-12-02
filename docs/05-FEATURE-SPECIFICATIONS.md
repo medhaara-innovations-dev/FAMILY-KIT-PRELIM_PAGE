@@ -39,3 +39,5 @@ Needs verification: release scope, international contact requirements, household
 Accepted connections also appear in the Home family row and Categories and Documents family filters. Securely connected cards open the standard Family Member Profile in read-only mode with the name and relationship returned by the authenticated connection API. Connected profiles use the shared profile details, action row and Connected Documents section. Unavailable fields display placeholders, and connecting does not grant document access.
 
 Identity & Personal type cards show personal summaries only in individual views. The type list shows accessible saved documents and an empty state with the existing upload action.
+
+The Documents overview includes a Vehicle & Travel tile using the existing Vehicles icon. Saved scanner records identified as Vehicle Registration appear there, and the existing family-filtered totals and attention badge apply.

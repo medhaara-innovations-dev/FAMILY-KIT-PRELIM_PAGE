@@ -36,7 +36,7 @@ PERIOD_LABELS = {"billing period", "statement period", "report date", "filing da
 
 def evidence(item):
     extracted = item.get("extracted") or {}
-    fields = {normalize(entry.get("label")): entry.get("value")
+    fields = {normalize(entry.get("fieldKey") or entry.get("label")): entry.get("value")
               for entry in extracted.get("details", []) if isinstance(entry, dict)}
     policy = extracted.get("policy") or {}
     if policy.get("policyNumber"):
@@ -90,7 +90,7 @@ def match(incoming, saved, *, across_profiles=False):
         old = saved.get("extracted") or {}
         new = incoming.get("extracted") or {}
         old_fields, new_fields = (
-            {normalize(entry.get("label")): normalize(entry.get("value"))
+            {normalize(entry.get("fieldKey") or entry.get("label")): normalize(entry.get("value"))
              for entry in record.get("details", []) if isinstance(entry, dict)}
             for record in (old, new)
         )
