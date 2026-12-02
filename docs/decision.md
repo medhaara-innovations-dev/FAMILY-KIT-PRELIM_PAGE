@@ -166,3 +166,15 @@ Replaces:
 - **Decision** — Give Scan a dedicated browser camera and Review & Adjust interface with a live green edge overlay, quality-gated automatic capture, manual capture and reversible per-page editing. Keep originals for the review session and send confirmed pages through the existing extraction handoff.
 - **Why** — Support the installed PWA and browser with one camera workflow while preserving the existing upload options.
 - **Replaces** — Camera capture and page review through the shared CapturePages component for Scan only.
+
+## D-027 · 2026-12-02 · Add the Education Documents gallery
+
+- **Decision** — Open an education-only member gallery with a two-column grid, inline record expansion, multi-selection, and the existing saved document viewer. The collection menu opens View Profile. Collection access changes, bulk replacement, and removal are deferred.
+- **Why** — Provide the education viewing flow within existing permission and storage boundaries.
+- **Replaces** — The flat document listing for Education & Career.
+
+## D-028 · 2026-12-02 · Match the Education and Career PDF reference
+
+- **Decision** — Use the supplied PDF's stacked preview cards, lavender header and separate Education and Career groups. Preserve one-at-a-time image paging and existing document permissions.
+- **Why** — Match the owner-approved visual reference while keeping the existing viewing and storage flow.
+- **Replaces** — The two-column Education gallery in D-027.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useImperativeHandle, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
@@ -97,7 +97,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId, closeRequestRef, replacementTarget }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
   const [detail, setDetail] = useState(null);
@@ -134,6 +134,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const conflict = Boolean(replacement && memberId && replacement.memberId !== memberId);
 
   function showDuplicate(warning) {
+    if (replacementTarget) {
+      const candidates = warning.candidates.filter(({ documentId }) => documentId === replacementTarget.documentId);
+      warning = { ...warning, candidates, kind: candidates.length ? warning.kind : "replacement-unavailable" };
+    }
     setDuplicate(warning);
     setComparison(null);
     setReplacementId(warning.candidates.length === 1 ? warning.candidates[0].documentId : "");
@@ -141,19 +145,29 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   async function discardDuplicate() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
       const result = await saveScanReview(scan.documentId, { duplicateAction: "cancel" });
       if (!result.cancelled) setError("This upload has already been filed. No saved document was removed.");
       else if (result.cleanupPending) setError("Try cancelling again to finish removing this upload.");
-      else onDone();
+      else {
+        onDone();
+        navigate("/my-family", { replace: true });
+      }
     } catch (failure) {
       setError(failure.message);
     } finally {
       setBusy(false);
     }
   }
+
+  useImperativeHandle(closeRequestRef, () => () => {
+    if (busy) return;
+    if (saved) onDone();
+    else discardDuplicate();
+  });
 
   async function continueDuplicate() {
     if (!replacement) return;
@@ -195,8 +209,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         return;
       }
       try {
-        await saveScanReview(scan.documentId, { duplicateAction: "check" });
-        setPhase("details");
+        const result = await saveScanReview(scan.documentId, { duplicateAction: "check" });
+        if (replacementTarget) showDuplicate(result.duplicate || { candidates: [] });
+        else setPhase("details");
       } catch (failure) {
         if (!failure.duplicate) throw failure;
         showDuplicate(failure.duplicate);
@@ -271,6 +286,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   async function save(action) {
     if (busy || !memberId) return;
     const decision = typeof action === "string" ? action : undefined;
+    if (replacementTarget && (decision !== "replace" || replacement?.documentId !== replacementTarget.documentId)) return;
     setPhase("saving");
     setBusy(true);
     setError("");
@@ -407,7 +423,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               setRejected((previous) => [...previous, { person, id: profile.memberId }]);
               setResolution(null);
             }}>No, different person</button>
-            <button type="button" className="fk-review-secondary" onClick={onDone}>I am not sure. Keep as draft</button>
+            <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Discard and go Home</button>
           </> : <>
             <p>Which name should FamilyKit use for this profile?</p>
             <button type="button" className="fk-review-secondary" onClick={() => selectMember(resolution.profile.memberId)}>Keep existing profile name</button>
@@ -499,9 +515,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <div className="fk-review-notice" data-tone="attention" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
           <div>
-            <h3>{duplicate.kind === "verification" ? "Verify document identity" : duplicate.kind === "verified"
+            <h3>{duplicate.kind === "replacement-unavailable" ? "Replacement could not be verified"
+              : duplicate.kind === "verification" ? "Verify document identity" : duplicate.kind === "verified"
               ? `${replacement?.documentType || "Document"} already exists` : "Possible duplicate document"}</h3>
-            <p>{duplicate.kind === "verification"
+            <p>{duplicate.kind === "replacement-unavailable"
+              ? "FamilyKit could not match this upload to the selected certificate. Cancel to keep the original."
+              : duplicate.kind === "verification"
               ? "FamilyKit could not verify the document identity. Compare the extracted details with the original and check your saved documents before filing."
               : ownerName ? `A matching document is already attached to ${ownerName}. Would you like to continue?`
                 : "Review the matching saved document before continuing."}</p>
@@ -515,7 +534,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </select></label>}
         <div className="fk-review-footer-actions">
           <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Cancel</button>
-          {duplicate.kind === "verification"
+          {duplicate.kind === "replacement-unavailable" ? null : duplicate.kind === "verification"
             ? <button type="button" className="fk-document-primary" disabled={busy} onClick={() => {
               setDuplicate(null); setVerificationRequired(true); setPhase("details");
             }}>Review details</button>

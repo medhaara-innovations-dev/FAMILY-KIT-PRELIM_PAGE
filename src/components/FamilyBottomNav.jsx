@@ -16,7 +16,11 @@ export default function FamilyBottomNav({ active = "family" }) {
   const [resumeError, setResumeError] = useState("");
   const [resumeAttempt, setResumeAttempt] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const openUpload = () => setUploadOpen(true);
+  const [replacement, setReplacement] = useState(null);
+  const openUpload = (event) => {
+    setReplacement(event?.detail?.replacement || null);
+    setUploadOpen(true);
+  };
   useEffect(() => {
     window.addEventListener(OPEN_DOCUMENT_UPLOAD, openUpload);
     return () => window.removeEventListener(OPEN_DOCUMENT_UPLOAD, openUpload);
@@ -38,6 +42,7 @@ export default function FamilyBottomNav({ active = "family" }) {
 
   function closeUpload() {
     setUploadOpen(false);
+    setReplacement(null);
     setResumedScan(null);
     if (draftId) {
       const { resumeDocumentId, createdMemberId, ...state } = location.state;
@@ -81,7 +86,7 @@ export default function FamilyBottomNav({ active = "family" }) {
     </div>}
     {resumedScan?.documentId === draftId && resumedScan
       ? <DocumentUploadDialog key={draftId} initialScan={resumedScan} initialMemberId={createdMemberId} onClose={closeUpload} />
-      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} />}
+      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} replacement={replacement} />}
     </>
   );
 }

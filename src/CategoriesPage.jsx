@@ -35,6 +35,8 @@ import useDocuments from "./components/useDocuments.js";
 import { scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
+import EducationDocuments from "./components/EducationDocuments.jsx";
+import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
@@ -290,11 +292,18 @@ export default function CategoriesPage() {
   const [previewActionsId, setPreviewActionsId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
-  const [selectedFamily, setSelectedFamily] =
+  const [requestedFamily, setSelectedFamily] =
     useState(state?.selectedFamily || "all-family");
   const [managedMembers, setManagedMembers] = useState([]);
   const [sharedMembers, setSharedMembers] = useState([]);
   const [sharedDocuments, setSharedDocuments] = useState([]);
+  const educationProfileIds = section?.[0] === "Education & Career"
+    ? new Set([...(documents || []), ...sharedDocuments]
+      .filter((item) => !item.reviewPending && documentSection(item) === "Education & Career")
+      .map(({ memberId }) => memberId))
+    : null;
+  const selectedFamily = educationProfileIds && !educationProfileIds.has(requestedFamily)
+    ? "all-family" : requestedFamily;
   const [sharedError, setSharedError] = useState("");
   const [sharedDocumentsError, setSharedDocumentsError] = useState("");
   const [familyError, setFamilyError] = useState("");
@@ -437,8 +446,9 @@ export default function CategoriesPage() {
   const typeProfileIds = selectedType ? new Set([...(documents || []), ...sharedDocuments]
     .filter((document) => documentSection(document) === identitySection && identityType(document) === selectedType)
     .map(({ memberId }) => memberId)) : null;
-  const visibleFamilyFilters = typeProfileIds
-    ? familyFilters.filter(({ id }) => id === "all-family" || typeProfileIds.has(id))
+  const recordProfileIds = educationProfileIds || typeProfileIds;
+  const visibleFamilyFilters = recordProfileIds
+    ? familyFilters.filter(({ id }) => id === "all-family" || recordProfileIds.has(id))
     : familyFilters;
   const record = selectedDocuments?.find((document) => document.documentId === recordId &&
     (identityOpen || !document.scanStatus) &&
@@ -697,7 +707,7 @@ export default function CategoriesPage() {
           aria-labelledby={recordId ? undefined : "all-categories-heading"} aria-label={recordId ? "Document details" : undefined}>
           {documentsOpen ? (
             <div className="fk-cat-document-groups">
-              {!recordId && !showingAttention && visibleAttention.length > 0 &&
+              {section?.[0] !== "Education & Career" && !recordId && !showingAttention && visibleAttention.length > 0 &&
                 <button type="button" className="fk-cat-document-tile fk-doc-attention-banner" onClick={() => {
                   setParams((current) => {
                     const next = new URLSearchParams(current);
@@ -799,6 +809,20 @@ export default function CategoriesPage() {
                       </button>;
                     })}
                   </div>
+                ) : section?.[0] === "Education & Career" ? (
+                  <EducationDocuments key={selectedFamily}
+                    profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" && (selectedFamily === "all-family" || id === selectedFamily))}
+                    records={sectionDocuments} onProfile={openDocumentProfile}
+                    originalUrl={async (item) => item.sharedSource
+                      ? (await dependentProfileAction("document", item.sharedSource)).url
+                      : item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId)}
+                    onDelete={async (item) => {
+                      if (item.sharedSource) return;
+                      if (item.scanStatus) {
+                        await deleteScan(item.documentId);
+                        window.dispatchEvent(new Event(DOCUMENT_SAVED));
+                      } else await deleteDocument(item.documentId);
+                    }} />
                 ) : section && !sectionDocuments.length ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />

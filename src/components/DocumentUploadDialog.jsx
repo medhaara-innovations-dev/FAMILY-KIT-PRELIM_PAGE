@@ -14,8 +14,9 @@ import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 
-export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId }) {
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement }) {
   const dialog = useRef(null);
+  const closeScanReview = useRef(null);
   const [scan, setScan] = useState(initialScan);
   const [mode, setMode] = useState("");
   const [cameraTitle, setCameraTitle] = useState("Scan document");
@@ -103,16 +104,23 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     }
   }
 
+  function requestClose() {
+    if (busy) return;
+    if (scan?.reviewPending) closeScanReview.current?.();
+    else onClose();
+  }
+
   return (
     <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload
       ? `fk-document-dialog fk-upload-review${mode === "images" ? " fk-image-upload-review" : ""}` : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
-      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
-      <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
+      onCancel={(event) => { event.preventDefault(); requestClose(); }}>
+      <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={requestClose}>
         <span><X size={14} aria-hidden="true" /></span>
       </button>
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
-      {scan ? <ScanReview scan={scan} initialMemberId={initialMemberId} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
-        onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
+      {replacement && <p>Replacing {replacement.fileName}</p>}
+      {scan ? <ScanReview scan={scan} initialMemberId={replacement?.memberId || initialMemberId} replacementTarget={replacement} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+        closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
             <option value="">Select a profile</option>
