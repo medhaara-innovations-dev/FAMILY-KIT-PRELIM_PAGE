@@ -7,6 +7,7 @@ import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { DOCUMENT_SAVED, saveDocument, uploadDocument } from "../api/documentsApi.js";
 import { completeScan, scannerAvailable, scanFileMime, stageScan } from "../api/documentScannerApi.js";
 import CapturePages from "./CapturePages.jsx";
+import SmartDocumentScanner from "./SmartDocumentScanner.jsx";
 import ScanReview from "./ScanReview.jsx";
 import DocumentPreview from "./DocumentPreview.jsx";
 import "./DocumentUploadDialog.css";
@@ -17,6 +18,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const dialog = useRef(null);
   const [scan, setScan] = useState(initialScan);
   const [mode, setMode] = useState("");
+  const [cameraTitle, setCameraTitle] = useState("Scan document");
   const [pages, setPages] = useState([]);
   const staged = useRef(null);
   const [pending, setPending] = useState(null);
@@ -108,7 +110,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={onClose}>
         <span><X size={14} aria-hidden="true" /></span>
       </button>
-      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? <><span className="fk-camera-title">Scan document</span><span className="fk-camera-review-title">Review Pages</span></> : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
       {scan ? <ScanReview scan={scan} initialMemberId={initialMemberId} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
@@ -119,8 +121,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
           </select></>}
           {!members && (!scannerAvailable || Boolean(pending)) && (error ? <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Retry loading profiles</button>
             : <p role="status">Loading family profiles...</p>)}
-          {mode ? <>
-            <CapturePages pages={pages} setPages={setPages} camera={mode === "camera"} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
+          {mode === "camera" ? <SmartDocumentScanner setTitle={setCameraTitle} onBack={() => { setMode(""); setError(""); }}
+            onExtract={save} disabled={busy || (!scannerAvailable && !member)} scannerAvailable={scannerAvailable} /> : mode ? <>
+            <CapturePages pages={pages} setPages={setPages} camera={false} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
             <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
             <DocumentPreview file={pending.file} contentType={pending.contentType} />

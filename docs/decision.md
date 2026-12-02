@@ -160,3 +160,9 @@ Replaces:
 - **Decision** — On the Documents overview, show the number of configured scanner types below each category. Show the number of saved uploads in the icon badge for the active family filter, and hide the badge when the count is zero.
 - **Why** — Distinguish the types FamilyKit supports from the files a family has saved.
 - **Replaces** — D-011 for the category-card badge. The separate attention banner remains available.
+
+## D-026 · 2026-12-02 · Replace the browser camera scanner
+
+- **Decision** — Give Scan a dedicated browser camera and Review & Adjust interface with a live green edge overlay, quality-gated automatic capture, manual capture and reversible per-page editing. Keep originals for the review session and send confirmed pages through the existing extraction handoff.
+- **Why** — Support the installed PWA and browser with one camera workflow while preserving the existing upload options.
+- **Replaces** — Camera capture and page review through the shared CapturePages component for Scan only.
