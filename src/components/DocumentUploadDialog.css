@@ -342,7 +342,52 @@
   font: 400 13px/1.5 Mulish, sans-serif;
 }
 .fk-image-upload-review :is(.fk-capture-back, .fk-document-primary) { border-radius: 999px; }
-.fk-image-upload-review .fk-capture-actions { display: flex; flex-wrap: wrap; gap: var(--fk-space-1, 8px); }
-.fk-image-upload-review .fk-capture-actions > button { flex: 1 1 auto; }
-.fk-image-upload-review .fk-capture-pages { overflow-x: auto; }
+.fk-image-upload-review .fk-camera-review-preview { min-width: 0; border-radius: 12px; background: var(--bg); }
+.fk-image-upload-review .fk-camera-review-preview .fk-document-preview p {
+  min-width: 0;
+  margin-block: 0 var(--fk-space-1, 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font: 600 12px/1.4 Mulish, sans-serif;
+}
+.fk-image-upload-review .fk-camera-review-preview img { max-height: 42dvh; }
+.fk-image-upload-review .fk-capture-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: var(--fk-space-1, 8px);
+}
+.fk-image-upload-review .fk-capture-actions > button,
+.fk-image-upload-review .fk-scan-review > button:not(.fk-document-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fk-space-1, 8px);
+}
+.fk-image-upload-review .fk-scan-review > details {
+  padding: var(--fk-space-1, 8px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.fk-image-upload-review summary { color: var(--fk-primary); cursor: pointer; }
+.fk-image-upload-review summary > svg { vertical-align: middle; margin-inline-end: var(--fk-space-1, 8px); }
+.fk-image-upload-review .fk-capture-pages {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--fk-space-1, 8px);
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+}
+.fk-image-upload-review .fk-capture-pages > button {
+  display: grid;
+  flex: 0 0 5rem;
+  gap: 4px;
+  justify-items: center;
+}
+.fk-image-upload-review .fk-capture-pages .fk-document-preview { width: 100%; padding: 0; border: 0; background: transparent; }
+.fk-image-upload-review .fk-capture-pages .fk-document-preview p { display: none; }
+.fk-image-upload-review .fk-capture-pages img { width: 100%; height: 3.5rem; object-fit: contain; }
 .fk-image-upload-review .fk-capture-pages button[aria-pressed="true"] { background: var(--lavender); }

@@ -2,18 +2,48 @@ import { useEffect, useState } from "react";
 import DocumentUploadDialog from "./DocumentUploadDialog.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { CreditCard, Plus, UsersRound } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { scannerRequest } from "../api/documentScannerApi.js";
 import { CategoriesIcon, HomeIcon } from "./ReferenceIcons.jsx";
 import "../FamilyMembersPage.css";
 
 export default function FamilyBottomNav({ active = "family" }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const draftId = location.state?.resumeDocumentId;
+  const createdMemberId = location.state?.createdMemberId;
+  const [resumedScan, setResumedScan] = useState(null);
+  const [resumeError, setResumeError] = useState("");
+  const [resumeAttempt, setResumeAttempt] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
   const openUpload = () => setUploadOpen(true);
   useEffect(() => {
     window.addEventListener(OPEN_DOCUMENT_UPLOAD, openUpload);
     return () => window.removeEventListener(OPEN_DOCUMENT_UPLOAD, openUpload);
   }, []);
+
+  useEffect(() => {
+    if (!draftId) return;
+    const controller = new AbortController();
+    setResumeError("");
+    scannerRequest(`/${encodeURIComponent(draftId)}`, { signal: controller.signal }).then((draft) => {
+      if (controller.signal.aborted) return;
+      if (!draft.reviewPending) throw new Error("This document has already been filed. You can find it in Documents.");
+      setResumedScan(draft);
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setResumeError(failure.message);
+    });
+    return () => controller.abort();
+  }, [draftId, resumeAttempt]);
+
+  function closeUpload() {
+    setUploadOpen(false);
+    setResumedScan(null);
+    if (draftId) {
+      const { resumeDocumentId, createdMemberId, ...state } = location.state;
+      navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state });
+    }
+  }
 
   return (
     <>
@@ -44,7 +74,14 @@ export default function FamilyBottomNav({ active = "family" }) {
         <span className="fk-family-nav-icon"><CreditCard size={20} strokeWidth={1.8} /></span><span>Pay & Renew</span>
       </button>
     </nav>
-    {uploadOpen && <DocumentUploadDialog onClose={() => setUploadOpen(false)} />}
+    {resumeError && draftId && <div role="alert">
+      <p>{resumeError}</p>
+      <button type="button" onClick={() => setResumeAttempt((attempt) => attempt + 1)}>Retry review</button>
+      <button type="button" onClick={closeUpload}>Close</button>
+    </div>}
+    {resumedScan?.documentId === draftId && resumedScan
+      ? <DocumentUploadDialog key={draftId} initialScan={resumedScan} initialMemberId={createdMemberId} onClose={closeUpload} />
+      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} />}
     </>
   );
 }

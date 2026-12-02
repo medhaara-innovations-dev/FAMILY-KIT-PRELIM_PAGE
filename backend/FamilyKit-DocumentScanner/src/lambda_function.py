@@ -393,6 +393,28 @@ def aadhaar_details(media, raw_identity, subject):
     return fields, number
 
 
+def recover_category_only_extraction(value, media):
+    categories = {name.casefold() for name in DOCUMENT_CATEGORIES}
+    document_type = safe_text(value.get("documentType"))
+    type_key = safe_text(value.get("typeKey"))
+    if document_type.casefold() not in categories or (type_key and type_key in DOCUMENT_TYPES):
+        return value
+    if identity_type(type_key):
+        return value
+    prompt = ("Identify the specific document from its visible heading and layout. "
+              "A category such as Identity & Personal is not a document type. "
+              "Use Aadhaar Card only if the source identifies it as Aadhaar. "
+              "Do not guess unreadable fields. Follow the field rules below.\n\n" + PROMPT)
+    try:
+        retry = read_extraction(bedrock_field_retry, media, prompt, 3072)
+        retry_type = safe_text(retry.get("documentType")) if isinstance(retry, dict) else None
+        if retry_type and retry_type.casefold() not in categories:
+            return retry
+    except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
+        logger.warning("Document classification retry failed (%s)", type(exc).__name__)
+    return value
+
+
 def extract(content, mime):
     media_format = FORMATS[mime][0]
     if media_format == "pdf":
@@ -402,6 +424,7 @@ def extract(content, mime):
     value = read_extraction(bedrock, media, PROMPT, 3072)
     if not isinstance(value, dict) or not safe_text(value.get("documentType")):
         raise ValueError("Invalid extraction")
+    value = recover_category_only_extraction(value, media)
     type_key = safe_text(value.get("typeKey"))
     document_type = safe_text(value["documentType"])
     type_key = identity_type(type_key) or identity_type(document_type) or type_key

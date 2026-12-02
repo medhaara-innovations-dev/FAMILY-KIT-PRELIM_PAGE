@@ -501,14 +501,15 @@ export default function AddFamilyMemberPage() {
               linkedMemberIds: filing.linkedMemberIds.filter((id) => id !== member.memberId),
             });
             window.dispatchEvent(new Event(DOCUMENT_SAVED));
-            navigate("/documents/scanner", { replace: true });
+            navigate("/my-family", { replace: true });
             return;
           } catch (failure) {
             // The profile already exists. Resume filing without creating it again.
-            stageProfileFiling(documentDraft.id, { ...filing, duplicate: failure.duplicate });
+            stageProfileFiling(documentDraft.id, { ...filing, duplicate: failure.duplicate,
+              saveError: failure.duplicate ? "" : failure.message });
           }
         }
-        navigate("/documents/scanner", { replace: true, state: {
+        navigate("/my-family", { replace: true, state: {
           resumeDocumentId: documentDraft.id, createdMemberId: member.memberId,
         } });
       } else {

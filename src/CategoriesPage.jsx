@@ -229,7 +229,7 @@ function buildFamilyFilters(members) {
 
 export default function CategoriesPage() {
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { pathname, search: locationSearch, state } = useLocation();
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
@@ -705,7 +705,8 @@ export default function CategoriesPage() {
                       <ul>{item.reasons.map(({ code, label, date }) => <li key={code}>
                         {label}{date && ` (${date})`}
                       </li>)}</ul>
-                      {item.reviewPending ? <Link to="/documents/scanner" state={{ resumeDocumentId: item.documentId }}>Resume review</Link>
+                      {item.reviewPending ? <Link to={{ pathname: "/documents", search: locationSearch }}
+                        state={{ resumeDocumentId: item.documentId }}>Resume review</Link>
                         : <ScannedDocumentCard item={item} profileName={profileLabel(item.memberId)} />}
                     </div>)}
                   </section>
@@ -750,7 +751,7 @@ export default function CategoriesPage() {
                           <div><dt>Uploaded</dt><dd>{new Date(record.createdAt).toLocaleDateString()}</dd></div>}
                       </dl>
                       <p>This upload has no saved scan results.</p>
-                      {scannerAvailable && <Link to="/documents/scanner">Open Document Scanner</Link>}
+                      {scannerAvailable && <button type="button" onClick={openUpload}>Open document scanner</button>}
                     </div>
                   </section>
                 ) : <p role="status">This document is unavailable for the selected profile.</p>)

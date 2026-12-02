@@ -64,3 +64,5 @@ On Home, Upcoming Events shows up to three pending event cards and a **View All*
 Sources: [dashboard](../src/MyFamilyPage.jsx), [member form](../src/AddFamilyMemberPage.jsx), [photo wrapper](../src/api/profilePicturesApi.js), and [feature specs](05-FEATURE-SPECIFICATIONS.md).
 
 In Identity & Personal, All Family shows ten document-type headings. Opening a type lists accessible records. Selecting an individual shows available summaries and opens a single record directly.
+
+After creating a family profile from document review, a successful save returns to Home. If filing needs further action, the existing review opens over Home with the new profile and any available review state, without uploading the original again.

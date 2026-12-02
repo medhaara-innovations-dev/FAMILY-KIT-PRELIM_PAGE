@@ -43,6 +43,12 @@ function missingFieldCount(data, documentType) {
   }, 0);
 }
 
+function hasExtractedValues(value) {
+  if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
+  return Object.entries(value).some(([key, entry]) =>
+    !["title", "documentType", "label"].includes(key) && hasExtractedValues(entry));
+}
+
 function ReviewFields({ data, onChange, group, documentType }) {
   if (Array.isArray(data)) return data.map((value, index) => hideMissingPanFather(documentType, value) ? null : (
     <fieldset key={index}><legend>Entry {index + 1}</legend>
@@ -181,6 +187,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         setCategory(resumed.category);
         setSubcategory(resumed.subcategory);
         setLinks(resumed.linkedMemberIds.filter((id) => id !== initialMemberId));
+        setIdentityVerified(Boolean(resumed.identityVerified));
+        if (resumed.saveError) setError(resumed.saveError);
       }
       if (resumed?.duplicate) {
         showDuplicate(resumed.duplicate);
@@ -238,7 +246,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
 
   function createProfile(person) {
     stageProfileFiling(scan.documentId, {
-      category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
+      category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields), identityVerified,
     });
     navigate("/family/add", { state: { documentDraft: {
       id: scan.documentId, name: person.name, dateOfBirth: person.dateOfBirth,
@@ -299,6 +307,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   const missing = fields ? missingFieldCount(fields, fields.documentType) : 0;
+  const hasDetails = hasExtractedValues(fields);
+  const needsAttention = !hasDetails || missing > 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
   const relatedPeople = people.filter(({ filingRole }) => filingRole === "related");
@@ -330,10 +340,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <ChevronRight size={18} aria-hidden="true" />
         </button>
         <h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
-        <div className="fk-review-notice" data-tone={!fields || missing ? "attention" : "ready"} role="status">
-          {!fields || missing ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
-          <div><strong>{!fields || missing ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
-            <p>{!fields ? "No details were extracted. You can still file the original."
+        <div className="fk-review-notice" data-tone={needsAttention ? "attention" : "ready"} role="status">
+          {needsAttention ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
+          <div><strong>{needsAttention ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
+            <p>{!hasDetails ? "No details were extracted. Check the original before filing."
               : missing ? "Check any blank fields against the original." : "Check the details against the original before saving."}</p>
           </div>
         </div>

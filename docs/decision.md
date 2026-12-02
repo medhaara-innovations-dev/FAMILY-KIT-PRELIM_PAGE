@@ -148,3 +148,9 @@ Replaces:
 - **Decision** — Show one preview card for uploaded PDFs and single images. Label paired captured images Front and Back. Put Extracted details below the original file actions.
 - **Why** — Make image sides clear while giving PDFs one preview and retaining the full original for download.
 - **Replaces** — D-013 for the arrangement of original previews.
+
+## D-024 · 2026-12-02 · Return Home after filing for a new family profile
+
+- **Decision** — Return Home when the scanner successfully files a document for a newly created family member. If the save needs retry or confirmation, reopen the existing draft review over Home. Redirect the former standalone scanner route to Documents.
+- **Why** — Keep the profile creation handoff in the document flow and make filing errors visible.
+- **Replaces** — Navigation to the standalone Document Scanner page after profile creation.
