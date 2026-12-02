@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Crop, Plus, RotateCw, Trash2 } from "lucide-react";
-import { analyzeFrame, flatten, fullFrame, stableCorners, STABILITY_MS, validCorners } from "./smartScanImage.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, Crop, Plus, RotateCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { analyzeFrame, flatten, fullFrame, stableCorners, STABILITY_MS } from "./smartScanImage.js";
 import "./SmartDocumentScanner.css";
 
-const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0 };
+const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0, trim: null };
 const maxPages = 8;
 const maxPDF = 10 * 1024 * 1024;
 const maxImage = 3750000;
@@ -19,8 +19,15 @@ function canvasFor(source, width, height) {
   return canvas;
 }
 
-function renderPage(page) {
-  const cropped = flatten(page.original, page.corners);
+function renderPage(page, flattened) {
+  const { zoom, x, y } = page.trim || { zoom: 1, x: 0, y: 0 };
+  const width = flattened.width / zoom;
+  const height = flattened.height / zoom;
+  const cropped = document.createElement("canvas");
+  cropped.width = Math.max(1, Math.round(width));
+  cropped.height = Math.max(1, Math.round(height));
+  cropped.getContext("2d").drawImage(flattened, (flattened.width - width) / 2 - x * width,
+    (flattened.height - height) / 2 - y * height, width, height, 0, 0, cropped.width, cropped.height);
   const canvas = document.createElement("canvas");
   const sideways = page.rotation % 180 !== 0;
   canvas.width = sideways ? cropped.height : cropped.width;
@@ -61,23 +68,54 @@ function Preview({ source, label }) {
   return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
-function Outline({ corners, onMove }) {
-  const active = useRef(null);
-  function move(event) {
-    if (active.current === null || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const clamp = (value) => Math.min(1, Math.max(0, value));
-    onMove(active.current, [clamp((event.clientX - bounds.left) / bounds.width), clamp((event.clientY - bounds.top) / bounds.height)]);
-  }
-  return <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"
-    onPointerMove={move} onLostPointerCapture={() => { active.current = null; }}>
+function Outline({ corners }) {
+  return <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     {corners && <polygon points={corners.map(([x, y]) => `${x * 100},${y * 100}`).join(" ")} />}
-    {onMove && corners.map(([x, y], index) => <circle key={index} cx={x * 100} cy={y * 100} r="3"
-      onPointerDown={(event) => {
-        active.current = index;
-        event.currentTarget.ownerSVGElement.setPointerCapture(event.pointerId);
-      }} />)}
   </svg>;
+}
+
+function CropViewport({ source, crop, onChange }) {
+  const drag = useRef(null);
+  const limit = (crop.zoom - 1) / 2;
+  const clamp = (value, max) => Math.max(-max, Math.min(max, value));
+  function pan(x, y) {
+    onChange({ ...crop, x: clamp(x, limit), y: clamp(y, limit) });
+  }
+  return <>
+    <p>Zoom in and drag the document to position it inside the frame.</p>
+    <div className="fk-smart-crop-viewport" tabIndex={0}
+      aria-label="Document crop preview. Use arrow keys to move the image."
+      style={{ "--crop-x": `${crop.x * 100}%`, "--crop-y": `${crop.y * 100}%`, "--crop-zoom": crop.zoom }}
+      onPointerDown={(event) => {
+        const { width, height } = event.currentTarget.getBoundingClientRect();
+        drag.current = { width, height, x: crop.x, y: crop.y, left: event.clientX, top: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (start && event.currentTarget.hasPointerCapture(event.pointerId)) {
+          pan(start.x + (event.clientX - start.left) / start.width, start.y + (event.clientY - start.top) / start.height);
+        }
+      }}
+      onKeyDown={(event) => {
+        const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        pan(crop.x + direction[0] * 0.02, crop.y + direction[1] * 0.02);
+      }}>
+      <Preview source={source} label="Document being cropped" />
+    </div>
+    <div className="fk-smart-crop-zoom">
+      <ZoomOut size={20} aria-hidden="true" />
+      <input aria-label="Crop zoom" type="range" min="1" max="3" step="0.01" value={crop.zoom} onChange={(event) => {
+        const zoom = Number(event.target.value);
+        const max = (zoom - 1) / 2;
+        onChange({ zoom, x: clamp(crop.x, max), y: clamp(crop.y, max) });
+      }} />
+      <ZoomIn size={20} aria-hidden="true" />
+    </div>
+  </>;
 }
 
 function CameraView({ onCapture, onBack }) {
@@ -173,7 +211,7 @@ function CameraView({ onCapture, onBack }) {
   return <>
     <div className="fk-smart-scan-frame"><video ref={video} autoPlay playsInline muted /><Outline corners={corners} /></div>
     <p role="status">{feedback}</p>
-    <div className="fk-smart-scan-actions">
+    <div className="fk-smart-scan-actions fk-smart-scan-capture-actions">
       <button type="button" onClick={onBack}>Back</button>
       <button type="button" className="fk-document-primary" disabled={!ready} onClick={capture}><Camera size={18} /> Manual capture</button>
     </div>
@@ -184,11 +222,15 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
   const [pages, setPages] = useState([]);
   const [selected, setSelected] = useState(0);
   const [captureIndex, setCaptureIndex] = useState(0);
-  const [crop, setCrop] = useState(false);
+  const [crop, setCrop] = useState(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [prepared, setPrepared] = useState(null);
   const page = pages[selected];
+  const original = page?.original;
+  const corners = page?.corners;
+  const flattened = useMemo(() => original && flatten(original, corners), [original, corners]);
+  const preview = useMemo(() => page && flattened && renderPage(page, flattened), [page, flattened]);
 
   useEffect(() => {
     setTitle(captureIndex === null ? "Review & Adjust" : "Scan document");
@@ -211,11 +253,6 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
     setPages((current) => current.map((item, i) => i === selected ? { ...item, ...patch } : item));
   }
 
-  function moveCorner(index, point) {
-    const next = page.corners.map((corner, i) => i === index ? point : corner);
-    if (validCorners(next)) edit({ corners: next });
-  }
-
   async function extract() {
     setWorking(true);
     setError("");
@@ -223,14 +260,14 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
       let file = prepared;
       if (!file) {
         if (pages.length === 1) {
-          const blob = await toBlob(renderPage(pages[0]), 0.94);
+          const blob = await toBlob(renderPage(pages[0], flatten(pages[0].original, pages[0].corners)), 0.94);
           file = new File([blob], "Scanned document.jpeg", { type: "image/jpeg" });
         } else {
           const { PDFDocument } = await import("pdf-lib");
           const pdf = await PDFDocument.create();
           pdf.setSubject("FamilyKit captured images");
           for (const item of pages) {
-            const blob = await toBlob(renderPage(item), 0.94);
+            const blob = await toBlob(renderPage(item, flatten(item.original, item.corners)), 0.94);
             const image = await pdf.embedJpg(await blob.arrayBuffer());
             const size = image.scale(Math.min(1, 842 / Math.max(image.width, image.height)));
             pdf.addPage([size.width, size.height]).drawImage(image, size);
@@ -257,24 +294,21 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
 
   return <section className="fk-smart-scan" aria-label={captureIndex === null ? "Review and adjust pages" : "Camera scanner"}>
     {captureIndex !== null ? <CameraView onCapture={accept} onBack={() => pages.length ? setCaptureIndex(null) : onBack()} /> : page && <>
-      <div className="fk-smart-scan-frame" data-crop={crop || undefined}>
-        <Preview source={crop ? page.original : renderPage(page)} label={`Page ${selected + 1} ${crop ? "original" : "preview"}`} />
-        {crop && <Outline corners={page.corners} onMove={moveCorner} />}
-      </div>
+      {!crop && <div className="fk-smart-scan-frame">
+        <Preview source={preview} label={`Page ${selected + 1} preview`} />
+      </div>}
       <fieldset disabled={disabled || working}>
         {crop ? <>
-          <legend>Adjust the page corners</legend>
-          {page.corners.map((point, i) => <div className="fk-smart-scan-actions" key={i}>
-            {point.map((value, axis) => <label key={axis}>Corner {i + 1} {axis ? "vertical" : "horizontal"}
-              <input type="range" min="0" max="100" value={Math.round(value * 100)} onChange={(event) =>
-                moveCorner(i, point.map((coordinate, j) => j === axis ? Number(event.target.value) / 100 : coordinate))} />
-            </label>)}
-          </div>)}
-          <button type="button" onClick={() => setCrop(false)}><Check size={16} /> Apply crop</button>
+          <legend>Crop document</legend>
+          <CropViewport source={flattened} crop={crop} onChange={setCrop} />
+          <div className="fk-smart-scan-actions fk-smart-scan-capture-actions">
+            <button type="button" onClick={() => setCrop(null)}>Cancel</button>
+            <button type="button" className="fk-document-primary" onClick={() => { edit({ trim: crop }); setCrop(null); }}><Check size={16} /> Apply crop</button>
+          </div>
         </> : <>
-          <div className="fk-smart-scan-actions">
+          <div className="fk-smart-scan-actions fk-smart-scan-tools">
             <button type="button" onClick={() => setCaptureIndex(selected)}><Camera size={16} /> Retake</button>
-            <button type="button" onClick={() => setCrop(true)}><Crop size={16} /> Crop</button>
+            <button type="button" onClick={() => setCrop(page.trim || { zoom: 1, x: 0, y: 0 })}><Crop size={16} /> Crop</button>
             <button type="button" onClick={() => edit({ rotation: (page.rotation + 90) % 360 })}><RotateCw size={16} /> Rotate</button>
             <button type="button" onClick={remove}><Trash2 size={16} /> Delete</button>
           </div>
@@ -283,7 +317,7 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
             <label>Contrast<input type="range" min="-20" max="30" value={page.contrast} onChange={(event) => edit({ contrast: Number(event.target.value) })} /></label>
             <label>Filter<select value={page.filter} onChange={(event) => edit({ filter: event.target.value })}><option value="color">Colour</option><option value="gray">Grayscale</option></select></label>
           </div>
-          <button type="button" onClick={() => edit({ ...defaults, corners: page.autoCorners })}>Reset adjustments</button>
+          <button type="button" className="fk-smart-scan-reset" onClick={() => edit({ ...defaults, corners: page.autoCorners })}>Reset adjustments</button>
           <div className="fk-smart-scan-pages" role="group" aria-label="Scanned pages">
             {pages.map((item, index) => <button key={index} type="button" aria-pressed={index === selected} onClick={() => setSelected(index)}>
               <Preview source={canvasFor(item.original, 64, Math.round(64 * item.original.height / item.original.width))} label={`Original page ${index + 1}`} />
@@ -291,7 +325,7 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
             </button>)}
             <button type="button" disabled={pages.length >= maxPages} onClick={() => setCaptureIndex(pages.length)}><Plus size={16} /> Add page</button>
           </div>
-          <div className="fk-smart-scan-actions">
+          <div className="fk-smart-scan-actions fk-smart-scan-reorder">
             <button type="button" disabled={selected === 0} onClick={() => {
               const items = [...pages]; [items[selected - 1], items[selected]] = [items[selected], items[selected - 1]];
               setPrepared(null); setPages(items); setSelected(selected - 1);
@@ -301,7 +335,7 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
               setPrepared(null); setPages(items); setSelected(selected + 1);
             }}>Move page later</button>
           </div>
-          <button type="button" className="fk-document-primary" onClick={extract}>{working ? "Preparing pages…" : scannerAvailable ? "Extract Details" : "Confirm and save"}</button>
+          <button type="button" className="fk-document-primary fk-smart-scan-continue" onClick={extract}>{working ? "Preparing pages…" : scannerAvailable ? "Extract Details" : "Confirm and save"}</button>
         </>}
       </fieldset>
     </>}
