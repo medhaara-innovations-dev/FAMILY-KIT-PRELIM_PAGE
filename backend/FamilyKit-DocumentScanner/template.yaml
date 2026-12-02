@@ -13,6 +13,10 @@ Parameters:
   FoundationModelId:
     Type: String
     Default: amazon.nova-2-lite-v1:0
+  DocumentExtractionPilot:
+    Type: String
+    Default: "0"
+    AllowedValues: ["0", "1"]
 Resources:
   Originals:
     Type: AWS::S3::Bucket
@@ -87,6 +91,7 @@ Resources:
           SCANS_TABLE: !Ref Scans
           MEMBERS_TABLE: !Ref MembersTableName
           BEDROCK_MODEL_ID: !Sub "global.${FoundationModelId}"
+          DOCUMENT_EXTRACTION_PILOT: !Ref DocumentExtractionPilot
       Policies:
         - Statement:
               - Effect: Allow

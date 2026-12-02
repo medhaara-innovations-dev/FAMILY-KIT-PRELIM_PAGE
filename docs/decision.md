@@ -178,3 +178,9 @@ Replaces:
 - **Decision** — Use the supplied PDF's stacked preview cards, lavender header and separate Education and Career groups. Preserve one-at-a-time image paging and existing document permissions.
 - **Why** — Match the owner-approved visual reference while keeping the existing viewing and storage flow.
 - **Replaces** — The two-column Education gallery in D-027.
+
+## D-029 · 2026-12-02 · Standardize extracted document name and birth date display
+
+- **Decision** — In extracted document review and saved details, show the holder name first when present and the birth date next when present. Display complete birth dates in DD/MM/YYYY and preserve year-only values.
+- **Why** — Make identity details easy to verify across document types and compare equivalent birth-date formats.
+- **Replaces** — Displaying those fields solely in extraction response order and format.

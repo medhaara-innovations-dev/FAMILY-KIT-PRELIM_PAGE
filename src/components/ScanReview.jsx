@@ -9,6 +9,7 @@ import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileF
 import { saveEvent } from "../api/eventsApi.js";
 import ScanDetails, { AadhaarNumber, hideMissingPanFather } from "./ScanDetails.jsx";
 import { profileNameCandidates } from "./documentNameMatching.mjs";
+import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import ScanProgress from "./ScanProgress.jsx";
 import "./ScanReview.css";
 
@@ -37,7 +38,7 @@ function reviewDefaults(extracted) {
 
 function missingFieldCount(data, documentType) {
   return Object.entries(data).reduce((count, [key, value]) => {
-    if (["lastFourDigits", "label", "fieldKey", "title"].includes(key) || hideMissingPanFather(documentType, value)) return count;
+    if (["lastFourDigits", "label", "fieldKey", "title", "policyCaptions"].includes(key) || hideMissingPanFather(documentType, value)) return count;
     if (value && typeof value === "object") return count + missingFieldCount(value, documentType);
     return count + (value == null || value === "" ? 1 : 0);
   }, 0);
@@ -46,26 +47,29 @@ function missingFieldCount(data, documentType) {
 function hasExtractedValues(value) {
   if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
   return Object.entries(value).some(([key, entry]) =>
-    !["title", "documentType", "label", "fieldKey"].includes(key) && hasExtractedValues(entry));
+    !["title", "documentType", "label", "fieldKey", "policyCaptions"].includes(key) && hasExtractedValues(entry));
 }
 
-function ReviewFields({ data, onChange, group, documentType }) {
-  if (Array.isArray(data)) return data.map((value, index) => hideMissingPanFather(documentType, value) ? null : (
-    <fieldset key={index}><legend>Entry {index + 1}</legend>
+function ReviewFields({ data, onChange, group, documentType, policyCaptions = data?.policyCaptions }) {
+  if (Array.isArray(data)) return data.map((value, index) => ({ value, index }))
+    .sort((a, b) => extractedFieldRank(a.value?.fieldKey, a.value?.label) - extractedFieldRank(b.value?.fieldKey, b.value?.label))
+    .map(({ value, index }, position) => hideMissingPanFather(documentType, value) ? null : (
+    <fieldset key={index}><legend>Entry {position + 1}</legend>
       {typeof value === "object" && value !== null
         ? <ReviewFields data={value} documentType={documentType} onChange={(next) => onChange(data.map((old, i) => i === index ? next : old))} />
         : <input aria-label={`Entry ${index + 1}`} maxLength={500} value={value ?? ""}
           onChange={(event) => onChange(data.map((old, i) => i === index ? event.target.value : old))} />}
     </fieldset>
   ));
-  return Object.entries(data).map(([field, value]) => {
-    if (field === "lastFourDigits" || field === "label" || field === "fieldKey" || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
-    const label = field === "value" && data.label ? data.label : fieldsLabel(field);
+  return Object.entries(data).sort(([a], [b]) => extractedFieldRank(a) - extractedFieldRank(b)).map(([field, value]) => {
+    if (["lastFourDigits", "label", "fieldKey", "policyCaptions"].includes(field) || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
+    const caption = (group === "advisorContact" || (group === "policy" && field === "renewalDate")) && policyCaptions?.[field];
+    const label = caption || (field === "value" && data.label ? data.label : fieldsLabel(field));
     const update = (next) => onChange({ ...data, [field]: next });
     const optional = field === "title";
     return value && typeof value === "object" ? (Array.isArray(value) && !value.length ? null :
-      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} documentType={documentType} onChange={update} group={field} /></fieldset>
-    ) : <label key={field} className="fk-extracted-field" data-missing={!optional && (value == null || value === "") ? "true" : undefined}>{label}<input value={value ?? ""} placeholder={optional ? data.documentType : "Not found"} maxLength={500}
+      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} documentType={documentType} onChange={update} group={field} policyCaptions={policyCaptions} /></fieldset>
+    ) : <label key={field} className="fk-extracted-field" data-missing={!optional && (value == null || value === "") ? "true" : undefined}>{label}<input value={displayExtractedField(value, field === "value" ? data.fieldKey : field, label) ?? ""} placeholder={optional ? data.documentType : "Not found"} maxLength={500}
       onChange={(event) => update(event.target.value)} /></label>;
   });
 }
@@ -396,13 +400,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               {matches.length === 1 && <span className="fk-profile-match-name">{matches[0].displayName}</span>}
             </div>
             {(matches.length > 1 || matches[0].displayName !== person.name) && <p>Document name: {person.name}</p>}
-            {matches.map(({ profile, displayName }) => (
+            {matches.map(({ profile, displayName, keepExistingOnConfirm, birthDateConflict }) => (
               <div className="fk-profile-match-candidate" key={profile.memberId}>
                 {matches.length > 1 && <p>{displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>}
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
-                    if (person.name === displayName) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, step: "compare" });
+                    if (person.name === displayName && !birthDateConflict) selectMember(profile.memberId);
+                    else setResolution({ person, profile, displayName, keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
             ))}
@@ -414,10 +418,14 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <p>{resolution.person.name} ({detail?.extracted?.documentType || "Document"})</p>
           <p><strong>Existing FamilyKit profile</strong></p>
           <p>{resolution.displayName}{resolution.profile.relationship ? ` (${resolution.profile.relationship})` : ""}</p>
-          {resolution.profile.dateOfBirth && <p>Date of birth: {resolution.profile.dateOfBirth.slice(0, 10)}</p>}
+          {resolution.profile.dateOfBirth && <p>Profile date of birth: {displayExtractedField(resolution.profile.dateOfBirth, "dateOfBirth")}</p>}
+          {resolution.birthDateConflict && <p role="alert">The extracted birth date ({displayExtractedField(resolution.person.dateOfBirth, "dateOfBirth")}) differs from the profile. Check the original before confirming.</p>}
           {resolution.step === "compare" ? <>
             <p>Are both names referring to the same person?</p>
-            <button type="button" className="fk-review-secondary" onClick={() => setResolution({ ...resolution, step: "name" })}>Yes, same person</button>
+            <button type="button" className="fk-review-secondary" onClick={() => {
+              if (resolution.keepExistingOnConfirm) selectMember(resolution.profile.memberId);
+              else setResolution({ ...resolution, step: "name" });
+            }}>Yes, same person</button>
             <button type="button" className="fk-review-secondary" onClick={() => {
               const { person, profile } = resolution;
               setRejected((previous) => [...previous, { person, id: profile.memberId }]);
@@ -496,7 +504,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           </label>)}
           {connectionSuggestions.map(({ person, matches }, index) => <p key={index}>
             {person.name}{person.role ? ` (${person.role})` : ""}{matches.length > 0 &&
-              `: Possible profiles: ${matches.map(({ displayName }) => displayName).join(", ")}`}
+              `: Possible profiles: ${matches.map(({ displayName, birthDateConflict }) =>
+                birthDateConflict ? `${displayName} (check birth date)` : displayName).join(", ")}`}
           </p>)}
           <p>Links organize the record. Document access is managed separately.</p>
         </fieldset>

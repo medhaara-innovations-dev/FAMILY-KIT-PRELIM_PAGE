@@ -1,3 +1,5 @@
+import { normalizedBirthDate as birthDate } from "./extractedFieldDisplay.mjs";
+
 const foldName = (value) => typeof value === "string"
   ? value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}]+/gu) || []
   : [];
@@ -15,10 +17,6 @@ function spellingNear(a, b) {
   const [shorter, longer] = left.length < right.length ? [left, right] : [right, left];
   const mismatch = shorter.findIndex((letter, i) => letter !== longer[i]);
   return mismatch < 0 || shorter.slice(mismatch).every((letter, i) => letter === longer[mismatch + i + 1]);
-}
-
-function birthDate(value) {
-  return typeof value === "string" ? value.match(/^\d{4}(?:-\d{2}-\d{2})?(?=$|T)/)?.[0] || "" : "";
 }
 
 function joinAdjacentInitials(tokens) {
@@ -47,6 +45,14 @@ function comparison(documentName, profileName, sameDate) {
   if (sharedFullComponent &&
       ordered(joinAdjacentInitials(documentName)) === ordered(joinAdjacentInitials(profileName))) return 3;
 
+  // A full shared component plus aligned initials is a suggestion, never proof.
+  if (sharedFullComponent && documentName.length === profileName.length &&
+      documentName.every((token, index) => {
+        const other = profileName[index];
+        return token === other || (Array.from(token).length === 1 && other.startsWith(token)) ||
+          (Array.from(other).length === 1 && token.startsWith(other));
+      })) return 2;
+
   const [shorterName, longerName] = documentName.length <= profileName.length
     ? [documentName, profileName] : [profileName, documentName];
   const unused = [...longerName];
@@ -59,7 +65,8 @@ function comparison(documentName, profileName, sameDate) {
   if (partial) return 0.5;
 
   // Require a matching full birth date for spelling changes or expansions.
-  if (!sameDate) return 0;
+  const sharedWordSuggestion = sharedFullComponent ? 0.25 : 0;
+  if (!sameDate) return sharedWordSuggestion;
   const remaining = [...profileName];
   const unmatched = documentName.filter((token) => {
     const index = remaining.indexOf(token);
@@ -67,14 +74,14 @@ function comparison(documentName, profileName, sameDate) {
     remaining.splice(index, 1);
     return false;
   });
-  if (unmatched.length !== 1 || remaining.length !== 1) return 0;
+  if (unmatched.length !== 1 || remaining.length !== 1) return sharedWordSuggestion;
   const [left] = unmatched;
   const [right] = remaining;
   if (spellingNear(left, right)) return 1;
   if (sharedFullComponent && Array.from(left).length > 1 && Array.from(right).length > 1) return 0.5;
   const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
   return sharedFullComponent && longer.startsWith(shorter) &&
-    (Array.from(shorter).length === 1 || Array.from(shorter).length >= 3) ? 1 : 0;
+    (Array.from(shorter).length === 1 || Array.from(shorter).length >= 3) ? 1 : sharedWordSuggestion;
 }
 
 export function profileNameCandidates(subject, profiles) {
@@ -87,9 +94,9 @@ export function profileNameCandidates(subject, profiles) {
     if (!profile.memberId) continue;
     const displayName = profile.matchName ?? profile.name;
     const profileDate = birthDate(profile.dateOfBirth);
-    if (documentDate && profileDate &&
+    const birthDateConflict = Boolean(documentDate && profileDate &&
         (documentDate.slice(0, 4) !== profileDate.slice(0, 4) ||
-         (documentDate.length === 10 && profileDate.length === 10 && documentDate !== profileDate))) continue;
+         (documentDate.length === 10 && profileDate.length === 10 && documentDate !== profileDate)));
     const sameDate = documentDate.length === 10 && documentDate === profileDate;
     const aliases = Array.isArray(profile.confirmedAliases) ? profile.confirmedAliases : [];
     const quality = Math.max(...[displayName, ...aliases].map((value) => {
@@ -97,9 +104,11 @@ export function profileNameCandidates(subject, profiles) {
       return tokens.length ? comparison(documentName, tokens, sameDate) : 0;
     }));
     if (!quality) continue;
-    const score = quality + Number(sameDate) * 4;
+    const score = birthDateConflict ? quality / 100 : quality + Number(sameDate) * 4;
     if ((candidates.get(profile.memberId)?.score ?? 0) < score) {
-      candidates.set(profile.memberId, { profile, displayName, score });
+      candidates.set(profile.memberId, {
+        profile, displayName, score, birthDateConflict, keepExistingOnConfirm: birthDateConflict || quality < 3,
+      });
     }
   }
   return [...candidates.values()].sort((a, b) => b.score - a.score);

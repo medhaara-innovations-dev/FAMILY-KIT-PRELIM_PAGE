@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
+import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import "../DocumentScannerPage.css";
 
 export const statusLabels = { QUEUED: "Waiting to scan", SCANNING: "Scanning", READY: "Ready",
   FAILED: "Scan failed", STALLED: "Scan did not finish" };
 
-function Fields({ fields }) {
-  const entries = Object.entries(fields || {}).filter(([, value]) => value);
+function Fields({ fields, captions }) {
+  const entries = Object.entries(fields || {}).filter(([, value]) => value)
+    .sort(([a], [b]) => extractedFieldRank(a) - extractedFieldRank(b));
   if (!entries.length) return <p>No details extracted.</p>;
   return <dl>{entries.map(([field, value]) => (
-    <div key={field}><dt>{field.replace(/([A-Z])/g, " $1")}</dt><dd>{value}</dd></div>
+    <div key={field}><dt>{captions?.[field] || field.replace(/([A-Z])/g, " $1")}</dt><dd>{displayExtractedField(value, field)}</dd></div>
   ))}</dl>;
 }
 
@@ -86,16 +88,18 @@ export default function ScanDetails({ document, onClose }) {
           documentId={document.documentId} lastFourDigits={data.aadhaar.lastFourDigits}
           canReveal={document.canRevealAadhaar} />}
       </> : hasInsuranceDetails ? <>
-      <h3>Policy details</h3><Fields fields={data.policy} />
+      <h3>Policy details</h3><Fields fields={data.policy} captions={{ renewalDate: data.policyCaptions?.renewalDate }} />
       <h3>Covered members</h3><p>{(data.coveredMembers || []).join(", ") || "None extracted."}</p>
-      <h3>Advisor Contact</h3><Fields fields={data.advisorContact} />
+      <h3>Advisor Contact</h3><Fields fields={data.advisorContact} captions={data.policyCaptions} />
       <h3>Nominees</h3>
       {data.nominees?.length ? data.nominees.map((nominee, index) => <Fields key={index} fields={nominee} />)
         : <p>None extracted.</p>}
       </> : data.details?.length ? <>
         <h3>Document details</h3>
-        <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field)).map(({ label, value }, index) =>
-          <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
+        <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field))
+          .sort((a, b) => extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label))
+          .map(({ label, value, fieldKey }, index) =>
+          <div key={index}><dt>{label}</dt><dd>{displayExtractedField(value, fieldKey, label)}</dd></div>
         )}</dl>
         {data.familyMembers?.length > 0 && <>
           <h3>Family members</h3>
