@@ -4,6 +4,7 @@ import { analyzeFrame, flatten, fullFrame, stableCorners, STABILITY_MS } from ".
 import "./SmartDocumentScanner.css";
 
 const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0, trim: null };
+const fullCrop = [0, 0, 1, 1];
 const maxPages = 8;
 const maxPDF = 10 * 1024 * 1024;
 const maxImage = 3750000;
@@ -20,14 +21,15 @@ function canvasFor(source, width, height) {
 }
 
 function renderPage(page, flattened) {
-  const { zoom, x, y } = page.trim || { zoom: 1, x: 0, y: 0 };
-  const width = flattened.width / zoom;
-  const height = flattened.height / zoom;
+  const { zoom, x, y, bounds = fullCrop } = page.trim || { zoom: 1, x: 0, y: 0 };
+  const [left, top, right, bottom] = bounds;
+  const width = flattened.width * (right - left) / zoom;
+  const height = flattened.height * (bottom - top) / zoom;
   const cropped = document.createElement("canvas");
   cropped.width = Math.max(1, Math.round(width));
   cropped.height = Math.max(1, Math.round(height));
-  cropped.getContext("2d").drawImage(flattened, (flattened.width - width) / 2 - x * width,
-    (flattened.height - height) / 2 - y * height, width, height, 0, 0, cropped.width, cropped.height);
+  cropped.getContext("2d").drawImage(flattened, flattened.width * (0.5 + (left - 0.5 - x) / zoom),
+    flattened.height * (0.5 + (top - 0.5 - y) / zoom), width, height, 0, 0, cropped.width, cropped.height);
   const canvas = document.createElement("canvas");
   const sideways = page.rotation % 180 !== 0;
   canvas.width = sideways ? cropped.height : cropped.width;
@@ -75,29 +77,63 @@ function Outline({ corners }) {
 }
 
 function CropViewport({ source, crop, onChange }) {
-  const drag = useRef(null);
+  const pointers = useRef(new Map());
+  const cornerDrag = useRef(null);
+  const current = useRef(crop);
+  current.current = crop;
   const limit = (crop.zoom - 1) / 2;
   const clamp = (value, max) => Math.max(-max, Math.min(max, value));
+  function update(next) {
+    current.current = next;
+    onChange(next);
+  }
   function pan(x, y) {
-    onChange({ ...crop, x: clamp(x, limit), y: clamp(y, limit) });
+    update({ ...crop, x: clamp(x, limit), y: clamp(y, limit) });
+  }
+  function move(event) {
+    const active = pointers.current;
+    if (!active.has(event.pointerId)) return;
+    const before = [...active.values()];
+    active.set(event.pointerId, [event.clientX, event.clientY]);
+    const after = [...active.values()];
+    const frame = event.currentTarget.getBoundingClientRect();
+    const midpoint = ([first, second = first], axis) => (first[axis] + second[axis]) / 2;
+    const span = ([first, second]) => second ? Math.hypot(second[0] - first[0], second[1] - first[1]) : 1;
+    const previous = current.current;
+    const zoom = Math.max(1, Math.min(3, previous.zoom * span(after) / Math.max(1, span(before))));
+    const ratio = zoom / previous.zoom;
+    const max = (zoom - 1) / 2;
+    function offset(axis, origin, size, prior) {
+      const from = (midpoint(before, axis) - origin) / size - 0.5;
+      const to = (midpoint(after, axis) - origin) / size - 0.5;
+      return clamp(to - (from - prior) * ratio, max);
+    }
+    update({ ...previous, zoom, x: offset(0, frame.left, frame.width, previous.x),
+      y: offset(1, frame.top, frame.height, previous.y) });
+  }
+  const [left, top, right, bottom] = crop.bounds || fullCrop;
+  function resize(horizontal, vertical, x, y) {
+    const bounds = [...(current.current.bounds || fullCrop)];
+    bounds[horizontal] = horizontal === 0 ? Math.max(0, Math.min(bounds[2] - 0.1, x))
+      : Math.min(1, Math.max(bounds[0] + 0.1, x));
+    bounds[vertical] = vertical === 1 ? Math.max(0, Math.min(bounds[3] - 0.1, y))
+      : Math.min(1, Math.max(bounds[1] + 0.1, y));
+    update({ ...current.current, bounds });
   }
   return <>
-    <p>Zoom in and drag the document to position it inside the frame.</p>
+    <p>Drag the frame corners to crop. Drag the document to move it, or pinch to zoom.</p>
     <div className="fk-smart-crop-viewport" tabIndex={0}
       aria-label="Document crop preview. Use arrow keys to move the image."
       style={{ "--crop-x": `${crop.x * 100}%`, "--crop-y": `${crop.y * 100}%`, "--crop-zoom": crop.zoom }}
       onPointerDown={(event) => {
-        const { width, height } = event.currentTarget.getBoundingClientRect();
-        drag.current = { width, height, x: crop.x, y: crop.y, left: event.clientX, top: event.clientY };
+        if (event.button !== 0 || pointers.current.size >= 2) return;
         event.currentTarget.setPointerCapture(event.pointerId);
+        pointers.current.set(event.pointerId, [event.clientX, event.clientY]);
       }}
-      onLostPointerCapture={() => { drag.current = null; }}
-      onPointerMove={(event) => {
-        const start = drag.current;
-        if (start && event.currentTarget.hasPointerCapture(event.pointerId)) {
-          pan(start.x + (event.clientX - start.left) / start.width, start.y + (event.clientY - start.top) / start.height);
-        }
-      }}
+      onPointerUp={(event) => { pointers.current.delete(event.pointerId); }}
+      onPointerCancel={(event) => { pointers.current.delete(event.pointerId); }}
+      onLostPointerCapture={(event) => { pointers.current.delete(event.pointerId); }}
+      onPointerMove={move}
       onKeyDown={(event) => {
         const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
         if (!direction) return;
@@ -105,13 +141,41 @@ function CropViewport({ source, crop, onChange }) {
         pan(crop.x + direction[0] * 0.02, crop.y + direction[1] * 0.02);
       }}>
       <Preview source={source} label="Document being cropped" />
+      <div className="fk-smart-crop-outline" style={{ inset: `${top * 100}% ${(1 - right) * 100}% ${(1 - bottom) * 100}% ${left * 100}%` }}>
+        {[[0, 1, left, top], [2, 1, right, top], [2, 3, right, bottom], [0, 3, left, bottom]].map(([h, v, x, y], index) =>
+          <button key={index} type="button" className="fk-smart-crop-corner" aria-label={`Resize crop corner ${index + 1}`}
+            data-right={h === 2} data-bottom={v === 3}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              if (event.button !== 0 || cornerDrag.current) return;
+              const frame = event.currentTarget.parentElement.parentElement.getBoundingClientRect();
+              cornerDrag.current = { id: event.pointerId, width: frame.width, height: frame.height, x, y,
+                startX: event.clientX, startY: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              const drag = cornerDrag.current;
+              if (drag?.id !== event.pointerId) return;
+              resize(h, v, drag.x + (event.clientX - drag.startX) / drag.width, drag.y + (event.clientY - drag.startY) / drag.height);
+            }}
+            onLostPointerCapture={(event) => {
+              if (cornerDrag.current?.id === event.pointerId) cornerDrag.current = null;
+            }}
+            onKeyDown={(event) => {
+              const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+              if (!delta) return;
+              event.preventDefault();
+              event.stopPropagation();
+              resize(h, v, x + delta[0] * 0.02, y + delta[1] * 0.02);
+            }} />)}
+      </div>
     </div>
     <div className="fk-smart-crop-zoom">
       <ZoomOut size={20} aria-hidden="true" />
       <input aria-label="Crop zoom" type="range" min="1" max="3" step="0.01" value={crop.zoom} onChange={(event) => {
         const zoom = Number(event.target.value);
         const max = (zoom - 1) / 2;
-        onChange({ zoom, x: clamp(crop.x, max), y: clamp(crop.y, max) });
+        update({ ...crop, zoom, x: clamp(crop.x, max), y: clamp(crop.y, max) });
       }} />
       <ZoomIn size={20} aria-hidden="true" />
     </div>
