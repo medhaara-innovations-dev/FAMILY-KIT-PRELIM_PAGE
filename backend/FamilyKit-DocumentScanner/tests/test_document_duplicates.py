@@ -9,6 +9,7 @@ import sys
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
 import document_duplicates
+import extraction_trace
 
 
 def document(member="member", fingerprint="digest", ref="BILL-123456", period="2026-11-01"):
@@ -52,7 +53,7 @@ class ReviewTests(unittest.TestCase):
         # Load the handler functions without initializing AWS clients or credentials.
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))
         nodes = [node for node in tree.body if getattr(node, "name", None) in
-                 {"finish_duplicate_review", "duplicate_payload"}]
+                 {"finish_duplicate_review", "duplicate_payload", "save_review", "reviewed_fields"}]
         self.conflict = type("TransactionCanceledException", (Exception,), {})
         self.transaction = Mock()
         self.cleanup = Mock(return_value=False)
@@ -68,9 +69,31 @@ class ReviewTests(unittest.TestCase):
                      duplicate_matches=lambda incoming, original=None: {"saved": ("exact", self.target)},
                      scanner_transaction=self.transaction, cleanup_receipt=self.cleanup,
                      public=lambda item, **kwargs: item, InvalidRequest=ValueError,
+                     owns_member=lambda user, member: member == "member",
+                     DOCUMENT_CATEGORIES={"Bills & Warranties"}, safe_text=lambda value: value,
+                     observe_config=False, document_duplicates=document_duplicates, extraction_trace=extraction_trace,
                      transaction_client=SimpleNamespace(exceptions=SimpleNamespace(TransactionCanceledException=self.conflict)))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "scanner", "exec"), scope)
         self.review = scope["finish_duplicate_review"]
+        self.save = scope["save_review"]
+        self.scope = scope
+
+    def test_review_save_and_reopen_keep_correction_and_bind_provenance(self):
+        self.scope["duplicate_matches"] = lambda *args: {}
+        self.draft["extractionRun"] = {"runId": "example"}
+        self.draft["extracted"] = {"documentType": "Utility Bill",
+                                   "details": [{"label": "Amount", "value": "10"}]}
+        self.draft["candidateSnapshot"] = {"originalValue": "10"}
+        edited = {"documentType": "Utility Bill", "details": [{"label": "Amount", "value": "12"}]}
+        saved = self.save(self.key, self.draft, {"memberId": "member", "category": "Bills & Warranties",
+                                               "extracted": edited, "identityVerified": True})
+        self.assertEqual(saved["extracted"]["details"][0]["value"], "12")
+        self.assertEqual(saved["candidateSnapshot"]["originalValue"], "10")
+        self.assertEqual(saved["extractionRun"]["savedRevision"], saved["revision"])
+        self.assertEqual(saved["extractionRun"]["userCorrections"]["details.0"]["correctedValue"], "12")
+        self.transaction.reset_mock()
+        self.assertEqual(self.save(self.key, saved, {}), saved)
+        self.transaction.assert_not_called()
 
     def run_review(self, **data):
         return self.review(self.key, self.draft, data, self.values)
@@ -81,6 +104,8 @@ class ReviewTests(unittest.TestCase):
         self.transaction.assert_not_called()
 
     def test_replacement_preserves_id_and_sharing_references(self):
+        self.target.update(extractionRun={"runId": "old"}, candidateSnapshot={"version": "1"},
+                           classification={"status": "novel"}, policyDetailsCache={"identity": "old"})
         result = self.run_review(duplicateAction="replace", replacementId="saved", replacementRevision="old-revision")
         self.assertEqual(("saved", "new", ["related"]),
                          (result["documentId"], result["objectKey"], result["linkedMemberIds"]))
@@ -90,12 +115,25 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual("saved", target[1]["Item"]["documentId"])
         self.assertNotIn("old", self.cleanup.call_args.args[1]["cleanupKeys"])
         self.assertEqual("old", history[1]["Item"]["snapshot"]["objectKey"])
+        self.assertEqual(history[1]["Item"]["snapshot"]["extractionRun"], {"runId": "old"})
+        self.assertNotIn("extractionRun", target[1]["Item"])
+        self.assertNotIn("candidateSnapshot", target[1]["Item"])
+        self.assertNotIn("classification", target[1]["Item"])
+        self.assertEqual(history[1]["Item"]["snapshot"]["classification"], {"status": "novel"})
+        self.assertNotIn("policyDetailsCache", target[1]["Item"])
+        self.assertEqual(history[1]["Item"]["snapshot"]["policyDetailsCache"], {"identity": "old"})
         self.assertNotIn("memberId", history[1]["Item"])
 
     def test_cross_profile_match_requires_existing_owner(self):
         self.target["memberId"] = "other"
         self.assertEqual("other", self.run_review()["duplicate"]["candidates"][0]["memberId"])
         with self.assertRaises(ValueError):
+            self.run_review(duplicateAction="replace", replacementId="saved", replacementRevision="old-revision")
+        self.transaction.assert_not_called()
+
+    def test_failed_scan_cannot_replace_current_record(self):
+        self.draft["scanStatus"] = "FAILED"
+        with self.assertRaisesRegex(ValueError, "finish successfully"):
             self.run_review(duplicateAction="replace", replacementId="saved", replacementRevision="old-revision")
         self.transaction.assert_not_called()
 

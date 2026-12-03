@@ -14,10 +14,15 @@ const validationWarnings = {
 export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, restartBusy, doneLabel = "Done" }) {
   const [status, setStatus] = useState(scan.scanStatus);
   const [validation, setValidation] = useState(scan.validation);
+  const [outcome, setOutcome] = useState(scan.extractionOutcome);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const pending = status === "QUEUED" || status === "SCANNING";
   const ready = status === "READY";
+  const needsReview = ["empty", "partial", "unknown_type", "additional_fields_only"].includes(outcome);
+  const reviewMessage = outcome === "unknown_type"
+    ? "This document type needs confirmation. Check the details against the original."
+    : "Some review fields may be missing. Check the original before saving.";
   const percent = { QUEUED: 33, SCANNING: 66, READY: 100 }[status];
 
   useEffect(() => {
@@ -26,11 +31,12 @@ export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, rest
     let timer;
     async function refresh() {
       try {
-        const { scanStatus, validation: result } = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`, {
+        const { scanStatus, validation: result, extractionOutcome } = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`, {
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
         setValidation(result);
+        setOutcome(extractionOutcome);
         setStatus(scanStatus);
         if (scanStatus === "QUEUED" || scanStatus === "SCANNING") {
           timer = window.setTimeout(refresh, 2500);
@@ -70,15 +76,15 @@ export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, rest
       <span>{percent}%</span>
     </div>}
     <div aria-live="polite">
-      <h3>{ready ? "Scan complete" : pending ? "Reading your document" : "Scan did not finish"}</h3>
-      <p>{ready ? "Your scanned details are ready to view."
+      <h3>{ready ? (needsReview ? "Document needs review" : "Scan complete") : pending ? "Reading your document" : "Scan did not finish"}</h3>
+      <p>{ready ? (needsReview ? reviewMessage : "Your scanned details are ready to view.")
         : pending ? "FamilyKit is finding important details in your document."
         : scan.reviewPending ? "You can still review and save the original." : "Your original file is still available in Documents."}</p>
     </div>
     <ul className="fk-scan-progress-tasks">
       <li><CheckCircle2 size={18} /><div><strong>Reading the document</strong><small>Pages received</small></div></li>
       <li>{ready ? <CheckCircle2 size={18} /> : <span aria-hidden="true" className="fk-scan-task-dot" />}
-        <div><strong>Extracting important details</strong><small>{ready ? "Details extracted" : status === "QUEUED"
+        <div><strong>Extracting important details</strong><small>{ready ? (needsReview ? "Review required" : "Details extracted") : status === "QUEUED"
           ? "Waiting for the scanner" : status === "SCANNING" ? "Identifying the document" : "Scan incomplete"}</small></div>
       </li>
     </ul>

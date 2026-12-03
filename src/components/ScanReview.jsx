@@ -38,6 +38,7 @@ function reviewDefaults(extracted) {
 
 function missingFieldCount(data, documentType) {
   return Object.entries(data).reduce((count, [key, value]) => {
+    if (key === "details") return count;
     if (["lastFourDigits", "label", "fieldKey", "title", "policyCaptions"].includes(key) || hideMissingPanFather(documentType, value)) return count;
     if (value && typeof value === "object") return count + missingFieldCount(value, documentType);
     return count + (value == null || value === "" ? 1 : 0);
@@ -52,6 +53,7 @@ function hasExtractedValues(value) {
 
 function ReviewFields({ data, onChange, group, documentType, policyCaptions = data?.policyCaptions }) {
   if (Array.isArray(data)) return data.map((value, index) => ({ value, index }))
+    .filter(({ value }) => group !== "details" || hasExtractedValues(value))
     .sort((a, b) => extractedFieldRank(a.value?.fieldKey, a.value?.label) - extractedFieldRank(b.value?.fieldKey, b.value?.label))
     .map(({ value, index }, position) => hideMissingPanFather(documentType, value) ? null : (
     <fieldset key={index}><legend>Entry {position + 1}</legend>
@@ -63,6 +65,7 @@ function ReviewFields({ data, onChange, group, documentType, policyCaptions = da
   ));
   return Object.entries(data).sort(([a], [b]) => extractedFieldRank(a) - extractedFieldRank(b)).map(([field, value]) => {
     if (["lastFourDigits", "label", "fieldKey", "policyCaptions"].includes(field) || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
+    if (field === "details" && Array.isArray(value) && !value.some(hasExtractedValues)) return null;
     const caption = (group === "advisorContact" || (group === "policy" && field === "renewalDate")) && policyCaptions?.[field];
     const label = caption || (field === "value" && data.label ? data.label : fieldsLabel(field));
     const update = (next) => onChange({ ...data, [field]: next });
@@ -106,6 +109,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [phase, setPhase] = useState("scan");
   const [detail, setDetail] = useState(null);
   const [fields, setFields] = useState(null);
+  const [additionalCorrections, setAdditionalCorrections] = useState({});
   const [selectedMember, setMemberId] = useState(initialMemberId ?? "");
   const [resolution, setResolution] = useState(null);
   const [rejected, setRejected] = useState([]);
@@ -196,6 +200,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const record = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`);
       setDetail(record);
       setFields(reviewDefaults(record.extracted));
+      setAdditionalCorrections({});
       const category = record.filingSuggestion?.category;
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
@@ -278,9 +283,11 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     }
   }
 
+  const correctionPayload = Object.keys(additionalCorrections).length ? { additionalCorrections } : {};
+
   function createProfile(person) {
     stageProfileFiling(scan.documentId, {
-      category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields), identityVerified,
+      category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields), identityVerified, ...correctionPayload,
     });
     navigate("/family/add", { state: { documentDraft: {
       id: scan.documentId, name: person.name, dateOfBirth: person.dateOfBirth,
@@ -297,7 +304,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     try {
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
-        identityVerified,
+        identityVerified, ...correctionPayload,
         ...(decision && { duplicateAction: decision }),
         ...(decision === "replace" && replacement && {
           replacementId: replacement.documentId, replacementRevision: replacement.revision,
@@ -342,7 +349,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   const missing = fields ? missingFieldCount(fields, fields.documentType) : 0;
-  const hasDetails = hasExtractedValues(fields);
+  const extraFields = detail?.additionalFields ?? [];
+  const hasDetails = hasExtractedValues(fields) || extraFields.length > 0;
   const needsAttention = !hasDetails || missing > 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
@@ -383,6 +391,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               : missing ? "Check any blank fields against the original." : "Check the details against the original before saving."}</p>
           </div>
         </div>
+        {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
+        {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
         {fields && <div className="fk-review-field-grid">
           <ReviewFields data={fields} documentType={fields.documentType} onChange={setFields} />
           {fields.aadhaar && (fields.aadhaar.lastFourDigits
@@ -390,6 +400,15 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 canReveal={detail?.canRevealAadhaar} />
             : <p>Aadhaar number: Not found</p>)}
         </div>}
+        {extraFields.length > 0 && <fieldset className="fk-review-filing">
+          <legend>Additional details</legend>
+          {extraFields.map(({ id, label, originalValue, correctedValue }) => (
+            <label key={id} className="fk-extracted-field">{label}
+              <input maxLength={500} value={additionalCorrections[id] ?? correctedValue ?? originalValue}
+                onChange={(event) => setAdditionalCorrections({ ...additionalCorrections, [id]: event.target.value })} />
+            </label>
+          ))}
+        </fieldset>}
         <fieldset className="fk-review-filing"><legend>Filing details</legend>
         {primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
           <div className="fk-review-notice fk-profile-match-notice" data-tone="attention" key={index}>

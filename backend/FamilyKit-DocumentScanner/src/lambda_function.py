@@ -16,8 +16,14 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 import document_config
 import document_duplicates
+import document_recognition
 import document_validation
+import dynamic_fields
 import extraction_pilot
+import extraction_trace
+from extraction_fields import observation_status
+import policy_details
+from extraction_provider import ExtractionError, ExtractionRequest, extract_bedrock
 
 logger = logging.getLogger(__name__)
 observe_config = os.environ.get("DOCUMENT_CONFIG_OBSERVE") == "1"
@@ -119,20 +125,33 @@ Use filingRole "primary" for the person the record is about, "joint" for each ex
 "related" for explicitly connected people such as nominees or dependants, and omit staff,
 advisors, and other incidental names. Do not guess the person's role or invent names.
 Subject means the primary holder, patient, student, registered owner, or policyholder.
+When the primary person's name is readable, also include it in details with fieldKey person.name.
+Use the printed caption or the nearby wording if the name appears in a sentence.
+For education certificates and academic records, actively look for the candidate's exam identifier
+(such as a roll number or hall ticket number) and the explicitly identified father's name.
+Return each readable value in details using the document's actual wording, with fieldKey
+education.exam_candidate_id or person.father_name. The academic exam identifier is permitted in
+this field. Do not substitute other identifiers, infer a parent, or invent a missing value.
 Never use an advisor, nominee, parent named on a child's record, or other incidental person.
 Use null if there is no unambiguous primary subject. Use YYYY-MM-DD only for an unambiguous full birth date.
 For identity and personal records, use the person identified by the record as its primary holder:
 the child on a birth certificate, the applicant on a certificate, the account holder on a passbook,
 and the head on a ration card. A printed parent, spouse, or other household member is related.
 For single-holder records, use the same printed name in the primary person and holder fields.
-For a registered type below, use its exact typeKey. For PAN use the pan object instead of details. For other types, extract only the listed labels into details.
+For a registered type below, use its exact typeKey. Use details for readable facts across all document types.
+Also populate the dedicated pan object for PAN cards. Keep full identifiers in their dedicated fields only.
 Use the dedicated policy fields for all insurance policies and aadhaar fields for Aadhaar.
-For an unlisted type use null typeKey, a specific documentType, one allowed category and at most five
-essential label/value pairs. Use null for fields you cannot read. Preserve printed names and amounts.
+For an unlisted type use null typeKey, a specific documentType and one allowed category.
+Discover useful facts by meaning across the actual document. Registered labels are filing hints only.
+Return facts in details as label/value objects with the printed label, original value, fieldKey
+when reliable, one-based page and confidence when available. Include sensitivity as public, personal,
+sensitive or restricted when known. Omit unreadable facts.
+For health insurance, keep the initial pass to the policy summary, covered people and renewal details.
+Detailed terms remain for on-demand extraction.
 For PAN Card return the complete PAN number only if all ten characters are readable: five letters, four digits, one letter. Except for the PAN number, Driving Licence number, and dedicated Aadhaar number field, return only the final four characters of government identifiers and bank account numbers. Keep the printed IFSC code. Never return PINs, passwords, OTPs,
 CVVs, full card numbers, QR payloads or signatures. Leave unrelated fields empty."""
 PROMPT += "\nAllowed categories: " + ", ".join(sorted({category for category, _ in DOCUMENT_TYPES.values()}))
-PROMPT += "\nRegistered types and detail labels:\n" + "\n".join(
+PROMPT += "\nRegistered classification and review hints:\n" + "\n".join(
     f"{document_type}: {', '.join(fields) or 'use dedicated fields'}"
     for document_type, (_, fields) in DOCUMENT_TYPES.items())
 
@@ -175,8 +194,24 @@ def public(item, details=False):
             result["scanStatus"] = "STALLED"
     if details and item.get("reviewPending") and "filingSuggestion" in item:
         result["filingSuggestion"] = item["filingSuggestion"]
+    if details and "extractionOutcome" in item:
+        result["extractionOutcome"] = item["extractionOutcome"]
     if details and "extracted" in item:
         result["extracted"] = item["extracted"]
+        if (item["extracted"].get("documentType") == "Health Insurance Policy"
+                and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
+            result["policyDetailsSupported"] = True
+        if item.get("additionalFields"):
+            result["additionalFields"] = [
+                {**field, **({"correctedValue": item["additionalCorrections"][field["id"]]}
+                             if field.get("id") in item.get("additionalCorrections", {}) else {}), "page": int(field["page"]) if field.get("page") is not None else None}
+                for field in item["additionalFields"]
+            ]
+        if passes := item.get("candidateSnapshot", {}).get("passes"):
+            result["candidateDiagnostics"] = {
+                name: sum(int(entry.get(name, 0)) for entry in passes)
+                for name in ("safetyRejectedCount", "truncatedCount")
+            }
         if item.get("aadhaarNumber"):
             result["canRevealAadhaar"] = True
     return result
@@ -294,15 +329,11 @@ def detail_label_key(label):
     return " ".join(re.findall(r"\w+", label))
 
 
-def read_extraction(client, media, prompt, max_tokens):
-    result = client.converse(modelId=model, messages=[{"role": "user", "content": [{"text": prompt}, media]}],
-                              inferenceConfig={"maxTokens": max_tokens, "temperature": 0})
-    if result.get("stopReason") != "end_turn":
-        raise ValueError("Incomplete extraction")
-    raw = "".join(block.get("text", "") for block in result["output"]["message"]["content"]).strip()
-    if raw.startswith("```") and raw.endswith("```"):
-        raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
-    return json.loads(raw)
+def read_extraction(client, media, prompt, max_tokens, purpose="specialist_retry"):
+    source = next(iter(media.values()))
+    request = ExtractionRequest(source["source"]["bytes"], source["format"], prompt, model,
+                                max_tokens, scope=purpose)
+    return extraction_trace.supporting_call(request, lambda value: extract_bedrock(client, value), now, purpose)
 
 
 def retry_licence_fields(media, missing_name, missing_validity):
@@ -320,7 +351,7 @@ def retry_licence_fields(media, missing_name, missing_validity):
               "own column. Never copy the issue or birth date into either validity field. "
               "Use null for any unreadable or blank field.")
     try:
-        return named_fields(read_extraction(bedrock_field_retry, media, prompt, 256),
+        return named_fields(read_extraction(bedrock_field_retry, media, prompt, 256, "licence_fields"),
                             ("holderName", "transport", "nonTransport"))
     except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
         logger.warning("Driving licence fallback failed (%s)", type(exc).__name__)
@@ -346,6 +377,7 @@ def pan_details(media, value, subject, legacy_details):
         if key == "panNumber":
             candidates = map(full_pan_number, candidates)
         resolved[key] = next((entry for entry in candidates if entry), None)
+        extraction_trace.observe_field(f"pan.{key}", resolved[key], resolved[key])
     missing = {key: description for key, description in PAN_SEMANTIC_FIELDS.values()
                if key != "fatherName" and not resolved[key]}
     if missing:
@@ -354,12 +386,13 @@ def pan_details(media, value, subject, legacy_details):
                   + ". Identify values by meaning and position even if labels differ or are absent. "
                     "Copy only readable values. Use null when unsure. Never guess or swap the two names.")
         try:
-            recovered = named_fields(read_extraction(bedrock_field_retry, media, prompt, 256), tuple(missing))
+            recovered = named_fields(read_extraction(bedrock_field_retry, media, prompt, 256, "pan_fields"), tuple(missing))
         except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
             logger.warning("PAN fallback failed (%s)", type(exc).__name__)
         else:
             for key, entry in recovered.items():
                 resolved[key] = full_pan_number(entry) if key == "panNumber" else entry
+                extraction_trace.observe_field(f"pan.{key}", entry, resolved[key], "pan_fields")
     return [{"label": label, "value": resolved[key]} for label, (key, _) in PAN_SEMANTIC_FIELDS.items()]
 
 
@@ -382,6 +415,8 @@ def aadhaar_details(media, raw_identity, subject):
     fields["dateOfBirth"] = (fields["dateOfBirth"] or subject["dateOfBirth"]
                              or (year if re.fullmatch(r"[0-9]{4}", year or "") else None))
     fields["lastFourDigits"], number = aadhaar_number_fields(identity)
+    for key, entry in fields.items():
+        extraction_trace.observe_field(f"aadhaar.{key}", entry, entry)
     missing = [key for key, value in fields.items() if not value]
     if not missing:
         return fields, number
@@ -397,7 +432,7 @@ def aadhaar_details(media, raw_identity, subject):
               + ". Identify them by meaning and position regardless of printed wording. "
                 "Use null for unreadable values. Do not guess a birth date or use a VID or QR code.")
     try:
-        recovered = read_extraction(bedrock_field_retry, media, prompt, 512)
+        recovered = read_extraction(bedrock_field_retry, media, prompt, 512, "aadhaar_fields")
     except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
         logger.warning("Aadhaar fallback failed (%s)", type(exc).__name__)
         return fields, number
@@ -408,6 +443,7 @@ def aadhaar_details(media, raw_identity, subject):
             fields[key], number = aadhaar_number_fields(recovered)
         else:
             fields[key] = safe_text(recovered.get(key))
+        extraction_trace.observe_field(f"aadhaar.{key}", recovered.get(key), fields[key], "aadhaar_fields")
     return fields, number
 
 
@@ -424,7 +460,7 @@ def recover_category_only_extraction(value, media):
               "Use Aadhaar Card only if the source identifies it as Aadhaar. "
               "Do not guess unreadable fields. Follow the field rules below.\n\n" + PROMPT)
     try:
-        retry = read_extraction(bedrock_field_retry, media, prompt, 3072)
+        retry = read_extraction(bedrock_field_retry, media, prompt, 3072, "classification_recovery")
         retry_type = safe_text(retry.get("documentType")) if isinstance(retry, dict) else None
         if retry_type and retry_type.casefold() not in categories:
             return retry
@@ -437,6 +473,9 @@ def recover_policy_contacts(extracted, value, media):
     fields = {"renewalDate": extracted["policy"], "name": extracted["advisorContact"],
               "mobile": extracted["advisorContact"]}
     captions = named_fields(value.get("policyCaptions"), fields)
+    for key, group in fields.items():
+        path = f"policy.{key}" if key == "renewalDate" else f"advisorContact.{key}"
+        extraction_trace.observe_field(path, group[key], group[key])
     missing = [key for key, group in fields.items() if not group[key]]
     if missing:
         requested = list(dict.fromkeys([*missing, "name", "mobile"])) if "name" in missing or "mobile" in missing else missing
@@ -448,19 +487,25 @@ agent or intermediary. Exclude customer support and policyholder contact informa
 Use the exact printed captions where available. Use null for absent or ambiguous facts.
 Requested keys: """ + ", ".join(requested)
         try:
-            retry = read_extraction(bedrock_field_retry, media, prompt, 768)
+            retry = read_extraction(bedrock_field_retry, media, prompt, 768, "policy_contacts")
             recovered = named_fields(retry.get("values"), missing)
             recovered_captions = named_fields(retry.get("captions"), missing)
             # Avoid joining an independently read name and number when their association is uncertain.
             if ("name" in missing) != ("mobile" in missing):
                 other = "mobile" if "name" in missing else "name"
-                if safe_text((retry.get("values") or {}).get(other)) != fields[other][other]:
+                alternate = safe_text((retry.get("values") or {}).get(other))
+                if alternate != fields[other][other]:
+                    if alternate:
+                        extraction_trace.observe_field(f"advisorContact.{other}", alternate, alternate,
+                                                       "policy_contacts", conflict=True)
                     recovered.pop("name", None)
                     recovered.pop("mobile", None)
             for key, entry in recovered.items():
                 if entry:
                     fields[key][key] = entry
                     captions[key] = recovered_captions[key]
+                    path = f"policy.{key}" if key == "renewalDate" else f"advisorContact.{key}"
+                    extraction_trace.observe_field(path, entry, entry, "policy_contacts")
         except (ClientError, BotoCoreError, KeyError, TypeError, ValueError, AttributeError) as exc:
             logger.warning("Policy contact or renewal retry failed (%s)", type(exc).__name__)
     labels = {key: caption[:80] for key, caption in captions.items()
@@ -485,7 +530,7 @@ def apply_policy_renewal_reference(extracted, type_key, document_type):
         extracted.setdefault("policyCaptions", {})["renewalDate"] = caption
 
 
-def extract(content, mime):
+def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
     if media_format == "pdf":
         media = {"document": {"format": media_format, "name": "Uploaded document", "source": {"bytes": content}}}
@@ -493,15 +538,34 @@ def extract(content, mime):
         media = {"image": {"format": media_format, "source": {"bytes": content}}}
     prompt = PROMPT
     if pilot_enabled:
-        prompt = (PROMPT.replace("at most five\nessential", "up to sixteen\nessential") +
-                  extraction_pilot.PROMPT + extraction_pilot.UNIVERSAL_PROMPT)
-    value = read_extraction(bedrock, media, prompt, 4096 if pilot_enabled else 3072)
+        prompt = (PROMPT +
+                  extraction_pilot.PROMPT + extraction_pilot.UNIVERSAL_PROMPT +
+                  document_recognition.PROMPT +
+                  "\nReturn up to eight useful printed facts outside the requested fields as additionalDetails "
+                  "(an array of label/value objects). Omit identifiers, contact details, secrets and incidental information.")
+    request = ExtractionRequest(content, media_format, prompt, model, 4096 if pilot_enabled else 3072,
+                                required_keys=("documentType",))
+    result = extract_bedrock(bedrock, request)
+    if run is not None:
+        extraction_trace.record_result(run, result)
+    value = result.require_payload()
     if not isinstance(value, dict) or not safe_text(value.get("documentType")):
         raise ValueError("Invalid extraction")
+    initial_value = value
     value = recover_category_only_extraction(value, media)
+    recovery = next((entry for entry in (run or {}).get("supportingRuns", [])
+                     if entry["purpose"] == "classification_recovery"), None)
+    if run is not None:
+        run["baseResultRunId"] = recovery["runId"] if recovery and value is not initial_value else run["runId"]
     type_key = safe_text(value.get("typeKey"))
     document_type = safe_text(value["documentType"])
     type_key = identity_type(type_key) or identity_type(document_type) or type_key
+    if pilot_enabled and type_key == "Education Certificate":
+        proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
+        if proposed_type and dynamic_fields.key(proposed_type) not in {
+            "certificate", "education certificate", "ssc certificate", "ssc",
+        }:
+            type_key = None
     category, allowed_fields = DOCUMENT_TYPES.get(type_key, (safe_text(value.get("category")), ()))
     category = category if category in DOCUMENT_CATEGORIES else "Other Documents"
     is_policy = category == "Insurance" and (type_key in DOCUMENT_TYPES or bool(re.search(r"insurance|policy", document_type, re.I)))
@@ -510,6 +574,19 @@ def extract(content, mime):
         subject["dateOfBirth"] = None
     filing = {"category": category, "subcategory": (type_key if type_key in DOCUMENT_TYPES else document_type)[:100],
               "subject": subject, "people": filing_people(value.get("people"))}
+    page_count = document_validation.page_count(content, media_format)
+    snapshots = [dynamic_fields.candidate_snapshot({**initial_value, "category": category}, page_count, run and run['runId'])]
+    if value is not initial_value:
+        snapshots.append(dynamic_fields.candidate_snapshot(
+            {**value, "category": category}, page_count, recovery["runId"] if recovery else run and run["runId"], 1
+        ))
+    filing["candidateSnapshot"] = {"version": "1", "model": model, "extractedAt": now(),
+                                   "detectedType": document_type, "passes": snapshots}
+    if pilot_enabled:
+        filing["unknownExtractionType"] = type_key not in DOCUMENT_TYPES and not is_policy
+        filing["classification"] = document_recognition.classify(
+            value, type_key if type_key in DOCUMENT_TYPES else None, category, page_count
+        )
     def attach_evidence(extracted):
         if pilot_enabled:
             evidence = extraction_pilot.field_evidence(
@@ -524,14 +601,36 @@ def extract(content, mime):
                     if key in labels and labels[key] != row["label"]:
                         row["fieldKey"] = key.casefold()
                         row["label"] = labels[key]
+    def preserve_extras(extracted):
+        if not is_policy:
+            rows = dynamic_fields.project_candidates(snapshots, extracted, document_recognition.browser_safe)
+            if rows:
+                filing["additionalFields"] = rows
+            return
+        if not pilot_enabled:
+            return
+        page_count = document_validation.page_count(content, media_format)
+        options = {"education": category == "Education & Career", "allow_field": document_recognition.browser_safe}
+        rows = dynamic_fields.preserve(value, extracted, page_count, **options)
+        if initial_value is not value:
+            for row in dynamic_fields.preserve(initial_value, extracted, page_count, **options):
+                if len(rows) >= 16:
+                    break
+                if not any((old["label"], old["originalValue"]) == (row["label"], row["originalValue"]) for old in rows):
+                    rows.append({**row, "id": "initial-" + row["id"]})
+        if rows:
+            filing["additionalFields"] = rows
     pilot_type = extraction_pilot.pick_type(type_key, document_type, value.get("subcategory")) if pilot_enabled else None
     pilot_fields = value.get("pilotFields")
-    if pilot_enabled and (pilot_type == "ssc" or (not pilot_type and category == "Education & Career")):
+    if pilot_enabled and (pilot_type == "ssc" or (
+        not pilot_type and category == "Education & Career" and filing["classification"]["status"] != "novel"
+    )):
         page_count = document_validation.page_count(content, media_format)
         existing_pilot = extraction_pilot.select("ssc", pilot_fields, page_count, now(), model) if pilot_type else None
         if not existing_pilot:
             try:
-                retry = read_extraction(bedrock_field_retry, media, extraction_pilot.SSC_RETRY_PROMPT, 2048)
+                retry = read_extraction(bedrock_field_retry, media, extraction_pilot.SSC_RETRY_PROMPT, 2048,
+                                        "ssc_fields")
                 if extraction_pilot.confirms_ssc(retry):
                     pilot_type, pilot_fields = "ssc", retry.get("pilotFields")
             except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
@@ -544,15 +643,35 @@ def extract(content, mime):
             target_type = "Driving Licence" if pilot_type == "licence" else "SSC Certificate"
             filing.update(category="Identity & Personal" if pilot_type == "licence" else "Education & Career",
                           subcategory=target_type, pilotEvidence=evidence)
+            filing["unknownExtractionType"] = False
+            filing["classification"].update(status="registered", registeredType=target_type)
+            if run is not None:
+                specialist = next((entry for entry in reversed(run.get("supportingRuns", []))
+                                   if entry["purpose"] == "ssc_fields" and entry["resultStatus"] == "received"), None)
+                if specialist:
+                    run["projectedResultRunId"] = specialist["runId"]
             by_key = {row["fieldKey"]: row for row in evidence["fields"]}
             apply_identity_holder(filing, by_key["name"]["originalValue"],
                                   by_key.get("date of birth", {}).get("normalizedValue"))
-            return {"title": safe_text(value.get("title")), "documentType": target_type, "details": fields}, None, filing
+            projected = {"title": safe_text(value.get("title")), "documentType": target_type, "details": fields}
+            if pilot_type == "ssc":
+                academic_rows, _ = document_recognition.review_fields(value, page_count, education=True)
+                for row in academic_rows:
+                    field_key = row.get("fieldKey")
+                    if field_key in {dynamic_fields.EXAM_FIELD, dynamic_fields.FATHER_FIELD}:
+                        existing_keys = {part.get("fieldKey") for part in fields}
+                        if field_key == dynamic_fields.FATHER_FIELD and "father name" in existing_keys:
+                            fields[:] = [part for part in fields if part.get("fieldKey") != "father name"]
+                        if field_key not in existing_keys:
+                            fields.append(row)
+            preserve_extras(projected)
+            return projected, None, filing
     if type_key == "Aadhaar Card":
         fields, number = aadhaar_details(media, value.get("aadhaar"), subject)
         apply_identity_holder(filing, fields["fullName"], fields["dateOfBirth"])
         extracted = {**named_fields(value, ("title",)), "documentType": "Aadhaar Card", "aadhaar": fields}
         attach_evidence(extracted)
+        preserve_extras(extracted)
         return extracted, number, filing
     extracted = {"title": safe_text(value.get("title")), "documentType": type_key if type_key in DOCUMENT_TYPES else document_type}
     if is_policy:
@@ -570,6 +689,8 @@ def extract(content, mime):
         raw_details = value.get("details")
         fields = {}
         aliases_by_field = DETAIL_ALIASES.get(type_key, {})
+        if pilot_enabled and type_key == "Education Certificate":
+            aliases_by_field = dynamic_fields.education_aliases()
         label_key = detail_label_key if aliases_by_field else str.casefold
         if aliases_by_field and isinstance(raw_details, dict):
             raw_details = [{"label": label, "value": detail} for label, detail in raw_details.items()]
@@ -579,6 +700,17 @@ def extract(content, mime):
                 detail = safe_text(item.get("value"))
                 if key not in fields or not fields[key][1]:
                     fields[key] = (label[:80], detail)
+        semantic_to_label = {"person.name": "name", "person.birth_date": "date of birth",
+                             "person.father_name": "father's name", "person.mother_name": "mother's name"}
+        for extraction_pass in reversed(snapshots):
+            for candidate in extraction_pass["fields"]:
+                if not candidate["id"].startswith("details."):
+                    continue
+                semantic = candidate.get("semanticKey") or candidate.get("semanticId")
+                if semantic:
+                    field_key = label_key(semantic_to_label.get(semantic, semantic))
+                    if not fields.get(field_key, (None, None))[1]:
+                        fields[field_key] = (candidate["label"], candidate["originalValue"])
         for canonical, aliases in aliases_by_field.items():
             if not fields.get(canonical, (None, None))[1]:
                 for alias in aliases:
@@ -621,21 +753,27 @@ def extract(content, mime):
                 fields["name"] = (None, subject["name"])
             missing_name = not fields.get("name", (None, None))[1]
             missing_validity = not dates and not fields.get("validity date", (None, None))[1]
+            holder = fields.get("name", (None, None))[1]
+            extraction_trace.observe_field("licence.name", holder, holder)
             if missing_name or missing_validity:
                 fallback = retry_licence_fields(media, missing_name, missing_validity)
                 if missing_name and fallback.get("holderName"):
                     fields["name"] = (None, fallback["holderName"])
+                    extraction_trace.observe_field("licence.name", fallback["holderName"], fallback["holderName"],
+                                                   "licence_fields")
                 if missing_validity:
                     for key, label in (("transport", "Transport"), ("nonTransport", "Non-transport")):
                         date = fallback.get(key)
                         if date and re.search(r"[0-9]{2}", date):
                             dates.append(f"{label}: {date}")
+                            extraction_trace.observe_field(f"licence.{key}ValidityDate", date, date, "licence_fields")
             if dates:
                 fields["validity date"] = (None, "; ".join(dates)[:500])
         extracted["details"] = (
             [{"label": label, "value": fields.get(label_key(label), (None, None))[1]} for label in allowed_fields]
             if type_key in DOCUMENT_TYPES else
-            [{"label": label, "value": detail} for label, detail in list(fields.values())[:16 if pilot_enabled else 5] if detail]
+            ([{"label": label, "value": detail} for label, detail in fields.values() if detail][:16]
+             if pilot_enabled else [{"label": label, "value": detail} for label, detail in list(fields.values())[:5] if detail])
         )
     if type_key == "Driving Licence":
         label_keys = {**semantic_fields, "validity date": "validity"}
@@ -679,6 +817,36 @@ def extract(content, mime):
         apply_identity_holder(filing, holder, birth_date,
                               (member["name"] for member in extracted.get("familyMembers", [])))
     attach_evidence(extracted)
+    if pilot_enabled and filing["unknownExtractionType"]:
+        classification = filing["classification"]
+        proposed = classification["proposed"]
+        title = proposed["printedTitle"]
+        safe_type = proposed["type"]
+        extracted["title"] = title if document_recognition.browser_safe("Title", title, heading=True) else None
+        extracted["documentType"] = (
+            safe_type if document_recognition.browser_safe("Document type", safe_type, heading=True)
+            else "Unclassified document"
+        )
+        filing["subcategory"] = extracted["documentType"]
+        if not document_recognition.browser_safe("Person name", subject.get("name")):
+            subject["name"] = None
+        filing["people"] = [
+            person for person in filing["people"]
+            if document_recognition.browser_safe("Person name", person.get("name"))
+            and (not person.get("role") or document_recognition.browser_safe("Role", person["role"]))
+        ]
+        extracted["details"], extras = document_recognition.review_fields(value, page_count, education=category == "Education & Career")
+        preserve_extras(extracted)
+        extras = filing.get("additionalFields", [])
+        classification["fieldOutcome"] = dynamic_fields.outcome(extracted, extras)
+    else:
+        if pilot_enabled and not is_policy and type_key not in IDENTITY_TYPE_NAMES.values() and type_key != "PAN Card":
+            extracted["details"], _ = document_recognition.review_fields(value, page_count, education=category == "Education & Career")
+            filing["extractionHasUnreadableFields"] = any(
+                isinstance(row, dict) and safe_text(row.get("label")) and row.get("value") is None
+                for row in (raw_details if isinstance(raw_details, list) else ())
+            )
+        preserve_extras(extracted)
     return extracted, None, filing
 
 
@@ -695,7 +863,10 @@ def validate_upload(content, media_format):
             media = {"document": {"format": "pdf", "name": "Uploaded document", "source": {"bytes": content}}}
         else:
             media = {"image": {"format": media_format, "source": {"bytes": content}}}
-        result = read_extraction(bedrock_validation, media, document_validation.validation_prompt(total), 2048)
+        if run := extraction_trace.active_run.get():
+            run["totalPages"] = total
+        result = read_extraction(bedrock_validation, media, document_validation.validation_prompt(total), 2048,
+                                 "grouping_validation")
         return document_validation.validate_result(result, total)
     except Exception as exc:
         logger.warning("Document validation could not finish (%s)", type(exc).__name__)
@@ -714,6 +885,15 @@ def scan(item):
         raise
     update = "SET scanStatus = :status, finishedAt = :now"
     values = {":status": "FAILED", ":scanning": "SCANNING"}
+    run = {"runId": str(uuid4()), "documentId": item["documentId"], "startedAt": now(),
+           "provider": "bedrock", "model": model, "scope": "initial", "purpose": "initial_extraction",
+           "adapterVersion": "1",
+           "schemaVersion": "2", "configurationVersion": document_config.CONFIG_VERSION}
+    if item.get("revision"):
+        run["sourceRevision"] = item["revision"]
+    if item.get("fileSha256"):
+        run["sourceFileSha256"] = item["fileSha256"]
+    token = extraction_trace.active_run.set(run)
     try:
         body = s3.get_object(Bucket=bucket, Key=item["objectKey"])["Body"]
         try:
@@ -728,7 +908,23 @@ def scan(item):
             values.update({":status": "VALIDATION_BLOCKED", ":pending": True})
             update += ", reviewPending = :pending"
             raise UploadValidationBlocked()
-        extracted, aadhaar_number, filing = extract(content, item["mime"])
+        extracted, aadhaar_number, filing = extract(content, item["mime"], run)
+        extras = filing.pop("additionalFields", [])
+        snapshot = filing.pop("candidateSnapshot", None)
+        if classification := filing.pop("classification", None):
+            values[":classification"] = classification
+            update += ", classification = :classification"
+        unknown_type = filing.pop("unknownExtractionType", False)
+        if snapshot is not None:
+            values[":candidateSnapshot"] = snapshot
+            update += ", candidateSnapshot = :candidateSnapshot"
+        if extras:
+            values[":additionalFields"] = extras
+            update += ", additionalFields = :additionalFields"
+        outcome = dynamic_fields.outcome(extracted, extras, unknown_type)
+        incomplete = filing.pop("extractionHasUnreadableFields", False)
+        values[":outcome"] = "partial" if incomplete and outcome == "complete" else outcome
+        update += ", extractionOutcome = :outcome"
         if evidence := filing.pop("pilotEvidence", None):
             values[":pilotEvidence"] = {**evidence, "sourceDocumentId": item["documentId"]}
             update += ", pilotEvidence = :pilotEvidence"
@@ -741,14 +937,31 @@ def scan(item):
             if metadata is not None:
                 values[":observation"] = metadata
                 update += ", extractionMetadata = :observation"
+        config = document_config.DOCUMENT_CONFIG.get(extracted.get("documentType"))
+        if config:
+            run["fieldStatuses"] = {
+                name: observation_status(value, requested=True)
+                if not isinstance(value, list) else ("unverified" if value else "not_found")
+                for name, value in document_config.field_values(extracted, config).items()
+            }
         if aadhaar_number:
             values[":number"] = aadhaar_number
             update += ", aadhaarNumber = :number"
     except UploadValidationBlocked:
-        pass
+        run["error"] = "validation_failure"
     except Exception as exc:
+        run["error"] = str(exc) if isinstance(exc, ExtractionError) else "processing_failure"
+        values[":status"] = "FAILED"
+        values[":outcome"] = "failed"
+        if "extractionOutcome" not in update:
+            update += ", extractionOutcome = :outcome"
         logger.warning("Scan failed (%s)", type(exc).__name__)
+    finally:
+        extraction_trace.active_run.reset(token)
     values[":now"] = now()
+    run.update(completedAt=values[":now"], outcome=values.get(":outcome", "failed"))
+    values[":run"] = run
+    update += ", extractionRun = :run"
     try:
         scans.update_item(Key=key, UpdateExpression=update, ConditionExpression="scanStatus = :scanning",
                           ExpressionAttributeValues=values)
@@ -859,9 +1072,16 @@ def finish_duplicate_review(key, item, data, values):
     guard = scans.get_item(Key=guard_key, ConsistentRead=True).get("Item")
     incoming = {**item, "memberId": member, "category": values[":category"], "subcategory": values[":sub"],
                 "linkedMemberIds": values[":links"], "reviewedAt": values[":reviewed"], "revision": str(uuid4())}
-    for attr, value_key in (("extracted", ":extracted"), ("reviewMetadata", ":reviewMetadata")):
+    if incoming.get("extractionRun"):
+        incoming["extractionRun"] = {**incoming["extractionRun"], "savedRevision": incoming["revision"]}
+    for attr, value_key in (("extracted", ":extracted"), ("reviewMetadata", ":reviewMetadata"),
+                            ("additionalCorrections", ":additionalCorrections")):
         if value_key in values:
             incoming[attr] = values[value_key]
+    if incoming.get("extractionRun") and ":extracted" in values:
+        incoming["extractionRun"] = extraction_trace.with_corrections(
+            incoming["extractionRun"], item.get("extracted", {}), values[":extracted"]
+        )
     matches = {} if action == "cancel" else duplicate_matches(incoming, item)
     if matches and action is None:
         return duplicate_payload(matches)
@@ -917,7 +1137,9 @@ def finish_duplicate_review(key, item, data, values):
         actions.append(("Put", {"Item": history, "ConditionExpression": "attribute_not_exists(documentId)"}))
         replacement = {**target}
         for field in ("fileName", "mime", "objectKey", "fileSha256", "scanStatus", "extracted", "aadhaarNumber",
-                      "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt", "validation", "pilotEvidence"):
+                      "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt", "validation",
+                      "pilotEvidence", "additionalFields", "extractionOutcome", "candidateSnapshot", "additionalCorrections", "extractionRun",
+                      "classification", "policyDetailsCache", "policyDetailsLease"):
             replacement.pop(field, None)
             if field in incoming:
                 replacement[field] = incoming[field]
@@ -939,6 +1161,89 @@ def finish_duplicate_review(key, item, data, values):
             return {"cancelled": True, "cleanupPending": pending}
         return {**public(replacement, details=True), "cleanupPending": pending}
     return public(incoming, details=True)
+
+
+def additional_policy_details(key, item):
+    if (not pilot_enabled or item.get("internalKind") or item.get("reviewPending")
+            or item.get("scanStatus") != "READY"
+            or (item.get("extracted") or {}).get("documentType") != "Health Insurance Policy"):
+        return response(404, {"message": "Additional policy details are unavailable."})
+    identity = policy_details.cache_key(item, model, document_config.CONFIG_VERSION)
+    cache = item.get("policyDetailsCache") or {}
+    if cache.get("identity") == identity:
+        logger.info("Health policy additional extraction cache hit.")
+        return response(200, {"additionalFields": cache["fields"]})
+    start = int(datetime.now(timezone.utc).timestamp())
+    lease = str(uuid4())
+    lock = {"id": lease, "expires": start + policy_details.LEASE_SECONDS}
+    revision_condition = "revision = :revision" if item.get("revision") else "attribute_not_exists(revision)"
+    source = {":object": item["objectKey"]}
+    if item.get("revision"):
+        source[":revision"] = item["revision"]
+    condition = f"objectKey = :object AND {revision_condition} AND attribute_not_exists(reviewPending)"
+    expected_cache = "policyDetailsCache = :previous" if "policyDetailsCache" in item else "attribute_not_exists(policyDetailsCache)"
+    if "policyDetailsCache" in item:
+        previous = {":previous": item["policyDetailsCache"]}
+    else:
+        previous = {}
+    try:
+        scans.update_item(Key=key, UpdateExpression="SET policyDetailsLease = :lock",
+                          ConditionExpression=f"{condition} AND {expected_cache} AND "
+                                              "(attribute_not_exists(policyDetailsLease) OR policyDetailsLease.#expires < :now)",
+                          ExpressionAttributeNames={"#expires": "expires"},
+                          ExpressionAttributeValues={**source, **previous, ":lock": lock, ":now": start})
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        current = record(key) or {}
+        cached = current.get("policyDetailsCache") or {}
+        if current.get("objectKey") == item["objectKey"] and current.get("revision") == item.get("revision") and cached.get("identity") == identity:
+            logger.info("Health policy additional extraction cache hit.")
+            return response(200, {"additionalFields": cached["fields"]})
+        return response(202, {"pending": True})
+    logger.info("Health policy additional extraction cache miss.")
+    held = {**source, ":lease": lease}
+    lease_condition = f"{condition} AND policyDetailsLease.#leaseId = :lease"
+    lease_names = {"#leaseId": "id"}
+    committed = False
+    try:
+        body = s3.get_object(Bucket=bucket, Key=item["objectKey"])["Body"]
+        try:
+            content = body.read(FORMATS[item["mime"]][1] + 1)
+        finally:
+            body.close()
+        media_format, limit, _ = FORMATS[item["mime"]]
+        request = ExtractionRequest(content, media_format, policy_details.PROMPT, model, 1200,
+                                    scope=policy_details.SCOPE, max_input_bytes=limit)
+        run = {"runId": lease, "purpose": "additional_extraction", "scope": policy_details.SCOPE,
+               "startedAt": now(), "totalPages": document_validation.page_count(content, media_format)}
+        result = extract_bedrock(bedrock_field_retry, request)
+        extraction_trace.record_result(run, result)
+        fields = policy_details.public_fields(result.require_payload())
+        run.update(completedAt=now(), outcome="complete" if fields else "empty")
+        cache = {"identity": identity, "fields": fields, "run": run}
+        if policy_details.serialized_size({**item, "policyDetailsCache": cache}) > policy_details.ITEM_BUDGET:
+            return response(409, {"message": "Additional policy details could not be stored for this document."})
+        scans.update_item(Key=key, UpdateExpression="SET policyDetailsCache = :cache REMOVE policyDetailsLease",
+                          ConditionExpression=lease_condition, ExpressionAttributeNames=lease_names,
+                          ExpressionAttributeValues={**held, ":cache": cache})
+        committed = True
+        return response(200, {"additionalFields": fields})
+    except ExtractionError:
+        return response(503, {"message": "Could not read additional policy details. Try again."})
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return response(409, {"message": "The document changed. Reopen the saved details."})
+    finally:
+        if not committed:
+            try:
+                scans.update_item(Key=key, UpdateExpression="REMOVE policyDetailsLease",
+                                  ConditionExpression=lease_condition, ExpressionAttributeNames=lease_names,
+                                  ExpressionAttributeValues=held)
+            except ClientError as exc:
+                if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    logger.warning("Could not release policy extraction lease.")
 
 
 def save_review(key, item, data):
@@ -994,6 +1299,18 @@ def save_review(key, item, data):
             metadata = document_config.observation(reviewed, values[":reviewed"], corrected=item["extracted"])
             if metadata is not None:
                 values[":reviewMetadata"] = metadata
+    if "additionalCorrections" in data:
+        corrections = data["additionalCorrections"]
+        rows = {field["id"]: field for field in item.get("additionalFields", [])}
+        if not isinstance(corrections, dict) or len(corrections) > len(rows):
+            raise InvalidRequest("Check the additional details.")
+        for field_id, corrected in corrections.items():
+            row = rows.get(field_id)
+            if (not row or not isinstance(corrected, str) or len(corrected) > 500
+                    or not document_recognition.browser_safe(row["label"], corrected, row.get("semanticId") or "")
+                    or not dynamic_fields.safe_candidate(row["label"], corrected)):
+                raise InvalidRequest("Check the additional details.")
+        values[":additionalCorrections"] = {**item.get("additionalCorrections", {}), **corrections}
     return finish_duplicate_review(key, item, data, values)
 
 
@@ -1104,6 +1421,24 @@ def document_attention(item, today, expiry_days):
     return summary
 
 
+def saved_versions(user, doc):
+    prefix = f"_version#{doc}#"
+    args = {"KeyConditionExpression": Key("userId").eq(user) & Key("documentId").begins_with(prefix)}
+    versions = []
+    while True:
+        page = scans.query(**args)
+        for row in page["Items"]:
+            if row.get("internalKind") != "version" or row.get("versionOf") != doc:
+                continue
+            snapshot = row["snapshot"]
+            versions.append({"versionId": row["documentId"][len(prefix):], "fileName": snapshot.get("fileName"),
+                             "mime": snapshot.get("mime"), "uploadedAt": snapshot.get("updatedAt") or snapshot.get("createdAt"),
+                             "archivedAt": row.get("archivedAt")})
+        if "LastEvaluatedKey" not in page:
+            return sorted(versions, key=lambda version: version["archivedAt"] or "", reverse=True)
+        args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
 def api(event):
     claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
     if claims.get("token_use") != "access":
@@ -1176,18 +1511,36 @@ def api(event):
     if not item:
         return response(404, {"message": "Document not found."})
     if route == "POST /scans/{documentId}/review":
-        result = save_review(key, item, json.loads(event.get("body") or "{}"))
+        data = json.loads(event.get("body") or "{}")
+        if data.get("action") == "additionalPolicyDetails":
+            return additional_policy_details(key, item)
+        result = save_review(key, item, data)
         return response(409 if result.get("duplicate") else 200, result)
     if item.get("internalKind"):
         return response(404, {"message": "Document not found."})
     if route == "GET /scans/{documentId}":
-        return response(200, public(item, details=True))
+        details = public(item, details=True)
+        if (event.get("queryStringParameters") or {}).get("versions") == "1" and not item.get("reviewPending"):
+            details["versions"] = saved_versions(user, doc)
+            details["versionUploadedAt"] = item.get("updatedAt") or item.get("createdAt")
+        return response(200, details)
     if route == "POST /scans/{documentId}/aadhaar/reveal":
         if not item.get("aadhaarNumber"):
             return response(404, {"message": "The full Aadhaar number is unavailable."})
         return response(200, {"number": item["aadhaarNumber"]})
     if route == "GET /scans/{documentId}/original":
-        url = s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": item["objectKey"],
+        object_key = item["objectKey"]
+        version_id = (event.get("queryStringParameters") or {}).get("version")
+        if version_id is not None:
+            version_id = str(UUID(version_id))
+            archive = record(key_for(user, f"_version#{doc}#{version_id}"))
+            if (item.get("reviewPending") or not archive or archive.get("internalKind") != "version"
+                    or archive.get("versionOf") != doc):
+                return response(404, {"message": "Document version not found."})
+            object_key = archive.get("snapshot", {}).get("objectKey")
+            if not isinstance(object_key, str) or not object_key.startswith(f"documents/{user}/"):
+                return response(404, {"message": "Document version not found."})
+        url = s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": object_key,
             "ResponseContentType": "application/octet-stream", "ResponseContentDisposition": "attachment"}, ExpiresIn=60)
         return response(200, {"url": url})
     return response(404, {"message": "Route not found."})

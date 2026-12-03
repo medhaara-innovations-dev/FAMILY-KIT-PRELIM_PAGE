@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
@@ -63,6 +63,34 @@ export function hideMissingPanFather(type, field) {
 
 export default function ScanDetails({ document, onClose }) {
   const data = document.extracted;
+  const { documentId, policyDetailsSupported } = document;
+  const [policyDetails, setPolicyDetails] = useState(null);
+  useEffect(() => {
+    if (!policyDetailsSupported || !documentId) return undefined;
+    const controller = new AbortController();
+    let timer;
+    let attempts = 0;
+    async function load() {
+      try {
+        const result = await scannerRequest(`/${encodeURIComponent(documentId)}/review`, {
+          data: { action: "additionalPolicyDetails" }, signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (result.pending && ++attempts < 4) timer = setTimeout(load, 2000);
+        else if (result.pending) setPolicyDetails({ documentId, error: "Additional policy details are still being read." });
+        else setPolicyDetails({ documentId, fields: result.additionalFields || [] });
+      } catch {
+        if (!controller.signal.aborted) setPolicyDetails({ documentId, error: "Could not load additional policy details." });
+      }
+    }
+    load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [documentId, policyDetailsSupported]);
+  const currentPolicyDetails = policyDetailsSupported && policyDetails?.documentId === documentId ? policyDetails : null;
+  const additionalFields = [...(document.additionalFields || []), ...(currentPolicyDetails?.fields || [])];
   const isAadhaar = /aadhaar|aadhar/i.test(data?.documentType || "");
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
@@ -108,6 +136,14 @@ export default function ScanDetails({ document, onClose }) {
         </>}
       </> : <p>No additional details were saved for this document.</p>}
     </> : <p>{statusLabels[document.scanStatus]}</p>}
+    {policyDetailsSupported && !currentPolicyDetails && <p role="status">Reading additional policy details…</p>}
+    {currentPolicyDetails?.error && <p role="status">{currentPolicyDetails.error}</p>}
+    {additionalFields.length > 0 && <>
+      <h3>Additional extracted details</h3>
+      <p>Compare these details with the original.</p>
+      <dl>{additionalFields.map(({ id, label, originalValue, correctedValue, page }) =>
+        <div key={id}><dt>{label}{page ? ` (page ${page})` : ""}</dt><dd>{correctedValue ?? originalValue}</dd></div>)}</dl>
+    </>}
     <button type="button" onClick={onClose}>Close details</button>
   </section>;
 }

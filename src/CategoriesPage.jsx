@@ -177,19 +177,6 @@ const documentSections = [
 const identitySection = "Identity & Personal";
 const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
   "Income Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport"];
-// Counts of registered scanner types. Other Documents also accepts unclassified uploads.
-const documentTypeCounts = {
-  [identitySection]: identityTypes.length,
-  "Education & Career": 1,
-  "Finance & Tax": 2,
-  Insurance: 4,
-  "Property & Home": 1,
-  "Health & Records": 2,
-  "Legal & Family": 1,
-  "Bills & Warranties": 3,
-  "Other Documents": 0,
-  "Vehicle & Travel": 1,
-};
 const identityAliases = new Map([
   ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],
   ["driving license", "driving licence"], ["rice card", "ration card"], ["pan", "pan card"],
@@ -251,6 +238,7 @@ export default function CategoriesPage() {
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
+  const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
   const identityOpen = section?.[0] === identitySection;
   const requestedType = identityOpen ? params.get("type") : null;
   const selectedType = identityTypes.includes(requestedType) ? requestedType : null;
@@ -297,7 +285,7 @@ export default function CategoriesPage() {
   const [managedMembers, setManagedMembers] = useState([]);
   const [sharedMembers, setSharedMembers] = useState([]);
   const [sharedDocuments, setSharedDocuments] = useState([]);
-  const educationProfileIds = section?.[0] === "Education & Career"
+  const educationProfileIds = section?.[0] === "Education & Career" && !educationJourney
     ? new Set([...(documents || []), ...sharedDocuments]
       .filter((item) => !item.reviewPending && documentSection(item) === "Education & Career")
       .map(({ memberId }) => memberId))
@@ -507,6 +495,7 @@ export default function CategoriesPage() {
     if (!documentsOpen) navigate("/my-family");
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(identitySection);
+    else if (educationJourney) navigate("/categories", { state: { selectedFamily } });
     else if (section) openSection();
     else navigate("/categories", { state: { selectedFamily } });
   }
@@ -551,6 +540,13 @@ export default function CategoriesPage() {
 
   const handleCategoryClick = (category) => {
     if (otherFamilySelected && isPersonalCategory(category)) return;
+    if (category.name === "Education") {
+      setSearchOpen(false);
+      setSearchText("");
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Education & Career", journey: "1" }).toString() },
+        { state: { selectedFamily } });
+      return;
+    }
     if (category.route === "/documents") {
       setSearchOpen(false);
       setSearchText("");
@@ -586,7 +582,7 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{documentsOpen ? selectedType || record?.fileName || section?.[0] || "Documents" : "Categories"}</h1>
+            <h1>{documentsOpen ? selectedType || record?.fileName || (educationJourney ? "Education" : section?.[0]) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
               {!recordId && <button
@@ -788,7 +784,7 @@ export default function CategoriesPage() {
                       const records = identityRecords.filter((item) => identityType(item) === name);
                       const count = new Set(records.map(({ documentId }) => documentId)).size;
                       const holders = [...new Set(records.map(({ memberId }) => memberId))]
-                        .map((id) => familyFilters.find((filter) => filter.id === id)?.label).filter(Boolean);
+                        .map((id) => familyFilters.find((filter) => filter.id === id)).filter(Boolean);
                       const individual = selectedFamily !== "all-family";
                       const latest = individual && records.filter(({ memberId }) => memberId === selectedFamily)
                         .reduce((current, item) => !current || (item.createdAt || "") > (current.createdAt || "") ? item : current, null);
@@ -800,17 +796,27 @@ export default function CategoriesPage() {
                         <span className="fk-cat-document-tile-icon"><IdCard size={20} aria-hidden="true" /></span>
                         <span>
                           <strong>{name}</strong>
-                          {!individual && holders.length > 0 && <small>{holders.join(", ")}</small>}
+                          <small>{count} {count === 1 ? "document" : "documents"}</small>
                           {latest && identitySummary(latest)}
                         </span>
-                        {count > 0
-                          ? <span className="fk-cat-identity-count" aria-label={`${count} ${count === 1 ? "document" : "documents"}`}>{count}</span>
-                          : <ChevronRight size={17} aria-hidden="true" />}
+                        {holders.length > 0 && <span className="fk-cat-identity-owners">
+                          <span className="fk-cat-identity-avatars" aria-hidden="true">
+                            {holders.map((holder) => <ProfileAvatar key={holder.id} memberId={holder.id}
+                              connectedPhotoUrl={holder.connectedPhotoUrl} name={holder.name || holder.label}
+                              className="fk-cat-filter-avatar">
+                              <span>{(holder.name || holder.label).trim().charAt(0)}</span>
+                            </ProfileAvatar>)}
+                          </span>
+                          <small>{holders.map(({ label }) => label).join(", ")}</small>
+                        </span>}
                       </button>;
                     })}
                   </div>
                 ) : section?.[0] === "Education & Career" ? (
                   <EducationDocuments key={selectedFamily}
+                    journey={educationJourney}
+                    onManage={educationJourney ? (item) => canManageDocument(item) && openDocumentProfile(item, true) : undefined}
+                    canManage={educationJourney ? canManageDocument : undefined}
                     profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" && (selectedFamily === "all-family" || id === selectedFamily))}
                     records={sectionDocuments} onProfile={openDocumentProfile}
                     originalUrl={async (item) => item.sharedSource
@@ -853,16 +859,21 @@ export default function CategoriesPage() {
                     const total = new Set(selectedDocuments
                       .filter((document) => documentSection(document) === name)
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
-                    const types = documentTypeCounts[name];
+                    const expiryCount = scopedAttention.filter((item) => documentSection(item) === name &&
+                      item.reasons?.some(({ code }) => code === "expiry")).length;
                     const colors = categories.find((category) => category.name === theme);
                     return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
-                      style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
-                      <span className="fk-cat-doc-icon-circle">
-                        <Icon size={26} aria-hidden="true" />
-                        {total > 0 && <span className="fk-cat-doc-icon-badge" aria-label={`${total} uploaded ${total === 1 ? "document" : "documents"}`}>{total}</span>}
+                      style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color,
+                        "--fk-folder-alert": categories.find((category) => category.name === "Important Contacts")?.color }}>
+                      {expiryCount > 0 && <span className="fk-cat-doc-icon-badge"
+                        aria-label={`${expiryCount} ${expiryCount === 1 ? "document" : "documents"} with expiry alerts`}>{expiryCount}</span>}
+                      <span className="fk-cat-doc-folder-front">
+                        <span className="fk-cat-doc-icon-circle">
+                          <Icon size={26} aria-hidden="true" />
+                        </span>
+                        <strong>{name}</strong>
+                        <small>{total} {total === 1 ? "document" : "documents"}</small>
                       </span>
-                      <strong>{name}</strong>
-                      <small>{types} {types === 1 ? "document type" : "document types"}</small>
                     </button>;
                   })}
                 </div>}

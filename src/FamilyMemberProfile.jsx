@@ -49,7 +49,8 @@ import { SELF_PROFILE_ID, uploadProfilePicture } from "./api/profilePicturesApi.
 
 import DependentPermissions from "./components/DependentPermissions.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
-import MobileProfileDetails, { MobileConnectedDocuments, MobileProfileActions } from "./components/MobileProfileDetails.jsx";
+import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
+import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
 
@@ -787,7 +788,8 @@ export default function FamilyMemberProfile() {
             </form>
 
           ) : (
-            <MobileConnectedDocuments key={memberId} memberId={memberId} accessEnabled={memberId !== CONNECTED_PROFILE_ID} />
+            <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member?.name}
+              accessEnabled={memberId !== CONNECTED_PROFILE_ID} manageEnabled={!isConnectedProfile} />
           )}
 
         </main>

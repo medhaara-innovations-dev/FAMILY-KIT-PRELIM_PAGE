@@ -184,3 +184,39 @@ Replaces:
 - **Decision** — In extracted document review and saved details, show the holder name first when present and the birth date next when present. Display complete birth dates in DD/MM/YYYY and preserve year-only values.
 - **Why** — Make identity details easy to verify across document types and compare equivalent birth-date formats.
 - **Replaces** — Displaying those fields solely in extraction response order and format.
+
+## D-030 ? 2026-12-03 ? Review additional extracted fields
+
+- **Decision** ? Reuse the existing extracted field inputs in an Additional details group and show saved corrections in the existing saved details section.
+- **Why** ? Let users review useful fields discovered outside the registered review configuration.
+- **Replaces** ? Showing additional fields only in saved details.
+
+## D-031 · 2026-12-03 · Show observed document fields in review
+
+- **Decision** — Reuse the extracted field inputs for observed details and omit blank rows from generic details groups.
+- **Why** — Printed labels and observed values should guide review across document layouts.
+- **Replaces** — Rendering blank generic template rows as extracted details.
+
+## D-032 · 2026-12-03 · Show Documents categories as folders
+
+- **Decision** — Use the supplied layered folders on the Documents overview. Show saved document totals and badge only expired or expiring documents in the selected family scope.
+- **Why** — Match the approved reference and distinguish saved totals from expiry alerts.
+- **Replaces** — D-025 for the Documents overview cards and their badges. The separate attention banner remains available.
+
+## D-033 · 2026-12-03 · Show Identity & Personal document cards in two columns
+
+- **Decision** — Keep the two-column grid and use the reference's folded-corner cards. Show the saved count and one avatar per document owner using existing family data.
+- **Why** — Make counts and ownership visible while keeping document names readable.
+- **Replaces** — The identity overview tile styling and count badge. Existing document-opening behavior remains in place.
+
+## D-034 · 2026-12-03 · Browse connected documents from a profile
+
+- **Decision** — Use My Records and Shared counts, expandable categories, two-column cards and a full-screen original viewer. Show access from existing grants and show archived versions only to the document owner.
+- **Why** — Let family members browse authorized records without leaving the profile or changing document ownership.
+- **Replaces** — The flat connected document list on family and read-only self profiles.
+
+## D-035 · 2026-12-03 · Show the Education Journey from Categories
+
+- **Decision** — Open the existing education records through the Education tile. Show a member summary, an empty state with Add Documents, and a highest-first qualification timeline. Animate only qualifications explicitly marked as pursuing.
+- **Why** — Make education records easier to browse without creating duplicate documents or changing access.
+- **Replaces** — The unlinked Education tile. The Documents education gallery remains available.

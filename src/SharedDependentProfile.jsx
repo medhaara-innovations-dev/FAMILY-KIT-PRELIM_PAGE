@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
+import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import { DependentActivity } from "./components/DependentPermissions.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import "./FamilyMemberProfile.css";
@@ -77,16 +78,6 @@ export default function SharedDependentProfile() {
     }
   }
 
-  async function viewDocument(documentId) {
-    setError("");
-    try {
-      const { url } = await dependentProfileAction("document", { memberId, documentId });
-      window.location.assign(url);
-    } catch (failure) {
-      setError(failure.message);
-    }
-  }
-
   const member = data?.member;
   return <div className="fk-profile-page">
     <header className="fk-profile-header fk-glass-header">
@@ -145,12 +136,8 @@ export default function SharedDependentProfile() {
           <button type="submit" disabled={busy}>{busy ? "Saving..." : "Save changes"}</button>
           <button type="button" disabled={busy} onClick={() => setForm(null)}>Cancel</button>
         </form>}
-        <section className="fk-profile-card">
-          <h3>Connected Documents</h3>
-          {data.documents.length ? <ul>{data.documents.map(({ id, fileName }) => <li key={id}>
-            <button type="button" onClick={() => viewDocument(id)}>View {fileName}</button>
-          </li>)}</ul> : <p>No documents shared.</p>}
-        </section>
+        <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member.name}
+          sharedRecords={data.documents} />
         <section className="fk-profile-card"><DependentActivity entries={data.activity} /></section>
       </>}
     </main>

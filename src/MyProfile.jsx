@@ -14,7 +14,8 @@ import { connectionsEnabled } from "./api/familyConnectionsApi.js";
 import IndianMobileField from "./components/IndianMobileField.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
-import MobileProfileDetails, { MobileConnectedDocuments, MobileProfileActions } from "./components/MobileProfileDetails.jsx";
+import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
+import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import ProfileFields, { ownerProfileFields } from "./components/ProfileFields.jsx";
 import { getChangedSocialLinks, verifySavedSocialLinks } from "./socialProfileLinks.js";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
@@ -392,7 +393,7 @@ export default function MyProfile() {
             </div>
           </form>
         )}
-        {readOnly && <MobileConnectedDocuments />}
+        {readOnly && <ProfileConnectedDocuments />}
       </main>
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>

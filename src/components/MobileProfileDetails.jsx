@@ -1,9 +1,5 @@
-import ScannedDocumentCard from "./ScannedDocumentCard.jsx";
-import useDocuments from "./useDocuments.js";
-import { downloadDocument } from "../api/documentsApi.js";
-import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { useState } from "react";
-import { BookOpen, FileText, Landmark, Phone, Share2 } from "lucide-react";
+import { Phone, Share2 } from "lucide-react";
 import { FacebookLogo, InstagramLogo, LinkedInLogo, WhatsAppLogo } from "./ReferenceIcons.jsx";
 import { normalizeSocialProfileUrl } from "../socialProfileLinks.js";
 import { getWhatsAppUrl } from "./whatsAppUrl.js";
@@ -57,7 +53,6 @@ export default function MobileProfileDetails({ member }) {
     </div>
   );
 }
-
 function SocialProfileAction({ field, label, Icon, value }) {
   const url = normalizeSocialProfileUrl(field, value);
   return url ? (
@@ -120,50 +115,5 @@ export function MobileProfileActions({ mobile, profile = {}, canShare = true }) 
       </div>
       {shareStatus && <p className="fk-profile-share-status" role="status">{shareStatus}</p>}
     </div>
-  );
-}
-
-const documentCategories = [
-  ["Documents", FileText],
-  ["Education", BookOpen],
-  ["Finance", Landmark],
-];
-
-export function MobileConnectedDocuments({ memberId = SELF_PROFILE_ID, accessEnabled = true }) {
-  const [category, setCategory] = useState("Documents");
-  const [downloadError, setDownloadError] = useState("");
-  const { documents, error } = useDocuments(accessEnabled, true, true);
-  const visible = accessEnabled && category === "Documents" ? documents?.filter((document) => document.memberId === memberId) : [];
-  async function openDocument(document) {
-    setDownloadError("");
-    try {
-      window.location.assign(await downloadDocument(document.documentId));
-    } catch (cause) {
-      setDownloadError(cause.message);
-    }
-  }
-  return (
-    <section className="fk-profile-connected-docs">
-      <h3>Connected Documents</h3>
-      <div className="fk-profile-document-filters" aria-label="Document category">
-        {documentCategories.map(([label, Icon]) => (
-          <button key={label} type="button" aria-pressed={category === label} onClick={() => setCategory(label)}>
-            <Icon size={15} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
-      {error ? <p role="alert">{error}</p> : !visible ? <p role="status">Loading documents...</p>
-        : visible.length ? (
-          <div className="fk-cat-document-groups">
-            {visible.map((document) => document.scanStatus ? (
-              <ScannedDocumentCard key={document.documentId} item={document} />
-            ) : (
-              <button key={document.documentId} type="button" onClick={() => openDocument(document)}>{document.fileName}</button>
-            ))}
-          </div>
-        ) : <p role="status">No connected {category.toLowerCase()} available yet.</p>}
-      {downloadError && <p role="alert">{downloadError}</p>}
-    </section>
   );
 }

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, FileText, GraduationCap, Lock, MoreVertical, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { scannerRequest } from "../api/documentScannerApi.js";
+import ProfileAvatar from "./ProfileAvatar.jsx";
+import educationImage from "../assets/images/Education.png";
 import "./EducationDocuments.css";
 
 const keyOf = (item) => item.documentId;
@@ -108,11 +111,12 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
   </button>;
 }
 
-function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated }) {
+function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated,
+  initialDocument, onManage, canManage, showHistory = false }) {
   const gallery = useRef(null);
   const viewer = useRef(null);
   const galleryActions = useRef(null);
-  const [active, setActive] = useState(null);
+  const [active, setActive] = useState(initialDocument || null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selection, setSelection] = useState(null);
   const [shareFiles, setShareFiles] = useState(null);
@@ -265,18 +269,208 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       </header>
       <SavedDocumentPreview key={active} item={activeItem} title={nameOf(activeItem)}
         education originalUrl={originalUrl} onEducationDelete={activeItem.sharedSource ? undefined : onDelete}
+        allowShare={!showHistory || !activeItem.sharedSource}
         onReplace={canReplace(activeItem) ? () => replaceOriginal(activeItem) : undefined}
+        onManage={canManage?.(activeItem) ? () => {
+          viewer.current?.close();
+          onManage(activeItem);
+        } : undefined}
         onProfile={() => {
           viewer.current?.close();
           onProfile(activeItem);
         }}
         actionsOpen={actionsOpen} onActionsClose={() => setActionsOpen(false)}
         onDeleted={() => viewer.current?.close()} />
+      {showHistory && activeItem.scanStatus === "READY" && !activeItem.sharedSource &&
+        <EducationVersionHistory key={active} item={activeItem} />}
     </dialog>}
   </section>;
 }
 
-export default function EducationDocuments({ profiles, records, originalUrl, onProfile, onDelete }) {
+function EducationVersionHistory({ item }) {
+  const [history, setHistory] = useState({});
+  const [version, setVersion] = useState(null);
+  const path = `/${encodeURIComponent(item.documentId)}`;
+  useEffect(() => {
+    const controller = new AbortController();
+    scannerRequest(`${path}?versions=1`, { signal: controller.signal }).then((result) => {
+      if (!controller.signal.aborted) setHistory(result);
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setHistory({ error: failure.message });
+    });
+    return () => controller.abort();
+  }, [path]);
+  return <details className="fk-cat-document-group fk-education-version-history">
+    <summary>Version history</summary>
+    {history.error && <p role="alert">{history.error}</p>}
+    {history.versions?.length === 0 && <p>No previous versions.</p>}
+    {history.versions?.map((entry) => <button type="button" key={entry.versionId}
+      aria-pressed={entry.versionId === version?.versionId}
+      onClick={() => setVersion(entry.versionId === version?.versionId ? null : entry)}>
+      {entry.fileName}{entry.uploadedAt ? ` · ${new Date(entry.uploadedAt).toLocaleDateString("en-IN")}` : ""}
+    </button>)}
+    {version && <SavedDocumentPreview key={version.versionId} item={{ ...item, ...version, scanStatus: undefined }}
+      title={version.fileName} profilePreview allowShare={false}
+      originalUrl={async () => (await scannerRequest(`${path}/original?version=${encodeURIComponent(version.versionId)}`)).url} />}
+  </details>;
+}
+
+const educationRanks = [
+  [/\b(?:ph\.?\s*d|doctorate)\b/i, "PhD", 6],
+  [/\b(?:m\.?\s*tech|master of technology)\b/i, "M.Tech", 5],
+  [/\b(?:m\.?\s*e\.?|mba|m\.?\s*sc|master(?:’s|s)?|postgraduate)\b/i, "Postgraduate", 5],
+  [/\b(?:b\.?\s*tech|bachelor of technology)\b/i, "B.Tech", 4],
+  [/\b(?:b\.?\s*e\.?|b\.?\s*sc|b\.?\s*com|bachelor(?:’s|s)?|undergraduate)\b/i, "Degree", 4],
+  [/\bdiploma\b/i, "Diploma", 3],
+  [/\b(?:intermediate|class\s*(?:12|xii)|12th|higher secondary|senior secondary|hsc)\b/i, "Intermediate", 2],
+  [/\b(?:ssc|class\s*(?:10|x)\b|10th|secondary school|matriculation)\b/i, "10th", 1],
+  [/\bdegree\b/i, "Degree", 4],
+];
+
+function qualificationsFor(records, details) {
+  const groups = new Map();
+  const normalize = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (const item of records) {
+    const detail = details[item.documentId];
+    const fields = [...(detail?.extracted?.details || []), ...(detail?.additionalFields || [])];
+    const read = (pattern) => fields.find(({ label, semanticId, fieldKey, value, correctedValue, originalValue }) =>
+      pattern.test(`${fieldKey || semanticId || ""} ${label || ""}`) && (value || correctedValue || originalValue));
+    const get = (pattern) => {
+      const field = read(pattern);
+      return (field?.correctedValue ?? field?.value ?? field?.originalValue)?.trim();
+    };
+    const qualification = get(/\b(?:qualification|degree|credential|education\.degree)\b/i);
+    const description = [qualification, detail?.extracted?.title, item.subcategory, item.fileName].filter(Boolean).join(" ").replaceAll("_", " ");
+    const level = educationRanks.find(([pattern]) => pattern.test(description));
+    const name = qualification || (level ? level[1] : nameOf(item));
+    const provider = get(/\b(?:institution|university|school|college|board)\b/i);
+    const completion = get(/\b(?:award date|passing date|passing year|passing date or year|graduation date|completion year|completion date)\b/i);
+    const year = completion?.match(/\b(?:19|20)\d{2}\b/)?.[0];
+    const stream = get(/\b(?:speciali[sz]ation|stream|discipline|major)\b/i);
+    const grade = get(/\b(?:marks|grade|gpa|percentage|cgpa|class awarded)\b/i);
+    const pursuing = /^(?:currently pursuing|pursuing|in progress|ongoing|currently enrolled)$/i.test(
+      get(/\b(?:enrollment status|enrolment status|qualification status|education status|status)\b/i) || "");
+    const key = qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
+    const past = groups.get(key);
+    if (past) past.records.push(item);
+    else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, provider, completion, stream, grade, pursuing, records: [item] });
+  }
+  return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.completion || "").localeCompare(a.completion || ""));
+}
+
+function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage }) {
+  const [member, setMember] = useState(null);
+  const [gallery, setGallery] = useState(null);
+  const [details, setDetails] = useState({});
+  const [loading, setLoading] = useState(false);
+  const detailsKey = records.filter((item) => item.scanStatus === "READY" && !item.sharedSource && !isCareer(item))
+    .map((item) => [item.documentId, item.fileName, item.updatedAt || item.createdAt || ""]);
+  const requestKey = JSON.stringify(detailsKey);
+  useEffect(() => {
+    const controller = new AbortController();
+    const ids = JSON.parse(requestKey).map(([id]) => id);
+    const results = Object.create(null);
+    let cursor = 0;
+    setLoading(ids.length > 0);
+    setDetails({});
+    async function load() {
+      while (!controller.signal.aborted && cursor < ids.length) {
+        const id = ids[cursor++];
+        try {
+          results[id] = await scannerRequest(`/${encodeURIComponent(id)}`, { signal: controller.signal });
+        } catch {
+          // Keep the saved title usable if details are unavailable.
+        }
+      }
+    }
+    Promise.all(Array.from({ length: Math.min(4, ids.length) }, load)).then(() => {
+      if (!controller.signal.aborted) { setDetails(results); setLoading(false); }
+    });
+    return () => controller.abort();
+  }, [requestKey]);
+
+  const add = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
+  const memberRecords = (id) => records.filter((item) => item.memberId === id);
+  const profile = profiles.find((person) => person.id === member);
+  const empty = <div className="fk-education-journey-empty">
+    <img src={educationImage} alt="" />
+    <h3>No education journey yet</h3>
+    <p>Add your qualifications to build your education journey.</p>
+    <button type="button" className="fk-document-primary" onClick={add}>Add Documents</button>
+  </div>;
+  if (profile && gallery) {
+    const items = memberRecords(profile.id);
+    const selected = items.filter((item) => gallery.ids.includes(item.documentId));
+    const remaining = items.filter((item) => !gallery.ids.includes(item.documentId));
+    const shown = gallery.related ? remaining : selected;
+    return <EducationGallery key={String(Boolean(gallery.related))} profile={profile} profiles={profiles}
+      records={shown} related={gallery.related ? selected : remaining}
+      career={shown.length > 0 && shown.every(isCareer)} initialDocument={gallery.initialDocument}
+      originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage}
+      showHistory onClose={() => setGallery(null)}
+      onChangeMember={(id) => { setGallery(null); setMember(id); }}
+      onRelated={() => setGallery({ ...gallery, related: !gallery.related, initialDocument: null })} />;
+  }
+  if (profile) {
+    const items = memberRecords(profile.id);
+    const qualifications = qualificationsFor(items.filter((item) => !isCareer(item)), details);
+    const career = items.filter(isCareer);
+    return <section className="fk-education-journey">
+      <header className="fk-education-header">
+        <button type="button" aria-label="Back to Education" onClick={() => setMember(null)}><ArrowLeft size={18} /></button>
+        <h2>{profile.name || profile.label}</h2>
+      </header>
+      <p>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</p>
+      {loading && <p role="status">Loading qualification details…</p>}
+      {!qualifications.length ? empty : <ol className="fk-education-timeline">
+        {qualifications.map(({ key, name, stream, provider, completion, grade, pursuing, records: originals }) =>
+          <li key={key} data-pursuing={pursuing}>
+            <article className="fk-cat-document-group fk-education-qualification">
+              <header><GraduationCap size={20} aria-hidden="true" /><h3>{name}</h3></header>
+              {pursuing && <small>Currently pursuing</small>}
+              <dl>{[["Specialization / Stream", stream], ["Institution / University / Board", provider],
+                ["Completion", completion], ["Marks / Grade", grade]].filter(([, value]) => value)
+                .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+              <strong>{originals.length} {originals.length === 1 ? "document" : "documents"}</strong>
+              {originals.map((item) => <button key={item.documentId} className="fk-doc-outline" type="button"
+                onClick={() => setGallery({ ids: originals.map(keyOf), initialDocument: item.documentId })}>
+                <FileText size={16} aria-hidden="true" /> View {nameOf(item)}
+              </button>)}
+            </article>
+          </li>)}
+      </ol>}
+      {career.length > 0 && <button type="button" className="fk-doc-outline" onClick={() => setGallery({ ids: career.map(keyOf) })}>
+        View career documents ({career.length})
+      </button>}
+    </section>;
+  }
+  if (!records.length) return empty;
+  return <section className="fk-education-records fk-education-journey">
+    {loading && <p role="status">Loading qualification details…</p>}
+    {profiles.map((person) => {
+      const items = memberRecords(person.id);
+      const qualifications = qualificationsFor(items.filter((item) => !isCareer(item)), details);
+      const summary = [...qualifications].reverse().map(({ short }) => short).join(" → ");
+      return <button key={person.id} type="button" className="fk-cat-document-tile fk-education-journey-member"
+        onClick={() => setMember(person.id)}>
+        <ProfileAvatar memberId={person.id} connectedPhotoUrl={person.connectedPhotoUrl}
+          name={person.name || person.label} className="fk-cat-filter-avatar">
+          <span>{(person.name || person.label).charAt(0)}</span>
+        </ProfileAvatar>
+        <span><strong>{person.name || person.label}</strong><small>{person.label}</small>
+          <small>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small></span>
+        <ChevronRight size={18} aria-hidden="true" />
+        {summary && <span className="fk-education-journey-summary">{summary}</span>}
+      </button>;
+    })}
+  </section>;
+}
+
+export default function EducationDocuments(props) {
+  return props.journey ? <EducationJourney {...props} /> : <EducationRecords {...props} />;
+}
+
+function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete }) {
   const [expanded, setExpanded] = useState({});
   const [gallery, setGallery] = useState(null);
   const group = (id, career) => records.filter((item) => item.memberId === id && isCareer(item) === career);

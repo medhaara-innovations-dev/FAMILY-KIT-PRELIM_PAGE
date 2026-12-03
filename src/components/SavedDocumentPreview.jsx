@@ -5,7 +5,8 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
-  onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete }) {
+  onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
+  profilePreview = false, allowShare = true }) {
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
   const [total, setTotal] = useState(0);
@@ -33,7 +34,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     const controller = new AbortController();
     let url;
     async function load() {
-      const signedUrl = education ? await originalUrlRef.current(item) : await downloadScan(item.documentId);
+      const signedUrl = originalUrlRef.current ? await originalUrlRef.current(item) : await downloadScan(item.documentId);
       if (controller.signal.aborted) return;
       const response = await fetch(signedUrl, { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("The original could not be opened.");
@@ -79,7 +80,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
       setImageScan(captured);
       setTotal(pdf.numPages);
-      const visiblePages = education ? pdf.numPages : captured ? Math.min(shown, pdf.numPages) : 1;
+      const visiblePages = education ? pdf.numPages : profilePreview || captured ? Math.min(shown, pdf.numPages) : 1;
       for (let index = 1; index <= visiblePages; index += 1) {
         const page = await pdf.getPage(index);
         if (stopped) return;
@@ -106,7 +107,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       task?.destroy().catch(() => {});
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [original, shown, item.fileName, education]);
+  }, [original, shown, item.fileName, education, profilePreview]);
 
   async function action(kind) {
     if (busy) return;
@@ -114,7 +115,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     setBusy(true);
     setError("");
     try {
-      if (kind === "download") window.location.assign(education ? await originalUrl(item) : await downloadScan(item.documentId));
+      if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
       else if (kind === "share") await navigator.share({ files: [original] });
       else if (kind === "details") setDetails(education ? item : await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
       else {
@@ -130,7 +131,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     } finally { setBusy(false); }
   }
 
-  const canShare = original && navigator.canShare?.({ files: [original] });
+  const canShare = allowShare && original && navigator.canShare?.({ files: [original] });
   const holder = item.identitySummary?.holderName;
   const suffix = item.identitySummary?.identifierSuffix;
   const imagePager = education && imageScan;
@@ -173,13 +174,13 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     {!imagePager && pages?.map((url, index) => {
       const label = imageScan
         ? total === 2 ? ["Front", "Back"][index] : total === 1 ? "Uploaded image" : `Image ${index + 1}`
-        : education ? `Page ${index + 1}` : title;
+        : education || profilePreview ? `Page ${index + 1}` : title;
       return <article key={url} className="fk-cat-document-group">
         <strong>{label}</strong>
         <img src={url} alt={label} style={education ? { width: `${zoom * 100}%`, maxWidth: "none" } : undefined} />
       </article>;
     })}
-    {!education && imageScan && pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {
+    {(!education && imageScan || profilePreview) && pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {
       setPages(null);
       setShown((value) => value + 4);
     }}>Show more pages</button>}
@@ -216,7 +217,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View Profile</button>
         <button type="button" disabled={!onReplace || busy}
           onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
-        <button type="button" disabled><Lock size={18} aria-hidden="true" /> Manage access</button>
+        <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
         {onEducationDelete && <button type="button" className="fk-education-remove" disabled={busy}
           onClick={() => fromMenu(() => action("delete"))}><Trash2 size={18} aria-hidden="true" /> Remove</button>}
       </> : <>
