@@ -166,12 +166,12 @@ const documentSections = [
   ["Education & Career", GraduationCap, "Education"],
   ["Finance & Tax", Coins, "Finance"],
   ["Insurance", HandHeart, "Insurance"],
+  ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
   ["Property & Home", Houses, "Property"],
   ["Health & Records", HeartPulse, "Health & Reports"],
   ["Legal & Family", Scale, "Legal"],
-  ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
-  ["Other Documents", Folder, "Documents"],
   ["Vehicle & Travel", VehiclesIcon, "Vehicles"],
+  ["Other Documents", Folder, "Documents"],
 ];
 
 const identitySection = "Identity & Personal";
@@ -859,14 +859,15 @@ export default function CategoriesPage() {
                     const total = new Set(selectedDocuments
                       .filter((document) => documentSection(document) === name)
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
-                    const expiryCount = scopedAttention.filter((item) => documentSection(item) === name &&
-                      item.reasons?.some(({ code }) => code === "expiry")).length;
+                      const notificationCount = scopedAttention.filter((item) => documentSection(item) === name).length;
                     const colors = categories.find((category) => category.name === theme);
                     return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
                       style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color,
                         "--fk-folder-alert": categories.find((category) => category.name === "Important Contacts")?.color }}>
-                      {expiryCount > 0 && <span className="fk-cat-doc-icon-badge"
-                        aria-label={`${expiryCount} ${expiryCount === 1 ? "document" : "documents"} with expiry alerts`}>{expiryCount}</span>}
+                        {notificationCount > 0 && <span className="fk-cat-doc-icon-badge"
+                          aria-label={`${notificationCount} ${notificationCount === 1 ? "document needs" : "documents need"} attention`}>
+                          {notificationCount}
+                        </span>}
                       <span className="fk-cat-doc-folder-front">
                         <span className="fk-cat-doc-icon-circle">
                           <Icon size={26} aria-hidden="true" />

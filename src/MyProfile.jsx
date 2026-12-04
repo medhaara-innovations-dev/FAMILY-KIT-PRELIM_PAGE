@@ -393,7 +393,7 @@ export default function MyProfile() {
             </div>
           </form>
         )}
-        {readOnly && <ProfileConnectedDocuments />}
+        {readOnly && <ProfileConnectedDocuments profileLayout />}
       </main>
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>

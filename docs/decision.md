@@ -220,3 +220,27 @@ Replaces:
 - **Decision** — Open the existing education records through the Education tile. Show a member summary, an empty state with Add Documents, and a highest-first qualification timeline. Animate only qualifications explicitly marked as pursuing.
 - **Why** — Make education records easier to browse without creating duplicate documents or changing access.
 - **Replaces** — The unlinked Education tile. The Documents education gallery remains available.
+
+## D-036 · 2026-12-04 · Match the compact Documents folders
+
+- **Decision** — Use the supplied folder ordering and compact layered cards. Show the saved document total in the red corner badge when nonzero and below the folder name.
+- **Why** — Make the number of uploaded documents visible for the active family filter.
+- **Replaces** — D-032 for folder proportions, ordering, and badge meaning. The separate expiry attention banner remains available.
+
+## D-037 · 2026-12-04 · Show document notifications on folders
+
+- **Decision** — The red badge counts distinct documents that need attention in the selected family scope. Use the existing expiry, review and upload validation alerts. Hide the badge when there are no alerts.
+- **Why** — Distinguish actionable documents from the saved document total below the folder name.
+- **Replaces** — The folder badge count in D-036.
+
+## D-038 · 2026-12-04 · Match the My Profile connected document reference
+
+- **Decision** — Use underline tabs, category shortcuts, and two-column preview-style cards on My Profile only. Keep the existing data and document actions.
+- **Why** — Match the approved reference without changing the family member profile layout.
+- **Replaces** — The D-034 visual treatment on My Profile only.
+
+## D-039 · 2026-12-04 · Preview originals on My Profile document cards
+
+- **Decision** — Show a cropped original image or first PDF page. Obscure Aadhaar and PAN thumbnails and reveal extracted numbers only on request through the existing owner-authorized scanner APIs.
+- **Why** — Make saved documents recognizable while keeping identity numbers masked by default.
+- **Replaces** — The checkerboard placeholder on My Profile document cards.

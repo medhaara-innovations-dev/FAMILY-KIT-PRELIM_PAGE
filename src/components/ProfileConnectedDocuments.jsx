@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronLeft, FileText } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, Eye, EyeOff, FileText, IdCard, Landmark, ShieldCheck } from "lucide-react";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
-import { deleteScan, scannerRequest } from "../api/documentScannerApi.js";
+import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import DependentPermissions from "./DependentPermissions.jsx";
@@ -12,6 +12,7 @@ import useDocuments from "./useDocuments.js";
 const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicle & Travel"];
 const NO_GRANTS = [];
+const profileShortcuts = [["Documents", IdCard], ["Education", BookOpen], ["Finance", Landmark], ["Insurance", ShieldCheck]];
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 const documentTitle = (item) => item.identitySummary?.documentType || item.subcategory || item.fileName;
 const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
@@ -25,8 +26,120 @@ function UploadDate({ value }) {
   return date && Number.isFinite(date.getTime()) ? <time dateTime={value}>{dateFormat.format(date)}</time> : null;
 }
 
+function ProfileDocumentTile({ item, onOpen }) {
+  const type = item.identitySummary?.documentType || item.subcategory;
+  const aadhaar = /^(?:aadhaar|aadhar)(?: card)?$/i.test(type || "");
+  const pan = /^pan(?: card)?$/i.test(type || "");
+  const path = `/${encodeURIComponent(item.documentId)}`;
+  const [number, setNumber] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const suffix = item.identitySummary?.identifierSuffix;
+
+  async function peek() {
+    if (number) { setNumber(""); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = aadhaar
+        ? await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" })
+        : await scannerRequest(path);
+      const value = aadhaar ? result.number : result.extracted?.details?.find(({ label, fieldKey }) =>
+        /^(?:pan number|panNumber|permanent account number)$/i.test(fieldKey || label || ""))?.value;
+      if (!(aadhaar ? /^\d{12}$/ : /^[A-Z]{5}\d{4}[A-Z]$/i).test(value || "")) {
+        throw new Error("The full number is unavailable.");
+      }
+      setNumber(aadhaar ? value.match(/.{4}/g).join(" ") : value.toUpperCase());
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = aadhaar ? "Aadhaar" : "PAN";
+  return <article className="fk-profile-record-tile">
+    <button className="fk-profile-record-open" type="button" onClick={(event) => onOpen(item, event.currentTarget)}>
+      <DocumentThumbnail item={item} obscured={aadhaar || pan} />
+      <span className="fk-profile-record-title-row">
+        <strong>{documentTitle(item)}</strong>
+      </span>
+    </button>
+    {(suffix || number || ((aadhaar || pan) && item.scanStatus === "READY")) && <span className="fk-profile-record-number" data-revealed={Boolean(number)}>
+      <small>{number || (suffix ? `•••• ${suffix}` : "Number masked")}</small>
+      {(aadhaar || pan) && item.scanStatus === "READY" && <button type="button" disabled={busy}
+        aria-label={`${number ? "Hide" : "Show"} ${label} number`} aria-pressed={Boolean(number)} onClick={peek}>
+        {number ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+      </button>}
+    </span>}
+    <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || "me"}</small>
+    {error && <small className="fk-profile-record-peek-error" role="alert">{error}</small>}
+  </article>;
+}
+
+function DocumentThumbnail({ item, obscured }) {
+  const host = useRef(null);
+  const [url, setUrl] = useState("");
+  const { documentId: id, scanStatus, mime, contentType, fileName } = item;
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl;
+    let task;
+    async function load() {
+      try {
+        const signed = scanStatus ? await downloadScan(id) : await downloadDocument(id);
+        if (controller.signal.aborted) return;
+        const response = await fetch(signed, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) return;
+        let blob = await response.blob();
+        const type = mime || contentType || blob.type;
+        if (type === "application/pdf" || /\.pdf$/i.test(fileName)) {
+          const [pdfjs, worker] = await Promise.all([
+            import("pdfjs-dist/legacy/build/pdf.mjs"),
+            import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+          ]);
+          const data = await blob.arrayBuffer();
+          if (controller.signal.aborted) return;
+          pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+          task = pdfjs.getDocument({ data, isEvalSupported: false });
+          const page = await (await task.promise).getPage(1);
+          if (controller.signal.aborted) return;
+          const original = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: Math.min(1, 360 / original.width) });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvas, viewport }).promise;
+          blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp"));
+        } else if (!/^image\/(?:jpeg|png|webp)$/i.test(type) && !/\.(?:jpe?g|png|webp)$/i.test(fileName)) {
+          return;
+        }
+        if (!blob || controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      } catch {
+        // Keep the file icon if a thumbnail cannot be loaded.
+      }
+    }
+    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { observer.disconnect(); void load(); }
+    }) : null;
+    if (observer) observer.observe(host.current);
+    else void load();
+    return () => {
+      controller.abort();
+      observer?.disconnect();
+      task?.destroy().catch(() => {});
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [id, scanStatus, mime, contentType, fileName]);
+  return <span ref={host} className="fk-profile-record-thumbnail" data-obscured={obscured} aria-hidden="true">
+    {url ? <img src={url} alt="" draggable="false" /> : <FileText size={20} />}
+  </span>;
+}
+
 export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, memberName = "Me",
-  accessEnabled = true, manageEnabled = true, sharedRecords }) {
+  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = false }) {
   const readOnly = Array.isArray(sharedRecords);
   const { documents, error } = useDocuments(accessEnabled && !readOnly, true, true);
   const [tab, setTab] = useState(readOnly ? "shared" : "mine");
@@ -37,6 +150,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const navigate = useNavigate();
   const dialog = useRef(null);
   const opener = useRef(null);
+  const categoryNodes = useRef([]);
   const canManage = accessEnabled && manageEnabled && !readOnly && connectionsEnabled && memberId !== SELF_PROFILE_ID;
   const grants = permissionState.recipients || NO_GRANTS;
   const owned = accessEnabled && !readOnly
@@ -84,27 +198,43 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     }
   }
 
-  return <section className="fk-profile-connected-docs fk-profile-records">
+  return <section className={`fk-profile-connected-docs fk-profile-records${profileLayout ? " fk-profile-records--reference" : ""}`}>
     <h3>Connected Documents</h3>
     <div className="fk-profile-document-filters" role="group" aria-label="Document ownership">
       <button type="button" aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>My Records ({owned.length})</button>
       <button type="button" aria-pressed={tab === "shared"} onClick={() => setTab("shared")}>Shared ({shared.length})</button>
     </div>
+    {profileLayout && <div className="fk-profile-document-filters fk-profile-record-shortcuts" aria-label="Jump to document category">
+      {profileShortcuts.map(([label, Icon], index) => <button type="button" key={label} onClick={() => {
+        const target = categoryNodes.current[index];
+        if (!target) return;
+        target.open = true;
+        target.scrollIntoView({ block: "nearest" });
+      }}><Icon size={15} aria-hidden="true" />{label}</button>)}
+    </div>}
     {accessEnabled && !readOnly && !documents && !error && <p role="status">Loading documents…</p>}
     {accessEnabled && error && <p role="alert">{error}</p>}
     {tab === "shared" && permissionState.error && <p role="alert">{permissionState.error}</p>}
-    {categories.map((category) => {
+    {categories.map((category, index) => {
       const records = visible.filter((item) => displayCategory(item) === category);
-      return <details key={`${tab}:${category}`} className="fk-profile-record-category">
-        <summary><strong>{category}</strong><span>{records.length}</span><ChevronDown size={18} aria-hidden="true" /></summary>
+      const Icon = profileShortcuts[index]?.[1] || FileText;
+      return <details key={`${tab}:${category}`} className="fk-profile-record-category"
+        ref={profileLayout ? (node) => { categoryNodes.current[index] = node; } : undefined}
+        open={profileLayout && index === 0 && records.length > 0 ? true : undefined}>
+        <summary>{profileLayout ? <>
+          <span className={`fk-profile-record-category-icon fk-profile-record-category-icon--${index}`}><Icon size={16} aria-hidden="true" /></span>
+          <span><strong>{category}</strong><small>{records.length} {records.length === 1 ? "document" : "documents"}</small></span>
+        </> : <><strong>{category}</strong><span>{records.length}</span></>}
+          <ChevronDown size={18} aria-hidden="true" /></summary>
         <div className="fk-profile-record-grid">
           {records.length === 0 && <p>No documents in this category.</p>}
-          {records.map((item) => <button type="button" className="fk-profile-record-tile" key={item.documentId}
+          {records.map((item) => profileLayout ? <ProfileDocumentTile key={item.documentId} item={item} onOpen={open} />
+            : <button type="button" className="fk-profile-record-tile" key={item.documentId}
             onClick={(event) => open(item, event.currentTarget)}>
             <FileText size={20} aria-hidden="true" />
             <strong>{documentTitle(item)}</strong>
             {item.identitySummary?.identifierSuffix && <small>Ending in {item.identitySummary.identifierSuffix}</small>}
-            <small>Uploaded by {item.uploadedByName || (readOnly ? "a family member" : "me")}</small>
+            <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (readOnly ? "a family member" : "me")}</small>
             <small>{memberName}</small>
           </button>)}
         </div>
