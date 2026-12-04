@@ -6,7 +6,7 @@ import ScanDetails from "./ScanDetails.jsx";
 
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
-  profilePreview = false, allowShare = true }) {
+  profilePreview = false, allowShare = true, profileActions = false, onRemove }) {
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
   const [total, setTotal] = useState(0);
@@ -41,7 +41,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       const blob = await response.blob();
       const inferred = /\.pdf$/i.test(item.fileName) ? "application/pdf"
         : /\.png$/i.test(item.fileName) ? "image/png" : /\.jpe?g$/i.test(item.fileName) ? "image/jpeg" : "";
-      const mime = item.mime || item.contentType || inferred || blob.type;
+      const mime = [item.mime, item.contentType, inferred, blob.type]
+        .find((type) => ["application/pdf", "image/jpeg", "image/png"].includes(type));
       const file = new File([blob], item.fileName, { type: mime });
       if (controller.signal.aborted) return;
       setOriginal(file);
@@ -173,7 +174,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     </>}
     {!imagePager && pages?.map((url, index) => {
       const label = imageScan
-        ? total === 2 ? ["Front", "Back"][index] : total === 1 ? "Uploaded image" : `Image ${index + 1}`
+        ? total === 2 ? (profileActions ? `Page ${index + 1} of 2 · ${["Front", "Back"][index]}` : ["Front", "Back"][index])
+          : total === 1 ? "Uploaded image" : `Image ${index + 1}`
         : education || profilePreview ? `Page ${index + 1}` : title;
       return <article key={url} className="fk-cat-document-group">
         <strong>{label}</strong>
@@ -210,10 +212,19 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       </dl>
       <button type="button" className="fk-document-primary" onClick={() => setDetails(null)}>Close details</button>
     </div> : <ScanDetails document={details} onClose={() => setDetails(null)} />)}
-    <dialog ref={actions} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More actions" onClose={onActionsClose}>
+    <dialog ref={actions} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More actions"
+      onCancel={(event) => event.stopPropagation()} onClose={onActionsClose}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => actions.current?.close()}><X size={18} aria-hidden="true" /></button>
       <h2>More actions</h2>
-      {education ? <>
+      {profileActions ? <>
+        <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View profile</button>
+        <button type="button" disabled={!onReplace || busy} onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
+        <button type="button" disabled={busy} onClick={() => fromMenu(() => action("download"))}><Download size={18} aria-hidden="true" /> Download</button>
+        <button type="button" disabled={!canShare || busy} onClick={() => fromMenu(() => action("share"))}><Share2 size={18} aria-hidden="true" /> Share</button>
+        <button type="button" disabled><Lock size={18} aria-hidden="true" /> Manage access</button>
+        <button type="button" className="fk-education-remove" disabled={!onRemove || busy}
+          onClick={() => fromMenu(onRemove)}><Trash2 size={18} aria-hidden="true" /> Remove</button>
+      </> : education ? <>
         <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View Profile</button>
         <button type="button" disabled={!onReplace || busy}
           onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
