@@ -207,6 +207,12 @@ Stage 2C verification records private field-source references at the PAN, Aadhaa
 
 ### Additional scanner review fields
 
+New Indian Driving Licence scans use the existing `extracted.details` rows for holder name, printed relative and relationship, date of birth, and full licence number. Printed classes are separate strings in `extracted.vehicleClasses`. Validities use `extracted.licenceValidity` entries with an ISO date and optional printed class or transport scope. The holder's printed `extracted.address`, when available, appears after validity. Missing values and unapproved fields are omitted. Reopened records use the saved values.
+
+New PAN scans return only the available canonical name, father’s name, birth date, and PAN number entries in `extracted.details`, in that order. They do not return additional review fields.
+
+The scanner confirms Aadhaar from the uploaded document before running its restricted extraction. Aadhaar uses the existing `extracted.aadhaar` structure for holder name, printed birth date or year, gender, masked number suffix, and address. The full number remains separate and available through the existing owner-authorized reveal route. Aadhaar review and detail responses omit additional fields. Saved details come from the stored record.
+
 Authorized scan details can include additionalFields with stable IDs, originalValue, and an optional correctedValue. POST /scans/{documentId}/review accepts optional additionalCorrections keyed by the IDs returned for that record. Source values remain separate. candidateDiagnostics reports the number of safety rejections and truncated candidates where available. The private candidate snapshot is omitted from browser responses.
 
 The profile document viewer can opt into owner-only scanner version history using `GET /scans/{documentId}?versions=1`. The response adds `versionUploadedAt` and a `versions` list containing `versionId`, `fileName`, `mime`, `uploadedAt`, and `archivedAt`. Request a prior original with `GET /scans/{documentId}/original?version={versionId}`. The scanner verifies the signed-in owner and the version's parent before returning a short-lived download URL. The dependent-profile sharing API continues to authorize only the current shared original.

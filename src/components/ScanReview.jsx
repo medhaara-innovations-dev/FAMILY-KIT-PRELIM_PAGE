@@ -3,19 +3,19 @@ import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
-import { CheckCircle2, ChevronRight, FileText, ScanLine, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import { saveEvent } from "../api/eventsApi.js";
-import ScanDetails, { AadhaarNumber, hideMissingPanFather } from "./ScanDetails.jsx";
-import { profileNameCandidates } from "./documentNameMatching.mjs";
-import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
+import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
+import { profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
+import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import ScanProgress from "./ScanProgress.jsx";
+import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import "./ScanReview.css";
 
 const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents"];
-const fieldsLabel = (key) => key.replace(/([A-Z])/g, " $1").replace(/^./, (char) => char.toUpperCase());
 
 function suggestedCategory(type = "") {
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
@@ -30,6 +30,9 @@ function suggestedCategory(type = "") {
 }
 
 function reviewDefaults(extracted) {
+  if (extracted?.aadhaar?.fullName && (!extracted.title?.trim() || extracted.title === extracted.documentType)) {
+    return { ...extracted, title: `${extracted.aadhaar.fullName} – ${extracted.documentType}` };
+  }
   if (extracted && Object.hasOwn(extracted, "title") && !extracted.title?.trim() && extracted.documentType) {
     return { ...extracted, title: extracted.documentType };
   }
@@ -49,32 +52,6 @@ function hasExtractedValues(value) {
   if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
   return Object.entries(value).some(([key, entry]) =>
     !["title", "documentType", "label", "fieldKey", "policyCaptions"].includes(key) && hasExtractedValues(entry));
-}
-
-function ReviewFields({ data, onChange, group, documentType, policyCaptions = data?.policyCaptions }) {
-  if (Array.isArray(data)) return data.map((value, index) => ({ value, index }))
-    .filter(({ value }) => group !== "details" || hasExtractedValues(value))
-    .sort((a, b) => extractedFieldRank(a.value?.fieldKey, a.value?.label) - extractedFieldRank(b.value?.fieldKey, b.value?.label))
-    .map(({ value, index }, position) => hideMissingPanFather(documentType, value) ? null : (
-    <fieldset key={index}><legend>Entry {position + 1}</legend>
-      {typeof value === "object" && value !== null
-        ? <ReviewFields data={value} documentType={documentType} onChange={(next) => onChange(data.map((old, i) => i === index ? next : old))} />
-        : <input aria-label={`Entry ${index + 1}`} maxLength={500} value={value ?? ""}
-          onChange={(event) => onChange(data.map((old, i) => i === index ? event.target.value : old))} />}
-    </fieldset>
-  ));
-  return Object.entries(data).sort(([a], [b]) => extractedFieldRank(a) - extractedFieldRank(b)).map(([field, value]) => {
-    if (["lastFourDigits", "label", "fieldKey", "policyCaptions"].includes(field) || (group === "aadhaar" && ["gender", "yearOfBirth"].includes(field))) return null;
-    if (field === "details" && Array.isArray(value) && !value.some(hasExtractedValues)) return null;
-    const caption = (group === "advisorContact" || (group === "policy" && field === "renewalDate")) && policyCaptions?.[field];
-    const label = caption || (field === "value" && data.label ? data.label : fieldsLabel(field));
-    const update = (next) => onChange({ ...data, [field]: next });
-    const optional = field === "title";
-    return value && typeof value === "object" ? (Array.isArray(value) && !value.length ? null :
-      <fieldset key={field}><legend>{label}</legend><ReviewFields data={value} documentType={documentType} onChange={update} group={field} policyCaptions={policyCaptions} /></fieldset>
-    ) : <label key={field} className="fk-extracted-field" data-missing={!optional && (value == null || value === "") ? "true" : undefined}>{label}<input value={displayExtractedField(value, field === "value" ? data.fieldKey : field, label) ?? ""} placeholder={optional ? data.documentType : "Not found"} maxLength={500}
-      onChange={(event) => update(event.target.value)} /></label>;
-  });
 }
 
 function identityFields(extracted) {
@@ -107,8 +84,11 @@ function IdentityComparison({ previous, incoming }) {
 export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId, closeRequestRef, replacementTarget }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
+  const [returnedToScan, setReturnedToScan] = useState(false);
   const [detail, setDetail] = useState(null);
   const [fields, setFields] = useState(null);
+  const [editingAadhaar, setEditingAadhaar] = useState(false);
+  const [choosingAadhaarProfile, setChoosingAadhaarProfile] = useState(false);
   const [additionalCorrections, setAdditionalCorrections] = useState({});
   const [selectedMember, setMemberId] = useState(initialMemberId ?? "");
   const [resolution, setResolution] = useState(null);
@@ -370,47 +350,61 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     person, matches: profileNameCandidates(person, profiles).filter(({ profile }) => profile.memberId !== memberId),
   })) : [];
 
-  return <div className={phase === "details" ? "fk-scan-review fk-extracted-review" : "fk-scan-review"}>
-    {phase === "scan" ? <ScanProgress scan={scan} onDone={loadDetails} onChooseAnotherUpload={chooseAnotherUpload}
-      restartBusy={busy} doneLabel="Review details" /> : <>
-      <ol className="fk-scan-progress-steps" aria-label="Document steps">
+  const aadhaarReview = phase === "details" && Boolean(fields?.aadhaar) && /aadhaa?r/i.test(fields.documentType || "");
+  const panReview = phase === "details" && fields?.documentType === "PAN Card";
+  const reviewingDocument = phase === "details";
+  const suggestedProfile = reviewingDocument && !choosingAadhaarProfile && primarySuggestions.length === 1 &&
+    primarySuggestions[0].matches.length === 1 && !primarySuggestions[0].matches[0].birthDateConflict &&
+    (aadhaarReview || sameNameSpelling(primarySuggestions[0].person.name, primarySuggestions[0].matches[0].displayName))
+    ? primarySuggestions[0] : null;
+
+  return <div className={reviewingDocument ? "fk-scan-review fk-extracted-review fk-aadhaar-review" : "fk-scan-review"}>
+    {phase === "scan" ? <ScanProgress scan={detail ? { ...scan, ...detail } : scan} onDone={loadDetails} onChooseAnotherUpload={chooseAnotherUpload}
+      restartBusy={busy} autoReview={!returnedToScan} doneLabel="Review details" /> : <>
+      {!reviewingDocument && phase !== "saved" && <ol className="fk-scan-progress-steps" aria-label="Document steps">
         <li><span>1</span>Capture</li><li aria-current={["details", "connections"].includes(phase) ? "step" : undefined}>
-          <span>2</span>Review</li><li aria-current={["ready", "saving", "saved"].includes(phase) ? "step" : undefined}><span>3</span>Save</li>
-      </ol>
+          <span>2</span>Review</li><li aria-current={["ready", "saving"].includes(phase) ? "step" : undefined}><span>3</span>Save</li>
+      </ol>}
       {phase === "details" && <>
-        <button className="fk-review-original" type="button" onClick={original}>
-          <span className="fk-review-file-icon"><FileText size={18} aria-hidden="true" /></span>
-          <span><strong>{title}</strong><small>View original</small></span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
-        <h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
-        <div className="fk-review-notice" data-tone={needsAttention ? "attention" : "ready"} role="status">
-          {needsAttention ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
-          <div><strong>{needsAttention ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
-            <p>{!hasDetails ? "No details were extracted. Check the original before filing."
-              : missing ? "Check any blank fields against the original." : "Check the details against the original before saving."}</p>
+          <button type="button" className="fk-aadhaar-review-back" aria-label="Back to scan status" disabled={busy}
+            onClick={() => { setEditingAadhaar(false); setChoosingAadhaarProfile(false); setReturnedToScan(true); setPhase("scan"); }}><ArrowLeft size={20} aria-hidden="true" /></button>
+          <h2 className="fk-aadhaar-review-title">Review Document</h2>
+          <div className="fk-review-original fk-aadhaar-review-identification">
+            <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
+            <span><strong>{fields?.documentType || "Document"}</strong><small>Original document available</small></span>
+            <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
-        </div>
-        {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
-        {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
-        {fields && <div className="fk-review-field-grid">
-          <ReviewFields data={fields} documentType={fields.documentType} onChange={setFields} />
-          {fields.aadhaar && (fields.aadhaar.lastFourDigits
-            ? <AadhaarNumber documentId={scan.documentId} lastFourDigits={fields.aadhaar.lastFourDigits}
-                canReveal={detail?.canRevealAadhaar} />
-            : <p>Aadhaar number: Not found</p>)}
-        </div>}
-        {extraFields.length > 0 && <fieldset className="fk-review-filing">
-          <legend>Additional details</legend>
-          {extraFields.map(({ id, label, originalValue, correctedValue }) => (
-            <label key={id} className="fk-extracted-field">{label}
-              <input maxLength={500} value={additionalCorrections[id] ?? correctedValue ?? originalValue}
-                onChange={(event) => setAdditionalCorrections({ ...additionalCorrections, [id]: event.target.value })} />
-            </label>
-          ))}
-        </fieldset>}
-        <fieldset className="fk-review-filing"><legend>Filing details</legend>
-        {primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
+          <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
+            originalFields={detail?.extracted} onApply={fields ? setFields : undefined} documentId={scan.documentId}
+            pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar}
+            editing={editingAadhaar} setEditing={setEditingAadhaar}
+            extraFields={aadhaarReview || panReview ? [] : extraFields.filter((field) =>
+              field.originalValue || field.correctedValue || additionalCorrections[field.id])}
+            additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
+            notice={<>
+              <div className="fk-review-notice" data-tone={needsAttention ? "attention" : "ready"} role="status">
+                {needsAttention ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
+                <div><strong>{needsAttention ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
+                  <p>{!hasDetails ? "No details were extracted. Check the original before filing."
+                    : missing ? "Check the original for missing details." : "Check the details against the original before saving."}</p>
+                </div>
+              </div>
+              {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
+              {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
+            </>} />
+        <fieldset className="fk-review-filing"><legend>Record belongs to</legend>
+        {suggestedProfile && <><div className="fk-aadhaar-profile-suggestion">
+          <UserRound size={20} aria-hidden="true" />
+          <div><strong>{suggestedProfile.matches[0].displayName}</strong>
+            <span className="fk-aadhaar-review-badge">Suggested match</span>
+            <p>Document name: {suggestedProfile.person.name}</p><p>Both names appear to match.</p></div>
+        </div><div className="fk-aadhaar-review-columns">
+          <button type="button" className="fk-review-secondary" disabled={busy}
+            onClick={() => selectMember(suggestedProfile.matches[0].profile.memberId)}>Both are same – Continue</button>
+          <button type="button" className="fk-review-secondary" disabled={busy}
+            onClick={() => setChoosingAadhaarProfile(true)}>Choose another</button>
+        </div></>}
+        {!suggestedProfile && !choosingAadhaarProfile && primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
           <div className="fk-review-notice fk-profile-match-notice" data-tone="attention" key={index}>
           <div>
             <div className="fk-profile-match-heading">
@@ -418,13 +412,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               <strong>{matches.length === 1 ? "Possible profile match" : "Possible profile matches"}</strong>
               {matches.length === 1 && <span className="fk-profile-match-name">{matches[0].displayName}</span>}
             </div>
-            {(matches.length > 1 || matches[0].displayName !== person.name) && <p>Document name: {person.name}</p>}
+            {(matches.length > 1 || !sameNameSpelling(matches[0].displayName, person.name)) && <p>Document name: {person.name}</p>}
             {matches.map(({ profile, displayName, keepExistingOnConfirm, birthDateConflict }) => (
               <div className="fk-profile-match-candidate" key={profile.memberId}>
                 {matches.length > 1 && <p>{displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>}
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
-                    if (person.name === displayName && !birthDateConflict) selectMember(profile.memberId);
+                    if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
                     else setResolution({ person, profile, displayName, keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
@@ -470,14 +464,16 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </div>
           </div>
         ))}
-        <label>Record belongs to<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
+        {!suggestedProfile && <label>Family profile<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
           <option value="">Choose a family profile</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>
+        </select></label>}
+        <div className="fk-aadhaar-review-columns">
         <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
           {categories.map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
+        </div>
 
         </fieldset>
         {comparison && replacement && <fieldset className="fk-review-filing">
@@ -502,14 +498,17 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           I checked the original and confirmed this is a separate document.
         </label>}
         <footer className="fk-review-footer">
-          {!memberId && <p>Choose the family profile this document belongs to.</p>}
+          {!memberId && !suggestedProfile && <p>Choose the family profile this document belongs to.</p>}
+          {!aadhaarReview && <button className="fk-review-secondary" type="button" disabled={!memberId}
+            onClick={() => setPhase("connections")}>Review connections</button>}
           <div className="fk-review-footer-actions">
-            <button className="fk-review-secondary" type="button" disabled={!memberId} onClick={() => setPhase("connections")}>Review connections</button>
-            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || (verificationRequired && !identityVerified)} onClick={save}>
+            <button className="fk-review-secondary" type="button" onClick={original}>
+              <FileText size={20} aria-hidden="true" /> View Original</button>
+            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || editingAadhaar || (verificationRequired && !identityVerified)} onClick={save}>
               {edited ? "Save changes" : "Save document"}
             </button>}
           </div>
-          <small>Make sure all the details are right.</small>
+          {!aadhaarReview && <small>Make sure all the details are right.</small>}
         </footer>
       </>}
       {phase === "connections" && <>

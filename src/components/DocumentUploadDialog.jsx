@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FileText, Image, ScanLine, X } from "lucide-react";
+import { ArrowLeftRight, FileText, Image, ScanLine, X } from "lucide-react";
 import { getFamilyKitProfile } from "../auth/authService.js";
 import { getValidAccessToken } from "../auth/sessionManager.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
@@ -10,12 +10,14 @@ import CapturePages from "./CapturePages.jsx";
 import SmartDocumentScanner from "./SmartDocumentScanner.jsx";
 import ScanReview from "./ScanReview.jsx";
 import DocumentPreview from "./DocumentPreview.jsx";
+import UploadPdfPreview from "./UploadPdfPreview.jsx";
 import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 
 export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement }) {
   const dialog = useRef(null);
+  const replacementPicker = useRef(null);
   const closeScanReview = useRef(null);
   const [scan, setScan] = useState(initialScan);
   const [mode, setMode] = useState("");
@@ -134,9 +136,15 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             <CapturePages pages={pages} setPages={setPages} camera={false} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
             <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
-            <DocumentPreview file={pending.file} contentType={pending.contentType} />
-            <button type="button" disabled={busy} onClick={() => { setPending(null); setError(""); }}>
-              Choose another file
+            {pending.contentType === "application/pdf"
+              ? <UploadPdfPreview key={`${pending.file.name}:${pending.file.lastModified}:${pending.file.size}`} file={pending.file} />
+              : <DocumentPreview file={pending.file} contentType={pending.contentType} />}
+            <input hidden ref={replacementPicker} type="file" accept=".pdf,application/pdf" disabled={busy} onChange={selectFile} />
+            <button type="button" className="fk-upload-choose-file" disabled={busy} onClick={() => {
+              if (pending.contentType === "application/pdf") replacementPicker.current?.click();
+              else { setPending(null); setError(""); }
+            }}>
+              {pending.contentType === "application/pdf" && <ArrowLeftRight size={18} aria-hidden="true" />} Choose another file
             </button>
           </> : <>
           <p className="fk-document-sheet-description">Scan a paper document or upload a file.</p>

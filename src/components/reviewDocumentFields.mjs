@@ -1,0 +1,46 @@
+const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits"]);
+const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
+
+export function reviewDocumentRows(extracted) {
+  const rows = [];
+  function visit(node, path, groups) {
+    for (const [key, value] of Object.entries(node ?? {})) {
+      if (structural.has(key)) continue;
+      const fieldPath = [...path, key];
+      const label = Array.isArray(node) ? `Entry ${Number(key) + 1}`
+        : key === "value" && node.label ? node.label : captionFor(key);
+      if (value && typeof value === "object") {
+        const nextGroups = key === "details" && Array.isArray(value) ? groups
+          : [...groups, label];
+        visit(value, fieldPath, nextGroups);
+      } else if (typeof value === "string" && value.trim()) {
+        const groupLabel = key === "value" && node.label && groups.length === 1 && /^Entry \d+$/.test(groups[0])
+          ? label : [...groups, label].join(" · ");
+        const policyCaption = path[0] === "advisorContact" || (path[0] === "policy" && key === "renewalDate")
+          ? extracted.policyCaptions?.[key] : null;
+        rows.push({ path: fieldPath, label: policyCaption || groupLabel, fieldKey: key === "value" ? node.fieldKey : key });
+      }
+    }
+  }
+  visit(extracted, [], []);
+  if (extracted?.documentType === "Driving Licence") {
+    const sectionOrder = { details: 0, vehicleClasses: 1, licenceValidity: 2 };
+    return rows.filter(({ path }) => path[0] !== "licenceValidity" || path[2] === "date")
+      .sort((a, b) => (sectionOrder[a.path[0]] ?? 3) - (sectionOrder[b.path[0]] ?? 3)).map((row) => {
+      const [group, index] = row.path;
+      if (group === "vehicleClasses") return { ...row, label: `Class of vehicle · ${Number(index) + 1}` };
+      if (group === "licenceValidity") {
+        const scope = extracted.licenceValidity[index]?.scope;
+        return { ...row, label: scope ? `Licence validity · ${scope}` : "Licence validity" };
+      }
+      return row;
+    });
+  }
+  return rows;
+}
+
+export function replaceReviewValue(node, [key, ...rest], value) {
+  const copy = Array.isArray(node) ? [...node] : { ...node };
+  copy[key] = rest.length ? replaceReviewValue(node[key], rest, value) : value;
+  return copy;
+}

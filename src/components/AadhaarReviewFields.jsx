@@ -1,0 +1,108 @@
+import { useState } from "react";
+import { CalendarDays, Contact, FileText, MapPin, Pencil, UserRound, UsersRound } from "lucide-react";
+import { AadhaarNumber } from "./ScanDetails.jsx";
+import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
+import { replaceReviewValue, reviewDocumentRows } from "./reviewDocumentFields.mjs";
+import "./AadhaarReviewFields.css";
+
+const panFields = [
+  ["Name", UserRound],
+  ["Father's name", UsersRound],
+  ["Date of birth", CalendarDays],
+  ["PAN number", Contact],
+];
+
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, editing, setEditing, pan, aadhaar,
+  originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice }) {
+  const [draft, setDraft] = useState(null);
+  const [draftAdditional, setDraftAdditional] = useState({});
+  const shown = editing && draft ? draft : fields;
+  const identity = shown.aadhaar;
+  const rows = !aadhaar ? [] : [
+    ["fullName", "Name", UserRound],
+    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth ? "Date of birth" : "Year of birth", CalendarDays],
+    ["gender", "Gender", UserRound],
+    ["lastFourDigits", "Aadhaar number", Contact],
+    ["address", "Address", MapPin],
+  ].filter(([key]) => fields.aadhaar[key]);
+  const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
+    .sort((a, b) => fields.documentType === "Driving Licence" ? 0
+      : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
+  const title = shown.title || shown.documentType;
+
+  return <>
+    <section className="fk-aadhaar-extracted">
+      <header>
+        <div><h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
+          <p>Please verify the information before saving.</p></div>
+        {!editing && (onApply || extraFields.length > 0) && <button className="fk-review-secondary" type="button" onClick={() => {
+          setDraft(fields);
+          setDraftAdditional(additionalCorrections || {});
+          setEditing(true);
+        }}><Pencil size={16} aria-hidden="true" /> Edit Details</button>}
+      </header>
+      {notice}
+      <dl className="fk-aadhaar-review-card">
+        {pan && panFields.map(([label, Icon]) => {
+          const index = fields.details?.findIndex((field, i) =>
+            field.label === label && (field.value || originalFields?.details?.[i]?.value)) ?? -1;
+          if (index < 0) return null;
+          const field = shown.details[index];
+          const value = displayExtractedField(field.value, field.fieldKey, label);
+          return <div className="fk-aadhaar-review-row" key={label}>
+            <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+            <dd>{editing ? <input aria-label={label} maxLength={500} value={value ?? ""}
+              onChange={(event) => setDraft({ ...shown, details: shown.details.map((entry, i) =>
+                i === index ? { ...entry, value: event.target.value } : entry) })} /> : value}</dd>
+          </div>;
+        })}
+        {rows.map(([key, label, Icon]) => <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>
+          <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+          <dd>{key === "lastFourDigits"
+            ? <AadhaarNumber documentId={documentId} lastFourDigits={identity.lastFourDigits} canReveal={canReveal} />
+            : editing ? <textarea aria-label={label} rows={key === "address" ? 3 : 1} maxLength={500}
+              value={identity[key] ?? ""} onChange={(event) =>
+                setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
+              : displayExtractedField(identity[key], key)}</dd>
+        </div>)}
+        {dynamicRows.map(({ path, label, fieldKey }) => {
+          const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
+          const rank = extractedFieldRank(fieldKey, label);
+          const Icon = rank === 0 ? UserRound : rank === 1 ? CalendarDays : /address/i.test(label) ? MapPin : FileText;
+          return <div className="fk-aadhaar-review-row fk-dynamic-review-row" key={JSON.stringify(path)}>
+            <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+            <dd>{editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+              maxLength={500} value={value ?? ""} onChange={(event) =>
+                setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
+          </div>;
+        })}
+        {extraFields.map(({ id, label, originalValue, correctedValue }) => {
+          const value = (editing ? draftAdditional : additionalCorrections)?.[id] ?? correctedValue ?? originalValue;
+          return <div className="fk-aadhaar-review-row fk-dynamic-review-row" key={id}>
+            <dt><FileText size={20} aria-hidden="true" />{label}</dt>
+            <dd>{editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+              maxLength={500} value={value ?? ""} onChange={(event) =>
+                setDraftAdditional({ ...draftAdditional, [id]: event.target.value })} /> : value}</dd>
+          </div>;
+        })}
+        {!(pan ? fields.details?.some(({ value }) => value) : rows.length || dynamicRows.length || extraFields.length) &&
+          <div><p role="status">No details were extracted. Check the original before filing.</p></div>}
+      </dl>
+    </section>
+    <div className="fk-aadhaar-review-card fk-aadhaar-metadata">
+      <div><span>Document type</span><strong>{fields.documentType}</strong></div>
+      <div><span>Title</span>{editing && Object.hasOwn(shown, "title")
+        ? <textarea aria-label="Document title" rows={title?.length > 35 ? 2 : 1} maxLength={500} value={shown.title ?? ""}
+          onChange={(event) => setDraft({ ...shown, title: event.target.value })} />
+        : <strong>{title}</strong>}</div>
+    </div>
+    {editing && <div className="fk-aadhaar-review-columns">
+      <button className="fk-review-secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>
+      <button className="fk-document-primary" type="button" onClick={() => {
+        onApply?.(shown);
+        onApplyAdditional?.(draftAdditional);
+        setEditing(false);
+      }}>Apply changes</button>
+    </div>}
+  </>;
+}

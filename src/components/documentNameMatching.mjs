@@ -4,6 +4,11 @@ const foldName = (value) => typeof value === "string"
   ? value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}]+/gu) || []
   : [];
 
+export function sameNameSpelling(first, second) {
+  const spelling = foldName(first).join("");
+  return Boolean(spelling && spelling === foldName(second).join(""));
+}
+
 function spellingNear(a, b) {
   const left = Array.from(a);
   const right = Array.from(b);

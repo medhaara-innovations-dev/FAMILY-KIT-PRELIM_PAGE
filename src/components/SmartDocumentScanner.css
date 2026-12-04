@@ -125,7 +125,8 @@
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ink) 48%, transparent);
   pointer-events: none;
 }
-.fk-smart-scan button.fk-smart-crop-corner:not(.fk-document-primary) {
+.fk-smart-scan button.fk-smart-crop-corner:not(.fk-document-primary),
+.fk-image-crop-editor button.fk-smart-crop-corner:not(.fk-document-primary) {
   position: absolute;
   width: 44px;
   height: 44px;

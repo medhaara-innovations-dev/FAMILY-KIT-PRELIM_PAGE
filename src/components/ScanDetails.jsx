@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
+import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "../DocumentScannerPage.css";
 
 export const statusLabels = { QUEUED: "Waiting to scan", SCANNING: "Scanning", READY: "Ready",
@@ -92,6 +93,7 @@ export default function ScanDetails({ document, onClose }) {
   const currentPolicyDetails = policyDetailsSupported && policyDetails?.documentId === documentId ? policyDetails : null;
   const additionalFields = [...(document.additionalFields || []), ...(currentPolicyDetails?.fields || [])];
   const isAadhaar = /aadhaar|aadhar/i.test(data?.documentType || "");
+  const licenceRows = data?.documentType === "Driving Licence" ? reviewDocumentRows(data) : [];
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
@@ -122,6 +124,11 @@ export default function ScanDetails({ document, onClose }) {
       <h3>Nominees</h3>
       {data.nominees?.length ? data.nominees.map((nominee, index) => <Fields key={index} fields={nominee} />)
         : <p>None extracted.</p>}
+      </> : licenceRows.length ? <>
+        <h3>Document details</h3>
+        <dl>{licenceRows.map(({ path, label, fieldKey }) => <div key={JSON.stringify(path)}>
+          <dt>{label}</dt><dd>{displayExtractedField(path.reduce((value, key) => value?.[key], data), fieldKey, label)}</dd>
+        </div>)}</dl>
       </> : data.details?.length ? <>
         <h3>Document details</h3>
         <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field))

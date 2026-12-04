@@ -60,11 +60,86 @@ class DocumentValidationTests(unittest.TestCase):
             with self.subTest(result=result):
                 self.assertEqual(document_validation.validate_result(result, 60), {"verdict": "uncertain"})
 
+    def test_aadhaar_address_side_and_independent_conflicts(self):
+        paired = {"verdict": "single_document", "coveredThrough": 2, "pageSides": ["back", "front"]}
+        self.assertEqual(document_validation.validate_result(paired, 2)["pageSides"], ["back", "front"])
+        for holders, numbers, expected in (
+            (False, False, "uncertain"),
+            (False, True, "separate_documents"),
+            (True, False, "different_people"),
+        ):
+            result = {"verdict": "different_people", "coveredThrough": 2,
+                      "aadhaarConflict": {"distinctHolders": holders, "conflictingNumbers": numbers}}
+            self.assertEqual(document_validation.validate_result(result, 2)["verdict"], expected)
+
     def test_distinct_document_reasons_are_retained(self):
         for reason in ("different_types", "different_people", "separate_documents", "uncertain"):
             with self.subTest(reason=reason):
                 self.assertEqual(document_validation.validate_result(
                     {"verdict": reason, "coveredThrough": 1}, 1)["verdict"], reason)
+
+    def test_pdf_pair_accepts_numberless_back_and_rejects_conflicts(self):
+        front = {"side": "front", "number": "2345 0000 6789"}
+        for back, verdict in (
+            ({"side": "back", "number": None}, "single_document"),
+            ({"side": "back", "number": "234500006789"}, "single_document"),
+            ({"side": "back", "number": "234500006788"}, "separate_documents"),
+            ({"side": None, "number": None}, "uncertain"),
+            ({"side": "back", "number": "unreadable"}, "uncertain"),
+        ):
+            result = document_validation.validate_aadhaar_pdf_pair([back, front])
+            self.assertEqual(result["verdict"], verdict)
+            self.assertNotIn("2345", str(result))
+        self.assertEqual(document_validation.validate_aadhaar_pdf_pair([front, front])["verdict"], "uncertain")
+
+    def test_combined_front_and_back_preserves_single_page_count(self):
+        front = {"side": "front", "number": "234500006789"}
+        back = {"side": "back", "number": None}
+        self.assertEqual(document_validation.validate_aadhaar_pdf_pair([front, back], page_count=1),
+                         {"verdict": "single_document", "pageCount": 1})
+        self.assertEqual(document_validation.validate_aadhaar_pdf_pair([front, {**back, "number": "234500006788"}],
+                                                                       page_count=1)["verdict"], "separate_documents")
+        for invalid in (None, [], [front], [front, back, back]):
+            self.assertEqual(document_validation.validate_aadhaar_pdf_pair(invalid, page_count=1)["verdict"], "uncertain")
+
+    def test_upload_fallback_reads_each_pdf_page_only_after_uncertain_grouping(self):
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=300)
+        writer.add_blank_page(width=300, height=200)
+        buffer = BytesIO()
+        writer.write(buffer)
+        tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))
+        fn = next(node for node in tree.body if getattr(node, "name", "") == "validate_upload")
+        read = Mock()
+        scope = dict(document_validation=document_validation, extraction_trace=extraction_trace,
+                     read_extraction=read, bedrock_validation=object(), bedrock_field_retry=object(), logger=Mock())
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "scanner", "exec"), scope)
+        validate = scope["validate_upload"]
+        read.side_effect = [{"verdict": "uncertain", "coveredThrough": 2},
+                            {"side": "front", "number": "234500006789"}, {"side": "back", "number": None}]
+        self.assertEqual(validate(buffer.getvalue(), "pdf")["verdict"], "single_document")
+        for call in read.call_args_list[1:]:
+            self.assertEqual(document_validation.page_count(call.args[1]["document"]["source"]["bytes"], "pdf"), 1)
+        for outcome in ("single_document", "different_types", "different_people", "separate_documents"):
+            read.reset_mock()
+            read.side_effect = [{"verdict": outcome, "coveredThrough": 2}]
+            self.assertEqual(validate(buffer.getvalue(), "pdf")["verdict"], outcome)
+            read.assert_called_once()
+        read.reset_mock()
+        read.side_effect = [{"verdict": "single_document", "coveredThrough": 1}]
+        self.assertEqual(validate(b"synthetic", "png")["verdict"], "single_document")
+        read.assert_called_once()
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=300)
+        buffer = BytesIO()
+        writer.write(buffer)
+        for content, format_ in ((b"synthetic", "png"), (buffer.getvalue(), "pdf")):
+            read.reset_mock()
+            read.side_effect = [{"verdict": "uncertain", "coveredThrough": 1},
+                                {"sides": [{"side": "front", "number": "234500006789"},
+                                           {"side": "back", "number": None}]}]
+            self.assertEqual(validate(content, format_), {"verdict": "single_document", "pageCount": 1})
+            self.assertEqual(read.call_args.args[-1], "aadhaar_combined_validation")
 
     def test_worker_extracts_only_after_acceptance(self):
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))

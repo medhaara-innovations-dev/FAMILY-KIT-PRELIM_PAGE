@@ -1,0 +1,96 @@
+.fk-upload-pdf {
+  display: grid;
+  min-width: 0;
+  gap: var(--fk-space-1, 8px);
+}
+
+.fk-upload-pdf-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--fk-space-1);
+  padding: var(--fk-space-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.fk-upload-pdf-info strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font: 600 13px/1.4 Poppins, sans-serif;
+}
+
+.fk-upload-pdf-info small { color: var(--muted); }
+
+.fk-upload-pdf-stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: var(--fk-space-1);
+  padding: var(--fk-space-1);
+  background: var(--line);
+  border-radius: 12px;
+}
+
+.fk-upload-pdf-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(160px, 40dvh, 420px);
+  object-fit: contain;
+  height: auto;
+}
+
+.fk-upload-pdf-stage small {
+  grid-column: 1 / -1;
+  border-radius: 999px;
+  background: var(--lavender);
+  color: var(--ink);
+  padding-inline: var(--fk-space-1);
+}
+
+.fk-upload-review .fk-upload-pdf-stage > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 50%;
+  background: var(--fk-primary);
+  color: var(--bg);
+}
+
+.fk-upload-pdf-thumbnails {
+  display: flex;
+  gap: var(--fk-space-1);
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.fk-upload-review .fk-upload-pdf-thumbnails > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 calc((100% - 2 * var(--fk-space-1)) / 3);
+  min-width: 0;
+  height: 64px;
+  border-color: var(--line);
+}
+
+.fk-upload-review .fk-upload-pdf-thumbnails > button[aria-pressed="true"] {
+  border-color: var(--fk-primary);
+  box-shadow: inset 0 0 0 1px var(--fk-primary);
+}
+
+.fk-upload-pdf-thumbnails canvas { display: block; max-width: 100%; max-height: 46px; object-fit: contain; }
+
+.fk-upload-review .fk-upload-pdf .fk-pdf-preview-action,
+.fk-upload-review .fk-upload-choose-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fk-space-1, 8px);
+}
+
+.fk-upload-pdf-full-page { margin-block-end: var(--fk-space-2); }
+.fk-upload-pdf-full-page canvas { display: block; width: 100%; height: auto; }
+.fk-upload-pdf canvas[hidden] { display: none; }

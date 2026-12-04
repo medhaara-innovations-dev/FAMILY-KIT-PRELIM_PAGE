@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, CheckCircle2, FileText, Info, Sparkles } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import "./ScanProgress.css";
@@ -11,7 +11,7 @@ const validationWarnings = {
   uncertain: ["Check the uploaded pages", "FamilyKit couldn’t verify that all pages belong to one document. Check the pages and upload them again."],
 };
 
-export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, restartBusy, doneLabel = "Done" }) {
+export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, restartBusy, autoReview, doneLabel = "Done" }) {
   const [status, setStatus] = useState(scan.scanStatus);
   const [validation, setValidation] = useState(scan.validation);
   const [outcome, setOutcome] = useState(scan.extractionOutcome);
@@ -19,11 +19,21 @@ export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, rest
   const [retry, setRetry] = useState(0);
   const pending = status === "QUEUED" || status === "SCANNING";
   const ready = status === "READY";
+  const openReview = autoReview && ready && outcome !== "failed";
+  const [takingLonger, setTakingLonger] = useState(false);
+  const reviewAttempted = useRef(false);
+  const [openingReview, setOpeningReview] = useState(false);
   const needsReview = ["empty", "partial", "unknown_type", "additional_fields_only"].includes(outcome);
   const reviewMessage = outcome === "unknown_type"
     ? "This document type needs confirmation. Check the details against the original."
     : "Some review fields may be missing. Check the original before saving.";
-  const percent = { QUEUED: 33, SCANNING: 66, READY: 100 }[status];
+  const live = pending || (openReview && !reviewAttempted.current);
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => setTakingLonger(true), 15000);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   useEffect(() => {
     if (!pending) return;
@@ -54,6 +64,17 @@ export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, rest
     };
   }, [pending, retry, scan.documentId, scan.reviewPending]);
 
+  useEffect(() => {
+    if (!openReview || reviewAttempted.current || restartBusy) return;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
+    const timer = window.setTimeout(() => {
+      reviewAttempted.current = true;
+      setOpeningReview(true);
+      void onDone().finally(() => setOpeningReview(false));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [openReview, onDone, restartBusy]);
+
   if (status === "VALIDATION_BLOCKED") {
     const [title, message] = validationWarnings[validation?.verdict] || validationWarnings.uncertain;
     return <section className="fk-scan-progress" aria-label="Document validation">
@@ -65,31 +86,52 @@ export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, rest
     </section>;
   }
 
-  return <section className="fk-scan-progress" aria-label="Scan progress">
+  if (openReview && reviewAttempted.current) {
+    return <section className="fk-scan-progress" aria-label="Opening document review">
+      {openingReview || restartBusy || !reviewAttempted.current
+        ? <p role="status">Opening document review…</p>
+        : <button className="fk-document-primary" type="button" onClick={() => {
+          setOpeningReview(true);
+          void onDone().finally(() => setOpeningReview(false));
+        }}>Retry opening review</button>}
+    </section>;
+  }
+
+  return <section className={live ? "fk-scan-progress fk-scan-progress--live" : "fk-scan-progress"} aria-label="Scan progress">
     <ol className="fk-scan-progress-steps" aria-label="Document steps">
-      <li><span>1</span>Capture</li>
-      <li aria-current={pending ? "step" : undefined}><span>2</span>Review</li>
-      <li aria-current={ready ? "step" : undefined}><span>3</span>Save</li>
+      <li><span>{live ? <Check size={16} aria-hidden="true" /> : 1}</span>Capture</li>
+      <li aria-current={live ? "step" : undefined}><span>2</span>Review</li>
+      <li aria-current={ready && !live ? "step" : undefined}><span>3</span>Save</li>
     </ol>
-    {percent && <div className="fk-scan-progress-ring" role="progressbar" aria-label="Document scan progress"
-      aria-valuenow={percent} style={{ "--fk-scan-percent": `${percent}%` }}>
-      <span>{percent}%</span>
+    {live && <div className="fk-scan-progress-reading">
+      <div className="fk-scan-progress-symbol" data-scanning={pending && !error ? "" : undefined} aria-hidden="true">
+        <FileText size={48} /><Sparkles size={14} />
+      </div>
+      <h3>Reading your document</h3>
     </div>}
     <div aria-live="polite">
-      <h3>{ready ? (needsReview ? "Document needs review" : "Scan complete") : pending ? "Reading your document" : "Scan did not finish"}</h3>
-      <p>{ready ? (needsReview ? reviewMessage : "Your scanned details are ready to view.")
+      {!live && <h3>{ready ? (needsReview ? "Document needs review" : "Scan complete") : "Scan did not finish"}</h3>}
+      <p>{live && ready ? "FamilyKit is preparing your review."
+        : ready ? (needsReview ? reviewMessage : "Your scanned details are ready to view.")
         : pending ? "FamilyKit is finding important details in your document."
         : scan.reviewPending ? "You can still review and save the original." : "Your original file is still available in Documents."}</p>
     </div>
     <ul className="fk-scan-progress-tasks">
-      <li><CheckCircle2 size={18} /><div><strong>Reading the document</strong><small>Pages received</small></div></li>
-      <li>{ready ? <CheckCircle2 size={18} /> : <span aria-hidden="true" className="fk-scan-task-dot" />}
+      <li><CheckCircle2 size={18} aria-hidden="true" /><div><strong>Reading the document</strong><small>Pages received{pending && validation?.pageCount > 0 && ` (${validation.pageCount} of ${validation.pageCount})`}</small></div>
+        {pending && <span className="fk-scan-task-complete" aria-label="Complete"><Check size={14} aria-hidden="true" /></span>}</li>
+      <li data-scanning={pending && status === "SCANNING" ? "" : undefined}>{ready ? <CheckCircle2 size={18} /> : <span aria-hidden="true" className="fk-scan-task-dot" />}
         <div><strong>Extracting important details</strong><small>{ready ? (needsReview ? "Review required" : "Details extracted") : status === "QUEUED"
           ? "Waiting for the scanner" : status === "SCANNING" ? "Identifying the document" : "Scan incomplete"}</small></div>
       </li>
+      {live && <li className={ready ? undefined : "fk-scan-task-waiting"} data-scanning={ready ? "" : undefined}><span className="fk-scan-task-dot" aria-hidden="true" />
+        <div><strong>Preparing your review</strong><small>Organizing the extracted information</small></div>
+      </li>}
     </ul>
+    {pending && !error && <p className="fk-scan-progress-info"><Info size={17} aria-hidden="true" />
+      {takingLonger ? "This is taking longer than usual. FamilyKit is still processing your document."
+        : "This may take a few seconds. Please wait."}</p>}
     {error && <><p role="alert">{error}</p><button className="fk-document-primary" type="button"
       onClick={() => { setError(""); setRetry((value) => value + 1); }}>Retry status check</button></>}
-    {!pending && <button className="fk-document-primary" type="button" onClick={onDone}>{doneLabel}</button>}
+    {!live && <button className="fk-document-primary" type="button" onClick={onDone}>{doneLabel}</button>}
   </section>;
 }

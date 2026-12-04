@@ -300,14 +300,35 @@
   border-radius: 12px;
   background: var(--bg);
 }
-.fk-upload-review:has(.fk-document-preview--pdf) { padding-inline: var(--fk-space-2); }
-.fk-upload-review:has(.fk-document-preview--pdf) form { gap: var(--fk-space-2); min-width: 0; }
-.fk-upload-review .fk-document-preview--pdf { padding: var(--fk-space-1); }
+.fk-document-dialog.fk-upload-review:has(.fk-upload-pdf) { padding-inline: var(--fk-space-3, 16px); }
+.fk-upload-review:has(.fk-upload-pdf) > form {
+  display: grid;
+  row-gap: var(--fk-space-1, 8px);
+  min-width: 0;
+}
+.fk-upload-review .fk-document-preview--pdf { padding: var(--fk-space-1, 8px); }
+.fk-upload-review .fk-upload-pdf { padding: 0; }
 .fk-upload-review .fk-document-preview--pdf .fk-pdf-preview-action {
-  display: flex;
-  margin-block-start: var(--fk-space-2);
+  margin-block-start: var(--fk-space-1, 8px);
   text-decoration: none;
 }
+.fk-upload-review:has(.fk-upload-pdf) :is(.fk-pdf-preview-action, .fk-upload-choose-file, form > .fk-document-primary) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--fk-space-1, 8px);
+  width: 100%;
+  min-height: 48px;
+  margin-inline: 0;
+  padding: var(--fk-space-1, 8px) var(--fk-space-2, 12px);
+  border-radius: 12px;
+  font: 600 14px/1.3 Poppins, sans-serif;
+  text-align: center;
+}
+.fk-upload-review:has(.fk-upload-pdf) form > .fk-document-primary {
+  margin-block-start: var(--fk-space-1, 8px);
+}
+.fk-upload-review:has(.fk-upload-pdf) :is(.fk-pdf-preview-action, .fk-upload-choose-file) svg { flex: none; }
 .fk-pdf-preview-action:focus-visible { outline: 2px solid var(--fk-primary); outline-offset: 2px; }
 .fk-upload-review .fk-scan-review > h3 { display: none; }
 
@@ -349,17 +370,27 @@
   border-radius: 16px;
   background: var(--bg);
 }
-.fk-image-upload-review .fk-camera-review-preview .fk-document-preview p {
+.fk-image-upload-review .fk-camera-review-preview .fk-document-preview {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.fk-image-upload-review .fk-camera-review-preview .fk-document-preview p { display: none; }
+.fk-image-upload-review .fk-image-crop-editor {
+  display: grid;
   min-width: 0;
-  margin-block: 0 var(--fk-space-1, 8px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font: 600 12px/1.4 Mulish, sans-serif;
+  gap: var(--fk-space-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: var(--fk-space-2);
+}
+.fk-image-upload-review .fk-image-crop-editor .fk-capture-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 .fk-image-upload-review .fk-camera-review-preview img {
   width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 42dvh;
   margin-inline: auto;
@@ -388,17 +419,30 @@
 }
 .fk-image-upload-review .fk-capture-actions svg { flex-shrink: 0; width: 15px; }
 .fk-image-upload-review .fk-capture-actions > button:last-child { background: var(--bg); }
+.fk-image-upload-review .fk-image-page-actions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.fk-image-upload-review .fk-image-page-actions > button {
+  padding-inline: 2px;
+  gap: 2px;
+  white-space: nowrap;
+  font-size: clamp(10px, 2.8vw, 12px);
+}
+.fk-image-upload-review .fk-image-page-actions > button svg { width: 12px; }
+.fk-image-upload-review .fk-image-page-actions > button:last-child { background: var(--lavender); }
 .fk-image-upload-review .fk-scan-review > .fk-document-primary {
   width: min(100%, 24rem);
   justify-self: center;
 }
-.fk-image-upload-review .fk-capture-back {
+.fk-upload-review.fk-image-upload-review button.fk-capture-back {
   justify-self: center;
-  width: fit-content;
+  width: min(100%, 24rem);
   min-height: 44px;
   padding-inline: var(--fk-space-3, 16px);
-  border-color: transparent;
-  background: transparent;
+  border-radius: 999px;
+  border-color: var(--fk-primary);
+  background: var(--bg);
 }
 .fk-image-upload-review .fk-scan-review > details {
   padding: var(--fk-space-1, 8px);

@@ -1,0 +1,73 @@
+import ast
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock
+
+SOURCE = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(SOURCE))
+import driving_licence_extraction as licence
+import document_duplicates
+
+
+class DrivingLicenceExtractionTests(unittest.TestCase):
+    def test_allowlist_preserves_classes_and_distinct_validity_dates(self):
+        extracted, subject = licence.project({
+            "holderName": "Example Holder", "relative": {"relationship": "W/O", "name": "Example Spouse"},
+            "dateOfBirth": "14/05/1980", "licenceNumber": "MH-00 20001234567",
+            "vehicleClasses": ["MCWG", "LMV", "Adapted Vehicle", "MCWG"],
+            "licenceValidity": [{"scope": "Non-Transport", "date": "20-05-2030"},
+                                {"scope": "Transport", "date": "2028-05-20"},
+                                {"scope": "MCWG", "date": "20 May 2029"}],
+            "address": "Example Street, Fictional City", "bloodGroup": "Exclude", "referenceNumber": "Exclude", "issueDate": "Exclude",
+        })
+        self.assertEqual(subject, {"name": "Example Holder", "dateOfBirth": "1980-05-14"})
+        self.assertEqual([row["fieldKey"] for row in extracted["details"]],
+                         ["name", "relationship and relative's name", "date of birth", "licence number"])
+        self.assertEqual(extracted["details"][1]["value"], "W/O: Example Spouse")
+        self.assertEqual(extracted["vehicleClasses"], ["MCWG", "LMV", "Adapted Vehicle"])
+        self.assertEqual(extracted["licenceValidity"], [
+            {"scope": "Non-Transport", "date": "2030-05-20"}, {"scope": "Transport", "date": "2028-05-20"},
+            {"scope": "MCWG", "date": "2029-05-20"},
+        ])
+        self.assertNotIn("Exclude", str(extracted))
+        self.assertEqual(extracted["address"], "Example Street, Fictional City")
+        self.assertEqual(list(extracted)[-1], "address")
+        self.assertFalse(document_duplicates.needs_verification({"extracted": extracted}))
+
+    def test_front_only_back_only_and_optional_values(self):
+        front, _ = licence.project({"holderName": "Example Holder", "licenceNumber": "AP0120001234567",
+                                    "relative": {"relationship": "S/O", "name": "Example Father"}})
+        self.assertEqual(front["details"][1]["value"], "S/O: Example Father")
+        back, subject = licence.project({"vehicleClasses": ["Non-Transport"],
+            "licenceValidity": [{"date": "2030/05/20"}, {"date": "unreadable"}, {"date": "2031-02-30"}],
+            "relative": {"name": "Unknown relationship"}})
+        self.assertEqual(back["title"], "Driving Licence")
+        self.assertEqual(back["details"], [])
+        self.assertEqual(back["licenceValidity"], [{"date": "2030-05-20"}])
+        self.assertNotIn("address", back)
+        self.assertIsNone(subject["dateOfBirth"])
+
+    def test_confirmed_specialist_receives_full_pdf_or_image(self):
+        tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))
+        fn = next(node for node in tree.body if getattr(node, "name", "") == "extract")
+        module = ast.Module(body=[fn], type_ignores=[])
+        from types import SimpleNamespace
+        read = Mock()
+        scope = dict(FORMATS={"application/pdf": ("pdf",), "image/png": ("png",)},
+                     read_extraction=read, bedrock_field_retry=None, PROMPT="general",
+                     pilot_enabled=False, model="test", ExtractionRequest=Mock(),
+                     extract_bedrock=Mock(return_value=SimpleNamespace(
+                         require_payload=lambda: {"documentType": "Driving Licence", "address": "Exclude"})),
+                     bedrock=None, safe_text=lambda value: value, recover_category_only_extraction=lambda value, _: value,
+                     identity_type=lambda value: value, aadhaar_extraction=SimpleNamespace(TYPE="Aadhaar Card", CLASSIFY="classify"),
+                     driving_licence_extraction=licence)
+        exec(compile(module, "scanner", "exec"), scope)
+        for mime in scope["FORMATS"]:
+            for confirmed in (True, False):
+                read.side_effect = [{"confirmedAadhaar": False}, {"confirmedLicence": confirmed, "holderName": "Example"}]
+                extracted, _, filing = scope["extract"](b"entire upload", mime)
+                self.assertEqual(extracted["documentType"], "Driving Licence" if confirmed else "Unknown Document")
+                media = next(iter(read.call_args.args[1].values()))
+                self.assertEqual(media["source"]["bytes"], b"entire upload")
+                self.assertNotIn("candidateSnapshot", filing)

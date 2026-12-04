@@ -20,8 +20,8 @@ function canvasFor(source, width, height) {
   return canvas;
 }
 
-function renderPage(page, flattened) {
-  const { zoom, x, y, bounds = fullCrop } = page.trim || { zoom: 1, x: 0, y: 0 };
+export function cropDocumentImage(flattened, trim) {
+  const { zoom, x, y, bounds = fullCrop } = trim || { zoom: 1, x: 0, y: 0 };
   const [left, top, right, bottom] = bounds;
   const width = flattened.width * (right - left) / zoom;
   const height = flattened.height * (bottom - top) / zoom;
@@ -30,6 +30,11 @@ function renderPage(page, flattened) {
   cropped.height = Math.max(1, Math.round(height));
   cropped.getContext("2d").drawImage(flattened, flattened.width * (0.5 + (left - 0.5 - x) / zoom),
     flattened.height * (0.5 + (top - 0.5 - y) / zoom), width, height, 0, 0, cropped.width, cropped.height);
+  return cropped;
+}
+
+function renderPage(page, flattened) {
+  const cropped = cropDocumentImage(flattened, page.trim);
   const canvas = document.createElement("canvas");
   const sideways = page.rotation % 180 !== 0;
   canvas.width = sideways ? cropped.height : cropped.width;
@@ -76,7 +81,7 @@ function Outline({ corners }) {
   </svg>;
 }
 
-function CropViewport({ source, crop, onChange }) {
+export function CropViewport({ source, crop, onChange }) {
   const pointers = useRef(new Map());
   const cornerDrag = useRef(null);
   const current = useRef(crop);
