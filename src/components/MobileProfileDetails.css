@@ -355,7 +355,6 @@
   border-radius: 50%;
   color: var(--fk-primary);
 }
-.fk-profile-record-category-icon--1 { color: var(--fk-scan-edge); }
 .fk-profile-records--reference .fk-profile-record-grid {
   grid-template-columns: repeat(2, minmax(0, 180px));
 }

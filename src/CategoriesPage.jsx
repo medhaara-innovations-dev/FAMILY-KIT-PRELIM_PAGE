@@ -174,6 +174,14 @@ const documentSections = [
   ["Other Documents", Folder, "Documents"],
 ];
 
+export function documentCategoryAppearance(name) {
+  const section = documentSections.find(([label]) => label === name);
+  if (!section) return null;
+  const [, Icon, theme] = section;
+  const { color, background } = categories.find((category) => category.name === theme);
+  return { Icon, color, background };
+}
+
 const identitySection = "Identity & Personal";
 const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
   "Income Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport"];

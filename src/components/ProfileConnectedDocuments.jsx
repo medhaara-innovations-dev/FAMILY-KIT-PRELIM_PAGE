@@ -5,6 +5,7 @@ import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD 
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
+import { documentCategoryAppearance } from "../CategoriesPage.jsx";
 import DependentPermissions from "./DependentPermissions.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocuments from "./useDocuments.js";
@@ -313,12 +314,16 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     {tab === "shared" && permissionState.error && <p role="alert">{permissionState.error}</p>}
     {categories.map((category, index) => {
       const records = visible.filter((item) => displayCategory(item) === category);
-      const Icon = profileShortcuts[index]?.[1] || FileText;
+      const appearance = profileLayout ? documentCategoryAppearance(category) : null;
+      const Icon = appearance?.Icon || FileText;
       return <details key={`${tab}:${category}`} className="fk-profile-record-category"
         ref={profileLayout ? (node) => { categoryNodes.current[index] = node; } : undefined}
         open={profileLayout && index === 0 && records.length > 0 ? true : undefined}>
         <summary>{profileLayout ? <>
-          <span className={`fk-profile-record-category-icon fk-profile-record-category-icon--${index}`}><Icon size={16} aria-hidden="true" /></span>
+          <span className="fk-profile-record-category-icon"
+            style={{ color: appearance?.color, backgroundColor: appearance?.background }}>
+            <Icon size={16} aria-hidden="true" />
+          </span>
           <span><strong>{category}</strong><small>{records.length} {records.length === 1 ? "document" : "documents"}</small></span>
         </> : <><strong>{category}</strong><span>{records.length}</span></>}
           <ChevronDown size={18} aria-hidden="true" /></summary>
