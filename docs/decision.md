@@ -244,3 +244,9 @@ Replaces:
 - **Decision** — Show a cropped original image or first PDF page. Obscure Aadhaar and PAN thumbnails and reveal extracted numbers only on request through the existing owner-authorized scanner APIs.
 - **Why** — Make saved documents recognizable while keeping identity numbers masked by default.
 - **Replaces** — The checkerboard placeholder on My Profile document cards.
+
+## D-040 · 2026-12-04 · Use consistent document cards across family profiles
+
+- **Decision** — Use the My Profile document layout and Documents category icons in every family profile. Load shared previews through the existing dependent-profile permission checks and keep owner-only actions restricted.
+- **Why** — Give all family profiles the same document presentation while preserving sharing rules.
+- **Replaces** — The My Profile-only visual scope in D-038 and D-039.

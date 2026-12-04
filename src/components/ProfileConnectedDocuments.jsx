@@ -29,7 +29,7 @@ function UploadDate({ value }) {
 
 const originalUrl = (item) => item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId);
 
-function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect }) {
+function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, sharedMemberId }) {
   const type = item.identitySummary?.documentType || item.subcategory;
   const aadhaar = /^(?:aadhaar|aadhar)(?: card)?$/i.test(type || "");
   const pan = /^pan(?: card)?$/i.test(type || "");
@@ -70,7 +70,7 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect }) {
     <button className="fk-profile-record-open" type="button" aria-pressed={selecting ? selected : undefined}
       onPointerDown={(event) => {
         held.current = false;
-        if (event.button !== 0 || selecting) return;
+        if (event.button !== 0 || selecting || !onSelect) return;
         start.current = [event.clientX, event.clientY];
         hold.current = setTimeout(() => { held.current = true; onSelect(item); }, 550);
       }}
@@ -78,13 +78,13 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect }) {
         if (start.current && Math.hypot(event.clientX - start.current[0], event.clientY - start.current[1]) > 10) cancel();
       }}
       onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={onSelect ? (event) => event.preventDefault() : undefined}
       onClick={(event) => {
         if (held.current && event.detail !== 0) { held.current = false; return; }
         if (selecting) onSelect(item);
         else onOpen(item, event.currentTarget);
       }}>
-      <DocumentThumbnail item={item} obscured={aadhaar || pan} />
+      <DocumentThumbnail item={item} sharedMemberId={sharedMemberId} obscured={aadhaar || pan || Boolean(sharedMemberId)} />
       <span className="fk-profile-record-title-row">
         <strong>{documentTitle(item)}</strong>
       </span>
@@ -96,12 +96,12 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect }) {
         {number ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
       </button>}
     </span>}
-    <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || "me"}</small>
+    <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (sharedMemberId ? "a family member" : "me")}</small>
     {error && <small className="fk-profile-record-peek-error" role="alert">{error}</small>}
   </article>;
 }
 
-function DocumentThumbnail({ item, obscured }) {
+function DocumentThumbnail({ item, obscured, sharedMemberId }) {
   const host = useRef(null);
   const [url, setUrl] = useState("");
   const { documentId: id, scanStatus, mime, contentType, fileName } = item;
@@ -111,7 +111,9 @@ function DocumentThumbnail({ item, obscured }) {
     let task;
     async function load() {
       try {
-        const signed = scanStatus ? await downloadScan(id) : await downloadDocument(id);
+        const signed = sharedMemberId
+          ? (await dependentProfileAction("document", { memberId: sharedMemberId, documentId: id }, controller.signal)).url
+          : await originalUrl(item);
         if (controller.signal.aborted) return;
         const response = await fetch(signed, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) return;
@@ -156,14 +158,14 @@ function DocumentThumbnail({ item, obscured }) {
       task?.destroy().catch(() => {});
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id, scanStatus, mime, contentType, fileName]);
+  }, [id, scanStatus, mime, contentType, fileName, sharedMemberId]);
   return <span ref={host} className="fk-profile-record-thumbnail" data-obscured={obscured} aria-hidden="true">
     {url ? <img src={url} alt="" draggable="false" /> : <FileText size={20} />}
   </span>;
 }
 
 export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, memberName = "Me",
-  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = false }) {
+  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = true }) {
   const readOnly = Array.isArray(sharedRecords);
   const { documents, error } = useDocuments(accessEnabled && !readOnly, true, true);
   const [tab, setTab] = useState(readOnly ? "shared" : "mine");
@@ -330,7 +332,8 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         <div className="fk-profile-record-grid">
           {records.length === 0 && <p>No documents in this category.</p>}
           {records.map((item) => profileLayout ? <ProfileDocumentTile key={item.documentId} item={item} onOpen={open}
-            selecting={Boolean(selection)} selected={Boolean(selection?.includes(item.documentId))} onSelect={toggleSelection} />
+            sharedMemberId={readOnly ? memberId : undefined} selecting={Boolean(selection)}
+            selected={Boolean(selection?.includes(item.documentId))} onSelect={readOnly ? undefined : toggleSelection} />
             : <button type="button" className="fk-profile-record-tile" key={item.documentId}
             onClick={(event) => open(item, event.currentTarget)}>
             <FileText size={20} aria-hidden="true" />

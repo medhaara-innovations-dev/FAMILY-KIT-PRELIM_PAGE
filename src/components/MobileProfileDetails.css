@@ -298,7 +298,7 @@
 }
 
 .fk-profile-record-category summary::-webkit-details-marker { display: none; }
-.fk-profile-record-category[open] summary svg { transform: rotate(180deg); }
+.fk-profile-record-category[open] summary > svg { transform: rotate(180deg); }
 
 .fk-profile-record-grid {
   display: grid;
@@ -473,7 +473,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .fk-profile-record-category summary svg { transition: transform 180ms ease; }
+  .fk-profile-record-category summary > svg { transition: transform 180ms ease; }
   .fk-profile-record-category[open] .fk-profile-record-grid,
   .fk-profile-record-dialog[open] { animation: fk-profile-record-enter 180ms ease-out; }
 }

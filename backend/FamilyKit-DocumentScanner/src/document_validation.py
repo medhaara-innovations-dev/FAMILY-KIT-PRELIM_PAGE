@@ -23,6 +23,14 @@ Accept consistent front/back sides, repeat captures and overlapping portions of 
 policies with varied page layouts. Missing identifiers on continuation pages are normal.
 Use reliable document numbers, holder or policyholder evidence, issuer, page numbers, and continuity.
 Do not treat nominees, relatives, insured dependants, or signatories in one document as separate owners.
+For Aadhaar, compare the front's holder information with the back's document identifiers and side layout.
+A readable matching Aadhaar number (including a masked number with matching visible digits and a
+compatible front/back layout) supports a single record. Do not compare the front's holder name
+to a name in the address block, including text after C/O, S/O, D/O, W/O, or H/O.
+An address-only reverse side may have no independent holder name. Missing data is not a conflict.
+Return different_people only when each image independently identifies a distinct cardholder,
+or separate_documents if reliable document numbers conflict but distinct holders are not confirmed.
+If the reverse side cannot be linked confidently to the front, return uncertain.
 Do not treat differences in spelling, name order, or layout alone as evidence of separate owners.
 Prefer different_people when distinct holders are confirmed; otherwise use different_types for
 separate document types and separate_documents for distinct records of the same type.

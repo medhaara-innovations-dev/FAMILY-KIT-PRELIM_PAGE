@@ -52,6 +52,7 @@ import { getNotes } from "./api/notesApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import "./CategoriesPage.css";
 import emptyDocumentsArt from "./assets/images/first-document-folder.svg";
+import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
 
 // ==========================================
 // CATEGORY DATA
@@ -205,7 +206,7 @@ function documentSection(document) {
 }
 
 function categoryCountLabel(category, count) {
-  if ((!category.loadRecords && category.route !== "/documents") || count === 0) return "None";
+  if ((!category.loadRecords && category.route !== "/documents" && category.name !== "Education") || count === 0) return "None";
   if (count === null) return "Unavailable";
   return count ?? "Loading…";
 }
@@ -293,7 +294,8 @@ export default function CategoriesPage() {
   const [managedMembers, setManagedMembers] = useState([]);
   const [sharedMembers, setSharedMembers] = useState([]);
   const [sharedDocuments, setSharedDocuments] = useState([]);
-  const educationProfileIds = section?.[0] === "Education & Career" && !educationJourney
+  const educationOpen = section?.[0] === "Education & Career";
+  const educationProfileIds = educationOpen
     ? new Set([...(documents || []), ...sharedDocuments]
       .filter((item) => !item.reviewPending && documentSection(item) === "Education & Career")
       .map(({ memberId }) => memberId))
@@ -424,6 +426,12 @@ export default function CategoriesPage() {
 
   function countForCategory(category) {
     if (category.route === "/documents") return documentCount;
+    if (category.name === "Education") {
+      if (documentsError) return null;
+      return selectedDocuments && new Set(selectedDocuments
+        .filter((item) => documentSection(item) === "Education & Career")
+        .map((item) => item.sharedSource?.documentId ?? item.documentId)).size;
+    }
     const records = categoryRecords[category.route];
     if (!records) return records;
     if (category.route === "/important-contacts") return records.length;
@@ -864,6 +872,7 @@ export default function CategoriesPage() {
                   </button>;
                 }) : <div className="fk-cat-doc-icon-grid">
                   {documentSections.map(([name, Icon, theme]) => {
+                    const isInvoiceFolder = name === "Bills & Warranties";
                     const total = new Set(selectedDocuments
                       .filter((document) => documentSection(document) === name)
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
@@ -878,9 +887,9 @@ export default function CategoriesPage() {
                         </span>}
                       <span className="fk-cat-doc-folder-front">
                         <span className="fk-cat-doc-icon-circle">
-                          <Icon size={26} aria-hidden="true" />
+                          {isInvoiceFolder ? <img src={invoiceIcon} alt="" /> : <Icon size={26} aria-hidden="true" />}
                         </span>
-                        <strong>{name}</strong>
+                        <strong>{isInvoiceFolder ? "Invoice & Warranties" : name}</strong>
                         <small>{total} {total === 1 ? "document" : "documents"}</small>
                       </span>
                     </button>;

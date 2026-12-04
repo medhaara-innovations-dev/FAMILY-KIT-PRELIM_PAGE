@@ -99,7 +99,7 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
     }}>
     <strong>{nameOf(item)}</strong>
     {selected && <span className="fk-education-selected"><Check size={16} aria-label="Selected" /></span>}
-    {preview ? preview.urls.map((url, index) => <span className="fk-education-tile-preview" key={url}>
+    {preview ? preview.urls.map((url, index) => <span className="fk-education-tile-preview" data-format={formatOf(item)} key={url}>
       <img className="fk-education-thumbnail" src={url} alt={preview.urls.length > 1 ? `Page ${index + 1}` : ""} />
     </span>) : <span className="fk-education-tile-preview">
       <span className="fk-cat-document-tile-icon"><FileText size={22} aria-hidden="true" /></span>
@@ -252,11 +252,11 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       </button>
     </section>}
     {selection && <footer className="fk-education-bar fk-education-viewer-actions">
-      <button type="button" disabled={busy || !selection.length} onClick={downloadSelected}><Download size={18} /> Download</button>
+      <button type="button" disabled={busy || !selection.length} onClick={downloadSelected}><Download size={16} aria-hidden="true" /> Download</button>
       <button type="button" className="fk-document-primary" disabled={!canShare || busy} onClick={async () => {
         try { await navigator.share({ files }); }
         catch (cause) { if (cause.name !== "AbortError") setError(cause.message); }
-      }}><Share2 size={18} /> Share</button>
+      }}><Share2 size={16} aria-hidden="true" /> Share</button>
       {files && !canShare && <small>File sharing is unavailable on this device.</small>}
     </footer>}
     {error && <p role="alert">{error}</p>}
