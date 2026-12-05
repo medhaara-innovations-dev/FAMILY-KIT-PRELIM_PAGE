@@ -12,6 +12,11 @@ const panFields = [
   ["PAN number", Contact],
 ];
 
+function AddressField({ label, value, onChange }) {
+  return <textarea className="fk-review-address-field" aria-label={label} rows={3} maxLength={500}
+    value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
+}
+
 export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, editing, setEditing, pan, aadhaar,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice }) {
   const [draft, setDraft] = useState(null);
@@ -61,7 +66,9 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           <dt><Icon size={20} aria-hidden="true" />{label}</dt>
           <dd>{key === "lastFourDigits"
             ? <AadhaarNumber documentId={documentId} lastFourDigits={identity.lastFourDigits} canReveal={canReveal} />
-            : editing ? <textarea aria-label={label} rows={key === "address" ? 3 : 1} maxLength={500}
+            : key === "address" ? <AddressField label={label} value={identity[key]} onChange={editing ? (event) =>
+                setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } }) : undefined} />
+            : editing ? <textarea aria-label={label} rows={1} maxLength={500}
               value={identity[key] ?? ""} onChange={(event) =>
                 setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
               : displayExtractedField(identity[key], key)}</dd>
@@ -70,19 +77,26 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
           const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
           const rank = extractedFieldRank(fieldKey, label);
-          const Icon = rank === 0 ? UserRound : rank === 1 ? CalendarDays : /address/i.test(label) ? MapPin : FileText;
-          return <div className="fk-aadhaar-review-row fk-dynamic-review-row" key={JSON.stringify(path)}>
+          const isAddress = /address/i.test(label) || /address/i.test(fieldKey || "");
+          const Icon = rank === 0 ? UserRound : rank === 1 ? CalendarDays : isAddress ? MapPin : FileText;
+          return <div className={`fk-aadhaar-review-row ${isAddress ? "fk-aadhaar-review-address" : "fk-dynamic-review-row"}`} key={JSON.stringify(path)}>
             <dt><Icon size={20} aria-hidden="true" />{label}</dt>
-            <dd>{voterNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+            <dd>{isAddress ? <AddressField label={label} value={value} onChange={editing ? (event) =>
+                setDraft(replaceReviewValue(shown, path, event.target.value)) : undefined} />
+              : voterNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
           </div>;
         })}
         {extraFields.map(({ id, label, originalValue, correctedValue }) => {
           const value = (editing ? draftAdditional : additionalCorrections)?.[id] ?? correctedValue ?? originalValue;
-          return <div className="fk-aadhaar-review-row fk-dynamic-review-row" key={id}>
-            <dt><FileText size={20} aria-hidden="true" />{label}</dt>
-            <dd>{editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+          const isAddress = /address/i.test(label);
+          const Icon = isAddress ? MapPin : FileText;
+          return <div className={`fk-aadhaar-review-row ${isAddress ? "fk-aadhaar-review-address" : "fk-dynamic-review-row"}`} key={id}>
+            <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+            <dd>{isAddress ? <AddressField label={label} value={value} onChange={editing ? (event) =>
+                setDraftAdditional({ ...draftAdditional, [id]: event.target.value }) : undefined} />
+              : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraftAdditional({ ...draftAdditional, [id]: event.target.value })} /> : value}</dd>
           </div>;
