@@ -24,7 +24,7 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         self.assertEqual(subject, {"name": "Example Holder", "dateOfBirth": "1980-05-14"})
         self.assertEqual([row["fieldKey"] for row in extracted["details"]],
                          ["name", "relationship and relative's name", "date of birth", "licence number"])
-        self.assertEqual(extracted["details"][1]["value"], "W/O: Example Spouse")
+        self.assertEqual(extracted["details"][1]["value"], "Example Spouse")
         self.assertEqual(extracted["vehicleClasses"], ["MCWG", "LMV", "Adapted Vehicle"])
         self.assertEqual(extracted["licenceValidity"], [
             {"scope": "Non-Transport", "date": "2030-05-20"}, {"scope": "Transport", "date": "2028-05-20"},
@@ -38,7 +38,7 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
     def test_front_only_back_only_and_optional_values(self):
         front, _ = licence.project({"holderName": "Example Holder", "licenceNumber": "AP0120001234567",
                                     "relative": {"relationship": "S/O", "name": "Example Father"}})
-        self.assertEqual(front["details"][1]["value"], "S/O: Example Father")
+        self.assertEqual(front["details"][1]["value"], "Example Father")
         back, subject = licence.project({"vehicleClasses": ["Non-Transport"],
             "licenceValidity": [{"date": "2030/05/20"}, {"date": "unreadable"}, {"date": "2031-02-30"}],
             "relative": {"name": "Unknown relationship"}})
@@ -47,6 +47,14 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         self.assertEqual(back["licenceValidity"], [{"date": "2030-05-20"}])
         self.assertNotIn("address", back)
         self.assertIsNone(subject["dateOfBirth"])
+
+    def test_relative_value_contains_only_the_printed_name(self):
+        for caption in ("Son/Daughter/Wife of:", "Daughter of ", "Wife of:", "S / O:"):
+            with self.subTest(caption=caption):
+                extracted, _ = licence.project({"relative": {"name": f"{caption} Example Relative"}})
+                self.assertEqual([row["value"] for row in extracted["details"]], ["Example Relative"])
+        extracted, _ = licence.project({"relative": {"relationship": "W/O", "name": "Wife of:"}})
+        self.assertEqual(extracted["details"], [])
 
     def test_confirmed_specialist_receives_full_pdf_or_image(self):
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))

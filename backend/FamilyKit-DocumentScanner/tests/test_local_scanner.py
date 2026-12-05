@@ -90,6 +90,106 @@ class LocalScannerHttpTests(unittest.TestCase):
                     self.assertTrue(draft["extracted"]["details"])
                     self.assertTrue(all(row["value"] for row in draft["extracted"]["details"]))
 
+    def test_passport_save_and_reopen(self):
+        path, draft = self.scan("passport")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Synthetic Holder")
+        extracted = draft["extracted"]
+        fields = {row["fieldKey"]: row["value"] for row in extracted["details"]}
+        self.assertEqual(fields, {"givenNames": "Synthetic Holder", "dateOfBirth": "2000-01-02",
+                                  "passportNumber": "TEST0123", "expiryDate": "2032-02-03",
+                                  "address": "Fictional address"})
+        self.assertNotIn("additionalFields", draft)
+        self.assertEqual(draft["filingSuggestion"]["category"], "Identity & Personal")
+        self.assertEqual(draft["filingSuggestion"]["subcategory"], "Passport")
+        extracted["details"][0]["value"] = "Corrected Holder"
+        before = self.request(f"{PREFIX}/metrics")[1]
+        payload = {"memberId": "PROFILE#SELF", "category": "Identity & Personal", "subcategory": "Passport",
+                   "extracted": extracted, "identityVerified": True}
+        status, saved = self.request(path + "/review", payload)
+        self.assertEqual(status, 200)
+        reopened = self.request(path)[1]
+        self.assertEqual(reopened["extracted"], saved["extracted"])
+        self.assertEqual(reopened["extracted"]["title"], "Corrected Holder \u2013 Passport")
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_passport_conflicting_numbers_block_review(self):
+        _, draft = self.scan("passport-conflict")
+        self.assertEqual(draft["scanStatus"], "VALIDATION_BLOCKED")
+        self.assertEqual(draft["validation"]["verdict"], "separate_documents")
+        self.assertNotIn("extracted", draft)
+
+    def test_voter_id_save_and_reopen_with_masked_epic(self):
+        path, draft = self.scan("voter")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["subcategory"], "Voter ID")
+        self.assertEqual(draft["filingSuggestion"]["category"], "Identity & Personal")
+        extracted = draft["extracted"]
+        self.assertEqual(extracted["documentType"], "Voter ID")
+        self.assertEqual([(row["label"], row["value"]) for row in extracted["details"]], [
+            ("Name", "Fixture Elector"), ("Mother's Name", "Fixture Relative"), ("Age", "42"),
+            ("Gender", "Female"), ("Voter ID number", "1234"), ("Address", "Fictional locality"),
+        ])
+        self.assertNotIn("ZZZ0001234", json.dumps(draft))
+        self.assertNotIn("additionalFields", draft)
+        payload = {"memberId": "PROFILE#SELF", "category": "Identity & Personal", "subcategory": "Voter ID",
+                   "extracted": extracted, "identityVerified": True}
+        extracted["details"][4]["value"] = "4321"
+        self.assertEqual(self.request(path + "/review", payload)[0], 400)
+        extracted["details"][4]["value"] = "1234"
+        extracted["details"][1]["value"] = "Corrected Relative"
+        before = self.request(f"{PREFIX}/metrics")[1]
+        status, saved = self.request(path + "/review", payload)
+        self.assertEqual(status, 200)
+        reopened = self.request(path)[1]
+        self.assertEqual(reopened["extracted"], saved["extracted"])
+        self.assertEqual(reopened["extracted"]["details"][1]["label"], "Mother's Name")
+        self.assertEqual(reopened["extracted"]["details"][1]["value"], "Corrected Relative")
+        self.assertNotIn("ZZZ0001234", json.dumps(reopened))
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_voter_id_conflicting_numbers_block_review(self):
+        _, draft = self.scan("voter-conflict")
+        self.assertEqual(draft["scanStatus"], "VALIDATION_BLOCKED")
+        self.assertEqual(draft["validation"]["verdict"], "separate_documents")
+        self.assertNotIn("extracted", draft)
+
+    def test_rc_book_save_and_reopen(self):
+        path, draft = self.scan("rc")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["category"], "Vehicles")
+        self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Fixture Owner")
+        fields = {row["fieldKey"]: row for row in draft["extracted"]["details"]}
+        self.assertEqual(fields["relative"]["label"], "D/O")
+        self.assertEqual(fields["powerUnit"]["label"], "Motor number")
+        self.assertEqual(fields["manufactureDate"]["value"], "2021-03")
+        self.assertEqual(fields["chassisNumber"]["value"], "SYNTHETIC00001234")
+        self.assertEqual(fields["financierName"]["value"], "Fixture Finance")
+        self.assertNotIn("emi", fields)
+        self.assertNotIn("registrationValidity", fields)
+        self.assertNotIn("additionalFields", draft)
+        self.assertEqual(draft["extracted"]["title"], "ZZ00AA1234 \u2013 RC Book")
+        payload = {"memberId": "PROFILE#SELF", "category": "Vehicles", "subcategory": "RC Book",
+                   "extracted": draft["extracted"], "identityVerified": True}
+        fields["manufactureDate"]["value"] = "invalid"
+        self.assertEqual(self.request(path + "/review", payload)[0], 400)
+        fields["manufactureDate"]["value"] = "2021"
+        before = self.request(f"{PREFIX}/metrics")[1]
+        status, saved = self.request(path + "/review", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["category"], "Vehicles")
+        self.assertEqual(self.request(path)[1]["extracted"], saved["extracted"])
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_rc_book_conflicts_and_uncertain_identifiers(self):
+        _, conflict = self.scan("rc-conflict")
+        self.assertEqual(conflict["scanStatus"], "VALIDATION_BLOCKED")
+        self.assertEqual(conflict["validation"]["verdict"], "separate_documents")
+        _, uncertain = self.scan("rc-uncertain")
+        self.assertEqual(uncertain["scanStatus"], "READY")
+        self.assertEqual(uncertain["extractionOutcome"], "partial")
+        self.assertNotIn("chassisNumber", [row["fieldKey"] for row in uncertain["extracted"]["details"]])
+
     def test_dynamic_correction_preserves_source_on_reopen(self):
         path, draft = self.scan("novel")
         extra = draft["additionalFields"][0]

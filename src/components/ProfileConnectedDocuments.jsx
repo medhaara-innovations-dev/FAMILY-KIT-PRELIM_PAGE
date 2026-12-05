@@ -20,7 +20,8 @@ const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.docu
 const accessFor = (grants, item) => grants.filter((grant) =>
   ["view", "edit"].includes(grant.profileAccess) && (grant.documentAccess === "future" ||
     (["selected", "existing"].includes(grant.documentAccess) && grant.documentIds?.includes(documentId(item)))));
-const displayCategory = ({ category }) => categories.includes(category) ? category : "Other Documents";
+const displayCategory = ({ category }) => category === "Vehicles" ? "Vehicle & Travel"
+  : categories.includes(category) ? category : "Other Documents";
 
 function UploadDate({ value }) {
   const date = value && new Date(value);

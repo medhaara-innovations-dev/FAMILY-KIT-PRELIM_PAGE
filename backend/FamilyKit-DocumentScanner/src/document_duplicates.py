@@ -28,7 +28,7 @@ def period(value):
 REFERENCE_LABELS = {"pan number", "licence number", "policy number", "record reference",
                     "bill number", "invoice number", "acknowledgment reference"}
 IDENTITY_REFERENCES = {"pan number", "licence number", "private identifier"}
-MASKED_IDENTITY_TYPES = {"passport", "voter card", "birth certificate", "caste certificate",
+MASKED_IDENTITY_TYPES = {"passport", "voter card", "voter id", "birth certificate", "caste certificate",
                          "income certificate", "bank passbook", "ration card"}
 PERIOD_LABELS = {"billing period", "statement period", "report date", "filing date",
                  "invoice date", "prescription date"}
@@ -73,7 +73,7 @@ def match(incoming, saved, *, across_profiles=False):
         return "exact"
     kind = normalize((incoming.get("extracted") or {}).get("documentType") or incoming.get("subcategory"))
     other_kind = normalize((saved.get("extracted") or {}).get("documentType") or saved.get("subcategory"))
-    if not kind or kind != other_kind:
+    if not kind or (kind != other_kind and {kind, other_kind} != {"voter id", "voter card"}):
         return None
     incoming_refs, incoming_periods, incoming_issuer = evidence(incoming)
     saved_refs, saved_periods, saved_issuer = evidence(saved)
@@ -94,6 +94,10 @@ def match(incoming, saved, *, across_profiles=False):
              for entry in record.get("details", []) if isinstance(entry, dict)}
             for record in (old, new)
         )
+        if kind in {"voter id", "voter card"}:
+            old_epic = identifier(old_fields.get("voter card number"))[-4:]
+            new_epic = identifier(new_fields.get("voter card number"))[-4:]
+            old_fields["voter card number"], new_fields["voter card number"] = old_epic, new_epic
         old_holder = next((value for label, value in old_fields.items() if label.endswith("name") and value), "")
         new_holder = next((value for label, value in new_fields.items() if label.endswith("name") and value), "")
         if old_holder and old_holder == new_holder and any(

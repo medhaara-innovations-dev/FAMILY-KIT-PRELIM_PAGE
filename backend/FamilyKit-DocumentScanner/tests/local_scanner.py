@@ -22,7 +22,9 @@ SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
 OWNER = "204263a1-3ad2-4d27-9d6b-38743f51ab50"
 PREFIX = "/__scanner_mock"
-FIXTURES = {"pan", "pan-replacement", "aadhaar", "education", "class-ten-alternate", "novel", "partial", "failed",
+FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict", "voter", "voter-conflict",
+            "rc", "rc-conflict", "rc-uncertain",
+            "education", "class-ten-alternate", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
 
@@ -176,6 +178,48 @@ class Provider:
                       "roomRentLimits": "Shared room", "copayment": "10%"}
         elif scope == "retry":
             result = {"dateOfBirth": "2000-01-02"}
+        elif kind.startswith("passport"):
+            if "samePassport" in prompt:
+                result = {
+                    "confirmedPassport": True, "samePassport": True,
+                    "regions": [{"page": 1, "side": "biodata", "number": "TEST0123"},
+                                {"page": 2, "side": "continuation",
+                                 "number": "TEST1234" if kind == "passport-conflict" else None}],
+                    "fields": {"givenNames": "Synthetic Holder", "dateOfBirth": "2000-01-02",
+                               "expiryDate": "2032-02-03", "issueDate": "2022-02-04",
+                               "address": "Fictional address", "mrz": "Excluded"},
+                }
+            else:
+                result = {"documentType": "Passport", "typeKey": "Passport"}
+        elif kind.startswith("voter"):
+            if "confirmedVoterId" in prompt:
+                result = {
+                    "confirmedVoterId": True, "sameCard": True,
+                    "sides": [{"page": 1, "side": "front", "number": "ZZZ0001234"},
+                              {"page": 2, "side": "back",
+                               "number": "ZZZ0004321" if kind == "voter-conflict" else None}],
+                    "fields": {"name": "Fixture Elector", "relative": {"label": "Mother's Name", "name": "Fixture Relative"},
+                               "age": "42", "gender": "Female", "address": "Fictional locality",
+                               "epicNumber": "ZZZ0001234", "constituency": "Excluded", "partNumber": "999"},
+                }
+            else:
+                result = {"documentType": "Elector Photo Identity Card", "typeKey": "Voter Card"}
+        elif kind.startswith("rc"):
+            if "confirmedRc" in prompt:
+                result = {
+                    "confirmedRc": True, "sameRc": True,
+                    "regions": [{"page": 1, "registrationNumber": "ZZ00AA1234", "chassisNumber": "SYNTHETIC00001234"},
+                                {"page": 2, "registrationNumber": "ZZ00AA9876" if kind == "rc-conflict" else None,
+                                 "chassisNumber": None}],
+                    "fields": {"ownerName": "Fixture Owner", "relative": {"label": "D/O", "name": "Fixture Relative"},
+                               "registrationDate": "2021-04-01", "manufactureDate": "03/2021",
+                               "powerUnit": {"label": "Motor number", "number": "MOTOR0007"},
+                               "hypothecationStatus": "Present", "financierName": "Fixture Finance",
+                               "hypothecationType": "Hypothecation", "emi": "999", "fitnessValidity": "2035-04-01"},
+                    "uncertainIdentifiers": ["chassisNumber"] if kind == "rc-uncertain" else [],
+                }
+            else:
+                result = {"documentType": "RC Smart Card", "typeKey": "Vehicle Registration"}
         elif kind == "failed":
             raise error("SyntheticFailure")
         elif kind.startswith("pan"):

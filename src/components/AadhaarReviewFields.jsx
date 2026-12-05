@@ -26,7 +26,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
-    .sort((a, b) => fields.documentType === "Driving Licence" ? 0
+    .sort((a, b) => ["Driving Licence", "Passport", "Voter ID", "RC Book"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
@@ -34,7 +34,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     <section className="fk-aadhaar-extracted">
       <header>
         <div><h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
-          <p>Please verify the information before saving.</p></div>
+          <p>{["Passport", "Voter ID", "RC Book"].includes(fields.documentType) && !onApply
+            ? "Check the saved details against the original." : "Please verify the information before saving."}</p></div>
         {!editing && (onApply || extraFields.length > 0) && <button className="fk-review-secondary" type="button" onClick={() => {
           setDraft(fields);
           setDraftAdditional(additionalCorrections || {});
@@ -67,11 +68,12 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
         </div>)}
         {dynamicRows.map(({ path, label, fieldKey }) => {
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
+          const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
           const rank = extractedFieldRank(fieldKey, label);
           const Icon = rank === 0 ? UserRound : rank === 1 ? CalendarDays : /address/i.test(label) ? MapPin : FileText;
           return <div className="fk-aadhaar-review-row fk-dynamic-review-row" key={JSON.stringify(path)}>
             <dt><Icon size={20} aria-hidden="true" />{label}</dt>
-            <dd>{editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+            <dd>{voterNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
           </div>;

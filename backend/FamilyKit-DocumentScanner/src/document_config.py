@@ -53,9 +53,9 @@ DOCUMENT_CONFIG = {
         "verification": ("given_name", "surname", "passport_number", "birth_date", "expiry_date"),
         "details": ("given_name", "surname", "passport_number", "birth_date", "expiry_date"),
         "optional": ("address",),
-        "sources": {"given_name": "details.Given name", "surname": "details.Surname",
+        "sources": {"given_name": "details.Given name(s)", "surname": "details.Surname",
                     "passport_number": "details.Passport number", "birth_date": "details.Date of birth",
-                    "expiry_date": "details.Expiry date", "address": "details.Address"},
+                    "expiry_date": "details.Date of expiry", "address": "details.Address"},
     },
     "Ration Card": {
         "verification": ("ration_number", "family_head", "member_names", "member_count"),

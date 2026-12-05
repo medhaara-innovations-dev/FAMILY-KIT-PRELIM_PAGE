@@ -17,7 +17,9 @@ holderName, relative, dateOfBirth, licenceNumber, vehicleClasses, licenceValidit
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
 Read the holder's own name by context even without a printed heading. Return relative as
 {relationship, name} only when the relationship is printed or clearly established. Preserve
-the printed relationship, including father, spouse, S/O, D/O or W/O. Do not guess from position.
+the printed relationship in relationship, including father, spouse, S/O, D/O or W/O.
+Return only the person's name in name, without the printed relationship caption.
+Do not guess from position.
 Read the holder's printed birth date and complete printed DL number wherever they appear. Do not
 use issue dates, badge, application or reference numbers. Return vehicleClasses as separate
 printed class strings. Keep codes and descriptions as printed rather than inferring vehicle types.
@@ -30,6 +32,12 @@ Do not use the licensing office's address or infer missing address lines.
 Do not return blood group, photographs, signatures, issuing authority or extra fields."""
 
 UNKNOWN = {"not found", "unknown", "unreadable", "n/a", "not available", "none", "-", "null"}
+RELATIONSHIP_PREFIX = re.compile(
+    r"^(?:(?:son|daughter|wife|child|husband)(?:\s+of)?"
+    r"(?:\s*/\s*(?:son|daughter|wife|child|husband)(?:\s+of)?)*"
+    r"\s+of\b|[sdw]\s*/\s*o\b)\s*[:：.-]?\s*",
+    re.IGNORECASE,
+)
 
 
 def text(value):
@@ -76,6 +84,9 @@ def project(payload):
     relative = payload.get("relative")
     relationship = text(relative.get("relationship")) if isinstance(relative, dict) else None
     relative_name = text(relative.get("name")) if isinstance(relative, dict) else None
+    if relative_name and (prefix := RELATIONSHIP_PREFIX.match(relative_name)):
+        relationship = relationship or prefix.group()
+        relative_name = text(relative_name[prefix.end():])
     number = text(payload.get("licenceNumber"))
     if number and (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\s/-]{4,29}", number)
                    or not any(character.isdigit() for character in number)):
@@ -84,7 +95,7 @@ def project(payload):
                for label, key, value in (
                    ("Name", "name", holder),
                    ("Father's / Spouse name", "relationship and relative's name",
-                    f"{relationship}: {relative_name}"[:500] if relationship and relative_name else None),
+                    relative_name if relationship else None),
                    ("Date of birth", "date of birth", birth),
                    ("Driving licence number", "licence number", number),
                ) if value]

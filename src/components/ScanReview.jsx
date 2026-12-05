@@ -18,6 +18,7 @@ const categories = ["Identity & Personal", "Education & Career", "Finance & Tax"
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents"];
 
 function suggestedCategory(type = "") {
+  if (type === "RC Book") return "Vehicles";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Career";
@@ -331,7 +332,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const missing = fields ? missingFieldCount(fields, fields.documentType) : 0;
   const extraFields = detail?.additionalFields ?? [];
   const hasDetails = hasExtractedValues(fields) || extraFields.length > 0;
-  const needsAttention = !hasDetails || missing > 0;
+  const rcNeedsVerification = fields?.documentType === "RC Book" && detail?.extractionOutcome === "partial";
+  const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
   const relatedPeople = people.filter(({ filingRole }) => filingRole === "related");
@@ -378,7 +380,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             originalFields={detail?.extracted} onApply={fields ? setFields : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
-            extraFields={aadhaarReview || panReview ? [] : extraFields.filter((field) =>
+            extraFields={aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
             notice={<>
@@ -386,6 +388,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 {needsAttention ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
                 <div><strong>{needsAttention ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
                   <p>{!hasDetails ? "No details were extracted. Check the original before filing."
+                    : rcNeedsVerification ? "Check the vehicle identifiers against the original before saving."
                     : missing ? "Check the original for missing details." : "Check the details against the original before saving."}</p>
                 </div>
               </div>
@@ -470,7 +473,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </select></label>}
         <div className="fk-aadhaar-review-columns">
         <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
-          {categories.map((value) => <option key={value}>{value}</option>)}
+          {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"] : categories)
+            .map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
         </div>

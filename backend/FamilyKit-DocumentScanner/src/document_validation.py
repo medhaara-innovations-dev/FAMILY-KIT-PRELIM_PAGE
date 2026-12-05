@@ -2,6 +2,9 @@
 from io import BytesIO
 import re
 import unicodedata
+from passport_extraction import validate_regions
+from voter_id_extraction import validate_sides as validate_voter_sides
+from rc_book_extraction import validate_regions as validate_rc_regions
 
 VERDICTS = {"single_document", "different_types", "different_people", "separate_documents", "uncertain"}
 
@@ -111,6 +114,22 @@ Do not treat differences in spelling, name order, or layout alone as evidence of
 For Indian Driving Licence sides, matching printed DL numbers are strong evidence of one licence.
 A reverse may omit the number and holder name. When it does, use compatible licence layout,
 issuer and vehicle-class or endorsement context. Do not merge inconclusive or conflicting sides.
+For Passport only, include passportEvidence with confirmedPassport, samePassport and regions.
+Inspect each page and each distinct document region independently. Each region contains page
+(1-based), side (biodata or continuation), and number (the readable current passport number or null).
+Never use an old passport number. A continuation without a number can belong to the same passport
+when issuer and booklet context agree. Do not compare names across sides. Do not merge unrelated
+or ambiguous pages. Only set samePassport true if all source pages and regions belong to it.
+For Indian Voter ID (EPIC) only, include voterEvidence with confirmedVoterId, sameCard and sides.
+For each independently inspected region return its 1-based page, side (front or back), and readable
+complete EPIC number or null. A reverse with no EPIC number is acceptable only with matching card
+layout and context. Compare readable EPIC numbers, never electoral roll numbers or relative names.
+Set sameCard true only when all pages and regions confidently belong to one EPIC card.
+For an Indian vehicle Registration Certificate (RC) only, include rcEvidence with confirmedRc,
+sameRc and regions. Report each region as page (1-based), registrationNumber and chassisNumber.
+Read each independently and use null for missing identifiers. A continuation may lack numbers
+when its layout and issuing authority establish association. Conflicting identifiers and unrelated
+documents must never be grouped. Do not treat insurance or fitness documents as RC pages.
 Prefer different_people when distinct holders are confirmed; otherwise use different_types for
 separate document types and separate_documents for distinct records of the same type.
 For a single image, consider multiple cards in the same photo separately.
@@ -125,6 +144,18 @@ def validate_result(result, total):
     verdict = result.get("verdict")
     if not isinstance(verdict, str) or verdict not in VERDICTS or result["coveredThrough"] != total:
         return {"verdict": "uncertain"}
+    if "passportEvidence" in result and verdict != "different_types":
+        passport_verdict, _ = validate_regions(result["passportEvidence"], total)
+        if passport_verdict == "separate_documents" or verdict in ("single_document", "uncertain"):
+            return {"verdict": passport_verdict, "pageCount": total}
+    if "voterEvidence" in result and verdict != "different_types":
+        voter_verdict, _ = validate_voter_sides(result["voterEvidence"], total)
+        if voter_verdict == "separate_documents" or verdict in ("single_document", "uncertain"):
+            return {"verdict": voter_verdict, "pageCount": total}
+    if "rcEvidence" in result and verdict != "different_types":
+        rc_verdict, _, _ = validate_rc_regions(result["rcEvidence"], total)
+        if rc_verdict == "separate_documents" or verdict in ("single_document", "uncertain"):
+            return {"verdict": rc_verdict, "pageCount": total}
     conflict = result.get("aadhaarConflict")
     if total == 2 and verdict in ("different_people", "separate_documents") and isinstance(conflict, dict):
         if conflict.get("distinctHolders") is True:

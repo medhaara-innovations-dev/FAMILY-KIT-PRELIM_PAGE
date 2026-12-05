@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, FileText } from "lucide-react";
+import { Check, Eye, EyeOff, FileText } from "lucide-react";
+import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
@@ -97,6 +98,18 @@ export default function ScanDetails({ document, onClose }) {
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
+  if (["Passport", "Voter ID", "RC Book"].includes(data?.documentType)) {
+    return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
+      <h2 className="fk-aadhaar-review-title">Review Document</h2>
+      <div className="fk-review-original fk-aadhaar-review-identification">
+        <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
+        <span><strong>{data.documentType}</strong><small>Original document available</small></span>
+        <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
+      </div>
+      <AadhaarReviewFields fields={data} />
+      <button className="fk-review-secondary" type="button" onClick={onClose}>Close details</button>
+    </section>;
+  }
   return <section className="fk-scanner-card fk-saved-scan-details" aria-label="Saved scan details">
     <div className="fk-saved-scan-heading">
       <span className="fk-saved-scan-icon"><FileText size={20} aria-hidden="true" /></span>
