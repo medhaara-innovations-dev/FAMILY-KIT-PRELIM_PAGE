@@ -75,6 +75,13 @@ def match(incoming, saved, *, across_profiles=False):
     other_kind = normalize((saved.get("extracted") or {}).get("documentType") or saved.get("subcategory"))
     if not kind or (kind != other_kind and {kind, other_kind} != {"voter id", "voter card"}):
         return None
+    if kind == "bank details":
+        def account(item):
+            values = {row.get("fieldKey"): row.get("value") for row in item["extracted"].get("details", [])}
+            return identifier(values.get("account number")), normalize(values.get("bankName"))
+        left, bank = account(incoming)
+        right, other_bank = account(saved)
+        return "identity" if left and left == right and (not bank or not other_bank or bank == other_bank) else None
     incoming_refs, incoming_periods, incoming_issuer = evidence(incoming)
     saved_refs, saved_periods, saved_issuer = evidence(saved)
     if incoming_issuer and saved_issuer and incoming_issuer != saved_issuer:

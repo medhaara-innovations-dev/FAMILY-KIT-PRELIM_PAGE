@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CalendarDays, Contact, FileText, MapPin, Pencil, UserRound, UsersRound } from "lucide-react";
 import { AadhaarNumber } from "./ScanDetails.jsx";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
-import { replaceReviewValue, reviewDocumentRows } from "./reviewDocumentFields.mjs";
+import { isIncomeOrEwsCertificate, replaceReviewValue, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "./AadhaarReviewFields.css";
 
 const panFields = [
@@ -17,12 +17,13 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, editing, setEditing, pan, aadhaar, childNameOnly,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, editing, setEditing, pan, aadhaar, childNameOnly,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
   const shown = editing && draft ? draft : fields;
   const identity = shown.aadhaar;
+  const incomeOrEws = isIncomeOrEwsCertificate(fields.documentType);
   const rows = !aadhaar ? [] : [
     ["fullName", "Name", UserRound],
     [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth ? "Date of birth" : "Year of birth", CalendarDays],
@@ -31,7 +32,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
-    .sort((a, b) => ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate"].includes(fields.documentType) ? 0
+    .sort((a, b) => incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
@@ -79,10 +80,12 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const childName = birth && fieldKey === "childName";
           const canEdit = editing && (!childNameOnly || childName);
           const maskedNumber = (birth && fieldKey === "registration number") ||
+            (incomeOrEws && fieldKey === "certificate number") ||
+            (fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number") ||
             (fields.documentType === "Voter ID" && fieldKey === "voter card number") ||
             (fields.documentType === "Ration Card" && fieldKey === "rice card number");
           const rank = extractedFieldRank(fieldKey, label);
-          const isAddress = /address/i.test(label) || /address/i.test(fieldKey || "");
+          const isAddress = fieldKey === "nativePlace" || /address/i.test(label) || /address/i.test(fieldKey || "");
           const isLicenceRelationship = fields.documentType === "Driving Licence" &&
             fieldKey === "relationship and relative's name";
           const Icon = childName || rank === 0 ? UserRound : rank === 1 ? CalendarDays : isAddress ? MapPin : FileText;
@@ -99,6 +102,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
               {!canEdit && !value && onApply && <p>Use Edit Details to enter the child’s name.</p>}
             </> : isAddress ? <AddressField label={label} value={value} onChange={canEdit ? (event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value)) : undefined} />
+              : fields.documentType === "Bank Details" && fieldKey === "account number"
+                ? <AadhaarNumber key={documentId} bankAccount documentId={documentId} lastFourDigits={value} canReveal={canRevealBankAccount} />
               : maskedNumber ? `•••• ${value}` : canEdit ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
@@ -123,7 +128,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     </section>
     <div className="fk-aadhaar-review-card fk-aadhaar-metadata">
       <div><span>Document type</span><strong>{fields.documentType}</strong></div>
-      <div><span>Title</span>{editing && !childNameOnly && fields.documentType !== "Birth Certificate" && Object.hasOwn(shown, "title")
+      <div><span>Title</span>{editing && !childNameOnly && !incomeOrEws && !["Birth Certificate", "Caste Certificate"].includes(fields.documentType) && Object.hasOwn(shown, "title")
         ? <textarea aria-label="Document title" rows={title?.length > 35 ? 2 : 1} maxLength={500} value={shown.title ?? ""}
           onChange={(event) => setDraft({ ...shown, title: event.target.value })} />
         : <strong>{title}</strong>}</div>

@@ -1,4 +1,5 @@
 const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits", "childNameSource"]);
+export const isIncomeOrEwsCertificate = (type) => type === "Income Certificate" || type === "EWS Certificate";
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
 
 export function reviewDocumentRows(extracted) {

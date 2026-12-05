@@ -24,6 +24,8 @@ OWNER = "204263a1-3ad2-4d27-9d6b-38743f51ab50"
 PREFIX = "/__scanner_mock"
 FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict", "voter", "voter-conflict",
             "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict", "birth", "birth-unnamed", "birth-manual",
+            "bank-passbook", "bank-statement", "bank-cheque", "caste-integrated", "caste-paper", "caste-unconfirmed",
+            "income-certificate", "ews-certificate", "ambiguous-income-ews",
             "education", "class-ten-alternate", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
@@ -249,6 +251,45 @@ class Provider:
                 }}
             else:
                 result = {"documentType": "Birth Certificate", "typeKey": "Birth Certificate"}
+        elif kind in {"income-certificate", "ews-certificate", "ambiguous-income-ews"}:
+            document_type = {"income-certificate": "Income Certificate", "ews-certificate": "EWS Certificate",
+                             "ambiguous-income-ews": "Unverified Income/EWS Certificate"}[kind]
+            if "confirmedCertificateType" in prompt:
+                result = {"confirmedCertificateType": document_type, "fields": {
+                    "holderName": "Fixture Holder", "relativeName": {"label": "Mother's name", "value": "Fixture Relative"},
+                    "certificateNumber": f"QA-{kind}-065432", "annualIncome": "INR 1,25,000",
+                    "financialYear": "2023–24", "validityYear": "2024–25", "declaration": "Printed EWS eligibility",
+                    "validity": "Valid until 31 March 2025", "issueDate": "2024-06-01",
+                    "issuingAuthority": "Fixture District Office", "address": "Fixture address",
+                    "transactionId": "Excluded administrative detail",
+                }}
+            else:
+                result = {"documentType": document_type, "typeKey": document_type}
+        elif kind.startswith("caste-"):
+            if "confirmedCasteCertificate" in prompt:
+                result = {"confirmedCasteCertificate": kind != "caste-unconfirmed", "fields": {
+                    "holderName": "Fixture Holder", "relativeName": {"label": "Guardian's name", "value": "Fixture Guardian"},
+                    "community": "Fixture Community", "category": "BC", "certificateNumber": "QA-CERT-012345",
+                    "issueDate": "2021-01-03", "applicationNumber": "Excluded", "expiryDate": "2022-01-03",
+                }}
+                if kind == "caste-integrated":
+                    result["fields"].update(subCaste="Printed group", dateOfBirth="1980-01-01",
+                                            nativePlace="Fixture village", issuingAuthority="Tahsildar")
+            else:
+                result = {"documentType": "Integrated Community Certificate" if kind == "caste-integrated" else "Community Certificate"}
+        elif kind.startswith("bank-"):
+            if "confirmedBankDetails" in prompt:
+                result = {"confirmedBankDetails": True, "fields": {
+                    "bankName": "Fixture Bank", "holders": ["Fixture Holder", "Joint Holder"],
+                    "accountNumber": "000012345678", "ifsc": "TEST0000001", "branch": "Fixture Branch",
+                    "micr": None if kind == "bank-cheque" else "000000001", "bankAddress": "Fixture Address",
+                    "ownership": None if kind == "bank-cheque" else "Joint",
+                    "accountType": None if kind == "bank-cheque" else "Current", "balance": "Excluded",
+                }}
+            else:
+                document_type = {"bank-passbook": "Bank Passbook", "bank-statement": "Bank Statement",
+                                 "bank-cheque": "Cancelled Cheque"}[kind]
+                result = {"documentType": document_type, "typeKey": document_type}
         elif kind == "failed":
             raise error("SyntheticFailure")
         elif kind.startswith("pan"):

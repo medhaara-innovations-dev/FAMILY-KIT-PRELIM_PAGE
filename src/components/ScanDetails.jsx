@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, FileText } from "lucide-react";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
-import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
+import { isIncomeOrEwsCertificate, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "../DocumentScannerPage.css";
 
 export const statusLabels = { QUEUED: "Waiting to scan", SCANNING: "Scanning", READY: "Ready",
@@ -18,7 +18,7 @@ function Fields({ fields, captions }) {
   ))}</dl>;
 }
 
-export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
+export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false }) {
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,8 +32,12 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
     setBusy(true);
     setError("");
     try {
-      const result = await scannerRequest(`/${encodeURIComponent(documentId)}/aadhaar/reveal`, { method: "POST" });
-      if (!/^[0-9]{12}$/.test(result.number)) throw new Error("The full Aadhaar number is unavailable.");
+      const path = `/${encodeURIComponent(documentId)}`;
+      const result = bankAccount ? await scannerRequest(`${path}/review`, { data: { action: "revealBankAccount" } })
+        : await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" });
+      if (!(bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/).test(result.number)) {
+        throw new Error(bankAccount ? "The full account number is unavailable." : "The full Aadhaar number is unavailable.");
+      }
       setNumber(result.number);
     } catch (failure) {
       setError(failure.message);
@@ -43,13 +47,14 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal }) {
   }
 
   return <dl className="fk-aadhaar-field"><div>
-    <dt>Aadhaar number</dt>
+    <dt>{bankAccount ? "Account number" : "Aadhaar number"}</dt>
     <dd>
       <span className="fk-aadhaar-value">
-        {number ? number.replace(/([0-9]{4})(?=[0-9])/g, "$1 ") : `XXXX XXXX ${lastFourDigits}`}
+        {number ? (bankAccount ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
+          : `XXXX XXXX ${lastFourDigits}`}
       </span>
       {canReveal && <button type="button" disabled={busy}
-        aria-label={number ? "Hide Aadhaar number" : "Show Aadhaar number"} aria-pressed={Boolean(number)} onClick={toggle}>
+        aria-label={`${number ? "Hide" : "Show"} ${bankAccount ? "account" : "Aadhaar"} number`} aria-pressed={Boolean(number)} onClick={toggle}>
         {number ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
       </button>}
       {error && <span role="alert">{error}</span>}
@@ -114,7 +119,8 @@ export default function ScanDetails({ document, onClose }) {
       setBirthError(error.message);
     }
   }
-  if (birth || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(data?.documentType)) {
+  if (birth || isIncomeOrEwsCertificate(data?.documentType) ||
+    ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details", "Caste Certificate"].includes(data?.documentType)) {
     return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
       <div className="fk-review-original fk-aadhaar-review-identification">
@@ -123,6 +129,7 @@ export default function ScanDetails({ document, onClose }) {
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
       <AadhaarReviewFields fields={data} childNameOnly={birth} editing={birth && editingChildName}
+        documentId={documentId} canRevealBankAccount={document.canRevealBankAccount}
         setEditing={setEditingChildName} onApply={birth && !document.reviewPending ? saveChildName : undefined} />
       {birth && birthError && <p role="alert">{birthError}</p>}
       <button className="fk-review-secondary" type="button" onClick={onClose}>Close details</button>

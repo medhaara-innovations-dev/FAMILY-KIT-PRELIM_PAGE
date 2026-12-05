@@ -9,6 +9,7 @@ const validationWarnings = {
   different_people: ["Documents belong to different people", "The pages appear to belong to different people. Upload one person’s document at a time."],
   separate_documents: ["Multiple separate documents detected", "This upload contains more than one document of the same type. Upload them separately."],
   uncertain: ["Check the uploaded pages", "FamilyKit couldn’t verify that all pages belong to one document. Check the pages and upload them again."],
+  unverified_certificate: ["Certificate type could not be verified", "Upload a clearer copy that shows the certificate title and declaration."],
 };
 
 export default function ScanProgress({ scan, onDone, onChooseAnotherUpload, restartBusy, autoReview, doneLabel = "Done" }) {

@@ -10,6 +10,7 @@ import { saveEvent } from "../api/eventsApi.js";
 import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
 import { profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
+import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
 import ScanProgress from "./ScanProgress.jsx";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import "./ScanReview.css";
@@ -18,6 +19,7 @@ const categories = ["Identity & Personal", "Education & Career", "Finance & Tax"
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents"];
 
 function suggestedCategory(type = "") {
+  if (isIncomeOrEwsCertificate(type)) return "Identity & Personal";
   if (type === "RC Book") return "Vehicles";
   if (["Ration Card", "Birth Certificate"].includes(type)) return "Family";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
@@ -98,6 +100,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const filing = detail?.filingSuggestion;
   const people = filing?.people ?? [];
   const birth = fields?.documentType === "Birth Certificate";
+  const bank = fields?.documentType === "Bank Details";
+  const caste = fields?.documentType === "Caste Certificate";
+  const restrictedCertificate = caste || isIncomeOrEwsCertificate(fields?.documentType);
   const childName = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "childName")?.value : "";
   const childBirthDate = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "dateOfBirth")?.value : "";
   const enteredChildName = birth && fields.childNameSource === "user_entered";
@@ -396,9 +401,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 setResolution(null);
               }
             } : undefined} documentId={scan.documentId}
-            pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar}
+            pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
-            extraFields={birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
+            extraFields={restrictedCertificate || birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
             notice={<>
@@ -441,7 +446,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
                     if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: birth || keepExistingOnConfirm, birthDateConflict, step: "compare" });
+                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
             ))}
@@ -480,8 +485,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <TriangleAlert size={18} aria-hidden="true" />
             <div>
               <strong>No matching family profile found</strong>
-              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {birth ? "Choose a family profile below." : "Would you like to add one?"}</p>
-              {!birth && <button type="button" className="fk-review-secondary" disabled={busy}
+              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {restrictedCertificate || birth || bank ? "Choose a family profile below." : "Would you like to add one?"}</p>
+              {!restrictedCertificate && !birth && !bank && <button type="button" className="fk-review-secondary" disabled={busy}
                 onClick={() => createProfile(person)}>Create a family member profile</button>}
             </div>
           </div>
@@ -491,12 +496,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>}
         <div className="fk-aadhaar-review-columns">
-        <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
+        <label>Category<select disabled={isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
             : birth || fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
             .map((value) => <option key={value}>{value}</option>)}
         </select></label>
-        <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
+        <label>Subcategory<input readOnly={isIncomeOrEwsCertificate(fields?.documentType)}
+          value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
         </div>
 
         </fieldset>

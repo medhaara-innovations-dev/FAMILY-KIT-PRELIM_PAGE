@@ -140,6 +140,12 @@ separate document types and separate_documents for distinct records of the same 
 For a civil birth certificate, assess supplemental pages by continuity, issuing authority, and
 printed birth registration number when available. A missing child name is not a grouping conflict.
 Do not use a parent's identifier as a birth registration number.
+For a caste or community certificate, accept continuation pages only when issuer, layout
+and certificate context establish continuity. Compare actual printed certificate numbers when
+available. Never use an application number as evidence that pages belong to one certificate.
+For bank passbooks and statements, account-information and transaction continuation pages can form
+one document. Compare clearly printed account numbers and use bank branding and page continuity
+when later pages lack an account number. Never match by holder name alone or use CIF/cheque numbers.
 For a single image, consider multiple cards in the same photo separately.
 If unreadable pages or inconclusive evidence prevent verification, use uncertain.
 Where confident about the sides, pageSides may be an array of length {total} with front, back,

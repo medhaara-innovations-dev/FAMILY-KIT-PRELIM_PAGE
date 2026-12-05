@@ -25,6 +25,9 @@ import voter_id_extraction
 import rc_book_extraction
 import ration_card_extraction
 import birth_certificate_extraction
+import caste_certificate_extraction
+import income_ews_extraction
+import bank_details_extraction
 import dynamic_fields
 import extraction_pilot
 import extraction_trace
@@ -62,8 +65,9 @@ DOCUMENT_TYPES = {
     "Driving Licence": ("Identity & Personal", ("Name", "Licence number", "Date of birth", "Relationship and relative's name", "Address", "Validity date", "Licence type")),
     "Voter Card": ("Identity & Personal", ("Name", "Relative name", "Date of birth or age", "Gender", "Voter ID number", "Address")),
     "Birth Certificate": ("Family", tuple(label for _, label in birth_certificate_extraction.FIELDS)),
-    "Caste Certificate": ("Identity & Personal", ("Applicant's full name", "Spouse's or parent's name", "Date of birth", "Caste certificate number", "Address", "Validity or expiry date")),
-    "Income Certificate": ("Identity & Personal", ("Name", "Spouse's or parent's name", "Annual income", "Certificate number", "Date of issue", "Validity or expiry date")),
+    "Caste Certificate": (caste_certificate_extraction.CATEGORY, tuple(label for _, label in caste_certificate_extraction.FIELDS)),
+    **{kind: (income_ews_extraction.CATEGORY, tuple(label for _, label in fields))
+       for kind, fields in income_ews_extraction.FIELDS.items()},
     "Bank Passbook": ("Identity & Personal", ("Account holder's name", "Bank name", "Account number", "IFSC code", "Account type")),
     "Passport": ("Identity & Personal", tuple(label for _, label in passport_extraction.FIELDS)),
     "Ration Card": ("Family", ("Ration card number", "Head of family name", "Family members", "Address", "Issue date")),
@@ -74,6 +78,7 @@ DOCUMENT_TYPES = {
     "Other Insurance Policy": ("Insurance", ()),
     "Vehicle Registration": (rc_book_extraction.CATEGORY, tuple(label for _, label in rc_book_extraction.FIELDS)),
     "Bank Statement": ("Finance & Tax", ("Account holder", "Bank", "Account last four", "Statement period")),
+    "Bank Details": ("Finance & Tax", tuple(label for _, label in bank_details_extraction.FIELDS)),
     "Tax Record": ("Finance & Tax", ("Taxpayer name", "Assessment year", "Filing date", "Acknowledgment reference")),
     "Property Record": ("Property & Home", ("Property owner", "Property address", "Record reference", "Registration date")),
     "Medical Report": ("Health & Records", ("Patient name", "Provider", "Report date", "Test name", "Reported result")),
@@ -113,7 +118,12 @@ For an Indian ration card, rice card or household civil supplies ration card, re
 and documentType as Ration Card. The ration card-specific pass reads its fields.
 For an Indian civil birth certificate return typeKey and documentType as Birth Certificate.
 Omit other fields. Do not classify a hospital birth notice as a civil birth certificate.
-For Bank Passbook, never include balances or transactions.
+For Indian caste or community certificates, including integrated community and community,
+nativity and date of birth certificates, return only typeKey and documentType as Caste Certificate.
+Confirm that the certificate establishes caste or community status. Exclude income, residence
+and OBC Non-Creamy Layer certificates.
+For a bank passbook, account statement, or cancelled cheque with bank account evidence, return
+only documentType and typeKey as Bank Details. Do not classify ordinary receipts as account records.
 For Voter Card, identify the EPIC number. Use the document holder, not a relative, as the subject.
 Also return typeKey, category, and subject (name and dateOfBirth).
 For any category, optionally return people (up to 20) with name, role, dateOfBirth, and filingRole.
@@ -147,6 +157,8 @@ For health insurance, keep the initial pass to the policy summary, covered peopl
 Detailed terms remain for on-demand extraction.
 For PAN Card return the complete PAN number only if all ten characters are readable: five letters, four digits, one letter. Except for the PAN number, Driving Licence number, and dedicated Aadhaar number field, return only the final four characters of government identifiers and bank account numbers. Keep the printed IFSC code. Never return PINs, passwords, OTPs,
 CVVs, full card numbers, QR payloads or signatures. Leave unrelated fields empty."""
+PROMPT += "\n" + income_ews_extraction.IDENTIFICATION
+PROMPT += "\nFor either certificate type, return only documentType and typeKey in this pass."
 PROMPT += "\nAllowed categories: " + ", ".join(sorted({category for category, _ in DOCUMENT_TYPES.values()}))
 PROMPT += "\nRegistered classification and review hints:\n" + "\n".join(
     f"{document_type}: {', '.join(fields) or 'use dedicated fields'}"
@@ -200,6 +212,9 @@ def public(item, details=False):
         rc = item["extracted"].get("documentType") == "RC Book"
         ration = item["extracted"].get("documentType") == "Ration Card"
         birth = item["extracted"].get("documentType") == "Birth Certificate"
+        caste = item["extracted"].get("documentType") == caste_certificate_extraction.TYPE
+        income_or_ews = item["extracted"].get("documentType") in income_ews_extraction.FIELDS
+        bank = item["extracted"].get("documentType") == "Bank Details"
         result["extracted"] = aadhaar_extraction.project(item["extracted"]) if aadhaar else item["extracted"]
         if passport:
             result["extracted"], _ = passport_extraction.project(passport_extraction.approved_values(item["extracted"]))
@@ -220,13 +235,24 @@ def public(item, details=False):
         if (item["extracted"].get("documentType") == "Health Insurance Policy"
                 and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
             result["policyDetailsSupported"] = True
-        if not (aadhaar or passport or voter or rc or ration or birth) and item.get("additionalFields"):
+        if bank:
+            result["extracted"] = bank_details_extraction.for_review(item["extracted"])
+            result["canRevealBankAccount"] = bool(bank_details_extraction.account_number(item["extracted"]))
+        if caste:
+            result["extracted"] = caste_certificate_extraction.for_review(item["extracted"])
+            if result.get("filingSuggestion"):
+                result["filingSuggestion"] = caste_certificate_extraction.filing_suggestion(result["extracted"])
+        if income_or_ews:
+            result["extracted"] = income_ews_extraction.for_review(item["extracted"])
+            if result.get("filingSuggestion"):
+                result["filingSuggestion"] = income_ews_extraction.filing_suggestion(result["extracted"])
+        if not (aadhaar or passport or voter or rc or ration or birth or bank or caste or income_or_ews) and item.get("additionalFields"):
             result["additionalFields"] = [
                 {**field, **({"correctedValue": item["additionalCorrections"][field["id"]]}
                              if field.get("id") in item.get("additionalCorrections", {}) else {}), "page": int(field["page"]) if field.get("page") is not None else None}
                 for field in item["additionalFields"]
             ]
-        if not (aadhaar or passport or voter or rc or ration or birth) and (passes := item.get("candidateSnapshot", {}).get("passes")):
+        if not (aadhaar or passport or voter or rc or ration or birth or bank or caste or income_or_ews) and (passes := item.get("candidateSnapshot", {}).get("passes")):
             result["candidateDiagnostics"] = {
                 name: sum(int(entry.get(name, 0)) for entry in passes)
                 for name in ("safetyRejectedCount", "truncatedCount")
@@ -294,6 +320,10 @@ IDENTITY_TYPE_ALIASES = {
     "epic": "Voter Card", "epic card": "Voter Card", "elector photo identity card": "Voter Card",
     "indian voter id": "Voter Card", "voter identity card": "Voter Card",
     "community certificate": "Caste Certificate", "rice card": "Ration Card", "pds card": "Ration Card",
+    "community nativity and date of birth certificate": "Caste Certificate",
+    "community, nativity and date of birth certificate": "Caste Certificate",
+    "integrated community certificate": "Caste Certificate",
+    "economically weaker section certificate": income_ews_extraction.EWS,
     "indian ration card": "Ration Card",
     "birth certificate": "Birth Certificate", "certificate of birth": "Birth Certificate",
     "birth registration certificate": "Birth Certificate", "indian birth certificate": "Birth Certificate",
@@ -669,6 +699,44 @@ def extract(content, mime, run=None):
             **fields, "registration number": fields.get("registrationNumber"),
         }, "extracted")
         return extracted, None, birth_certificate_extraction.filing_suggestion(extracted)
+    if income_ews_extraction.UNVERIFIED.casefold() in {(type_key or "").casefold(), document_type.casefold()}:
+        raise UploadValidationBlocked("unverified_certificate")
+    if type_key in income_ews_extraction.FIELDS:
+        printed_type = identity_type(document_type)
+        if printed_type in income_ews_extraction.FIELDS and printed_type != type_key:
+            raise UploadValidationBlocked("unverified_certificate")
+        payload = read_extraction(bedrock_field_retry, media, income_ews_extraction.prompt(type_key),
+                                  2048, "income_ews_certificate_extraction")
+        if payload.get("confirmedCertificateType") != type_key:
+            raise UploadValidationBlocked("unverified_certificate")
+        fields = payload.get("fields")
+        extracted = income_ews_extraction.from_model(type_key, fields if isinstance(fields, dict) else {})
+        return extracted, None, income_ews_extraction.filing_suggestion(extracted)
+    if type_key == caste_certificate_extraction.TYPE:
+        payload = read_extraction(bedrock_field_retry, media, caste_certificate_extraction.PROMPT,
+                                  2048, "caste_certificate_extraction")
+        if payload.get("confirmedCasteCertificate") is not True:
+            raise UploadValidationBlocked("uncertain")
+        fields = payload.get("fields")
+        extracted = caste_certificate_extraction.from_model(fields if isinstance(fields, dict) else {})
+        return extracted, None, caste_certificate_extraction.filing_suggestion(extracted)
+    if type_key in ("Bank Details", "Bank Passbook", "Bank Statement") or document_type.casefold() in (
+        "bank details", "bank passbook", "bank statement", "cancelled cheque", "canceled check"
+    ):
+        payload = read_extraction(bedrock_field_retry, media, bank_details_extraction.PROMPT,
+                                  2048, "bank_details_extraction")
+        if payload.get("confirmedBankDetails") is not True:
+            raise UploadValidationBlocked("uncertain")
+        fields = payload.get("fields")
+        fields = fields if isinstance(fields, dict) else {}
+        names = fields.get("holders")
+        names = [name for item in names if (name := safe_text(item))] if isinstance(names, list) else []
+        extracted = bank_details_extraction.project({
+            **fields, "holders": ", ".join(names), "account number": fields.get("accountNumber"),
+        })
+        return extracted, None, {"category": "Finance & Tax", "subcategory": "Bank Accounts",
+            "subject": {"name": names[0] if names else None, "dateOfBirth": None},
+            "people": [{"name": name, "filingRole": "joint"} for name in names] if fields.get("ownership") == "Joint" else []}
     if pilot_enabled and type_key == "Education Certificate":
         proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
         if proposed_type and dynamic_fields.key(proposed_type) not in {
@@ -1446,6 +1514,52 @@ def save_review(key, item, data):
             if any(row["value"] and row["fieldKey"] not in keys for row in reviewed["details"]):
                 raise InvalidRequest("Check the birth certificate details.")
             reviewed = sanitized
+        elif original.get("documentType") == caste_certificate_extraction.TYPE:
+            if data.get("additionalCorrections"):
+                raise InvalidRequest("Caste certificates do not support additional review fields.")
+            stored = caste_certificate_extraction.project_saved(original)
+            shown = caste_certificate_extraction.for_review(original)
+            edited = reviewed_fields(shown, data.get("extracted"))
+            for before, after, saved in zip(shown["details"], edited["details"], stored["details"]):
+                if before["fieldKey"] == caste_certificate_extraction.NUMBER:
+                    if before["value"] != after["value"]:
+                        raise InvalidRequest("The masked certificate number cannot be edited.")
+                    after["value"] = saved["value"]
+            reviewed = caste_certificate_extraction.project_saved(edited)
+            retained = {row["fieldKey"] for row in reviewed["details"]}
+            if any(row["value"] and row["fieldKey"] not in retained for row in edited["details"]):
+                raise InvalidRequest("Check the caste certificate details.")
+        elif original.get("documentType") in income_ews_extraction.FIELDS:
+            if data.get("additionalCorrections"):
+                raise InvalidRequest("This certificate does not support additional review fields.")
+            stored = income_ews_extraction.project_saved(original)
+            values.update({":category": income_ews_extraction.CATEGORY, ":sub": stored["documentType"]})
+            shown = income_ews_extraction.for_review(original)
+            edited = reviewed_fields(shown, data.get("extracted"))
+            edited["documentType"] = shown["documentType"]
+            for before, after, saved in zip(shown["details"], edited["details"], stored["details"]):
+                if before["fieldKey"] == income_ews_extraction.NUMBER:
+                    if before["value"] != after["value"]:
+                        raise InvalidRequest("The masked certificate number cannot be edited.")
+                    after["value"] = saved["value"]
+            reviewed = income_ews_extraction.project_saved(edited)
+            retained = {row["fieldKey"] for row in reviewed["details"]}
+            if any(row["value"] and row["fieldKey"] not in retained for row in edited["details"]):
+                raise InvalidRequest("Check the reviewed certificate details.")
+        elif original.get("documentType") == "Bank Details":
+            if data.get("additionalCorrections"):
+                raise InvalidRequest("Bank Details does not support additional review fields.")
+            shown = bank_details_extraction.for_review(original)
+            edited = reviewed_fields(shown, data.get("extracted"))
+            for before, after in zip(shown["details"], edited["details"]):
+                if before["fieldKey"] == bank_details_extraction.NUMBER:
+                    if after["value"] != before["value"]:
+                        raise InvalidRequest("The masked account number cannot be edited.")
+                    after["value"] = bank_details_extraction.account_number(original)
+            reviewed = bank_details_extraction.project_saved(edited)
+            keys = {row["fieldKey"] for row in reviewed["details"]}
+            if any(row["value"] and row["fieldKey"] not in keys for row in edited["details"]):
+                raise InvalidRequest("Check the bank account details.")
         elif original.get("documentType") == "Ration Card":
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Ration Card does not support additional review fields.")
@@ -1595,6 +1709,9 @@ def document_attention(item, today, expiry_days):
     expiry_values.extend(row.get("value") for row in (extracted.get("details") or [])
                          if row.get("fieldKey", row.get("label", "").casefold()) in {
                              "expiry date", "validity date", "validity or expiry date", "non transport expiry", "transport expiry"})
+    if (extracted.get("documentType") == caste_certificate_extraction.TYPE
+            or extracted.get("documentType") in income_ews_extraction.FIELDS):
+        expiry_values = []
     expiry_dates = set()
     for value in expiry_values:
         if not isinstance(value, str):
@@ -1712,6 +1829,12 @@ def api(event):
         data = json.loads(event.get("body") or "{}")
         if data.get("action") == "additionalPolicyDetails":
             return additional_policy_details(key, item)
+        if data.get("action") == "revealBankAccount":
+            extracted = item.get("extracted") or {}
+            if item.get("internalKind") or extracted.get("documentType") != "Bank Details":
+                return response(404, {"message": "The full account number is unavailable."})
+            number = bank_details_extraction.account_number(extracted)
+            return response(200, {"number": number}) if number else response(404, {"message": "The full account number is unavailable."})
         if data.get("action") == "updateBirthCertificateName":
             original = item.get("extracted") or {}
             if item.get("internalKind") or item.get("reviewPending") or original.get("documentType") != "Birth Certificate":

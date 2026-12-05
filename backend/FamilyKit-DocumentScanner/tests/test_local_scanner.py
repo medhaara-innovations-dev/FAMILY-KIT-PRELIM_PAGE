@@ -239,6 +239,112 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertNotIn("Excluded", json.dumps(draft))
         self.assertNotIn("additionalFields", draft)
 
+    def test_caste_certificate_review_save_and_reopen(self):
+        path, draft = self.scan("caste-integrated")
+        self.assertEqual(draft["scanStatus"], "READY")
+        fields = draft["extracted"]
+        self.assertEqual(fields["documentType"], "Caste Certificate")
+        self.assertEqual([row["fieldKey"] for row in fields["details"]], ["holderName", "relativeName",
+            "community", "category", "subCaste", "dateOfBirth", "caste certificate number", "nativePlace",
+            "issueDate", "issuingAuthority"])
+        self.assertEqual(fields["details"][1]["label"], "Guardian's name")
+        self.assertEqual(fields["details"][6]["value"], "2345")
+        self.assertEqual(draft["filingSuggestion"]["subject"], {"name": "Fixture Holder", "dateOfBirth": "1980-01-01"})
+        self.assertNotIn("additionalFields", draft)
+        self.assertNotIn("Excluded", json.dumps(draft))
+        self.assertNotIn("expiryDate", json.dumps(draft))
+        before = self.request(f"{PREFIX}/metrics")[1]
+        fields["details"][0]["value"] = "Corrected Holder"
+        status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
+            "category": "Identity & Personal", "subcategory": "Caste Certificate",
+            "extracted": fields, "identityVerified": True})
+        self.assertEqual(status, 200)
+        reopened = self.request(path)[1]["extracted"]
+        self.assertEqual(reopened, saved["extracted"])
+        self.assertTrue(reopened["title"].startswith("Corrected Holder"))
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_caste_certificate_partial_and_unconfirmed(self):
+        _, partial = self.scan("caste-paper")
+        self.assertEqual(partial["scanStatus"], "READY")
+        self.assertEqual(len(partial["extracted"]["details"]), 6)
+        _, blocked = self.scan("caste-unconfirmed")
+        self.assertEqual(blocked["scanStatus"], "VALIDATION_BLOCKED")
+
+    def test_income_ews_certificate_filing_and_reopen(self):
+        for kind, document_type, number_of_fields in (
+            ("income-certificate", "Income Certificate", 9), ("ews-certificate", "EWS Certificate", 11),
+        ):
+            with self.subTest(kind=kind):
+                path, draft = self.scan(kind)
+                self.assertEqual(draft["scanStatus"], "READY")
+                self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Fixture Holder")
+                fields = draft["extracted"]
+                self.assertEqual(fields["documentType"], document_type)
+                self.assertEqual(len(fields["details"]), number_of_fields)
+                values = {row["fieldKey"]: row["value"] for row in fields["details"]}
+                self.assertEqual(values["certificate number"], "5432")
+                self.assertEqual(values["financialYear"], "2023–24")
+                self.assertEqual(values["validity"], "Valid until 31 March 2025")
+                self.assertEqual(values.get("validityYear"), "2024–25" if kind == "ews-certificate" else None)
+                self.assertEqual(fields["details"][1]["label"], "Mother's name")
+                self.assertNotIn("additionalFields", draft)
+                self.assertNotIn("Excluded", json.dumps(draft))
+                before = self.request(f"{PREFIX}/metrics")[1]
+                status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
+                    "category": "Identity & Personal", "subcategory": document_type,
+                    "extracted": fields, "identityVerified": True})
+                self.assertEqual(status, 200)
+                self.assertEqual(self.request(path)[1]["extracted"], saved["extracted"])
+                self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_unverified_income_ews_certificate_stops_before_extraction(self):
+        _, draft = self.scan("ambiguous-income-ews")
+        self.assertEqual(draft["scanStatus"], "VALIDATION_BLOCKED")
+        self.assertEqual(draft["validation"]["verdict"], "unverified_certificate")
+        self.assertNotIn("extracted", draft)
+
+    def test_income_ews_explicit_validity_only(self):
+        import income_ews_extraction as certificates
+
+        fields = {"financialYear": "2023–24", "issueDate": "2024-06-01", "expiryDate": "2025-06-01"}
+        for document_type in certificates.FIELDS:
+            with self.subTest(document_type=document_type):
+                extracted = certificates.from_model(document_type, fields)
+                self.assertEqual([row["fieldKey"] for row in extracted["details"]], ["financialYear", "issueDate"])
+        applicable = certificates.from_model(certificates.INCOME, {**fields, "validity": "Applicable for FY 2025–26"})
+        self.assertEqual(applicable["details"][-1]["value"], "Applicable for FY 2025–26")
+        ews = certificates.from_model(certificates.EWS, {"validityYear": "2025–26", "validity": "2025–26"})
+        self.assertEqual([row["fieldKey"] for row in ews["details"]], ["validityYear"])
+
+    def test_bank_details_reveal_save_reopen_and_duplicates(self):
+        path, draft = self.scan("bank-passbook")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["subcategory"], "Bank Accounts")
+        self.assertEqual(len(draft["filingSuggestion"]["people"]), 2)
+        fields = draft["extracted"]
+        self.assertEqual(len(fields["details"]), 9)
+        self.assertNotIn("000012345678", json.dumps(draft))
+        self.assertNotIn("Excluded", json.dumps(draft))
+        self.assertEqual(self.request(path + "/review", {"action": "revealBankAccount"})[1],
+                         {"number": "000012345678"})
+        before = self.request(f"{PREFIX}/metrics")[1]
+        status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
+            "linkedMemberIds": ["synthetic-related-member"], "category": "Finance & Tax", "subcategory": "Bank Accounts",
+            "extracted": fields, "identityVerified": True})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.request(path)[1]["extracted"], saved["extracted"])
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+        statement_path, statement = self.scan("bank-statement")
+        self.assertEqual(statement["extracted"]["documentType"], "Bank Details")
+        status, duplicate = self.request(statement_path + "/review", {"duplicateAction": "check"})
+        self.assertEqual((status, duplicate["duplicate"]["kind"]), (409, "verified"))
+        self.assertEqual(duplicate["duplicate"]["candidates"][0]["documentId"], saved["documentId"])
+        _, cheque = self.scan("bank-cheque")
+        self.assertEqual(cheque["extracted"]["documentType"], "Bank Details")
+        self.assertFalse({"micr", "ownership", "accountType"} &
+                         {row["fieldKey"] for row in cheque["extracted"]["details"]})
+
     def test_birth_certificate_name_optional_and_editable_on_same_record(self):
         for entered in ("", "Entered Child"):
             with self.subTest(entered=entered):
