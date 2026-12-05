@@ -25,6 +25,7 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         self.assertEqual([row["fieldKey"] for row in extracted["details"]],
                          ["name", "relationship and relative's name", "date of birth", "licence number"])
         self.assertEqual(extracted["details"][1]["value"], "Example Spouse")
+        self.assertEqual(extracted["details"][1]["label"], "W/O")
         self.assertEqual(extracted["vehicleClasses"], ["MCWG", "LMV", "Adapted Vehicle"])
         self.assertEqual(extracted["licenceValidity"], [
             {"scope": "Non-Transport", "date": "2030-05-20"}, {"scope": "Transport", "date": "2028-05-20"},
@@ -49,12 +50,31 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         self.assertIsNone(subject["dateOfBirth"])
 
     def test_relative_value_contains_only_the_printed_name(self):
-        for caption in ("Son/Daughter/Wife of:", "Daughter of ", "Wife of:", "S / O:"):
+        for caption in ("Son/Daughter/Wife of:", "Daughter of ", "Wife of:", "S / O:", "Mother of:", "Mother's Name:"):
             with self.subTest(caption=caption):
                 extracted, _ = licence.project({"relative": {"name": f"{caption} Example Relative"}})
                 self.assertEqual([row["value"] for row in extracted["details"]], ["Example Relative"])
+                self.assertEqual(extracted["details"][0]["label"], caption.rstrip(": "))
         extracted, _ = licence.project({"relative": {"relationship": "W/O", "name": "Wife of:"}})
         self.assertEqual(extracted["details"], [])
+
+    def test_saved_record_projects_relationship_caption_without_mutation(self):
+        saved = {"documentType": licence.TYPE, "details": [
+            {"label": "Father's / Spouse name", "fieldKey": licence.RELATIVE_KEY,
+             "value": "Son/Daughter/Wife of: Example Relative"},
+        ]}
+        shown = licence.normalize_relative(saved)
+        self.assertEqual(shown["details"][0], {"label": "Son/Daughter/Wife of", "fieldKey": licence.RELATIVE_KEY,
+                                               "value": "Example Relative"})
+        self.assertEqual(licence.normalize_relative(shown), shown)
+        self.assertTrue(saved["details"][0]["value"].startswith("Son/"))
+
+    def test_printed_caption_keeps_its_own_separators(self):
+        for caption in ("Son / Daughter / Wife of", "Son/Daughter/Wife of", "Mother of", "S/O"):
+            with self.subTest(caption=caption):
+                result, _ = licence.project({"relative": {"relationship": caption, "name": "Example Relative"}})
+                self.assertEqual(result["details"][0]["label"], caption)
+                self.assertEqual(result["details"][0]["value"], "Example Relative")
 
     def test_confirmed_specialist_receives_full_pdf_or_image(self):
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))

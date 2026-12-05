@@ -78,9 +78,13 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
           const rank = extractedFieldRank(fieldKey, label);
           const isAddress = /address/i.test(label) || /address/i.test(fieldKey || "");
+          const isLicenceRelationship = fields.documentType === "Driving Licence" &&
+            fieldKey === "relationship and relative's name";
           const Icon = rank === 0 ? UserRound : rank === 1 ? CalendarDays : isAddress ? MapPin : FileText;
-          return <div className={`fk-aadhaar-review-row ${isAddress ? "fk-aadhaar-review-address" : "fk-dynamic-review-row"}`} key={JSON.stringify(path)}>
-            <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+          const layout = isAddress ? " fk-aadhaar-review-address"
+            : isLicenceRelationship ? "" : " fk-dynamic-review-row";
+          return <div className={`fk-aadhaar-review-row${layout}`} key={JSON.stringify(path)}>
+            <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
             <dd>{isAddress ? <AddressField label={label} value={value} onChange={editing ? (event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value)) : undefined} />
               : voterNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}

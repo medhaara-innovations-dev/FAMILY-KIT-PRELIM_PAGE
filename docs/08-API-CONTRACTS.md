@@ -207,7 +207,7 @@ Stage 2C verification records private field-source references at the PAN, Aadhaa
 
 ### Additional scanner review fields
 
-New Indian Driving Licence scans use the existing `extracted.details` rows for holder name, printed relative name without the relationship caption, date of birth, and full licence number. Printed classes are separate strings in `extracted.vehicleClasses`. Validities use `extracted.licenceValidity` entries with an ISO date and optional printed class or transport scope. The holder's printed `extracted.address`, when available, appears after validity. Missing values and unapproved fields are omitted. Reopened records use the saved values.
+New Indian Driving Licence scans use the existing `extracted.details` rows for holder name, relative name with the printed relationship caption as its field label, date of birth, and full licence number. Printed classes are separate strings in `extracted.vehicleClasses`. Validities use `extracted.licenceValidity` entries with an ISO date and optional printed class or transport scope. The holder's printed `extracted.address`, when available, appears after validity. Missing values and unapproved fields are omitted. Reopened records use the saved values.
 
 New PAN scans return only the available canonical name, father’s name, birth date, and PAN number entries in `extracted.details`, in that order. They do not return additional review fields.
 

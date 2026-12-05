@@ -17,7 +17,10 @@ holderName, relative, dateOfBirth, licenceNumber, vehicleClasses, licenceValidit
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
 Read the holder's own name by context even without a printed heading. Return relative as
 {relationship, name} only when the relationship is printed or clearly established. Preserve
-the printed relationship in relationship, including father, spouse, S/O, D/O or W/O.
+the exact printed relationship caption in relationship. Transcribe it character by character from
+the image, preserving all visible slashes, spaces and punctuation between words. Keep S/O and any
+multi-option caption as one string. Do not join words, expand abbreviations, or add separators that
+are not printed. If the caption cannot be read reliably, return null for relationship.
 Return only the person's name in name, without the printed relationship caption.
 Do not guess from position.
 Read the holder's printed birth date and complete printed DL number wherever they appear. Do not
@@ -32,10 +35,11 @@ Do not use the licensing office's address or infer missing address lines.
 Do not return blood group, photographs, signatures, issuing authority or extra fields."""
 
 UNKNOWN = {"not found", "unknown", "unreadable", "n/a", "not available", "none", "-", "null"}
+RELATIVE_KEY = "relationship and relative's name"
 RELATIONSHIP_PREFIX = re.compile(
-    r"^(?:(?:son|daughter|wife|child|husband)(?:\s+of)?"
-    r"(?:\s*/\s*(?:son|daughter|wife|child|husband)(?:\s+of)?)*"
-    r"\s+of\b|[sdw]\s*/\s*o\b)\s*[:：.-]?\s*",
+    r"^((?:(?:son|daughter|wife|child|husband|father|mother|spouse|guardian)"
+    r"(?:\s*/\s*(?:son|daughter|wife|child|husband|father|mother|spouse|guardian))*"
+    r"(?:\s+of\b|\s*['\u2019]s\s+name\b)|[sdwhfm]\s*/\s*o\b))\s*[:\uFF1A.-]?\s*",
     re.IGNORECASE,
 )
 
@@ -43,6 +47,32 @@ RELATIONSHIP_PREFIX = re.compile(
 def text(value):
     value = value.strip() if isinstance(value, str) else ""
     return value[:500] if value and value.casefold() not in UNKNOWN else None
+
+
+def relative_field(relationship, name):
+    label = (text(relationship) or "").rstrip(" :\uFF1A")
+    if len(label) > 80 or not any(c.isalpha() for c in label) or any(c.isdigit() or ord(c) < 32 for c in label):
+        label = ""
+    name = text(name)
+    if name and (prefix := RELATIONSHIP_PREFIX.match(name)):
+        label = prefix[1]
+        name = text(name[prefix.end():])
+    elif label and name and (prefix := re.match(rf"^{re.escape(label)}\s*[:\uFF1A]\s*", name, re.I)):
+        name = text(name[prefix.end():])
+    if label and name:
+        return {"label": label, "fieldKey": RELATIVE_KEY, "value": name}
+
+
+def normalize_relative(extracted):
+    if "details" not in extracted:
+        return extracted
+    details = []
+    for row in extracted["details"]:
+        if row.get("fieldKey") == RELATIVE_KEY:
+            row = relative_field(row.get("label"), row.get("value"))
+        if row:
+            details.append(row)
+    return {**extracted, "details": details}
 
 
 def printed_date(value):
@@ -82,11 +112,6 @@ def project(payload):
     holder = text(payload.get("holderName"))
     birth = printed_date(payload.get("dateOfBirth"))
     relative = payload.get("relative")
-    relationship = text(relative.get("relationship")) if isinstance(relative, dict) else None
-    relative_name = text(relative.get("name")) if isinstance(relative, dict) else None
-    if relative_name and (prefix := RELATIONSHIP_PREFIX.match(relative_name)):
-        relationship = relationship or prefix.group()
-        relative_name = text(relative_name[prefix.end():])
     number = text(payload.get("licenceNumber"))
     if number and (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\s/-]{4,29}", number)
                    or not any(character.isdigit() for character in number)):
@@ -94,11 +119,11 @@ def project(payload):
     details = [{"label": label, "fieldKey": key, "value": value}
                for label, key, value in (
                    ("Name", "name", holder),
-                   ("Father's / Spouse name", "relationship and relative's name",
-                    relative_name if relationship else None),
                    ("Date of birth", "date of birth", birth),
                    ("Driving licence number", "licence number", number),
                ) if value]
+    if isinstance(relative, dict) and (row := relative_field(relative.get("relationship"), relative.get("name"))):
+        details.insert(1 if holder else 0, row)
     record = {"documentType": TYPE, "title": (f"{holder} \u2013 {TYPE}" if holder else TYPE)[:500], "details": details}
     classes = payload.get("vehicleClasses")
     if isinstance(classes, list):

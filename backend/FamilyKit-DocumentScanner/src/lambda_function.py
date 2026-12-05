@@ -201,6 +201,8 @@ def public(item, details=False):
             result["extracted"] = voter_id_extraction.for_review(item["extracted"])
         if rc:
             result["extracted"] = rc_book_extraction.project_saved(item["extracted"])
+        if item["extracted"].get("documentType") == "Driving Licence":
+            result["extracted"] = driving_licence_extraction.normalize_relative(item["extracted"])
         if (item["extracted"].get("documentType") == "Health Insurance Policy"
                 and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
             result["policyDetailsSupported"] = True
@@ -1393,6 +1395,9 @@ def save_review(key, item, data):
             for row in edits["details"]:
                 if row["value"] and row["fieldKey"] not in retained:
                     raise InvalidRequest(f"Check the reviewed {row['label'].lower()}.")
+        elif original.get("documentType") == "Driving Licence":
+            original = driving_licence_extraction.normalize_relative(original)
+            reviewed = driving_licence_extraction.normalize_relative(reviewed_fields(original, data.get("extracted")))
         else:
             reviewed = reviewed_fields(original, data.get("extracted"))
         if original.get("documentType") == driving_licence_extraction.TYPE:
