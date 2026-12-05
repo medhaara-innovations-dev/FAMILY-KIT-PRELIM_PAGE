@@ -137,6 +137,9 @@ or null. Names and layout on continuation pages can differ. Compare only actual 
 never Aadhaar, shop or application numbers. Set sameCard true only for a single confirmed household record.
 Prefer different_people when distinct holders are confirmed; otherwise use different_types for
 separate document types and separate_documents for distinct records of the same type.
+For a civil birth certificate, assess supplemental pages by continuity, issuing authority, and
+printed birth registration number when available. A missing child name is not a grouping conflict.
+Do not use a parent's identifier as a birth registration number.
 For a single image, consider multiple cards in the same photo separately.
 If unreadable pages or inconclusive evidence prevent verification, use uncertain.
 Where confident about the sides, pageSides may be an array of length {total} with front, back,

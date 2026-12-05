@@ -1,4 +1,4 @@
-const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits"]);
+const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits", "childNameSource"]);
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
 
 export function reviewDocumentRows(extracted) {
@@ -13,7 +13,8 @@ export function reviewDocumentRows(extracted) {
         const nextGroups = key === "details" && Array.isArray(value) ? groups
           : [...groups, label];
         visit(value, fieldPath, nextGroups);
-      } else if (typeof value === "string" && value.trim()) {
+      } else if (typeof value === "string" && (value.trim() ||
+        (extracted?.documentType === "Birth Certificate" && key === "value" && node.fieldKey === "childName"))) {
         const groupLabel = key === "value" && node.label && groups.length === 1 && /^Entry \d+$/.test(groups[0])
           ? label : [...groups, label].join(" · ");
         const policyCaption = path[0] === "advisorContact" || (path[0] === "policy" && key === "renewalDate")

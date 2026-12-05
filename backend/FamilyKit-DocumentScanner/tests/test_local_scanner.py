@@ -225,6 +225,45 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(conflict["scanStatus"], "VALIDATION_BLOCKED")
         self.assertEqual(conflict["validation"]["verdict"], "separate_documents")
 
+    def test_birth_certificate_all_fields_and_suggested_child(self):
+        _, draft = self.scan("birth")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["subject"], {"name": "Fixture Child", "dateOfBirth": "2020-02-01"})
+        self.assertEqual(draft["extracted"]["childNameSource"], "extracted")
+        details = draft["extracted"]["details"]
+        self.assertEqual([row["fieldKey"] for row in details], [
+            "childName", "dateOfBirth", "gender", "fatherName", "motherName", "hospitalName", "placeOfBirth",
+            "registration number", "registrationDate", "addressAtBirth", "permanentAddress", "issueDate",
+        ])
+        self.assertEqual([details[i]["value"] for i in (1, 8, 11)], ["2020-02-01", "2020-02-04", "2020-02-08"])
+        self.assertNotIn("Excluded", json.dumps(draft))
+        self.assertNotIn("additionalFields", draft)
+
+    def test_birth_certificate_name_optional_and_editable_on_same_record(self):
+        for entered in ("", "Entered Child"):
+            with self.subTest(entered=entered):
+                path, draft = self.scan("birth-manual" if entered else "birth-unnamed")
+                self.assertEqual(draft["extracted"]["title"], "Birth Certificate")
+                self.assertEqual(draft["extracted"]["details"][0]["value"], "")
+                self.assertNotIn("hospitalName", [row["fieldKey"] for row in draft["extracted"]["details"]])
+                fields = draft["extracted"]
+                fields["details"][0]["value"] = entered
+                data = {"memberId": "synthetic-related-member", "category": "Family", "subcategory": "Birth Certificate",
+                        "extracted": fields, "identityVerified": True}
+                status, saved = self.request(path + "/review", data)
+                if status == 409 and saved.get("duplicate", {}).get("kind") == "possible":
+                    status, saved = self.request(path + "/review", {**data, "duplicateAction": "keepBoth"})
+                self.assertEqual(status, 200, saved)
+                self.assertEqual(saved["extracted"]["childNameSource"], "user_entered" if entered else None)
+                before = self.request(f"{PREFIX}/metrics")[1]
+                status, updated = self.request(path + "/review", {"action": "updateBirthCertificateName",
+                    "expectedChildName": entered, "childName": "Updated Child"})
+                self.assertEqual(status, 200)
+                self.assertEqual(updated["documentId"], saved["documentId"])
+                self.assertEqual(updated["memberId"], "synthetic-related-member")
+                self.assertEqual(self.request(path)[1]["extracted"], updated["extracted"])
+                self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
     def test_dynamic_correction_preserves_source_on_reopen(self):
         path, draft = self.scan("novel")
         extra = draft["additionalFields"][0]

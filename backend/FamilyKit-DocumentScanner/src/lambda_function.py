@@ -24,6 +24,7 @@ import passport_extraction
 import voter_id_extraction
 import rc_book_extraction
 import ration_card_extraction
+import birth_certificate_extraction
 import dynamic_fields
 import extraction_pilot
 import extraction_trace
@@ -60,7 +61,7 @@ DOCUMENT_TYPES = {
     "PAN Card": ("Identity & Personal", ("Name", "Father's name", "Date of birth", "PAN number")),
     "Driving Licence": ("Identity & Personal", ("Name", "Licence number", "Date of birth", "Relationship and relative's name", "Address", "Validity date", "Licence type")),
     "Voter Card": ("Identity & Personal", ("Name", "Relative name", "Date of birth or age", "Gender", "Voter ID number", "Address")),
-    "Birth Certificate": ("Identity & Personal", ("Name", "Date of birth", "Mother's full name", "Father's full name", "Registration number")),
+    "Birth Certificate": ("Family", tuple(label for _, label in birth_certificate_extraction.FIELDS)),
     "Caste Certificate": ("Identity & Personal", ("Applicant's full name", "Spouse's or parent's name", "Date of birth", "Caste certificate number", "Address", "Validity or expiry date")),
     "Income Certificate": ("Identity & Personal", ("Name", "Spouse's or parent's name", "Annual income", "Certificate number", "Date of issue", "Validity or expiry date")),
     "Bank Passbook": ("Identity & Personal", ("Account holder's name", "Bank name", "Account number", "IFSC code", "Account type")),
@@ -110,6 +111,8 @@ For an Indian Registration Certificate, RC Book, RC Smart Card or digital RTO RC
 as Vehicle Registration and omit other data. The RC-specific pass reads its fields.
 For an Indian ration card, rice card or household civil supplies ration card, return only the typeKey
 and documentType as Ration Card. The ration card-specific pass reads its fields.
+For an Indian civil birth certificate return typeKey and documentType as Birth Certificate.
+Omit other fields. Do not classify a hospital birth notice as a civil birth certificate.
 For Bank Passbook, never include balances or transactions.
 For Voter Card, identify the EPIC number. Use the document holder, not a relative, as the subject.
 Also return typeKey, category, and subject (name and dateOfBirth).
@@ -196,6 +199,7 @@ def public(item, details=False):
         voter = item["extracted"].get("documentType") == "Voter ID"
         rc = item["extracted"].get("documentType") == "RC Book"
         ration = item["extracted"].get("documentType") == "Ration Card"
+        birth = item["extracted"].get("documentType") == "Birth Certificate"
         result["extracted"] = aadhaar_extraction.project(item["extracted"]) if aadhaar else item["extracted"]
         if passport:
             result["extracted"], _ = passport_extraction.project(passport_extraction.approved_values(item["extracted"]))
@@ -207,18 +211,22 @@ def public(item, details=False):
             result["extracted"] = ration_card_extraction.for_review(item["extracted"])
             if result.get("filingSuggestion"):
                 result["filingSuggestion"] = ration_card_extraction.filing_suggestion(result["extracted"])
+        if birth:
+            result["extracted"] = birth_certificate_extraction.for_review(item["extracted"])
+            if result.get("filingSuggestion"):
+                result["filingSuggestion"] = birth_certificate_extraction.filing_suggestion(result["extracted"])
         if item["extracted"].get("documentType") == "Driving Licence":
             result["extracted"] = driving_licence_extraction.normalize_relative(item["extracted"])
         if (item["extracted"].get("documentType") == "Health Insurance Policy"
                 and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
             result["policyDetailsSupported"] = True
-        if not (aadhaar or passport or voter or rc or ration) and item.get("additionalFields"):
+        if not (aadhaar or passport or voter or rc or ration or birth) and item.get("additionalFields"):
             result["additionalFields"] = [
                 {**field, **({"correctedValue": item["additionalCorrections"][field["id"]]}
                              if field.get("id") in item.get("additionalCorrections", {}) else {}), "page": int(field["page"]) if field.get("page") is not None else None}
                 for field in item["additionalFields"]
             ]
-        if not (aadhaar or passport or voter or rc or ration) and (passes := item.get("candidateSnapshot", {}).get("passes")):
+        if not (aadhaar or passport or voter or rc or ration or birth) and (passes := item.get("candidateSnapshot", {}).get("passes")):
             result["candidateDiagnostics"] = {
                 name: sum(int(entry.get(name, 0)) for entry in passes)
                 for name in ("safetyRejectedCount", "truncatedCount")
@@ -287,6 +295,8 @@ IDENTITY_TYPE_ALIASES = {
     "indian voter id": "Voter Card", "voter identity card": "Voter Card",
     "community certificate": "Caste Certificate", "rice card": "Ration Card", "pds card": "Ration Card",
     "indian ration card": "Ration Card",
+    "birth certificate": "Birth Certificate", "certificate of birth": "Birth Certificate",
+    "birth registration certificate": "Birth Certificate", "indian birth certificate": "Birth Certificate",
     "bank account passbook": "Bank Passbook",
 }
 IDENTITY_TYPE_NAMES = {name.casefold(): name for name, (category, _) in DOCUMENT_TYPES.items()
@@ -648,6 +658,17 @@ def extract(content, mime, run=None):
             raise UploadValidationBlocked("uncertain")
         extracted = ration_card_extraction.project(fields, number=number)
         return extracted, None, ration_card_extraction.filing_suggestion(extracted)
+    if type_key == "Birth Certificate":
+        payload = read_extraction(bedrock_field_retry, media, birth_certificate_extraction.PROMPT,
+                                  2048, "birth_certificate_extraction")
+        if payload.get("confirmedBirthCertificate") is not True:
+            raise UploadValidationBlocked("uncertain")
+        fields = payload.get("fields")
+        fields = fields if isinstance(fields, dict) else {}
+        extracted = birth_certificate_extraction.project({
+            **fields, "registration number": fields.get("registrationNumber"),
+        }, "extracted")
+        return extracted, None, birth_certificate_extraction.filing_suggestion(extracted)
     if pilot_enabled and type_key == "Education Certificate":
         proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
         if proposed_type and dynamic_fields.key(proposed_type) not in {
@@ -1407,6 +1428,24 @@ def save_review(key, item, data):
             for row in edits["details"]:
                 if row["value"] and row["fieldKey"] not in retained:
                     raise InvalidRequest(f"Check the reviewed {row['label'].lower()}.")
+        elif original.get("documentType") == "Birth Certificate":
+            if data.get("additionalCorrections"):
+                raise InvalidRequest("Birth certificates do not support additional review fields.")
+            displayed = birth_certificate_extraction.for_review(original)
+            reviewed = reviewed_fields(displayed, data.get("extracted"))
+            for before, after, stored in zip(displayed["details"], reviewed["details"],
+                                             birth_certificate_extraction.project_saved(original)["details"]):
+                if before["fieldKey"] == "registration number":
+                    if before["value"] != after["value"]:
+                        raise InvalidRequest("The masked registration number cannot be edited.")
+                    after["value"] = stored["value"]
+            reviewed["childNameSource"] = displayed["childNameSource"] if (
+                reviewed["details"][0]["value"] or "") == displayed["details"][0]["value"] else "user_entered"
+            sanitized = birth_certificate_extraction.project_saved(reviewed)
+            keys = {row["fieldKey"] for row in sanitized["details"] if row["value"]}
+            if any(row["value"] and row["fieldKey"] not in keys for row in reviewed["details"]):
+                raise InvalidRequest("Check the birth certificate details.")
+            reviewed = sanitized
         elif original.get("documentType") == "Ration Card":
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Ration Card does not support additional review fields.")
@@ -1673,6 +1712,33 @@ def api(event):
         data = json.loads(event.get("body") or "{}")
         if data.get("action") == "additionalPolicyDetails":
             return additional_policy_details(key, item)
+        if data.get("action") == "updateBirthCertificateName":
+            original = item.get("extracted") or {}
+            if item.get("internalKind") or item.get("reviewPending") or original.get("documentType") != "Birth Certificate":
+                raise InvalidRequest("Choose a saved birth certificate.")
+            child = data.get("childName")
+            if not isinstance(child, str) or len(child) > 500:
+                raise InvalidRequest("Check the child's name.")
+            projected = birth_certificate_extraction.project_saved(original)
+            if projected["details"][0]["value"] != data.get("expectedChildName"):
+                return response(409, {"message": "The child name changed. Reopen the document before editing it."})
+            if child.strip() == projected["details"][0]["value"]:
+                return response(200, public(item, details=True))
+            projected["details"][0]["value"] = child
+            projected["childNameSource"] = "user_entered"
+            updated = birth_certificate_extraction.project_saved(projected)
+            if child.strip() and not updated["details"][0]["value"]:
+                raise InvalidRequest("Check the child's name.")
+            try:
+                scans.update_item(Key=key, UpdateExpression="SET extracted = :after, revision = :revision",
+                                  ConditionExpression="extracted = :before AND objectKey = :object",
+                                  ExpressionAttributeValues={":before": original, ":after": updated,
+                                                             ":revision": str(uuid4()), ":object": item["objectKey"]})
+            except ClientError as exc:
+                if exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    raise
+                return response(409, {"message": "The document changed. Reopen it before editing."})
+            return response(200, public({**item, "extracted": updated}, details=True))
         result = save_review(key, item, data)
         return response(409 if result.get("duplicate") else 200, result)
     if item.get("internalKind"):

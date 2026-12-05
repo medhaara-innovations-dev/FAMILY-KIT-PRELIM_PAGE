@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
@@ -19,7 +19,7 @@ const categories = ["Identity & Personal", "Education & Career", "Finance & Tax"
 
 function suggestedCategory(type = "") {
   if (type === "RC Book") return "Vehicles";
-  if (type === "Ration Card") return "Family";
+  if (["Ration Card", "Birth Certificate"].includes(type)) return "Family";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Career";
@@ -44,7 +44,7 @@ function reviewDefaults(extracted) {
 function missingFieldCount(data, documentType) {
   return Object.entries(data).reduce((count, [key, value]) => {
     if (key === "details") return count;
-    if (["lastFourDigits", "label", "fieldKey", "title", "policyCaptions"].includes(key) || hideMissingPanFather(documentType, value)) return count;
+    if (["lastFourDigits", "label", "fieldKey", "title", "policyCaptions", "childNameSource"].includes(key) || hideMissingPanFather(documentType, value)) return count;
     if (value && typeof value === "object") return count + missingFieldCount(value, documentType);
     return count + (value == null || value === "" ? 1 : 0);
   }, 0);
@@ -53,7 +53,7 @@ function missingFieldCount(data, documentType) {
 function hasExtractedValues(value) {
   if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
   return Object.entries(value).some(([key, entry]) =>
-    !["title", "documentType", "label", "fieldKey", "policyCaptions"].includes(key) && hasExtractedValues(entry));
+    !["title", "documentType", "label", "fieldKey", "policyCaptions", "childNameSource"].includes(key) && hasExtractedValues(entry));
 }
 
 function identityFields(extracted) {
@@ -97,8 +97,15 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [rejected, setRejected] = useState([]);
   const filing = detail?.filingSuggestion;
   const people = filing?.people ?? [];
-  const primaryPeople = people.filter(({ filingRole }) => filingRole === "primary" || filingRole === "joint");
-  if (!primaryPeople.length && filing?.subject?.name) primaryPeople.push(filing.subject);
+  const birth = fields?.documentType === "Birth Certificate";
+  const childName = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "childName")?.value : "";
+  const childBirthDate = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "dateOfBirth")?.value : "";
+  const enteredChildName = birth && fields.childNameSource === "user_entered";
+  const child = useMemo(() => childName?.trim() ? { name: childName.trim(), dateOfBirth: childBirthDate } : null,
+    [childName, childBirthDate]);
+  const primaryPeople = birth ? (child ? [child] : [])
+    : people.filter(({ filingRole }) => filingRole === "primary" || filingRole === "joint");
+  if (!birth && !primaryPeople.length && filing?.subject?.name) primaryPeople.push(filing.subject);
   const memberId = profiles.some((profile) => profile.memberId === selectedMember) ? selectedMember : "";
   const primarySuggestions = memberId ? [] : primaryPeople.map((person) => ({
     person, matches: profileNameCandidates(person, profiles).filter(({ profile }) =>
@@ -378,10 +385,20 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
-            originalFields={detail?.extracted} onApply={fields ? setFields : undefined} documentId={scan.documentId}
+            originalFields={detail?.extracted} onApply={fields ? (editedFields) => {
+              if (!birth) return setFields(editedFields);
+              const name = editedFields.details.find(({ fieldKey }) => fieldKey === "childName")?.value?.trim() || "";
+              const originalName = detail?.extracted?.details?.find(({ fieldKey }) => fieldKey === "childName")?.value || "";
+              setFields({ ...editedFields, title: name ? `${name} – Birth Certificate` : "Birth Certificate",
+                childNameSource: !name ? null : name === originalName ? detail.extracted.childNameSource : "user_entered" });
+              if (name !== childName) {
+                setMemberId("");
+                setResolution(null);
+              }
+            } : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
-            extraFields={aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
+            extraFields={birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
             notice={<>
@@ -401,7 +418,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <UserRound size={20} aria-hidden="true" />
           <div><strong>{suggestedProfile.matches[0].displayName}</strong>
             <span className="fk-aadhaar-review-badge">Suggested match</span>
-            <p>Document name: {suggestedProfile.person.name}</p><p>Both names appear to match.</p></div>
+            <p>{enteredChildName ? "Entered name" : "Document name"}: {suggestedProfile.person.name}</p><p>Both names appear to match.</p></div>
         </div><div className="fk-aadhaar-review-columns">
           <button type="button" className="fk-review-secondary" disabled={busy}
             onClick={() => selectMember(suggestedProfile.matches[0].profile.memberId)}>Both are same – Continue</button>
@@ -416,14 +433,15 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               <strong>{matches.length === 1 ? "Possible profile match" : "Possible profile matches"}</strong>
               {matches.length === 1 && <span className="fk-profile-match-name">{matches[0].displayName}</span>}
             </div>
-            {(matches.length > 1 || !sameNameSpelling(matches[0].displayName, person.name)) && <p>Document name: {person.name}</p>}
+            {(matches.length > 1 || !sameNameSpelling(matches[0].displayName, person.name)) &&
+              <p>{enteredChildName ? "Entered name" : "Document name"}: {person.name}</p>}
             {matches.map(({ profile, displayName, keepExistingOnConfirm, birthDateConflict }) => (
               <div className="fk-profile-match-candidate" key={profile.memberId}>
                 {matches.length > 1 && <p>{displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>}
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
                     if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, keepExistingOnConfirm, birthDateConflict, step: "compare" });
+                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: birth || keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
             ))}
@@ -431,7 +449,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </div>))}
         {resolution && <fieldset disabled={busy}>
           <legend>Name difference detected</legend>
-          <p><strong>Name on uploaded document</strong></p>
+          <p><strong>{enteredChildName ? "Child name entered by you" : "Name on uploaded document"}</strong></p>
           <p>{resolution.person.name} ({detail?.extracted?.documentType || "Document"})</p>
           <p><strong>Existing FamilyKit profile</strong></p>
           <p>{resolution.displayName}{resolution.profile.relationship ? ` (${resolution.profile.relationship})` : ""}</p>
@@ -462,9 +480,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <TriangleAlert size={18} aria-hidden="true" />
             <div>
               <strong>No matching family profile found</strong>
-              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. Would you like to add one?</p>
-              <button type="button" className="fk-review-secondary" disabled={busy}
-                onClick={() => createProfile(person)}>Create a family member profile</button>
+              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {birth ? "Choose a family profile below." : "Would you like to add one?"}</p>
+              {!birth && <button type="button" className="fk-review-secondary" disabled={busy}
+                onClick={() => createProfile(person)}>Create a family member profile</button>}
             </div>
           </div>
         ))}
@@ -475,7 +493,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <div className="fk-aadhaar-review-columns">
         <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
-            : fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
+            : birth || fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
             .map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>

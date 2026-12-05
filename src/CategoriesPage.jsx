@@ -200,7 +200,7 @@ function identityType(document) {
 
 function documentSection(document) {
   if (document.category === "Vehicles") return "Vehicle & Travel";
-  if (document.category === "Family" && identityType(document) === "Ration Card") return "Legal & Family";
+  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal & Family";
   if ((!document.category || document.category === "Other Documents") &&
       document.subcategory?.trim().toLowerCase() === "vehicle registration") return "Vehicle & Travel";
   if (document.category === identitySection && identityType(document) === "Other identity documents") return "Other Documents";

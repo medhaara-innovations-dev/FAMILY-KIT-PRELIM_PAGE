@@ -64,8 +64,11 @@ export function hideMissingPanFather(type, field) {
 }
 
 export default function ScanDetails({ document, onClose }) {
-  const data = document.extracted;
   const { documentId, policyDetailsSupported } = document;
+  const [birthEdit, setBirthEdit] = useState(null);
+  const [editingChildName, setEditingChildName] = useState(false);
+  const [birthError, setBirthError] = useState("");
+  const data = birthEdit?.documentId === documentId ? birthEdit.extracted : document.extracted;
   const [policyDetails, setPolicyDetails] = useState(null);
   useEffect(() => {
     if (!policyDetailsSupported || !documentId) return undefined;
@@ -98,7 +101,20 @@ export default function ScanDetails({ document, onClose }) {
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
-  if (["Passport", "Voter ID", "RC Book", "Ration Card"].includes(data?.documentType)) {
+  const birth = data?.documentType === "Birth Certificate";
+  async function saveChildName(fields) {
+    setBirthError("");
+    const getName = (extracted) => extracted.details?.find(({ fieldKey }) => fieldKey === "childName")?.value || "";
+    try {
+      const result = await scannerRequest(`/${encodeURIComponent(documentId)}/review`, {
+        data: { action: "updateBirthCertificateName", childName: getName(fields), expectedChildName: getName(data) },
+      });
+      setBirthEdit({ documentId, extracted: result.extracted });
+    } catch (error) {
+      setBirthError(error.message);
+    }
+  }
+  if (birth || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(data?.documentType)) {
     return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
       <div className="fk-review-original fk-aadhaar-review-identification">
@@ -106,7 +122,9 @@ export default function ScanDetails({ document, onClose }) {
         <span><strong>{data.documentType}</strong><small>Original document available</small></span>
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
-      <AadhaarReviewFields fields={data} />
+      <AadhaarReviewFields fields={data} childNameOnly={birth} editing={birth && editingChildName}
+        setEditing={setEditingChildName} onApply={birth && !document.reviewPending ? saveChildName : undefined} />
+      {birth && birthError && <p role="alert">{birthError}</p>}
       <button className="fk-review-secondary" type="button" onClick={onClose}>Close details</button>
     </section>;
   }

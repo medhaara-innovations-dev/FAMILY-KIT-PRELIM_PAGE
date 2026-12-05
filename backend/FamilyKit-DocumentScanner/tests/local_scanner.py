@@ -23,7 +23,7 @@ sys.path.insert(0, str(SOURCE))
 OWNER = "204263a1-3ad2-4d27-9d6b-38743f51ab50"
 PREFIX = "/__scanner_mock"
 FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict", "voter", "voter-conflict",
-            "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict",
+            "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict", "birth", "birth-unnamed", "birth-manual",
             "education", "class-ten-alternate", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
@@ -237,6 +237,18 @@ class Provider:
                 }
             else:
                 result = {"documentType": "Rice Card", "typeKey": "Ration Card"}
+        elif kind.startswith("birth"):
+            if "confirmedBirthCertificate" in prompt:
+                result = {"confirmedBirthCertificate": True, "fields": {
+                    "childName": "Fixture Child" if kind == "birth" else None, "dateOfBirth": "2020-02-01",
+                    "gender": "Female", "fatherName": "Fixture Father", "motherName": "Fixture Mother",
+                    "hospitalName": "Fixture Hospital" if kind == "birth" else None, "placeOfBirth": "Fixture Town",
+                    "registrationNumber": "SYNTHETIC1234", "registrationDate": "2020-02-04",
+                    "addressAtBirth": "Birth address", "permanentAddress": "Permanent address",
+                    "issueDate": "2020-02-08", "parentAadhaar": "Excluded",
+                }}
+            else:
+                result = {"documentType": "Birth Certificate", "typeKey": "Birth Certificate"}
         elif kind == "failed":
             raise error("SyntheticFailure")
         elif kind.startswith("pan"):
