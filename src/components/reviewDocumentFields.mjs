@@ -23,6 +23,10 @@ export function reviewDocumentRows(extracted) {
     }
   }
   visit(extracted, [], []);
+  if (extracted?.documentType === "Ration Card") {
+    return rows.map((row) => row.path[0] === "familyMembers"
+      ? { ...row, label: `Family member ${Number(row.path[1]) + 1}`, fieldKey: "name" } : row);
+  }
   if (extracted?.documentType === "Driving Licence") {
     const sectionOrder = { details: 0, vehicleClasses: 1, licenceValidity: 2 };
     return rows.filter(({ path }) => path[0] !== "licenceValidity" || path[2] === "date")

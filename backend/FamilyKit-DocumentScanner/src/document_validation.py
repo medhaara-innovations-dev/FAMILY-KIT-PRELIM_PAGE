@@ -5,6 +5,7 @@ import unicodedata
 from passport_extraction import validate_regions
 from voter_id_extraction import validate_sides as validate_voter_sides
 from rc_book_extraction import validate_regions as validate_rc_regions
+from ration_card_extraction import validate_regions as validate_ration_regions
 
 VERDICTS = {"single_document", "different_types", "different_people", "separate_documents", "uncertain"}
 
@@ -130,6 +131,10 @@ sameRc and regions. Report each region as page (1-based), registrationNumber and
 Read each independently and use null for missing identifiers. A continuation may lack numbers
 when its layout and issuing authority establish association. Conflicting identifiers and unrelated
 documents must never be grouped. Do not treat insurance or fitness documents as RC pages.
+For Indian Ration Cards only, include rationEvidence with confirmedRationCard, sameCard and regions.
+Return each independently inspected region as page (1-based) and its printed ration card number
+or null. Names and layout on continuation pages can differ. Compare only actual ration card numbers,
+never Aadhaar, shop or application numbers. Set sameCard true only for a single confirmed household record.
 Prefer different_people when distinct holders are confirmed; otherwise use different_types for
 separate document types and separate_documents for distinct records of the same type.
 For a single image, consider multiple cards in the same photo separately.
@@ -156,6 +161,10 @@ def validate_result(result, total):
         rc_verdict, _, _ = validate_rc_regions(result["rcEvidence"], total)
         if rc_verdict == "separate_documents" or verdict in ("single_document", "uncertain"):
             return {"verdict": rc_verdict, "pageCount": total}
+    if "rationEvidence" in result and verdict != "different_types":
+        ration_verdict, _ = validate_ration_regions(result["rationEvidence"], total)
+        if ration_verdict == "separate_documents" or verdict in ("single_document", "uncertain"):
+            return {"verdict": ration_verdict, "pageCount": total}
     conflict = result.get("aadhaarConflict")
     if total == 2 and verdict in ("different_people", "separate_documents") and isinstance(conflict, dict):
         if conflict.get("distinctHolders") is True:

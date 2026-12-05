@@ -19,6 +19,7 @@ const categories = ["Identity & Personal", "Education & Career", "Finance & Tax"
 
 function suggestedCategory(type = "") {
   if (type === "RC Book") return "Vehicles";
+  if (type === "Ration Card") return "Family";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Career";
@@ -380,7 +381,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             originalFields={detail?.extracted} onApply={fields ? setFields : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
-            extraFields={aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
+            extraFields={aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
             notice={<>
@@ -473,7 +474,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </select></label>}
         <div className="fk-aadhaar-review-columns">
         <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>
-          {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"] : categories)
+          {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
+            : fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
             .map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Subcategory<input value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>

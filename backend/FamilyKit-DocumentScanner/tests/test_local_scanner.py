@@ -190,6 +190,41 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(uncertain["extractionOutcome"], "partial")
         self.assertNotIn("chassisNumber", [row["fieldKey"] for row in uncertain["extracted"]["details"]])
 
+    def test_ration_card_save_reopen_and_family_suggestions(self):
+        path, draft = self.scan("ration")
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["filingSuggestion"]["category"], "Family")
+        self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Fixture Head")
+        self.assertEqual(draft["filingSuggestion"]["people"], [{"name": "Fixture Member", "filingRole": "related"}])
+        extracted = draft["extracted"]
+        self.assertEqual(extracted["familyMembers"], ["Fixture Head", "Fixture Member"])
+        self.assertEqual(extracted["details"][0]["value"], "1234")
+        self.assertNotIn("SYNTHETIC001234", json.dumps(draft))
+        self.assertNotIn("Excluded", json.dumps(draft))
+        self.assertNotIn("additionalFields", draft)
+        payload = {"memberId": "PROFILE#SELF", "category": "Family", "subcategory": "Ration Card",
+                   "extracted": extracted, "identityVerified": True}
+        extracted["familyMembers"][1] = "Fixture Member 1234"
+        self.assertEqual(self.request(path + "/review", payload)[0], 400)
+        extracted["familyMembers"][1] = "Corrected Member"
+        payload["linkedMemberIds"] = ["unrecognized-member"]
+        self.assertEqual(self.request(path + "/review", payload)[0], 400)
+        payload["linkedMemberIds"] = ["synthetic-related-member"]
+        before = self.request(f"{PREFIX}/metrics")[1]
+        status, saved = self.request(path + "/review", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["category"], "Family")
+        reopened = self.request(path)[1]
+        self.assertEqual(reopened["linkedMemberIds"], ["synthetic-related-member"])
+        self.assertEqual(reopened["extracted"]["familyMembers"], ["Fixture Head", "Corrected Member"])
+        self.assertEqual(reopened["extracted"], saved["extracted"])
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_ration_card_conflict_blocks_review(self):
+        _, conflict = self.scan("ration-conflict")
+        self.assertEqual(conflict["scanStatus"], "VALIDATION_BLOCKED")
+        self.assertEqual(conflict["validation"]["verdict"], "separate_documents")
+
     def test_dynamic_correction_preserves_source_on_reopen(self):
         path, draft = self.scan("novel")
         extra = draft["additionalFields"][0]

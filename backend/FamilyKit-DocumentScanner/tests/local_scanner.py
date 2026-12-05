@@ -23,7 +23,7 @@ sys.path.insert(0, str(SOURCE))
 OWNER = "204263a1-3ad2-4d27-9d6b-38743f51ab50"
 PREFIX = "/__scanner_mock"
 FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict", "voter", "voter-conflict",
-            "rc", "rc-conflict", "rc-uncertain",
+            "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict",
             "education", "class-ten-alternate", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
@@ -47,6 +47,10 @@ class Storage:
         return key["documentId"]
 
     def get_item(self, Key, **_):
+        if "memberId" in Key:
+            if Key["userId"] == OWNER and Key["memberId"] == "synthetic-related-member":
+                return {"Item": {"memberId": Key["memberId"]}}
+            return {}
         with self.lock:
             return {"Item": deepcopy(self.rows.get(self.index(Key)))} if self.index(Key) in self.rows else {}
 
@@ -220,6 +224,19 @@ class Provider:
                 }
             else:
                 result = {"documentType": "RC Smart Card", "typeKey": "Vehicle Registration"}
+        elif kind.startswith("ration"):
+            if "confirmedRationCard" in prompt:
+                result = {
+                    "confirmedRationCard": True, "sameCard": True,
+                    "regions": [{"page": 1, "number": "SYNTHETIC001234"},
+                                {"page": 2, "number": "SYNTHETIC009876" if kind.endswith("conflict") else None}],
+                    "fields": {"headName": "Fixture Head", "memberNames": ["Fixture Head", "Fixture Member",
+                               "fixture member", {"name": "Unapproved structured entry", "idNumber": "000000000000"}],
+                               "address": "Fictional locality", "issueDate": "2021-01-03",
+                               "shopNumber": "Excluded", "rationType": "Excluded"},
+                }
+            else:
+                result = {"documentType": "Rice Card", "typeKey": "Ration Card"}
         elif kind == "failed":
             raise error("SyntheticFailure")
         elif kind.startswith("pan"):

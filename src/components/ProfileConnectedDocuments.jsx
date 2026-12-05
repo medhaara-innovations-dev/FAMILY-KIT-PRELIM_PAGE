@@ -20,7 +20,8 @@ const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.docu
 const accessFor = (grants, item) => grants.filter((grant) =>
   ["view", "edit"].includes(grant.profileAccess) && (grant.documentAccess === "future" ||
     (["selected", "existing"].includes(grant.documentAccess) && grant.documentIds?.includes(documentId(item)))));
-const displayCategory = ({ category }) => category === "Vehicles" ? "Vehicle & Travel"
+const displayCategory = ({ category, subcategory }) => category === "Vehicles" ? "Vehicle & Travel"
+  : category === "Family" && subcategory === "Ration Card" ? "Legal & Family"
   : categories.includes(category) ? category : "Other Documents";
 
 function UploadDate({ value }) {

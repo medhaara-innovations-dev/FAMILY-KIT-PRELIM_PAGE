@@ -31,7 +31,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
-    .sort((a, b) => ["Driving Licence", "Passport", "Voter ID", "RC Book"].includes(fields.documentType) ? 0
+    .sort((a, b) => ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
@@ -39,7 +39,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     <section className="fk-aadhaar-extracted">
       <header>
         <div><h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
-          <p>{["Passport", "Voter ID", "RC Book"].includes(fields.documentType) && !onApply
+          <p>{["Passport", "Voter ID", "RC Book", "Ration Card"].includes(fields.documentType) && !onApply
             ? "Check the saved details against the original." : "Please verify the information before saving."}</p></div>
         {!editing && (onApply || extraFields.length > 0) && <button className="fk-review-secondary" type="button" onClick={() => {
           setDraft(fields);
@@ -75,7 +75,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
         </div>)}
         {dynamicRows.map(({ path, label, fieldKey }) => {
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
-          const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
+          const maskedNumber = (fields.documentType === "Voter ID" && fieldKey === "voter card number") ||
+            (fields.documentType === "Ration Card" && fieldKey === "rice card number");
           const rank = extractedFieldRank(fieldKey, label);
           const isAddress = /address/i.test(label) || /address/i.test(fieldKey || "");
           const isLicenceRelationship = fields.documentType === "Driving Licence" &&
@@ -87,7 +88,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
             <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
             <dd>{isAddress ? <AddressField label={label} value={value} onChange={editing ? (event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value)) : undefined} />
-              : voterNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
+              : maskedNumber ? `•••• ${value}` : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
           </div>;

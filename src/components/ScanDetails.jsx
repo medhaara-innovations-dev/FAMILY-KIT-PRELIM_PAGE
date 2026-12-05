@@ -98,7 +98,7 @@ export default function ScanDetails({ document, onClose }) {
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
-  if (["Passport", "Voter ID", "RC Book"].includes(data?.documentType)) {
+  if (["Passport", "Voter ID", "RC Book", "Ration Card"].includes(data?.documentType)) {
     return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
       <div className="fk-review-original fk-aadhaar-review-identification">

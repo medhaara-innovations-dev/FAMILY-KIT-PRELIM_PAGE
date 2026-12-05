@@ -23,6 +23,7 @@ import driving_licence_extraction
 import passport_extraction
 import voter_id_extraction
 import rc_book_extraction
+import ration_card_extraction
 import dynamic_fields
 import extraction_pilot
 import extraction_trace
@@ -64,7 +65,7 @@ DOCUMENT_TYPES = {
     "Income Certificate": ("Identity & Personal", ("Name", "Spouse's or parent's name", "Annual income", "Certificate number", "Date of issue", "Validity or expiry date")),
     "Bank Passbook": ("Identity & Personal", ("Account holder's name", "Bank name", "Account number", "IFSC code", "Account type")),
     "Passport": ("Identity & Personal", tuple(label for _, label in passport_extraction.FIELDS)),
-    "Ration Card": ("Identity & Personal", ("Family head's name", "Rice card number", "Total members", "Date of issue")),
+    "Ration Card": ("Family", ("Ration card number", "Head of family name", "Family members", "Address", "Issue date")),
     "Education Certificate": ("Education & Career", ("Student name", "Institution", "Qualification", "Award date", "Grade")),
     "Health Insurance Policy": ("Insurance", ()),
     "Life Insurance Policy": ("Insurance", ()),
@@ -107,9 +108,9 @@ Do not rely on one word or on a fixed card layout. Return documentType as Drivin
 For Driving Licence return only documentType. The licence-specific pass reads its fields.
 For an Indian Registration Certificate, RC Book, RC Smart Card or digital RTO RC, return typeKey
 as Vehicle Registration and omit other data. The RC-specific pass reads its fields.
-For Ration Card, also return familyMembers containing objects with name and idNumber, paired
-by the same printed row. Count members only if the complete roster is visible or a total is printed.
-Use the issuance date, not the download date. For Bank Passbook, never include balances or transactions.
+For an Indian ration card, rice card or household civil supplies ration card, return only the typeKey
+and documentType as Ration Card. The ration card-specific pass reads its fields.
+For Bank Passbook, never include balances or transactions.
 For Voter Card, identify the EPIC number. Use the document holder, not a relative, as the subject.
 Also return typeKey, category, and subject (name and dateOfBirth).
 For any category, optionally return people (up to 20) with name, role, dateOfBirth, and filingRole.
@@ -194,6 +195,7 @@ def public(item, details=False):
         passport = item["extracted"].get("documentType") == "Passport"
         voter = item["extracted"].get("documentType") == "Voter ID"
         rc = item["extracted"].get("documentType") == "RC Book"
+        ration = item["extracted"].get("documentType") == "Ration Card"
         result["extracted"] = aadhaar_extraction.project(item["extracted"]) if aadhaar else item["extracted"]
         if passport:
             result["extracted"], _ = passport_extraction.project(passport_extraction.approved_values(item["extracted"]))
@@ -201,18 +203,22 @@ def public(item, details=False):
             result["extracted"] = voter_id_extraction.for_review(item["extracted"])
         if rc:
             result["extracted"] = rc_book_extraction.project_saved(item["extracted"])
+        if ration:
+            result["extracted"] = ration_card_extraction.for_review(item["extracted"])
+            if result.get("filingSuggestion"):
+                result["filingSuggestion"] = ration_card_extraction.filing_suggestion(result["extracted"])
         if item["extracted"].get("documentType") == "Driving Licence":
             result["extracted"] = driving_licence_extraction.normalize_relative(item["extracted"])
         if (item["extracted"].get("documentType") == "Health Insurance Policy"
                 and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
             result["policyDetailsSupported"] = True
-        if not (aadhaar or passport or voter or rc) and item.get("additionalFields"):
+        if not (aadhaar or passport or voter or rc or ration) and item.get("additionalFields"):
             result["additionalFields"] = [
                 {**field, **({"correctedValue": item["additionalCorrections"][field["id"]]}
                              if field.get("id") in item.get("additionalCorrections", {}) else {}), "page": int(field["page"]) if field.get("page") is not None else None}
                 for field in item["additionalFields"]
             ]
-        if not (aadhaar or passport or voter or rc) and (passes := item.get("candidateSnapshot", {}).get("passes")):
+        if not (aadhaar or passport or voter or rc or ration) and (passes := item.get("candidateSnapshot", {}).get("passes")):
             result["candidateDiagnostics"] = {
                 name: sum(int(entry.get(name, 0)) for entry in passes)
                 for name in ("safetyRejectedCount", "truncatedCount")
@@ -280,6 +286,7 @@ IDENTITY_TYPE_ALIASES = {
     "epic": "Voter Card", "epic card": "Voter Card", "elector photo identity card": "Voter Card",
     "indian voter id": "Voter Card", "voter identity card": "Voter Card",
     "community certificate": "Caste Certificate", "rice card": "Ration Card", "pds card": "Ration Card",
+    "indian ration card": "Ration Card",
     "bank account passbook": "Bank Passbook",
 }
 IDENTITY_TYPE_NAMES = {name.casefold(): name for name, (category, _) in DOCUMENT_TYPES.items()
@@ -627,6 +634,20 @@ def extract(content, mime, run=None):
             "extractionHasUnreadableFields": bool(uncertain) or mismatched
             or any(not values.get(key) for key in ("registrationNumber", "chassisNumber")),
         }
+    if type_key == "Ration Card" or document_type.casefold() == "ration card":
+        payload = read_extraction(bedrock_field_retry, media, ration_card_extraction.PROMPT,
+                                  8192, "ration_card_extraction")
+        verdict, number = ration_card_extraction.validate_regions(
+            payload, document_validation.page_count(content, media_format))
+        if verdict != "single_document":
+            raise UploadValidationBlocked(verdict)
+        fields = payload.get("fields")
+        fields = fields if isinstance(fields, dict) else {}
+        candidate = ration_card_extraction.number_key(fields.get("number"))
+        if number and candidate and candidate != ration_card_extraction.number_key(number):
+            raise UploadValidationBlocked("uncertain")
+        extracted = ration_card_extraction.project(fields, number=number)
+        return extracted, None, ration_card_extraction.filing_suggestion(extracted)
     if pilot_enabled and type_key == "Education Certificate":
         proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
         if proposed_type and dynamic_fields.key(proposed_type) not in {
@@ -864,16 +885,7 @@ def extract(content, mime, run=None):
                 classes = (class_aliases.get(entry.strip().casefold(), entry.strip())
                            for entry in re.split(r"[,;/]", field["value"] or ""))
                 field["value"] = ", ".join(dict.fromkeys(entry for entry in classes if entry in allowed)) or None
-        if type_key == "Ration Card":
-            roster = value.get("familyMembers")
-            extracted["familyMembers"] = []
-            for entry in roster[:50] if isinstance(roster, list) else []:
-                member = named_fields(entry, ("name", "idNumber"))
-                member["idNumber"] = last_four_characters(member["idNumber"])
-                if member["name"] or member["idNumber"]:
-                    extracted["familyMembers"].append(member)
-        apply_identity_holder(filing, holder, birth_date,
-                              (member["name"] for member in extracted.get("familyMembers", [])))
+        apply_identity_holder(filing, holder, birth_date)
     attach_evidence(extracted)
     if pilot_enabled and filing["unknownExtractionType"]:
         classification = filing["classification"]
@@ -1049,7 +1061,7 @@ def scan(item):
 
 
 DOCUMENT_CATEGORIES = {"Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
-                       "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicles"}
+                       "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicles", "Family"}
 
 
 def owns_member(user, member):
@@ -1395,6 +1407,23 @@ def save_review(key, item, data):
             for row in edits["details"]:
                 if row["value"] and row["fieldKey"] not in retained:
                     raise InvalidRequest(f"Check the reviewed {row['label'].lower()}.")
+        elif original.get("documentType") == "Ration Card":
+            if data.get("additionalCorrections"):
+                raise InvalidRequest("Ration Card does not support additional review fields.")
+            displayed = ration_card_extraction.for_review(original)
+            reviewed = reviewed_fields(displayed, data.get("extracted"))
+            for before, after, stored in zip(displayed["details"], reviewed["details"],
+                                             ration_card_extraction.project_saved(original)["details"]):
+                if before["fieldKey"] == ration_card_extraction.NUMBER_KEY:
+                    if before["value"] != after["value"]:
+                        raise InvalidRequest("The masked ration card number cannot be edited.")
+                    after["value"] = stored["value"]
+            sanitized = ration_card_extraction.project_saved(reviewed)
+            keys = {row["fieldKey"] for row in sanitized["details"]}
+            if (any(row["value"] and row["fieldKey"] not in keys for row in reviewed["details"])
+                    or any(value and not ration_card_extraction.name(value) for value in reviewed.get("familyMembers", []))):
+                raise InvalidRequest("Check the ration card details.")
+            reviewed = sanitized
         elif original.get("documentType") == "Driving Licence":
             original = driving_licence_extraction.normalize_relative(original)
             reviewed = driving_licence_extraction.normalize_relative(reviewed_fields(original, data.get("extracted")))
