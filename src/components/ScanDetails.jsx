@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Eye, EyeOff, FileText } from "lucide-react";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
-import { scannerRequest } from "../api/documentScannerApi.js";
+import { downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "../DocumentScannerPage.css";
@@ -69,6 +69,7 @@ export function hideMissingPanFather(type, field) {
 }
 
 export default function ScanDetails({ document, onClose }) {
+  const [linkedOriginalError, setLinkedOriginalError] = useState("");
   const { documentId, policyDetailsSupported } = document;
   const [birthEdit, setBirthEdit] = useState(null);
   const [editingChildName, setEditingChildName] = useState(false);
@@ -119,19 +120,49 @@ export default function ScanDetails({ document, onClose }) {
       setBirthError(error.message);
     }
   }
-  if (birth || isIncomeOrEwsCertificate(data?.documentType) ||
+  if (birth || document.education || document.household || isIncomeOrEwsCertificate(data?.documentType) ||
     ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details", "Caste Certificate"].includes(data?.documentType)) {
     return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
       <div className="fk-review-original fk-aadhaar-review-identification">
         <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
-        <span><strong>{data.documentType}</strong><small>Original document available</small></span>
+        <span><strong>{(document.education && data.title) || data.documentType}</strong><small>Original document available</small></span>
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
       <AadhaarReviewFields fields={data} childNameOnly={birth} editing={birth && editingChildName}
-        documentId={documentId} canRevealBankAccount={document.canRevealBankAccount}
+        documentId={documentId} canRevealBankAccount={document.canRevealBankAccount} education={document.education}
         setEditing={setEditingChildName} onApply={birth && !document.reviewPending ? saveChildName : undefined} />
       {birth && birthError && <p role="alert">{birthError}</p>}
+      {document.household?.links?.length > 0 && <section className="fk-aadhaar-review-card">
+        <h3>Linked devices</h3>
+        <ul>{document.household.links.map(({ assetId, name, documents }) => <li key={assetId}>{name}
+          {documents?.length > 0 && <ul>{documents.map((item) => <li key={item.documentId}>
+            <button type="button" className="fk-review-secondary" onClick={async () => {
+              setLinkedOriginalError("");
+              try {
+                window.location.assign(await downloadScan(item.documentId));
+              } catch (error) {
+                setLinkedOriginalError(error.message);
+              }
+            }}>{item.title}</button>
+            {item.warranties?.map((warranty, index) => <p key={index}>
+              {[item.documentType, warranty.type, warranty.provider, warranty.duration,
+                warranty.expiryDate, warranty.coverage].filter(Boolean).join(" · ")}
+            </p>)}
+          </li>)}</ul>}
+        </li>)}</ul>
+        {linkedOriginalError && <p role="alert">{linkedOriginalError}</p>}
+      </section>}
+      {document.education?.subjects?.length > 0 && <details className="fk-aadhaar-review-card">
+        <summary>Subject-wise marks</summary>
+        <ul>{document.education.subjects.map(({ subjectName, marksObtained, maximumMarks, result, grade }, index) =>
+          <li key={index}><strong>{subjectName}</strong>
+            {marksObtained && <div>Marks obtained: {marksObtained}</div>}
+            {maximumMarks && <div>Maximum marks: {maximumMarks}</div>}
+            {result && <div>Result: {result}</div>}
+            {grade && <div>Grade: {grade}</div>}
+          </li>)}</ul>
+      </details>}
       <button className="fk-review-secondary" type="button" onClick={onClose}>Close details</button>
     </section>;
   }

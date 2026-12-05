@@ -26,7 +26,8 @@ FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict"
             "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict", "birth", "birth-unnamed", "birth-manual",
             "bank-passbook", "bank-statement", "bank-cheque", "caste-integrated", "caste-paper", "caste-unconfirmed",
             "income-certificate", "ews-certificate", "ambiguous-income-ews",
-            "education", "class-ten-alternate", "novel", "partial", "failed",
+            "household-invoice", "household-warranty", "household-extended",
+            "education", "class-ten-alternate", "education-consolidated", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
 
@@ -307,13 +308,44 @@ class Provider:
                                  "renewalDate": "2027-01-01",
                                  "expiryDate": "2027-01-01"},
                       "advisorContact": {"name": "Fixture Advisor", "mobile": "0000000000"}}
+        elif kind in {"education", "class-ten-alternate", "education-consolidated", "partial"} and "memoPeriod, totals, and subjects" in prompt:
+            is_marks = kind in {"class-ten-alternate", "education-consolidated"}
+            result = {"documentType": "Marks Memo" if is_marks else
+                      "Provisional Certificate" if kind == "education" else "Other Education Document",
+                      "fields": {"studentName": "Fixture Learner",
+                                 "qualification": "SSC" if kind == "class-ten-alternate" else
+                                 "B.Tech" if kind != "partial" else None,
+                                 "institution": "Fixture College" if is_marks else None,
+                                 "schoolAssessmentScheme": "Excluded"},
+                      "memoType": "Consolidated" if kind == "education-consolidated" else "Individual Examination",
+                      "totals": {"marksObtained": "777", "maximumMarks": "1000"},
+                      "subjects": [{"subjectName": "Mathematics", "marksObtained": "80", "maximumMarks": "100",
+                                    "result": "Pass", "grade": "A", "unapproved": "Excluded"},
+                                   {"subjectName": "Physics", "marksObtained": "95", "maximumMarks": "100"}]}
+            if not is_marks:
+                result.pop("totals")
+        elif kind.startswith("household-"):
+            document_type = {"household-invoice": "Purchase Invoice", "household-warranty": "Manufacturer Warranty",
+                             "household-extended": "Extended Warranty"}[kind]
+            result = {"documentType": document_type, "typeKey": document_type}
+            if "household details pass" in prompt:
+                item = {"productName": "Fixture TV", "brand": "Fixture", "modelNumber": "QA-55", "serialNumber": "QATEST1234"}
+                if kind == "household-invoice":
+                    result["invoice"] = {"invoiceNumber": "QA-INV-1234", "sellerName": "Fixture Shop"}
+                    result["products"] = [{**item, "purchasePrice": "40000"},
+                        {"productName": "Fixture Fridge", "purchasePrice": "28000", "quantity": "1"},
+                        {"productName": "Fixture Washer", "purchasePrice": "22000", "quantity": "1"}]
+                else:
+                    result["products"] = [{**item, "warranties": [{"provider": "Fixture Cover",
+                        "duration": "2 years" if kind == "household-extended" else "1 year",
+                        "components": [{"component": "Panel", "duration": "5 years"}]}]}]
         elif kind == "class-ten-alternate":
             result = {"documentType": "Education Certificate", "typeKey": "Education Certificate",
                       "details": [{"label": "Certified in respect of", "fieldKey": "person.name",
                                    "value": "Fixture Learner", "page": 1},
                                   {"label": "School assessment scheme", "value": "Composite evaluation",
                                    "page": 2}]}
-        elif kind in {"education", "partial"}:
+        elif kind in {"education", "education-consolidated", "partial"}:
             result = {"documentType": "Education Certificate", "typeKey": "Education Certificate",
                       "details": [{"label": "Student name", "value": "Fixture Learner"},
                                   {"label": "Qualification", "value": "Fixture award" if kind == "education" else None}]}

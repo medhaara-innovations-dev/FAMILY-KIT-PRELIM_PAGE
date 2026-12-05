@@ -39,6 +39,12 @@ def evidence(item):
     fields = {normalize(entry.get("fieldKey") or entry.get("label")): entry.get("value")
               for entry in extracted.get("details", []) if isinstance(entry, dict)}
     policy = extracted.get("policy") or {}
+    invoice = extracted.get("invoice") or {}
+    if (extracted.get("documentType") == "Purchase Invoice" and isinstance(invoice, dict)
+            and invoice.get("invoiceNumber") and invoice.get("sellerName")):
+        fields["invoice number"] = invoice["invoiceNumber"]
+        fields["issuer"] = invoice["sellerName"]
+        fields["invoice date"] = invoice.get("purchaseDate")
     if policy.get("policyNumber"):
         fields["policy number"] = policy["policyNumber"]
         fields["issuer"] = policy.get("insurer")

@@ -15,7 +15,7 @@ import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 
-export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement }) {
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset }) {
   const dialog = useRef(null);
   const replacementPicker = useRef(null);
   const closeScanReview = useRef(null);
@@ -25,6 +25,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const [pages, setPages] = useState([]);
   const staged = useRef(null);
   const [pending, setPending] = useState(null);
+  const [queuedOriginals, setQueuedOriginals] = useState([]);
   const [members, setMembers] = useState(null);
   const [self, setSelf] = useState(null);
   const [member, setMember] = useState("");
@@ -54,16 +55,20 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   }, [retry]);
 
   function selectFile(event) {
-    const file = event.target.files[0];
+    const files = Array.from(event.target.files);
     event.target.value = "";
-    if (!file || (!scannerAvailable && !member) || busy) return;
+    if (!files.length || (!scannerAvailable && !member) || busy) return;
     setError("");
     try {
-      const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
-      if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
-        throw new Error("Choose a PDF, JPEG, JPG or PNG up to 10 MB.");
-      }
-      setPending({ file, contentType });
+      const originals = files.map((file) => {
+        const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
+        if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
+          throw new Error("Choose PDF, JPEG, JPG or PNG files up to 10 MB each.");
+        }
+        return { file, contentType };
+      });
+      setPending(originals[0]);
+      if (originals.length > 1 || !pending) setQueuedOriginals(originals.slice(1));
     } catch (cause) {
       setError(cause.message);
     }
@@ -76,7 +81,15 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     setMode("");
     setMember("");
     setError("");
+    setQueuedOriginals([]);
     staged.current = null;
+  }
+
+  function nextOriginal() {
+    const [next, ...remaining] = queuedOriginals;
+    reset();
+    setPending(next);
+    setQueuedOriginals(remaining);
   }
 
   async function save(file) {
@@ -121,8 +134,10 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       </button>
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
       {replacement && <p>Replacing {replacement.fileName}</p>}
-      {scan ? <ScanReview scan={scan} initialMemberId={replacement?.memberId || initialMemberId} replacementTarget={replacement} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
-        closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
+      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId}
+        replacementTarget={replacement} suggestedAsset={suggestedAsset} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+        closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
+        onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
             <option value="">Select a profile</option>
@@ -139,9 +154,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             {pending.contentType === "application/pdf"
               ? <UploadPdfPreview key={`${pending.file.name}:${pending.file.lastModified}:${pending.file.size}`} file={pending.file} />
               : <DocumentPreview file={pending.file} contentType={pending.contentType} />}
-            <input hidden ref={replacementPicker} type="file" accept=".pdf,application/pdf" disabled={busy} onChange={selectFile} />
+            <input hidden ref={replacementPicker} type="file" accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={busy} onChange={selectFile} />
             <button type="button" className="fk-upload-choose-file" disabled={busy} onClick={() => {
-              if (pending.contentType === "application/pdf") replacementPicker.current?.click();
+              if (pending.contentType === "application/pdf" || queuedOriginals.length) replacementPicker.current?.click();
               else { setPending(null); setError(""); }
             }}>
               {pending.contentType === "application/pdf" && <ArrowLeftRight size={18} aria-hidden="true" />} Choose another file
@@ -154,8 +169,8 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
           <div className="fk-document-divider" aria-hidden="true">Or</div>
           <p className="fk-document-device-label">Upload from your device</p>
           <div className="fk-document-options" role="group" aria-label="Upload from your device">
-            <label className="fk-document-file"><span className="fk-document-tile-icon"><FileText size={18} aria-hidden="true" /></span> Upload PDF
-              <input type="file" accept=".pdf,application/pdf" disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
+            <label className="fk-document-file"><span className="fk-document-tile-icon"><FileText size={18} aria-hidden="true" /></span> {scannerAvailable && !replacement ? "Upload files" : "Upload PDF"}
+              <input type="file" multiple={scannerAvailable && !replacement} accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
             </label>
             <button type="button" className="fk-document-file" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("images")}>
               <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Image

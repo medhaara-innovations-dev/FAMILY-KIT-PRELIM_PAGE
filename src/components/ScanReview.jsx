@@ -85,12 +85,14 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, initialMemberId, closeRequestRef, replacementTarget }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset }) {
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
   const [returnedToScan, setReturnedToScan] = useState(false);
   const [detail, setDetail] = useState(null);
   const [fields, setFields] = useState(null);
+  const [householdDevices, setHouseholdDevices] = useState({});
+  const [keepSeparateWarranty, setKeepSeparateWarranty] = useState(false);
   const [editingAadhaar, setEditingAadhaar] = useState(false);
   const [choosingAadhaarProfile, setChoosingAadhaarProfile] = useState(false);
   const [additionalCorrections, setAdditionalCorrections] = useState({});
@@ -112,6 +114,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     : people.filter(({ filingRole }) => filingRole === "primary" || filingRole === "joint");
   if (!birth && !primaryPeople.length && filing?.subject?.name) primaryPeople.push(filing.subject);
   const memberId = profiles.some((profile) => profile.memberId === selectedMember) ? selectedMember : "";
+  const products = detail?.household ? fields?.products ?? [] : [];
+  const devices = (detail?.household?.devices ?? []).filter((device) => device.memberId === memberId);
+  const deviceChoices = products.map((_, index) => householdDevices[index] ?? "");
+  const warrantyConflict = products.some((product, index) => product.warranties?.length &&
+    devices.some((device) => device.assetId === deviceChoices[index] && device.warranties?.length));
+  const householdReady = deviceChoices.every(Boolean) && (!warrantyConflict || keepSeparateWarranty);
   const primarySuggestions = memberId ? [] : primaryPeople.map((person) => ({
     person, matches: profileNameCandidates(person, profiles).filter(({ profile }) =>
       !rejected.some((entry) => entry.person === person && entry.id === profile.memberId)),
@@ -193,6 +201,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     try {
       const record = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`);
       setDetail(record);
+      const target = record.household?.devices?.find((device) =>
+        device.assetId === suggestedAsset?.assetId && device.memberId === initialMemberId);
+      const matchingIndexes = target?.matches?.flatMap((match, index) => match ? [index] : []);
+      if (matchingIndexes?.length === 1) setHouseholdDevices({ [matchingIndexes[0]]: target.assetId });
       setFields(reviewDefaults(record.extracted));
       setAdditionalCorrections({});
       const category = record.filingSuggestion?.category;
@@ -255,6 +267,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   function selectMember(id) {
+    setHouseholdDevices({});
+    setKeepSeparateWarranty(false);
     setMemberId(id);
     setResolution(null);
     setLinks((current) => current.filter((value) => value !== id));
@@ -289,7 +303,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   async function save(action) {
-    if (busy || !memberId) return;
+    if (busy || !memberId || !householdReady) return;
     const decision = typeof action === "string" ? action : undefined;
     if (replacementTarget && (decision !== "replace" || replacement?.documentId !== replacementTarget.documentId)) return;
     setPhase("saving");
@@ -299,6 +313,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
         identityVerified, ...correctionPayload,
+        ...(detail?.household && { householdDevices: deviceChoices, keepSeparateWarranty }),
         ...(decision && { duplicateAction: decision }),
         ...(decision === "replace" && replacement && {
           replacementId: replacement.documentId, replacementRevision: replacement.revision,
@@ -386,7 +401,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <h2 className="fk-aadhaar-review-title">Review Document</h2>
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
-            <span><strong>{fields?.documentType || "Document"}</strong><small>Original document available</small></span>
+            <span><strong>{(detail?.education && fields?.title) || fields?.documentType || "Document"}</strong><small>Original document available</small></span>
             <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
@@ -401,7 +416,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 setResolution(null);
               }
             } : undefined} documentId={scan.documentId}
-            pan={panReview} aadhaar={aadhaarReview} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
+            pan={panReview} aadhaar={aadhaarReview} education={detail?.education} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             extraFields={restrictedCertificate || birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
@@ -485,8 +500,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <TriangleAlert size={18} aria-hidden="true" />
             <div>
               <strong>No matching family profile found</strong>
-              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {restrictedCertificate || birth || bank ? "Choose a family profile below." : "Would you like to add one?"}</p>
-              {!restrictedCertificate && !birth && !bank && <button type="button" className="fk-review-secondary" disabled={busy}
+              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {detail?.household || restrictedCertificate || birth || bank ? "Choose a family profile below." : "Would you like to add one?"}</p>
+              {!detail?.household && !restrictedCertificate && !birth && !bank && <button type="button" className="fk-review-secondary" disabled={busy}
                 onClick={() => createProfile(person)}>Create a family member profile</button>}
             </div>
           </div>
@@ -496,12 +511,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>}
         <div className="fk-aadhaar-review-columns">
-        <label>Category<select disabled={isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
+        <label>Category<select disabled={Boolean(detail?.education) || isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
             : birth || fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
             .map((value) => <option key={value}>{value}</option>)}
         </select></label>
-        <label>Subcategory<input readOnly={isIncomeOrEwsCertificate(fields?.documentType)}
+        <label>Subcategory<input readOnly={Boolean(detail?.education) || isIncomeOrEwsCertificate(fields?.documentType)}
           value={subcategory} maxLength={100} onChange={(event) => setSubcategory(event.target.value)} /></label>
         </div>
 
@@ -519,7 +534,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Cancel replacement</button>
           {duplicate.kind === "possible" && <button type="button" className="fk-review-secondary" disabled={!memberId || busy}
             onClick={() => save("keepBoth")}>Confirm this is a separate document</button>}
-          <button type="button" className="fk-document-primary" disabled={busy || !memberId || conflict ||
+          <button type="button" className="fk-document-primary" disabled={busy || !memberId || !householdReady || conflict ||
             duplicate.candidates.filter(({ match }) => match === "exact" || match === "identity").length > 1}
             onClick={() => save("replace")}>Replace existing document</button>
         </fieldset>}
@@ -527,6 +542,37 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
           I checked the original and confirmed this is a separate document.
         </label>}
+        {products.length > 0 && <fieldset className="fk-review-filing" disabled={!memberId || busy}>
+          <legend>Link to a device</legend>
+          {products.map((product, index) => {
+            const ranked = [...devices].sort((left, right) =>
+              Number(Boolean(right.matches?.[index])) - Number(Boolean(left.matches?.[index])));
+            const selectedDevice = devices.find((device) => device.assetId === deviceChoices[index]);
+            return <div key={index}><label>{product.productName || product.modelNumber || product.serialNumber}
+              <select value={deviceChoices[index]} onChange={(event) => {
+                const value = event.target.value;
+                setHouseholdDevices((choices) => ({ ...choices, [index]: value }));
+                setKeepSeparateWarranty(false);
+              }}>
+                <option value="">Choose a device</option>
+                {ranked.map((device) => <option key={device.assetId} value={device.assetId}>
+                  {[device.productName, device.modelNumber, device.serialNumber].filter(Boolean).join(" · ")}
+                  {device.matches?.[index] ? ` (Possible match by ${device.matches[index]})` : ""}
+                </option>)}
+                <option value="new">Create a new device</option>
+              </select>
+            </label>
+            {selectedDevice?.warranties?.length > 0 && <ul>{selectedDevice.warranties.map((warranty, warrantyIndex) =>
+              <li key={warrantyIndex}>{[warranty.type, warranty.provider, warranty.duration, warranty.expiryDate,
+                warranty.coverage].filter(Boolean).join(" · ")}</li>)}</ul>}
+            </div>;
+          })}
+          {warrantyConflict && <label>
+            <input type="checkbox" checked={keepSeparateWarranty}
+              onChange={(event) => setKeepSeparateWarranty(event.target.checked)} />
+            Keep this warranty alongside existing coverage
+          </label>}
+        </fieldset>}
         <footer className="fk-review-footer">
           {!memberId && !suggestedProfile && <p>Choose the family profile this document belongs to.</p>}
           {!aadhaarReview && <button className="fk-review-secondary" type="button" disabled={!memberId}
@@ -534,7 +580,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <div className="fk-review-footer-actions">
             <button className="fk-review-secondary" type="button" onClick={original}>
               <FileText size={20} aria-hidden="true" /> View Original</button>
-            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || editingAadhaar || (verificationRequired && !identityVerified)} onClick={save}>
+            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || !householdReady || editingAadhaar || (verificationRequired && !identityVerified)} onClick={save}>
               {edited ? "Save changes" : "Save document"}
             </button>}
           </div>
@@ -610,7 +656,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <button type="button" className="fk-review-secondary fk-saved-review-action" onClick={onRestart}>
           <ScanLine size={18} aria-hidden="true" /> Scan another document
         </button>
-        <button type="button" className="fk-document-primary fk-saved-review-done" onClick={onDone}>Done</button>
+        <button type="button" className="fk-document-primary fk-saved-review-done" onClick={onNextOriginal || onDone}>
+          {onNextOriginal ? "Review next document" : "Done"}
+        </button>
       </>}
     </>}
     {busy && phase === "scan" && <p role="status">Loading extracted details...</p>}

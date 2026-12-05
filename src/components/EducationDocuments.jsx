@@ -350,7 +350,8 @@ function qualificationsFor(records, details) {
     const grade = get(/\b(?:marks|grade|gpa|percentage|cgpa|class awarded)\b/i);
     const pursuing = /^(?:currently pursuing|pursuing|in progress|ongoing|currently enrolled)$/i.test(
       get(/\b(?:enrollment status|enrolment status|qualification status|education status|status)\b/i) || "");
-    const key = qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
+    const key = detail?.education && qualification ? JSON.stringify(["education", normalize(qualification)])
+      : qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
     const past = groups.get(key);
     if (past) past.records.push(item);
     else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, provider, completion, stream, grade, pursuing, records: [item] });

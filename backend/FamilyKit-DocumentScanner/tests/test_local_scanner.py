@@ -5,6 +5,7 @@ from threading import Thread
 from time import monotonic, sleep
 import unittest
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import build_opener, ProxyHandler, Request
 
 from local_scanner import PREFIX, create_server, fixture
@@ -73,9 +74,9 @@ class LocalScannerHttpTests(unittest.TestCase):
     def test_fixture_recognition_and_failure_contracts(self):
         for kind, state, type_name in [
             ("aadhaar", "READY", "Aadhaar Card"),
-            ("education", "READY", "Education Certificate"),
+            ("education", "READY", "Provisional Certificate"),
             ("novel", "READY", "Community Resource Commissioning Certificate"),
-            ("partial", "READY", "Education Certificate"),
+            ("partial", "READY", "Other Education Document"),
             ("failed", "FAILED", None),
         ]:
             with self.subTest(kind=kind):
@@ -86,7 +87,7 @@ class LocalScannerHttpTests(unittest.TestCase):
                     self.assertEqual(len(draft["filingSuggestion"]["people"]), 2)
                     self.assertTrue(any(row["page"] == 2 for row in draft["additionalFields"]))
                 if kind == "partial":
-                    self.assertEqual(draft["extractionOutcome"], "partial")
+                    self.assertEqual(draft["extractionOutcome"], "complete")
                     self.assertTrue(draft["extracted"]["details"])
                     self.assertTrue(all(row["value"] for row in draft["extracted"]["details"]))
 
@@ -387,12 +388,113 @@ class LocalScannerHttpTests(unittest.TestCase):
 
     def test_unfamiliar_certificate_labels_reach_review(self):
         _, draft = self.scan("class-ten-alternate")
-        self.assertEqual(draft["extracted"]["documentType"], "Education Certificate")
-        rows = [*draft["extracted"]["details"], *draft["additionalFields"]]
-        self.assertTrue(any((row.get("value") or row.get("originalValue")) == "Fixture Learner"
-                            for row in rows))
-        self.assertTrue(any(row["label"] == "School assessment scheme" and row["page"] == 2
-                            for row in draft["additionalFields"]))
+        self.assertEqual(draft["extracted"]["documentType"], "Marks Memo")
+        self.assertEqual(draft["extracted"]["details"][0]["value"], "Fixture Learner")
+        self.assertNotIn("additionalFields", draft)
+
+    def test_household_invoice_multiple_assets_and_separate_warranties(self):
+        def save(path, draft, devices, keep_separate=False):
+            return self.request(path + "/review", {"memberId": "PROFILE#SELF",
+                "category": "Bills & Warranties", "subcategory": draft["extracted"]["documentType"],
+                "extracted": draft["extracted"], "householdDevices": devices,
+                "keepSeparateWarranty": keep_separate})
+
+        invoice_path, invoice = self.scan("household-invoice")
+        self.assertEqual(invoice["scanStatus"], "READY")
+        self.assertEqual([product["purchasePrice"] for product in invoice["extracted"]["products"]],
+                         ["40000", "28000", "22000"])
+        self.assertEqual(save(invoice_path, invoice, [])[0], 400)
+        status, saved = save(invoice_path, invoice, ["new", "new", "new"])
+        self.assertEqual(status, 200)
+        links = saved["household"]["links"]
+        self.assertEqual(len({link["assetId"] for link in links}), 3)
+        self.assertTrue(all(link["documents"][0]["documentId"] == saved["documentId"] for link in links))
+        tv = links[0]["assetId"]
+
+        warranty_path, warranty = self.scan("household-warranty")
+        self.assertTrue(any(device["assetId"] == tv and device["matches"] == ["serial"]
+                            for device in warranty["household"]["devices"]))
+        self.assertEqual(save(warranty_path, warranty, ["new"])[0], 400)
+        self.assertEqual(save(warranty_path, warranty, [tv])[0], 200)
+        extended_path, extended = self.scan("household-extended")
+        self.assertEqual(save(extended_path, extended, [tv])[0], 400)
+        self.assertEqual(save(extended_path, extended, [tv], keep_separate=True)[0], 200)
+        calls = self.request(f"{PREFIX}/metrics")[1]
+        documents = self.request(invoice_path)[1]["household"]["links"][0]["documents"]
+        self.assertEqual({document["documentType"] for document in documents},
+                         {"Purchase Invoice", "Manufacturer Warranty", "Extended Warranty"})
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], calls)
+
+        _, listing = self.request(f"{PREFIX}/scans?household=1")
+        self.assertEqual(len(listing["devices"]), 3)
+        asset_views = [self.request(f"{PREFIX}/scans?household={quote(link['assetId'])}")[1] for link in links]
+        invoices = [next(doc for doc in view["documents"] if doc["documentType"] == "Purchase Invoice")
+                    for view in asset_views]
+        self.assertEqual([invoice["purchase"]["purchasePrice"] for invoice in invoices], ["40000", "28000", "22000"])
+        self.assertEqual(len({invoice["documentId"] for invoice in invoices}), 1)
+        self.assertEqual(len(asset_views[0]["documents"]), 3)
+        manufacturer = next(doc for doc in asset_views[0]["documents"] if doc["documentType"] == "Manufacturer Warranty")
+        self.assertEqual(manufacturer["warranties"][0]["components"][0]["duration"], "5 years")
+        unlink = {"action": "unlinkHouseholdDocument", "assetId": tv, "revision": "stale"}
+        self.assertEqual(self.request(invoice_path + "/review", unlink)[0], 409)
+        unlink["revision"] = invoices[0]["revision"]
+        self.assertEqual(self.request(invoice_path + "/review", unlink), (200, {"unlinked": True}))
+        self.assertEqual(self.request(invoice_path + "/original")[0], 200)
+        for link in links[1:]:
+            view = self.request(f"{PREFIX}/scans?household={quote(link['assetId'])}")[1]
+            self.assertEqual(view["documents"][0]["documentId"], invoices[0]["documentId"])
+        self.assertEqual(self.request(f"{PREFIX}/scans?household={quote(tv)}")[0], 200)
+        fridge = links[1]["assetId"]
+        view = self.request(f"{PREFIX}/scans?household={quote(fridge)}")[1]
+        self.assertEqual(self.request(invoice_path + "/review", {
+            "action": "unlinkHouseholdDocument", "assetId": fridge, "revision": view["documents"][0]["revision"],
+        })[0], 200)
+        self.assertEqual(self.request(f"{PREFIX}/scans?household={quote(fridge)}")[1]["documents"], [])
+        self.assertEqual(self.request(invoice_path + "/original")[0], 200)
+
+    def test_education_marks_save_reopen_and_distinct_originals(self):
+        certificate_path, certificate = self.scan("education")
+        marks_path, marks = self.scan("education-consolidated")
+        self.assertEqual(certificate["title"], "B.Tech PC")
+        self.assertEqual(marks["title"], "B.Tech Consolidated Marks Memo")
+        self.assertEqual(marks["education"]["percentage"], {"source": "calculated", "value": "77.7%",
+                         "marksObtained": "777", "maximumMarks": "1000"})
+        self.assertNotIn("subjects", marks["education"])
+        self.assertNotIn("Excluded", json.dumps(marks))
+        before = self.request(f"{PREFIX}/metrics")[1]
+        ids = set()
+        for path, record in ((certificate_path, certificate), (marks_path, marks)):
+            status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
+                "category": "Education & Career", "subcategory": record["extracted"]["documentType"],
+                "extracted": record["extracted"]})
+            self.assertEqual(status, 200)
+            reopened = self.request(path)[1]
+            self.assertEqual(reopened["education"], saved["education"])
+            self.assertEqual(reopened["extracted"], saved["extracted"])
+            ids.add(reopened["documentId"])
+            if path == marks_path:
+                self.assertEqual([row["subjectName"] for row in reopened["education"]["subjects"]], ["Mathematics", "Physics"])
+                self.assertNotIn("Excluded", json.dumps(reopened))
+        self.assertEqual(len(ids), 2)
+        self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+
+    def test_household_warranty_first_and_conflicting_serial(self):
+        path, draft = self.scan("household-warranty")
+        status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
+            "category": "Bills & Warranties", "subcategory": "Manufacturer Warranty",
+            "extracted": draft["extracted"], "householdDevices": ["new"]})
+        self.assertEqual(status, 200)
+        asset = saved["household"]["links"][0]["assetId"]
+        invoice_path, invoice = self.scan("household-invoice")
+        payload = {"memberId": "PROFILE#SELF", "category": "Bills & Warranties", "subcategory": "Purchase Invoice",
+                   "extracted": invoice["extracted"], "householdDevices": [asset, "new", "new"]}
+        product = payload["extracted"]["products"][0]
+        product["serialNumber"] = "DIFFERENT1234"
+        self.assertEqual(self.request(invoice_path + "/review", payload)[0], 400)
+        product["serialNumber"] = "QA-TEST1234"
+        status, saved = self.request(invoice_path + "/review", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["household"]["links"][0]["assetId"], asset)
 
     def test_replaced_scan_exposes_version_metadata_and_authorized_original(self):
         path, draft = self.scan("pan")

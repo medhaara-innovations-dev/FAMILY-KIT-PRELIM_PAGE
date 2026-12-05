@@ -17,8 +17,10 @@ export default function FamilyBottomNav({ active = "family" }) {
   const [resumeAttempt, setResumeAttempt] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [replacement, setReplacement] = useState(null);
+  const [suggestedAsset, setSuggestedAsset] = useState(null);
   const openUpload = (event) => {
     setReplacement(event?.detail?.replacement || null);
+    setSuggestedAsset(event?.detail?.suggestedAsset || null);
     setUploadOpen(true);
   };
   useEffect(() => {
@@ -86,7 +88,7 @@ export default function FamilyBottomNav({ active = "family" }) {
     </div>}
     {resumedScan?.documentId === draftId && resumedScan
       ? <DocumentUploadDialog key={draftId} initialScan={resumedScan} initialMemberId={createdMemberId} onClose={closeUpload} />
-      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} replacement={replacement} />}
+      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} replacement={replacement} suggestedAsset={suggestedAsset} />}
     </>
   );
 }

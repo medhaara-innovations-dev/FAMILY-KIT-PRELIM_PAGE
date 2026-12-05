@@ -36,6 +36,7 @@ import { scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
+import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
 import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
@@ -256,6 +257,8 @@ export default function CategoriesPage() {
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
   const identityOpen = section?.[0] === identitySection;
   const financeOpen = section?.[0] === "Finance & Tax";
+  const householdOpen = documentsOpen && scannerAvailable && section?.[0] === "Bills & Warranties";
+  const householdAssetId = householdOpen ? params.get("device") : null;
   const requestedType = identityOpen || (financeOpen && params.get("type") === "Bank Accounts") ? params.get("type") : null;
   const selectedType = identityTypes.includes(requestedType) ? requestedType : null;
   const recordId = documentsOpen ? params.get("record") : null;
@@ -449,7 +452,8 @@ export default function CategoriesPage() {
     return category.countRecords ? category.countRecords(matchingRecords) : matchingRecords.length;
   }
   const query = searchText.trim().toLowerCase();
-  const matches = selectedDocuments?.filter(({ fileName }) => fileName.toLowerCase().includes(query));
+  const matches = selectedDocuments?.filter(({ fileName, title }) =>
+    [fileName, title].some((value) => value?.toLowerCase().includes(query)));
   const identityOverview = identityOpen && !selectedType;
   const sectionDocuments = matches?.filter((document) => inDocumentSection(document, section?.[0]) &&
     (!selectedType || identityType(document) === selectedType));
@@ -516,6 +520,7 @@ export default function CategoriesPage() {
   function goBack() {
     setDownloadError("");
     if (!documentsOpen) navigate("/my-family");
+    else if (householdAssetId) openSection(section?.[0]);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(section?.[0]);
     else if (educationJourney) navigate("/categories", { state: { selectedFamily } });
@@ -605,10 +610,11 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{documentsOpen ? selectedType || record?.fileName || (educationJourney ? "Education" : section?.[0]) || "Documents" : "Categories"}</h1>
+            <h1>{documentsOpen ? (householdAssetId ? "Device Details" : selectedType || record?.fileName ||
+              (educationJourney ? "Education" : section?.[0])) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
-              {!recordId && <button
+              {!recordId && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -620,7 +626,7 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {record?.scanStatus ? <button type="button" className="fk-cat-search-btn"
+              {!householdAssetId && (record?.scanStatus ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => setPreviewActionsId(record.documentId)}><Ellipsis size={20} aria-hidden="true" /></button> : <button
                 type="button"
@@ -630,7 +636,7 @@ export default function CategoriesPage() {
                 aria-label={documentsOpen ? "Add document" : "Add category"}
               >
                 <Plus size={20} />
-              </button>}
+              </button>)}
             </div>
           </header>
 
@@ -638,7 +644,7 @@ export default function CategoriesPage() {
               SEARCH
               ========================================== */}
 
-          {!recordId && searchOpen && (
+          {!recordId && !householdAssetId && searchOpen && (
             <div className="fk-cat-search-panel">
               <Search size={17} />
 
@@ -852,6 +858,17 @@ export default function CategoriesPage() {
                         window.dispatchEvent(new Event(DOCUMENT_SAVED));
                       } else await deleteDocument(item.documentId);
                     }} />
+                ) : householdOpen ? (
+                  <HouseholdDeviceDetails key={householdAssetId || "devices"} assetId={householdAssetId}
+                    memberId={selectedFamily} query={query}
+                    onSelect={(id) => setParams({ section: section[0], device: id })}
+                    records={(sectionDocuments || []).filter((item) => !item.householdLinked)}
+                    renderRecord={(item) => item.scanStatus
+                      ? <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />
+                      : <button key={item.documentId} type="button" className="fk-cat-document-tile"
+                          onClick={() => openSection(section[0], item.documentId)}>
+                          <span>{item.fileName}</span><ChevronRight size={17} aria-hidden="true" />
+                        </button>} />
                 ) : section && !sectionDocuments.length && !(financeOpen && !selectedType) ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />

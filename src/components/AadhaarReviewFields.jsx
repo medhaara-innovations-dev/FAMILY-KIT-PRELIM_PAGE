@@ -17,7 +17,7 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, editing, setEditing, pan, aadhaar, childNameOnly,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, editing, setEditing, pan, aadhaar, childNameOnly, education,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
@@ -32,7 +32,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
-    .sort((a, b) => incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
+    .sort((a, b) => education || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
@@ -78,7 +78,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
           const birth = fields.documentType === "Birth Certificate";
           const childName = birth && fieldKey === "childName";
-          const canEdit = editing && (!childNameOnly || childName);
+          const canEdit = editing && (!childNameOnly || childName) && !(education && fieldKey === "percentage");
           const maskedNumber = (birth && fieldKey === "registration number") ||
             (incomeOrEws && fieldKey === "certificate number") ||
             (fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number") ||
@@ -106,7 +106,10 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
                 ? <AadhaarNumber key={documentId} bankAccount documentId={documentId} lastFourDigits={value} canReveal={canRevealBankAccount} />
               : maskedNumber ? `•••• ${value}` : canEdit ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
-                setDraft(replaceReviewValue(shown, path, event.target.value))} /> : value}</dd>
+                setDraft(replaceReviewValue(shown, path, event.target.value))} /> : <>{value}
+                  {fieldKey === "percentage" && education?.percentage?.source === "calculated" &&
+                    <p>Calculated from {education.percentage.marksObtained} out of {education.percentage.maximumMarks} marks</p>}
+                </>}</dd>
           </div>;
         })}
         {extraFields.map(({ id, label, originalValue, correctedValue }) => {
@@ -128,7 +131,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     </section>
     <div className="fk-aadhaar-review-card fk-aadhaar-metadata">
       <div><span>Document type</span><strong>{fields.documentType}</strong></div>
-      <div><span>Title</span>{editing && !childNameOnly && !incomeOrEws && !["Birth Certificate", "Caste Certificate"].includes(fields.documentType) && Object.hasOwn(shown, "title")
+      <div><span>Title</span>{editing && !education && !childNameOnly && !incomeOrEws && !["Birth Certificate", "Caste Certificate"].includes(fields.documentType) && Object.hasOwn(shown, "title")
         ? <textarea aria-label="Document title" rows={title?.length > 35 ? 2 : 1} maxLength={500} value={shown.title ?? ""}
           onChange={(event) => setDraft({ ...shown, title: event.target.value })} />
         : <strong>{title}</strong>}</div>

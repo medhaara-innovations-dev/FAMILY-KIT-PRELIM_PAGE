@@ -1,0 +1,54 @@
+.fk-household, .fk-household-grid, .fk-household-card, .fk-household-details {
+  display: grid;
+  gap: var(--fk-space-2, 12px);
+  min-width: 0;
+}
+
+.fk-household {
+  overflow-wrap: anywhere;
+}
+
+.fk-household-card {
+  padding: var(--fk-space-3, 16px);
+}
+
+.fk-household-device-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--fk-space-1, 8px);
+}
+
+.fk-household h2, .fk-household h3, .fk-household h4, .fk-household dl, .fk-household p {
+  margin: 0;
+}
+
+.fk-household-details:empty {
+  display: none;
+}
+
+.fk-household-details div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--fk-space-1, 8px);
+}
+
+.fk-household-details dd {
+  margin: 0;
+}
+
+.fk-household-plan + .fk-household-plan {
+  border-top: 1px solid var(--line);
+  padding-top: var(--fk-space-2, 12px);
+}
+
+.fk-household .fk-review-footer-actions {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 768px) {
+  .fk-household-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}

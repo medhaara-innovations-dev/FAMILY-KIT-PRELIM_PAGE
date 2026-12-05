@@ -250,3 +250,15 @@ Replaces:
 - **Decision** — Use the My Profile document layout and Documents category icons in every family profile. Load shared previews through the existing dependent-profile permission checks and keep owner-only actions restricted.
 - **Why** — Give all family profiles the same document presentation while preserving sharing rules.
 - **Replaces** — The My Profile-only visual scope in D-038 and D-039.
+
+## D-041 · 2026-12-05 · Confirm household document associations in scanner review
+
+- **Decision** — Reuse the existing upload picker and Universal Review Document. Queue separately selected originals and confirm a device for each product before filing.
+- **Why** — Keep invoice and warranty originals separate while allowing several items on one invoice to link to different devices.
+- **Replaces** — Single-original selection for the approved queued upload path.
+
+## D-042 · 2026-12-05 · Show household device details in Invoice & Warranties
+
+- **Decision** — Add an owner-scoped device list and detail view inside Invoice & Warranties. Reuse existing page headers, cards, document actions and upload entry point. Show purchase information per invoice line, separate warranty plans and linked originals. Offer link removal without removing originals.
+- **Why** — Make the device the main record while preserving shared invoice originals and each warranty.
+- **Replaces** — Document-only browsing for linked household records in Invoice & Warranties.
