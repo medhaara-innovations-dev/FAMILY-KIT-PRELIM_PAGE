@@ -255,6 +255,7 @@ export default function CategoriesPage() {
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
+  const educationMemberId = educationJourney ? params.get("member") : null;
   const identityOpen = section?.[0] === identitySection;
   const financeOpen = section?.[0] === "Finance & Tax";
   const householdOpen = documentsOpen && scannerAvailable && section?.[0] === "Bills & Warranties";
@@ -469,7 +470,17 @@ export default function CategoriesPage() {
     (identityOpen || !document.scanStatus) &&
     (!selectedType || (inDocumentSection(document, section?.[0]) && identityType(document) === selectedType)));
   const selectedLabel = familyFilters.find(({ id }) => id === selectedFamily)?.label || "All Family";
+  const educationMember = educationMemberId && visibleFamilyFilters.find(({ id }) => id === educationMemberId);
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
+
+  function selectEducationMember(id) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set("member", id);
+      else next.delete("member");
+      return next;
+    });
+  }
 
   const canManageDocument = (item) => connectionsEnabled && !item.sharedSource &&
     managedMembers.some(({ memberId }) => memberId === item.memberId) &&
@@ -520,6 +531,7 @@ export default function CategoriesPage() {
   function goBack() {
     setDownloadError("");
     if (!documentsOpen) navigate("/my-family");
+    else if (educationMemberId) selectEducationMember(null);
     else if (householdAssetId) openSection(section?.[0]);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(section?.[0]);
@@ -610,7 +622,7 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{documentsOpen ? (householdAssetId ? "Device Details" : selectedType || record?.fileName ||
+            <h1>{documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (educationJourney ? "Education" : section?.[0])) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
@@ -670,21 +682,22 @@ export default function CategoriesPage() {
             </p>
 
             <div className="fk-cat-filter-scroll">
-              {visibleFamilyFilters.map((filter) => (
+              {visibleFamilyFilters.filter(({ id }) => !educationMember || id !== "all-family").map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
                   className={`fk-cat-filter ${
-                    selectedFamily === filter.id
+                    (educationMemberId || selectedFamily) === filter.id
                       ? "fk-cat-filter-active"
                       : ""
                   }`}
                   onClick={() => {
+                    if (educationMember) { selectEducationMember(filter.id); return; }
                     if (filter.id !== selectedFamily && identityOpen && recordId) openSection(identitySection, null, selectedType);
                     setSelectedFamily(filter.id);
                   }}
                   aria-pressed={
-                    selectedFamily === filter.id
+                    (educationMemberId || selectedFamily) === filter.id
                   }
                 >
                   {/*
@@ -717,11 +730,11 @@ export default function CategoriesPage() {
             )}
           </section>
 
-          <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!educationMember && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{(section ? sectionDocuments : matches).length} {(section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
             </>) : "All Categories"}
-          </h2>
+          </h2>}
         </div>
 
         {/* ==========================================
@@ -842,12 +855,17 @@ export default function CategoriesPage() {
                     })}
                   </div>
                 ) : section?.[0] === "Education & Career" ? (
-                  <EducationDocuments key={selectedFamily}
+                  <EducationDocuments key={educationMemberId || selectedFamily}
                     journey={educationJourney}
+                    selectedMember={educationMemberId} onSelectMember={selectEducationMember}
                     onManage={educationJourney ? (item) => canManageDocument(item) && openDocumentProfile(item, true) : undefined}
                     canManage={educationJourney ? canManageDocument : undefined}
-                    profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" && (selectedFamily === "all-family" || id === selectedFamily))}
-                    records={sectionDocuments} onProfile={openDocumentProfile}
+                    profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" &&
+                      (educationMember || selectedFamily === "all-family" || id === selectedFamily))}
+                    records={educationMember
+                      ? [...(documents || []), ...sharedDocuments].filter((item) => !item.reviewPending &&
+                          inDocumentSection(item, section[0]) && [item.fileName, item.title].some((value) => value?.toLowerCase().includes(query)))
+                      : sectionDocuments} onProfile={openDocumentProfile}
                     originalUrl={async (item) => item.sharedSource
                       ? (await dependentProfileAction("document", item.sharedSource)).url
                       : item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId)}

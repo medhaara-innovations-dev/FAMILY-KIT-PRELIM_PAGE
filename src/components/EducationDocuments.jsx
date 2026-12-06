@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, FileText, GraduationCap, Lock, MoreVertical, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
@@ -14,6 +14,13 @@ const isCareer = (item) => /\b(resume|r?sum?|cv|curriculum vitae|offer letter|ap
   .test([item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " "));
 const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fileName) ? "PDF"
   : /image|\.(jpe?g|png)$/i.test(item.mime || item.contentType || item.fileName) ? "IMG" : "";
+const canReplace = (item) => item?.scanStatus === "READY" && !item.sharedSource;
+
+function openReplacement(item) {
+  window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: {
+    replacement: { documentId: item.documentId, memberId: item.memberId, fileName: item.fileName },
+  } }));
+}
 
 function CertificateTile({ item, selected, selecting, toggle, open, originalUrl }) {
   const timer = useRef();
@@ -112,13 +119,13 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
 }
 
 function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated,
-  initialDocument, onManage, canManage, showHistory = false }) {
+  initialDocument, initialSelection = null, onManage, canManage, showHistory = false }) {
   const gallery = useRef(null);
   const viewer = useRef(null);
   const galleryActions = useRef(null);
   const [active, setActive] = useState(initialDocument || null);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [selection, setSelection] = useState(null);
+  const [selection, setSelection] = useState(initialSelection);
   const [shareFiles, setShareFiles] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,7 +142,9 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     gallery.current?.querySelector("button")?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
-    if (activeItem && viewer.current && !viewer.current.open) viewer.current.showModal();
+    if (activeItem && viewer.current && !viewer.current.open) {
+      viewer.current.showModal();
+    }
   }, [activeItem]);
   useEffect(() => {
     if (!selection?.length) return;
@@ -175,14 +184,11 @@ function EducationGallery({ profile, profiles, records, related, career, origina
 
   const files = shareFiles?.selection === selection ? shareFiles.files : null;
   const canShare = Boolean(files && navigator.canShare?.({ files }));
-  const canReplace = (item) => item?.scanStatus === "READY" && !item.sharedSource;
   function replaceOriginal(item) {
     if (!canReplace(item)) return;
     galleryActions.current?.close();
     viewer.current?.close();
-    window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: {
-      replacement: { documentId: item.documentId, memberId: item.memberId, fileName: item.fileName },
-    } }));
+    openReplacement(item);
   }
   async function removeOriginal() {
     if (busy || !actionItem || actionItem.sharedSource ||
@@ -343,25 +349,41 @@ function qualificationsFor(records, details) {
     const description = [qualification, detail?.extracted?.title, item.subcategory, item.fileName].filter(Boolean).join(" ").replaceAll("_", " ");
     const level = educationRanks.find(([pattern]) => pattern.test(description));
     const name = qualification || (level ? level[1] : nameOf(item));
-    const provider = get(/\b(?:institution|university|school|college|board)\b/i);
+    const provider = get(/\b(?:university|board)\b/i) || get(/\b(?:institution|school|college)\b/i);
     const completion = get(/\b(?:award date|passing date|passing year|passing date or year|graduation date|completion year|completion date)\b/i);
     const year = completion?.match(/\b(?:19|20)\d{2}\b/)?.[0];
     const stream = get(/\b(?:speciali[sz]ation|stream|discipline|major)\b/i);
-    const grade = get(/\b(?:marks|grade|gpa|percentage|cgpa|class awarded)\b/i);
+    const grade = get(/\b(?:grade|gpa|percentage|cgpa|class awarded|aggregate marks|marks obtained)\b/i);
+    const certificateNameField = fields.find(({ fieldKey, semanticId, label, value, correctedValue, originalValue }) =>
+      (correctedValue || value || originalValue) && (
+        [fieldKey, semanticId].some((key) => /^(?:studentName|person\.name)$/i.test(key ?? "")) ||
+        /^(?:name|name of (?:the )?(?:student|candidate|certificate holder)|student name|candidate name|certificate holder name|certified that)$/i
+          .test(label?.trim() ?? "")
+      ));
+    const certificateName = (certificateNameField?.correctedValue ?? certificateNameField?.value ??
+      certificateNameField?.originalValue)?.trim();
+    const rollNumber = get(/\b(?:rollNumber|roll number|hall ticket|registration number)\b/i);
     const pursuing = /^(?:currently pursuing|pursuing|in progress|ongoing|currently enrolled)$/i.test(
       get(/\b(?:enrollment status|enrolment status|qualification status|education status|status)\b/i) || "");
     const key = detail?.education && qualification ? JSON.stringify(["education", normalize(qualification)])
       : qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
     const past = groups.get(key);
-    if (past) past.records.push(item);
-    else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, provider, completion, stream, grade, pursuing, records: [item] });
+    const summary = { provider, completion, stream, grade, certificateName, rollNumber };
+    if (past) {
+      past.records.push(item);
+      for (const [field, value] of Object.entries(summary)) past[field] ||= value;
+      past.pursuing ||= pursuing;
+    } else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, ...summary, pursuing, records: [item] });
   }
   return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.completion || "").localeCompare(a.completion || ""));
 }
 
-function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage }) {
-  const [member, setMember] = useState(null);
+function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage, selectedMember, onSelectMember }) {
   const [gallery, setGallery] = useState(null);
+  const [actionCard, setActionCard] = useState(null);
+  const [choosingOriginal, setChoosingOriginal] = useState(false);
+  const [hiddenCards, setHiddenCards] = useState([]);
+  const qualificationActions = useRef(null);
   const [details, setDetails] = useState({});
   const [loading, setLoading] = useState(false);
   const detailsKey = records.filter((item) => item.scanStatus === "READY" && !item.sharedSource && !isCareer(item))
@@ -392,7 +414,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
 
   const add = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
   const memberRecords = (id) => records.filter((item) => item.memberId === id);
-  const profile = profiles.find((person) => person.id === member);
+  const profile = profiles.find((person) => person.id === selectedMember);
   const empty = <div className="fk-education-journey-empty">
     <img src={educationImage} alt="" />
     <h3>No education journey yet</h3>
@@ -407,42 +429,88 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
     return <EducationGallery key={String(Boolean(gallery.related))} profile={profile} profiles={profiles}
       records={shown} related={gallery.related ? selected : remaining}
       career={shown.length > 0 && shown.every(isCareer)} initialDocument={gallery.initialDocument}
+      initialSelection={gallery.selection}
       originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage}
       showHistory onClose={() => setGallery(null)}
-      onChangeMember={(id) => { setGallery(null); setMember(id); }}
+      onChangeMember={(id) => { setGallery(null); onSelectMember(id); }}
       onRelated={() => setGallery({ ...gallery, related: !gallery.related, initialDocument: null })} />;
   }
   if (profile) {
     const items = memberRecords(profile.id);
-    const qualifications = qualificationsFor(items.filter((item) => !isCareer(item)), details);
+    const qualifications = qualificationsFor(items.filter((item) => !isCareer(item)), details)
+      .filter(({ key }) => !hiddenCards.includes(key));
     const career = items.filter(isCareer);
+    const replaceable = actionCard?.records.filter(canReplace) ?? [];
+    function startReplacement(item) {
+      qualificationActions.current?.close();
+      openReplacement(item);
+    }
     return <section className="fk-education-journey">
-      <header className="fk-education-header">
-        <button type="button" aria-label="Back to Education" onClick={() => setMember(null)}><ArrowLeft size={18} /></button>
-        <h2>{profile.name || profile.label}</h2>
+      <header className="fk-education-header fk-education-qualification-heading" id="all-categories-heading">
+        <h2>Education</h2>
+        <small>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small>
       </header>
-      <p>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</p>
       {loading && <p role="status">Loading qualification details…</p>}
-      {!qualifications.length ? empty : <ol className="fk-education-timeline">
-        {qualifications.map(({ key, name, stream, provider, completion, grade, pursuing, records: originals }) =>
-          <li key={key} data-pursuing={pursuing}>
-            <article className="fk-cat-document-group fk-education-qualification">
-              <header><GraduationCap size={20} aria-hidden="true" /><h3>{name}</h3></header>
+      {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, completion, grade,
+        certificateName, rollNumber, pursuing, records: originals }) => {
+        const ids = originals.map(keyOf);
+        const initialDocument = ids.length === 1 ? ids[0] : undefined;
+        return <article key={key} className="fk-cat-document-group fk-education-qualification fk-education-qualification-card">
+          <header>
+            <span className="fk-education-qualification-icon"><GraduationCap size={20} strokeWidth={1.5} aria-hidden="true" /></span>
+            <span className="fk-education-qualification-name"><h3>{name}
+              {completion && !pursuing && <Check size={14} aria-label="Completed" />}</h3>
+              {stream && <small>{stream}</small>}{completion && <small>{completion}</small>}
               {pursuing && <small>Currently pursuing</small>}
-              <dl>{[["Specialization / Stream", stream], ["Institution / University / Board", provider],
-                ["Completion", completion], ["Marks / Grade", grade]].filter(([, value]) => value)
-                .map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-              <strong>{originals.length} {originals.length === 1 ? "document" : "documents"}</strong>
-              {originals.map((item) => <button key={item.documentId} className="fk-doc-outline" type="button"
-                onClick={() => setGallery({ ids: originals.map(keyOf), initialDocument: item.documentId })}>
-                <FileText size={16} aria-hidden="true" /> View {nameOf(item)}
-              </button>)}
-            </article>
-          </li>)}
-      </ol>}
+            </span>
+            <button type="button" aria-label={`More actions for ${name}`} aria-haspopup="dialog"
+              onClick={() => {
+                setActionCard({ key, records: originals });
+                qualificationActions.current?.showModal();
+              }}><MoreVertical size={16} /></button>
+            {typeof navigator.share === "function" && originals.every((item) => !item.sharedSource) &&
+              <button type="button" aria-label={`Share documents for ${name}`}
+                onClick={() => setGallery({ ids, selection: ids })}><Share2 size={16} /></button>}
+          </header>
+          <dl>{[["Name on Certificate", certificateName, true], ["Hall Ticket / Reg. No.", rollNumber],
+            ["Marks / Grade", grade], ["University / Board", provider, true]].filter(([, value]) => value)
+            .map(([label, value, full]) => <div key={label} className={full ? "fk-education-qualification-wide" : undefined}>
+              <dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <footer>
+            <span className="fk-cat-document-tile-icon"><FileText size={18} aria-hidden="true" /></span>
+            <span><strong>Education Document</strong><small>{originals.map(nameOf).join(", ")}</small>
+              <small>{ids.length} {ids.length === 1 ? "document" : "documents"}</small></span>
+            <button type="button" className="fk-doc-outline" aria-label={`View documents for ${name}`}
+              onClick={() => setGallery({ ids, initialDocument })}>View <Eye size={14} aria-hidden="true" /></button>
+          </footer>
+        </article>;
+      })}
       {career.length > 0 && <button type="button" className="fk-doc-outline" onClick={() => setGallery({ ids: career.map(keyOf) })}>
         View career documents ({career.length})
       </button>}
+      <dialog ref={qualificationActions} className="fk-document-dialog fk-identity-actions-dialog fk-education-actions"
+        aria-label="More Actions" onClose={() => { setActionCard(null); setChoosingOriginal(false); }}>
+        <button className="fk-document-close" type="button" aria-label="Close actions"
+          onClick={() => qualificationActions.current?.close()}><X size={18} /></button>
+        <h2>More Actions</h2>
+        {actionCard && (choosingOriginal ? replaceable.map((item) => <button type="button" key={item.documentId}
+          onClick={() => startReplacement(item)}><FileText size={18} /> {nameOf(item)}</button>) : <>
+          <button type="button" onClick={() => {
+            const sharedSource = actionCard.records.find((item) => item.sharedSource)?.sharedSource;
+            qualificationActions.current?.close();
+            onProfile({ memberId: profile.id, sharedSource });
+          }}><UserRound size={18} /> View Profile</button>
+          <button type="button" disabled={!replaceable.length} onClick={() => {
+            if (replaceable.length === 1) startReplacement(replaceable[0]);
+            else setChoosingOriginal(true);
+          }}><RefreshCw size={18} /> Replace original</button>
+          <button type="button" disabled><Lock size={18} /> Manage access</button>
+          <button type="button" className="fk-education-remove" onClick={() => {
+            setHiddenCards((current) => [...current, actionCard.key]);
+            qualificationActions.current?.close();
+          }}><Trash2 size={18} /> Remove</button>
+        </>)}
+      </dialog>
     </section>;
   }
   if (!records.length) return empty;
@@ -450,18 +518,27 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
     {loading && <p role="status">Loading qualification details…</p>}
     {profiles.map((person) => {
       const items = memberRecords(person.id);
+      if (!items.length) return null;
       const qualifications = qualificationsFor(items.filter((item) => !isCareer(item)), details);
-      const summary = [...qualifications].reverse().map(({ short }) => short).join(" → ");
+      const milestones = [...qualifications].reverse();
       return <button key={person.id} type="button" className="fk-cat-document-tile fk-education-journey-member"
-        onClick={() => setMember(person.id)}>
-        <ProfileAvatar memberId={person.id} connectedPhotoUrl={person.connectedPhotoUrl}
-          name={person.name || person.label} className="fk-cat-filter-avatar">
-          <span>{(person.name || person.label).charAt(0)}</span>
-        </ProfileAvatar>
-        <span><strong>{person.name || person.label}</strong><small>{person.label}</small>
-          <small>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small></span>
+        onClick={() => onSelectMember(person.id)}>
+        <span className="fk-education-journey-avatar">
+          <ProfileAvatar memberId={person.id} connectedPhotoUrl={person.connectedPhotoUrl}
+            name={person.name || person.label} className="fk-cat-filter-avatar">
+            <span>{(person.name || person.label).charAt(0)}</span>
+          </ProfileAvatar>
+        </span>
+        <span className="fk-education-journey-identity">
+          <span className="fk-education-journey-name"><strong>{person.name || person.label}</strong>
+            <span className="fk-education-journey-relation">{person.label}</span></span>
+          <small>Total {qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small>
+        </span>
         <ChevronRight size={18} aria-hidden="true" />
-        {summary && <span className="fk-education-journey-summary">{summary}</span>}
+        {milestones.length > 0 && <span className="fk-education-journey-summary">
+          {milestones.map(({ key, short, pursuing }) =>
+            <span key={key} data-pursuing={pursuing}>{short}</span>)}
+        </span>}
       </button>;
     })}
   </section>;
