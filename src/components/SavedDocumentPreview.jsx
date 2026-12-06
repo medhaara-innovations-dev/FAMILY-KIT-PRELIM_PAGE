@@ -15,7 +15,6 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const [error, setError] = useState("");
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [activePage, setActivePage] = useState(0);
   const touchStart = useRef(null);
   const originalUrlRef = useRef(originalUrl);
@@ -140,8 +139,6 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const changePage = (direction) =>
     setActivePage(Math.max(0, Math.min(currentPage + direction, (pages?.length || 1) - 1)));
   return <section className="fk-cat-document-groups fk-saved-preview" aria-label="Uploaded document pages">
-    {education && <label>Preview zoom <input type="range" min="1" max="2.5" step=".25" value={zoom}
-      onChange={(event) => setZoom(Number(event.target.value))} /></label>}
     {(holder || profileLabel || suffix) && <div className="fk-saved-preview-summary">
       <span>{holder}{holder && profileLabel ? " · " : ""}{profileLabel}</span>
       {suffix && <small>•••• {suffix}</small>}
@@ -153,16 +150,16 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     {imagePager && pages?.length > 0 && <>
       <div className="fk-education-image-page" onTouchStart={(event) => {
         const touch = event.touches[0];
-        touchStart.current = zoom === 1 && event.touches.length === 1 ? [touch.clientX, touch.clientY] : null;
+        touchStart.current = event.touches.length === 1 ? [touch.clientX, touch.clientY] : null;
       }} onTouchCancel={() => { touchStart.current = null; }} onTouchEnd={(event) => {
         const start = touchStart.current;
         touchStart.current = null;
-        if (!start || event.touches.length || zoom !== 1) return;
+        if (!start || event.touches.length) return;
         const { clientX, clientY } = event.changedTouches[0];
         const dx = clientX - start[0];
         if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(clientY - start[1])) changePage(dx < 0 ? 1 : -1);
       }}>
-        <img src={pages[currentPage]} alt={`Document page ${currentPage + 1}`} style={{ width: `${zoom * 100}%` }} />
+        <img src={pages[currentPage]} alt={`Document page ${currentPage + 1}`} />
       </div>
       <nav className="fk-education-page-picker" aria-label="Image pages">
         {total > 1 && <button type="button" aria-label="Previous page" disabled={currentPage === 0}
@@ -179,7 +176,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         : education || profilePreview ? `Page ${index + 1}` : title;
       return <article key={url} className="fk-cat-document-group">
         <strong>{label}</strong>
-        <img src={url} alt={label} style={education ? { width: `${zoom * 100}%`, maxWidth: "none" } : undefined} />
+        <img src={url} alt={label} />
       </article>;
     })}
     {(!education && imageScan || profilePreview) && pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {

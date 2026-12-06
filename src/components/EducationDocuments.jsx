@@ -119,11 +119,11 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
 }
 
 function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated,
-  initialDocument, initialSelection = null, onManage, canManage, showHistory = false }) {
+  initialSelection = null, onManage, canManage, showHistory = false }) {
   const gallery = useRef(null);
   const viewer = useRef(null);
   const galleryActions = useRef(null);
-  const [active, setActive] = useState(initialDocument || null);
+  const [active, setActive] = useState(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selection, setSelection] = useState(initialSelection);
   const [shareFiles, setShareFiles] = useState(null);
@@ -428,12 +428,12 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
     const shown = gallery.related ? remaining : selected;
     return <EducationGallery key={String(Boolean(gallery.related))} profile={profile} profiles={profiles}
       records={shown} related={gallery.related ? selected : remaining}
-      career={shown.length > 0 && shown.every(isCareer)} initialDocument={gallery.initialDocument}
+      career={shown.length > 0 && shown.every(isCareer)}
       initialSelection={gallery.selection}
       originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage}
       showHistory onClose={() => setGallery(null)}
       onChangeMember={(id) => { setGallery(null); onSelectMember(id); }}
-      onRelated={() => setGallery({ ...gallery, related: !gallery.related, initialDocument: null })} />;
+      onRelated={() => setGallery({ ...gallery, related: !gallery.related })} />;
   }
   if (profile) {
     const items = memberRecords(profile.id);
@@ -454,7 +454,6 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
       {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, completion, grade,
         certificateName, rollNumber, pursuing, records: originals }) => {
         const ids = originals.map(keyOf);
-        const initialDocument = ids.length === 1 ? ids[0] : undefined;
         return <article key={key} className="fk-cat-document-group fk-education-qualification fk-education-qualification-card">
           <header>
             <span className="fk-education-qualification-icon"><GraduationCap size={20} strokeWidth={1.5} aria-hidden="true" /></span>
@@ -481,7 +480,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
             <span><strong>Education Document</strong><small>{originals.map(nameOf).join(", ")}</small>
               <small>{ids.length} {ids.length === 1 ? "document" : "documents"}</small></span>
             <button type="button" className="fk-doc-outline" aria-label={`View documents for ${name}`}
-              onClick={() => setGallery({ ids, initialDocument })}>View <Eye size={14} aria-hidden="true" /></button>
+              onClick={() => setGallery({ ids })}>View <Eye size={14} aria-hidden="true" /></button>
           </footer>
         </article>;
       })}

@@ -378,6 +378,19 @@
 .fk-education-related { margin-block: 16px; }
 .fk-education-viewer .fk-saved-preview { min-height: calc(100dvh - 104px); align-content: start; }
 .fk-education-viewer-actions { align-self: end; }
+.fk-saved-preview > .fk-education-viewer-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fk-saved-preview > .fk-education-viewer-actions .fk-cat-document-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.fk-saved-preview > .fk-education-viewer-actions .fk-cat-document-actions > button {
+  flex: 1 0 auto;
+  justify-content: center;
+  white-space: nowrap;
+}
 
 .fk-cat-container:has(.fk-education-gallery-page) > .fk-cat-top { display: none; }
 .fk-education-gallery.fk-education-gallery-page {
