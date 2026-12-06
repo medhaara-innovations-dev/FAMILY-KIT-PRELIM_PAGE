@@ -112,3 +112,24 @@
 .fk-saved-scan-details dt { color: var(--muted); font: 600 12px/1.35 Mulish, sans-serif; text-transform: none; }
 .fk-saved-scan-details dd { overflow-wrap: anywhere; }
 .fk-saved-scan-details > button { font: 600 13px/1.25 Poppins, sans-serif; }
+.fk-custom-document-fields {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 8px;
+}
+.fk-custom-document-fields > label {
+  display: grid;
+  gap: 4px;
+}
+.fk-custom-document-fields :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 8px;
+  font: inherit;
+}
+.fk-custom-document-field-value { white-space: pre-wrap; }

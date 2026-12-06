@@ -193,6 +193,8 @@ def record(key):
 
 def public(item, details=False):
     result = {k: item[k] for k in ("documentId", "memberId", "fileName", "mime", "scanStatus", "createdAt")}
+    if details:
+        result.update(customFields=item.get("customFields", []), customFieldsRevision=item.get("revision", ""))
     extracted = item.get("extracted") or {}
     education = education_extraction.is_structured(extracted)
     household = extracted.get("documentType") in household_extraction.TYPES and isinstance(extracted.get("products"), list)
@@ -1410,6 +1412,22 @@ def household_link_writes(user, member, products, choices, acknowledge):
     return writes, links
 
 
+def validate_custom_fields(fields):
+    if not isinstance(fields, list) or len(fields) > 20:
+        raise InvalidRequest("A document can have up to 20 custom fields.")
+    result = {}
+    for field in fields:
+        if not isinstance(field, dict):
+            raise InvalidRequest("Check the custom fields.")
+        field_id, title, value = (field.get(name) for name in ("id", "title", "value"))
+        if (not isinstance(field_id, str) or not 1 <= len(field_id) <= 40 or field_id in result
+                or not isinstance(title, str) or not title.strip() or len(title) > 100
+                or not isinstance(value, str) or not value.strip() or len(value) > 1000):
+            raise InvalidRequest("Use a title of up to 100 characters and a value of up to 1,000 characters.")
+        result[field_id] = {"id": field_id, "title": title, "value": value}
+    return list(result.values())
+
+
 def finish_duplicate_review(key, item, data, values):
     user, member = key["userId"], values[":member"]
     action = data.get("duplicateAction")
@@ -1476,6 +1494,8 @@ def finish_duplicate_review(key, item, data, values):
         draft_write["Item"] = receipt
     else:
         draft_write["Item"] = incoming
+    if action != "cancel" and "customFields" in data:
+        incoming["customFields"] = validate_custom_fields(data["customFields"])
     actions = [("Put", guard_write), ("Put", draft_write)]
     if action != "cancel":
         products = (incoming.get("extracted") or {}).get("products")
@@ -1494,6 +1514,9 @@ def finish_duplicate_review(key, item, data, values):
                    "snapshot": {field: value for field, value in target.items() if field not in ("userId", "documentId")}}
         actions.append(("Put", {"Item": history, "ConditionExpression": "attribute_not_exists(documentId)"}))
         replacement = {**target}
+        if incoming.get("customFields"):
+            replacement["customFields"] = validate_custom_fields(
+                target.get("customFields", []) + incoming["customFields"])
         for field in ("fileName", "mime", "objectKey", "fileSha256", "scanStatus", "extracted", "aadhaarNumber",
                       "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt", "validation",
                       "pilotEvidence", "additionalFields", "extractionOutcome", "candidateSnapshot", "additionalCorrections", "extractionRun",
@@ -1614,6 +1637,26 @@ def save_review(key, item, data):
             raise InvalidRequest("The saved replacement is no longer available.")
         return {"cancelled": True, "cleanupPending": pending}
     if not item.get("reviewPending"):
+        if "customFieldsRevision" in data:
+            if item.get("internalKind") or item.get("scanStatus") not in {"READY", "FAILED", "STALLED"}:
+                raise InvalidRequest("This document cannot be edited.")
+            fields = validate_custom_fields(data.get("customFields"))
+            before = item.get("revision", "")
+            if data["customFieldsRevision"] != before:
+                raise InvalidRequest("The document changed. Reopen it before editing.")
+            revision = str(uuid4())
+            values = {":fields": fields, ":revision": revision, ":object": item["objectKey"]}
+            condition = "attribute_not_exists(revision)"
+            if before:
+                values[":before"] = before
+                condition = "revision = :before"
+            try:
+                scans.update_item(Key=key, UpdateExpression="SET customFields = :fields, revision = :revision",
+                                  ConditionExpression=f"objectKey = :object AND {condition}",
+                                  ExpressionAttributeValues=values)
+            except scans.meta.client.exceptions.ConditionalCheckFailedException:
+                raise InvalidRequest("The document changed. Reopen it before editing.") from None
+            return public({**item, "customFields": fields, "revision": revision}, details=True)
         return public(item, details=True)
     if item.get("scanStatus") == "VALIDATION_BLOCKED":
         raise InvalidRequest("Choose a new upload containing only one document before continuing.")

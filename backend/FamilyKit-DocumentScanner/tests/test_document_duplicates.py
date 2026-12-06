@@ -10,6 +10,12 @@ SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
 import document_duplicates
 import extraction_trace
+import aadhaar_extraction
+import caste_certificate_extraction
+import driving_licence_extraction
+import education_extraction
+import household_extraction
+import income_ews_extraction
 
 
 def document(member="member", fingerprint="digest", ref="BILL-123456", period="2026-11-01"):
@@ -53,7 +59,8 @@ class ReviewTests(unittest.TestCase):
         # Load the handler functions without initializing AWS clients or credentials.
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))
         nodes = [node for node in tree.body if getattr(node, "name", None) in
-                 {"finish_duplicate_review", "duplicate_payload", "save_review", "reviewed_fields"}]
+                 {"finish_duplicate_review", "duplicate_payload", "save_review", "reviewed_fields",
+                  "validate_custom_fields"}]
         self.conflict = type("TransactionCanceledException", (Exception,), {})
         self.transaction = Mock()
         self.cleanup = Mock(return_value=False)
@@ -72,6 +79,9 @@ class ReviewTests(unittest.TestCase):
                      owns_member=lambda user, member: member == "member",
                      DOCUMENT_CATEGORIES={"Bills & Warranties"}, safe_text=lambda value: value,
                      observe_config=False, document_duplicates=document_duplicates, extraction_trace=extraction_trace,
+                     aadhaar_extraction=aadhaar_extraction, caste_certificate_extraction=caste_certificate_extraction,
+                     driving_licence_extraction=driving_licence_extraction, education_extraction=education_extraction,
+                     income_ews_extraction=income_ews_extraction, household_extraction=household_extraction,
                      transaction_client=SimpleNamespace(exceptions=SimpleNamespace(TransactionCanceledException=self.conflict)))
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "scanner", "exec"), scope)
         self.review = scope["finish_duplicate_review"]
@@ -97,6 +107,54 @@ class ReviewTests(unittest.TestCase):
 
     def run_review(self, **data):
         return self.review(self.key, self.draft, data, self.values)
+
+    def test_custom_fields_save_separately_for_every_document_kind(self):
+        self.scope["duplicate_matches"] = lambda *args: {}
+        for kind, title in (("PAN Card", "Date of incorporation"), ("Organization PAN Card", "Formation date"),
+                            ("Aadhaar Card", "Physical card location"), ("Education Marks Memo", "Additional note")):
+            with self.subTest(kind=kind):
+                extracted = {"documentType": kind, "details": [{"label": "Name", "value": "Demo"}]}
+                self.values[":extracted"] = extracted
+                fields = [{"id": "first", "title": title, "value": " Test value "},
+                          {"id": "second", "title": "Notes", "value": "Line 1\nLine 2"}]
+                saved = self.run_review(customFields=fields, identityVerified=True)
+                self.assertEqual(saved["customFields"], fields)
+                self.assertEqual(saved["extracted"], extracted)
+                self.assertEqual(self.save(self.key, saved, {})["customFields"], fields)
+
+    def test_custom_fields_edit_delete_and_reject_stale_revision(self):
+        self.scope["scans"].update_item = Mock()
+        first = {"id": "first", "title": "Notes", "value": "Original"}
+        second = {"id": "second", "title": "Location", "value": "Folder"}
+        saved = {**self.target, "scanStatus": "READY", "customFields": [first, second]}
+        edited = self.save(self.key, saved, {"customFieldsRevision": saved["revision"],
+                                           "customFields": [{**first, "value": "Updated"}, second]})
+        self.assertEqual(edited["customFields"][1], second)
+        self.assertEqual(edited["extracted"], saved["extracted"])
+        deleted = self.save(self.key, edited, {"customFieldsRevision": edited["revision"], "customFields": [second]})
+        self.assertEqual(deleted["customFields"], [second])
+        with self.assertRaisesRegex(ValueError, "Reopen"):
+            self.save(self.key, edited, {"customFieldsRevision": saved["revision"], "customFields": []})
+        self.assertEqual(self.scope["scans"].update_item.call_count, 2)
+
+    def test_invalid_custom_fields_never_write(self):
+        for fields in ([{"id": "a", "title": " ", "value": "Text"}],
+                       [{"id": "a", "title": "Title", "value": ""}],
+                       [{"id": "a", "title": "Title", "value": "Text"}] * 2):
+            with self.assertRaises(ValueError):
+                self.run_review(customFields=fields, duplicateAction="replace",
+                                replacementId="saved", replacementRevision="old-revision")
+        self.transaction.assert_not_called()
+
+    def test_custom_fields_preserved_on_replacement(self):
+        old = {"id": "old", "title": "Location", "value": "Folder"}
+        new = {"id": "new", "title": "Note", "value": "Replacement note"}
+        self.target["customFields"] = [old]
+        for fields in ([], [new]):
+            result = self.run_review(duplicateAction="replace", replacementId="saved",
+                                     replacementRevision="old-revision", customFields=fields)
+            self.assertEqual(result["customFields"], [old, *fields])
+            self.assertEqual(self.transaction.call_args.args[2][1]["Item"]["snapshot"]["customFields"], [old])
 
     def test_warning_and_exact_keep_both_do_not_write(self):
         self.assertEqual("verified", self.run_review()["duplicate"]["kind"])

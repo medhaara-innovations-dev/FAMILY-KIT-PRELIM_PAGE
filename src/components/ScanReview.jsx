@@ -6,6 +6,7 @@ import { updateFamilyKitProfile } from "../auth/authService.js";
 import { ArrowLeft, Check, CheckCircle2, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
+import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
 import { profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
@@ -86,6 +87,7 @@ function IdentityComparison({ previous, incoming }) {
 }
 
 export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset }) {
+  const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
   const [returnedToScan, setReturnedToScan] = useState(false);
@@ -211,6 +213,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
       const resumed = initialMemberId ? takeProfileFiling(scan.documentId) : null;
+      setCustomFields(resumed?.customFields ?? record.customFields ?? []);
       if (resumed) {
         setFields(resumed.extracted);
         setCategory(resumed.category);
@@ -296,6 +299,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   function createProfile(person) {
     stageProfileFiling(scan.documentId, {
       category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields), identityVerified, ...correctionPayload,
+      ...(customFields.length && { customFields }),
     });
     navigate("/family/add", { state: { documentDraft: {
       id: scan.documentId, name: person.name, dateOfBirth: person.dateOfBirth,
@@ -313,6 +317,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
         identityVerified, ...correctionPayload,
+        ...(customFields.length && { customFields }),
         ...(detail?.household && { householdDevices: deviceChoices, keepSeparateWarranty }),
         ...(decision && { duplicateAction: decision }),
         ...(decision === "replace" && replacement && {
@@ -433,6 +438,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
               {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
             </>} />
+        <CustomDocumentFields fields={customFields}
+          onChange={detail?.customFields ? setCustomFields : undefined} disabled={busy} />
         <fieldset className="fk-review-filing"><legend>Record belongs to</legend>
         {suggestedProfile && <><div className="fk-aadhaar-profile-suggestion">
           <UserRound size={20} aria-hidden="true" />

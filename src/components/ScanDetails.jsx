@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Eye, EyeOff, FileText } from "lucide-react";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
+import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import { downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate, reviewDocumentRows } from "./reviewDocumentFields.mjs";
@@ -220,6 +221,7 @@ export default function ScanDetails({ document, onClose }) {
       <dl>{additionalFields.map(({ id, label, originalValue, correctedValue, page }) =>
         <div key={id}><dt>{label}{page ? ` (page ${page})` : ""}</dt><dd>{correctedValue ?? originalValue}</dd></div>)}</dl>
     </>}
+    <SavedCustomDocumentFields key={document.documentId} document={document} />
     <button type="button" onClick={onClose}>Close details</button>
   </section>;
 }

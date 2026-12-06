@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Download, Lock, Pencil, RefreshCw, Share2, T
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
+import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
@@ -117,7 +118,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     try {
       if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
       else if (kind === "share") await navigator.share({ files: [original] });
-      else if (kind === "details") setDetails(education ? item : await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
+      else if (kind === "details") setDetails(education && (item.sharedSource || !item.scanStatus)
+        ? item : await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
       else {
         if (education) await onEducationDelete(item);
         else {
@@ -207,6 +209,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         {item.updatedAt && <><dt>Last updated</dt><dd>{new Date(item.updatedAt).toLocaleDateString()}</dd></>}
         {item.uploadedByName && <><dt>Uploaded by</dt><dd>{item.uploadedByName}</dd></>}
       </dl>
+      <SavedCustomDocumentFields key={details.documentId} document={details} />
       <button type="button" className="fk-document-primary" onClick={() => setDetails(null)}>Close details</button>
     </div> : <ScanDetails document={details} onClose={() => setDetails(null)} />)}
     <dialog ref={actions} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More actions"
