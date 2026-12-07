@@ -51,6 +51,8 @@ import { countEventEntries } from "./eventDates.js";
 import { getFamilyImportantContacts } from "./api/importantContactsApi.js";
 import { getNotes } from "./api/notesApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
+import { getFamilyKitProfile } from "./auth/authService.js";
+import { getValidAccessToken } from "./auth/sessionManager.js";
 import "./CategoriesPage.css";
 import emptyDocumentsArt from "./assets/images/first-document-folder.svg";
 import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
@@ -255,6 +257,23 @@ export default function CategoriesPage() {
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
+  const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
+  const showEducationSelfName = educationRecordsOpen || educationJourney;
+  const [educationSelfName, setEducationSelfName] = useState("");
+  useEffect(() => {
+    if (!showEducationSelfName) return;
+    let active = true;
+    async function loadName() {
+      try {
+        const profile = await getFamilyKitProfile(await getValidAccessToken());
+        if (active) setEducationSelfName(profile.yourName || "");
+      } catch {
+        if (active) setEducationSelfName("");
+      }
+    }
+    loadName();
+    return () => { active = false; };
+  }, [showEducationSelfName]);
   const educationMemberId = educationJourney ? params.get("member") : null;
   const identityOpen = section?.[0] === identitySection;
   const financeOpen = section?.[0] === "Finance & Tax";
@@ -861,7 +880,9 @@ export default function CategoriesPage() {
                     onManage={educationJourney ? (item) => canManageDocument(item) && openDocumentProfile(item, true) : undefined}
                     canManage={educationJourney ? canManageDocument : undefined}
                     profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" &&
-                      (educationMember || selectedFamily === "all-family" || id === selectedFamily))}
+                      (educationMember || selectedFamily === "all-family" || id === selectedFamily))
+                      .map((profile) => showEducationSelfName && profile.id === SELF_PROFILE_ID
+                        ? { ...profile, name: educationSelfName } : profile)}
                     records={educationMember
                       ? [...(documents || []), ...sharedDocuments].filter((item) => !item.reviewPending &&
                           inDocumentSection(item, section[0]) && [item.fileName, item.title].some((value) => value?.toLowerCase().includes(query)))

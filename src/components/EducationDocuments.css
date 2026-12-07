@@ -47,7 +47,9 @@
 }
 .fk-education-journey-identity { min-width: 0; padding-top: var(--fk-space-1, 8px); }
 .fk-education-journey-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fk-education-journey-name strong { overflow-wrap: anywhere; }
 .fk-education-journey-relation {
+  flex: none;
   padding-inline: 8px;
   border: 1px solid var(--fk-focus);
   border-radius: 999px;
@@ -135,6 +137,9 @@
   border-radius: 8px;
   background: var(--fk-scan-edge);
   color: var(--bg);
+}
+.fk-education-qualification-card .fk-education-qualification-icon svg {
+  color: inherit;
 }
 .fk-education-qualification-name { flex: 1; min-width: 0; }
 .fk-education-qualification-name h3 {
@@ -357,6 +362,7 @@
   display: inline-block;
   margin-top: 2px;
   padding: 0 6px;
+  border: 1px solid var(--fk-focus);
   border-radius: 999px;
   color: var(--fk-primary);
   background: var(--lavender);
