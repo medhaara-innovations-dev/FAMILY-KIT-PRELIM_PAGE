@@ -31,11 +31,12 @@ import education_extraction
 import household_extraction
 import bank_details_extraction
 import dynamic_fields
+import gemini_discovery
 import extraction_pilot
 import extraction_trace
 from extraction_fields import observation_status
 import policy_details
-from extraction_provider import ExtractionError, ExtractionRequest, extract_bedrock
+from extraction_provider import ExtractionError, ExtractionRequest, extract_document
 
 logger = logging.getLogger(__name__)
 observe_config = os.environ.get("DOCUMENT_CONFIG_OBSERVE") == "1"
@@ -51,7 +52,9 @@ bedrock_field_retry = boto3.client("bedrock-runtime", config=Config(
     connect_timeout=3, read_timeout=12, retries={"total_max_attempts": 1}))
 bedrock_validation = boto3.client("bedrock-runtime", config=Config(
     connect_timeout=3, read_timeout=24, retries={"total_max_attempts": 1}))
-model = os.environ["BEDROCK_MODEL_ID"]
+provider = os.environ.get("SCANNER_EXTRACTION_PROVIDER", "bedrock")
+model = (os.environ.get("GEMINI_MODEL_ID", "") if provider == "gemini"
+         else os.environ["BEDROCK_MODEL_ID"])
 decode = TypeDeserializer().deserialize
 encode = TypeSerializer().serialize
 transaction_client = boto3.client("dynamodb")
@@ -238,16 +241,22 @@ def public(item, details=False):
     if details and "extractionOutcome" in item:
         result["extractionOutcome"] = item["extractionOutcome"]
     if details and "extracted" in item:
+        discovery = item.get("candidateSnapshot", {}).get("mode") == "gemini_discovery"
+        if discovery:
+            result["dynamicDiscovery"] = True
         aadhaar = item["extracted"].get("documentType") == "Aadhaar Card"
-        passport = item["extracted"].get("documentType") == "Passport"
-        voter = item["extracted"].get("documentType") == "Voter ID"
-        rc = item["extracted"].get("documentType") == "RC Book"
-        ration = item["extracted"].get("documentType") == "Ration Card"
-        birth = item["extracted"].get("documentType") == "Birth Certificate"
-        caste = item["extracted"].get("documentType") == caste_certificate_extraction.TYPE
-        income_or_ews = item["extracted"].get("documentType") in income_ews_extraction.FIELDS
-        bank = item["extracted"].get("documentType") == "Bank Details"
+        passport = not discovery and item["extracted"].get("documentType") == "Passport"
+        voter = not discovery and item["extracted"].get("documentType") == "Voter ID"
+        rc = not discovery and item["extracted"].get("documentType") == "RC Book"
+        ration = not discovery and item["extracted"].get("documentType") == "Ration Card"
+        birth = not discovery and item["extracted"].get("documentType") == "Birth Certificate"
+        caste = not discovery and item["extracted"].get("documentType") == caste_certificate_extraction.TYPE
+        income_or_ews = not discovery and item["extracted"].get("documentType") in income_ews_extraction.FIELDS
+        bank = not discovery and item["extracted"].get("documentType") == "Bank Details"
         result["extracted"] = aadhaar_extraction.project(item["extracted"]) if aadhaar else item["extracted"]
+        if extracted.get("documentType") == "PAN Card":
+            result["extracted"] = pan_review_projection(extracted)
+            result["canRevealPan"] = bool(pan_number_for_reveal(extracted))
         if passport:
             result["extracted"], _ = passport_extraction.project(passport_extraction.approved_values(item["extracted"]))
         if voter:
@@ -262,7 +271,7 @@ def public(item, details=False):
             result["extracted"] = birth_certificate_extraction.for_review(item["extracted"])
             if result.get("filingSuggestion"):
                 result["filingSuggestion"] = birth_certificate_extraction.filing_suggestion(result["extracted"])
-        if item["extracted"].get("documentType") == "Driving Licence":
+        if not discovery and item["extracted"].get("documentType") == "Driving Licence":
             result["extracted"] = driving_licence_extraction.normalize_relative(item["extracted"])
         if (item["extracted"].get("documentType") == "Health Insurance Policy"
                 and item["scanStatus"] == "READY" and not item.get("reviewPending") and pilot_enabled):
@@ -387,6 +396,21 @@ def full_pan_number(value):
     return number if re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", number) else None
 
 
+def pan_number_for_reveal(extracted):
+    if extracted.get("documentType") != "PAN Card":
+        return None
+    return next((number for row in extracted.get("details", [])
+                 if row.get("label") == "PAN number" and (number := full_pan_number(row.get("value")))), None)
+
+
+def pan_review_projection(extracted):
+    return {**extracted, "details": [
+        {**row, "value": "•••• " + number[-4:]}
+        if row.get("label") == "PAN number" and (number := full_pan_number(row.get("value"))) else row
+        for row in extracted.get("details", [])
+    ]}
+
+
 PAN_FIELD_ALIASES = {
     "name": ("full name", "cardholder name", "card holder name", "name of cardholder", "holder name"),
     "pan number": ("pan", "pan no", "pan last four", "permanent account number"),
@@ -417,7 +441,7 @@ def read_extraction(client, media, prompt, max_tokens, purpose="specialist_retry
     source = next(iter(media.values()))
     request = ExtractionRequest(source["source"]["bytes"], source["format"], prompt, model,
                                 max_tokens, scope=purpose)
-    return extraction_trace.supporting_call(request, lambda value: extract_bedrock(client, value), now, purpose)
+    return extraction_trace.supporting_call(request, lambda value: extract_document(client, value), now, purpose)
 
 
 def retry_licence_fields(media, missing_name, missing_validity):
@@ -580,6 +604,16 @@ def apply_policy_renewal_reference(extracted, type_key, document_type):
 
 def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
+    if run and run.get("provider") == "gemini":
+        page_count = document_validation.page_count(content, media_format)
+        request = ExtractionRequest(
+            content, media_format, gemini_discovery.PROMPT + ", ".join(sorted(DOCUMENT_CATEGORIES)),
+            model, 4096, required_keys=("documentType",), max_input_bytes=FORMATS[mime][1],
+        )
+        result = extract_document(bedrock, request)
+        extraction_trace.record_result(run, result)
+        return gemini_discovery.project(result.require_payload(), DOCUMENT_CATEGORIES, page_count,
+                                        model, now(), run["runId"])
     if media_format == "pdf":
         media = {"document": {"format": media_format, "name": "Uploaded document", "source": {"bytes": content}}}
     else:
@@ -607,7 +641,7 @@ def extract(content, mime, run=None):
                   "(an array of label/value objects). Omit identifiers, contact details, secrets and incidental information.")
     request = ExtractionRequest(content, media_format, prompt, model, 4096 if pilot_enabled else 3072,
                                 required_keys=("documentType",))
-    result = extract_bedrock(bedrock, request)
+    result = extract_document(bedrock, request)
     if run is not None:
         extraction_trace.record_result(run, result)
     value = result.require_payload()
@@ -1082,6 +1116,10 @@ def validate_upload(content, media_format):
             media = {"image": {"format": media_format, "source": {"bytes": content}}}
         if run := extraction_trace.active_run.get():
             run["totalPages"] = total
+        if run and run.get("provider") == "gemini":
+            result = read_extraction(bedrock_validation, media, gemini_discovery.grouping_prompt(total),
+                                     2048, "grouping_validation")
+            return document_validation.validate_result(result, total)
         result = read_extraction(bedrock_validation, media, document_validation.validation_prompt(total), 2048,
                                  "grouping_validation")
         validation = document_validation.validate_result(result, total)
@@ -1119,7 +1157,7 @@ def scan(item):
     update = "SET scanStatus = :status, finishedAt = :now"
     values = {":status": "FAILED", ":scanning": "SCANNING"}
     run = {"runId": str(uuid4()), "documentId": item["documentId"], "startedAt": now(),
-           "provider": "bedrock", "model": model, "scope": "initial", "purpose": "initial_extraction",
+           "provider": provider, "model": model, "scope": "initial", "purpose": "initial_extraction",
            "adapterVersion": "1",
            "schemaVersion": "2", "configurationVersion": document_config.CONFIG_VERSION}
     if item.get("revision"):
@@ -1599,7 +1637,7 @@ def additional_policy_details(key, item):
                                     scope=policy_details.SCOPE, max_input_bytes=limit)
         run = {"runId": lease, "purpose": "additional_extraction", "scope": policy_details.SCOPE,
                "startedAt": now(), "totalPages": document_validation.page_count(content, media_format)}
-        result = extract_bedrock(bedrock_field_retry, request)
+        result = extract_document(bedrock_field_retry, request)
         extraction_trace.record_result(run, result)
         fields = policy_details.public_fields(result.require_payload())
         run.update(completedAt=now(), outcome="complete" if fields else "empty")
@@ -1687,7 +1725,11 @@ def save_review(key, item, data):
         values[":failed"] = "FAILED"
     if "extracted" in item:
         original = item["extracted"]
-        if original.get("documentType") == aadhaar_extraction.TYPE:
+        discovery = item.get("candidateSnapshot", {}).get("mode") == "gemini_discovery"
+        if discovery:
+            reviewed = reviewed_fields(original, data.get("extracted"))
+            reviewed["documentType"] = original["documentType"]
+        elif original.get("documentType") == aadhaar_extraction.TYPE:
             original = aadhaar_extraction.project(original)
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Aadhaar does not support additional review fields.")
@@ -1828,13 +1870,13 @@ def save_review(key, item, data):
             reviewed = driving_licence_extraction.normalize_relative(reviewed_fields(original, data.get("extracted")))
         else:
             reviewed = reviewed_fields(original, data.get("extracted"))
-        if original.get("documentType") == driving_licence_extraction.TYPE:
+        if not discovery and original.get("documentType") == driving_licence_extraction.TYPE:
             for entry in reviewed.get("licenceValidity", []):
                 if entry.get("date") and not driving_licence_extraction.printed_date(entry["date"]):
                     raise InvalidRequest("Enter a valid licence expiry date.")
             if "licenceValidity" in reviewed:
                 reviewed["licenceValidity"] = driving_licence_extraction.validity_entries(reviewed["licenceValidity"])
-        if original.get("documentType") == "Passport":
+        if not discovery and original.get("documentType") == "Passport":
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Passport does not support additional review fields.")
             approved = passport_extraction.approved_values(reviewed)
@@ -1846,6 +1888,10 @@ def save_review(key, item, data):
         if item["extracted"].get("documentType") == "PAN Card":
             for before, after in zip(item["extracted"].get("details", []), reviewed.get("details", [])):
                 if before["label"] != "PAN number" or before["value"] == after["value"] or not after["value"]:
+                    continue
+                stored_number = full_pan_number(before["value"])
+                if stored_number and after["value"] == "•••• " + stored_number[-4:]:
+                    after["value"] = stored_number
                     continue
                 number = full_pan_number(after["value"])
                 if not number:
@@ -2085,6 +2131,9 @@ def api(event):
                 return response(404, {"message": "The full account number is unavailable."})
             number = bank_details_extraction.account_number(extracted)
             return response(200, {"number": number}) if number else response(404, {"message": "The full account number is unavailable."})
+        if data.get("action") == "revealPan":
+            number = None if item.get("internalKind") else pan_number_for_reveal(item.get("extracted") or {})
+            return response(200, {"number": number}) if number else response(404, {"message": "The full PAN number is unavailable."})
         if data.get("action") == "updateBirthCertificateName":
             original = item.get("extracted") or {}
             if item.get("internalKind") or item.get("reviewPending") or original.get("documentType") != "Birth Certificate":

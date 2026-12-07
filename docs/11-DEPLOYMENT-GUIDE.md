@@ -30,6 +30,14 @@ After explicit Step 4C approval, verify the branch and remote head. Stage exactl
 
 ## Documented Lambda procedure
 
+### Scanner provider in Development
+
+The scanner defaults to Bedrock when `SCANNER_EXTRACTION_PROVIDER` is unset. For a Gemini test, package the scanner with its `src/requirements.txt` dependencies and deploy only to the verified Development scanner. In the Development Lambda configuration, set `GEMINI_MODEL_ID` to a Vertex Gemini model available in the configured `GEMINI_LOCATION`. The service-account JSON supplies the project ID unless `GEMINI_PROJECT_ID` is set. For the temporary environment-variable authentication path, enter the full service-account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` directly in AWS, within Lambda's combined environment size limit. Keep it out of source control, logs and deployment arguments.
+
+Build the dependencies for the Lambda runtime and architecture because Google authentication brings native wheels. Set `SCANNER_EXTRACTION_PROVIDER=gemini` when ready to test with synthetic documents. This selects Gemini for initial extraction, supporting calls and on-demand policy extraction. Restore `SCANNER_EXTRACTION_PROVIDER=bedrock` to use Nova again. Gemini failures surface through the existing scanner errors without retrying the document on another provider.
+
+For new Gemini scans, initial field discovery and document grouping use Gemini-specific prompts. The scan stores the safe candidate snapshot alongside the review fields. Aadhaar and PAN retain their existing identity review layouts and masking. Generic discovery records use the document review flow and do not populate the specialist record shapes used by features such as Education Journey or household asset linking. On-demand policy extraction remains a separate workflow.
+
 The [backend README](../backend/README.md) describes a separate ZIP workflow. Before any approved code-only release, verify account, Region, function, current revision and rollback package. Review the matching directory and [API contract](08-API-CONTRACTS.md), then package only its `lambda_function.py` at the ZIP root. Release to the specified function only with explicit deployment approval. Verify code revision, runtime and an approved synthetic smoke case. Step 5C closed [source reconciliation](07-AWS-INFRASTRUCTURE.md#lambda-source-reconciliation) for the PIN and Family Members handlers. Step 5E is unnecessary for this closure, subject to final owner closure approval. Future remediation releases require their own review, verification and deployment approval.
 
 ### Current rollback limits

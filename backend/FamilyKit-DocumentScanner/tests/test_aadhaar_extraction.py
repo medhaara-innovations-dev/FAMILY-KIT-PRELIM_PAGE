@@ -47,7 +47,7 @@ class AadhaarExtractionTests(unittest.TestCase):
         read = Mock()
         scope = dict(aadhaar_extraction=aadhaar_extraction, FORMATS={"image/png": ("png",), "application/pdf": ("pdf",)},
                      read_extraction=read, bedrock_field_retry=object(), bedrock=object(), pilot_enabled=False,
-                     PROMPT="general extraction", model="test", ExtractionRequest=Mock(), extract_bedrock=general,
+                     PROMPT="general extraction", model="test", ExtractionRequest=Mock(), extract_document=general,
                      safe_text=lambda value: value, recover_category_only_extraction=Mock(side_effect=stop))
         exec(compile(ast.Module(body=[fn], type_ignores=[]), str(SOURCE), "exec"), scope)
         for mime in scope["FORMATS"]:

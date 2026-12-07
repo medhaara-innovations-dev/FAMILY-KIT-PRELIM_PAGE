@@ -121,7 +121,7 @@ class RecognitionTests(unittest.TestCase):
         names = {"extract", "safe_text", "named_fields"}
         scope = dict(re=re, unicodedata=unicodedata, FORMATS={"image/png": ("png",)}, PROMPT="Test",
                      pilot_enabled=True, model="test", bedrock=client,
-                     ExtractionRequest=ExtractionRequest, extract_bedrock=extract_bedrock,
+                     ExtractionRequest=ExtractionRequest, extract_document=extract_bedrock,
                      document_recognition=recognition, dynamic_fields=dynamic_fields,
                      extraction_pilot=extraction_pilot, extraction_trace=extraction_trace,
                      document_validation=Mock(page_count=lambda *_: 1),

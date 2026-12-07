@@ -103,10 +103,11 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [rejected, setRejected] = useState([]);
   const filing = detail?.filingSuggestion;
   const people = filing?.people ?? [];
-  const birth = fields?.documentType === "Birth Certificate";
-  const bank = fields?.documentType === "Bank Details";
-  const caste = fields?.documentType === "Caste Certificate";
-  const restrictedCertificate = caste || isIncomeOrEwsCertificate(fields?.documentType);
+  const discovery = detail?.dynamicDiscovery === true;
+  const birth = !discovery && fields?.documentType === "Birth Certificate";
+  const bank = !discovery && fields?.documentType === "Bank Details";
+  const caste = !discovery && fields?.documentType === "Caste Certificate";
+  const restrictedCertificate = !discovery && (caste || isIncomeOrEwsCertificate(fields?.documentType));
   const childName = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "childName")?.value : "";
   const childBirthDate = birth ? fields.details?.find(({ fieldKey }) => fieldKey === "dateOfBirth")?.value : "";
   const enteredChildName = birth && fields.childNameSource === "user_entered";
@@ -426,9 +427,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               }
             } : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} education={detail?.education} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
+            canRevealPan={detail?.canRevealPan}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             educationLayout={educationLayout}
-            extraFields={restrictedCertificate || birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
+            extraFields={aadhaarReview || panReview || (!discovery && (restrictedCertificate || birth || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType))) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}
             notice={<>

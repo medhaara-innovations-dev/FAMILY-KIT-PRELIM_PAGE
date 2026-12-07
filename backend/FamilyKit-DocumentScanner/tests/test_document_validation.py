@@ -147,7 +147,7 @@ class DocumentValidationTests(unittest.TestCase):
         validation = Mock()
         extract = Mock(return_value=({}, None, {"subject": {}, "people": []}))
         update = Mock()
-        scope = dict(uuid4=uuid4, model="synthetic", document_config=document_config,
+        scope = dict(uuid4=uuid4, model="synthetic", provider="bedrock", document_config=document_config,
                      ExtractionError=ExtractionError, extraction_trace=extraction_trace,
                      key_for=lambda user, doc: {"userId": user, "documentId": doc}, scans=SimpleNamespace(update_item=update),
                      now=lambda: "now", s3=SimpleNamespace(get_object=lambda **_: {"Body": BytesIO(b"original")}),

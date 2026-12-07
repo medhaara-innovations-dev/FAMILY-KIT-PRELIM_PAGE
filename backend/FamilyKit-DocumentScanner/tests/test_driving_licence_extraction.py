@@ -85,7 +85,7 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         scope = dict(FORMATS={"application/pdf": ("pdf",), "image/png": ("png",)},
                      read_extraction=read, bedrock_field_retry=None, PROMPT="general",
                      pilot_enabled=False, model="test", ExtractionRequest=Mock(),
-                     extract_bedrock=Mock(return_value=SimpleNamespace(
+                     extract_document=Mock(return_value=SimpleNamespace(
                          require_payload=lambda: {"documentType": "Driving Licence", "address": "Exclude"})),
                      bedrock=None, safe_text=lambda value: value, recover_category_only_extraction=lambda value, _: value,
                      identity_type=lambda value: value, aadhaar_extraction=SimpleNamespace(TYPE="Aadhaar Card", CLASSIFY="classify"),

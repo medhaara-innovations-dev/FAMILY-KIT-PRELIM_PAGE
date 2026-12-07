@@ -53,9 +53,8 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, shar
     try {
       const result = aadhaar
         ? await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" })
-        : await scannerRequest(path);
-      const value = aadhaar ? result.number : result.extracted?.details?.find(({ label, fieldKey }) =>
-        /^(?:pan number|panNumber|permanent account number)$/i.test(fieldKey || label || ""))?.value;
+        : await scannerRequest(`${path}/review`, { data: { action: "revealPan" } });
+      const value = result.number;
       if (!(aadhaar ? /^\d{12}$/ : /^[A-Z]{5}\d{4}[A-Z]$/i).test(value || "")) {
         throw new Error("The full number is unavailable.");
       }

@@ -4,13 +4,13 @@ from decimal import Decimal
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import dynamic_fields
-from extraction_provider import ExtractionRequest, extract_bedrock
+from extraction_provider import ExtractionRequest, extract_bedrock, extract_document
 import re
 
 
@@ -48,6 +48,60 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(self.response("{").error, "malformed_response")
         self.assertEqual(self.response("{}").error, "validation_failure")
         self.assertEqual(self.response("{", "max_tokens").error, "truncated_response")
+
+
+class GeminiProviderTests(unittest.TestCase):
+    def setUp(self):
+        self.client = Mock()
+        self.client.meta.config.read_timeout = 12
+        self.session = Mock()
+        self.session.post.return_value.status_code = 200
+        self.request = ExtractionRequest(b"synthetic", "pdf", "Read", "gemini-test", 512,
+                                         required_keys=("documentType",))
+
+    def extract(self, response):
+        self.session.post.return_value.json.return_value = response
+        with patch.dict("os.environ", {"SCANNER_EXTRACTION_PROVIDER": "gemini"}), patch(
+            "extraction_provider.vertex_connection", return_value=(self.session, "https://example.invalid/models")
+        ):
+            return extract_document(self.client, self.request)
+
+    def test_routes_pdf_and_normalizes_result(self):
+        result = self.extract({"candidates": [{"finishReason": "STOP", "content": {"parts": [
+            {"text": "ignore", "thought": True}, {"text": '{"documentType":"Certificate"}'},
+        ]}}], "usageMetadata": {"promptTokenCount": 7}})
+        self.assertEqual((result.provider, result.classification, result.usage, result.processed_pages),
+                         ("gemini", "Certificate", {"inputTokens": 7}, ()))
+        _, options = self.session.post.call_args
+        self.assertEqual(options["json"]["contents"][0]["parts"][1]["inlineData"],
+                         {"mimeType": "application/pdf", "data": "c3ludGhldGlj"})
+        self.assertFalse(options["allow_redirects"])
+        self.client.converse.assert_not_called()
+
+    def test_distinguishes_blocked_truncated_and_invalid_output(self):
+        for response, error in (
+            ({"promptFeedback": {"blockReason": "SAFETY"}}, "safety_rejection"),
+            ({"candidates": [{"finishReason": "MAX_TOKENS"}]}, "truncated_response"),
+            ({"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "{}"}]}}]},
+             "validation_failure"),
+        ):
+            with self.subTest(error=error):
+                self.assertEqual(self.extract(response).error, error)
+
+    def test_sends_images_and_normalizes_http_failure(self):
+        self.request = ExtractionRequest(b"synthetic image", "png", "Read", "gemini-test", 512)
+        self.session.post.return_value.status_code = 429
+        self.assertEqual(self.extract({}).error, "provider_failure")
+        parts = self.session.post.call_args.kwargs["json"]["contents"][0]["parts"]
+        self.assertEqual(parts[1]["inlineData"]["mimeType"], "image/png")
+
+    def test_default_path_remains_bedrock(self):
+        self.client.converse.return_value = {"stopReason": "end_turn", "output": {"message": {
+            "content": [{"text": '{"documentType":"Certificate"}'}],
+        }}}
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(extract_document(self.client, self.request).provider, "bedrock")
+        self.client.converse.assert_called_once()
 
 
 class FieldTests(unittest.TestCase):
@@ -150,7 +204,7 @@ class CompatibilityTests(unittest.TestCase):
         scope = self.load_functions({"extract", "named_fields", "safe_text"}, {
             "re": re, "unicodedata": __import__("unicodedata"), "FORMATS": {"application/pdf": ("pdf",)},
             "PROMPT": "Synthetic test", "pilot_enabled": False, "bedrock": client, "model": "test",
-            "ExtractionRequest": ExtractionRequest, "extract_bedrock": extract_bedrock,
+            "ExtractionRequest": ExtractionRequest, "extract_document": extract_bedrock,
             "recover_category_only_extraction": lambda value, media: value,
             "identity_type": lambda value: None, "DOCUMENT_TYPES": {}, "DOCUMENT_CATEGORIES": {"Insurance"},
             "filing_people": lambda value: [], "POLICY_FIELDS": ("policyholder",),

@@ -102,7 +102,7 @@ def browser_safe(label, value, semantic="", sensitivity=None, *, heading=False):
             and (heading or not RESTRICTED.search(key(safe_value))))
 
 
-def review_fields(payload, page_count, *, education=False):
+def review_fields(payload, page_count, *, education=False, discovery=False):
     details = payload.get("details")
     if isinstance(details, dict):
         details = [{"label": label, "value": value} for label, value in details.items()]
@@ -132,6 +132,10 @@ def review_fields(payload, page_count, *, education=False):
             score = 0
         is_primary = bool(primary_name and key(value) == key(primary_name) and not incidental and not academic_key)
         reviewed = {"label": label, "value": value}
+        if discovery and semantic:
+            reviewed["fieldKey"] = semantic
+        if discovery and row.get("importance") == "essential" and not incidental:
+            score = max(2, score)
         if education and academic_key:
             score = 5
             reviewed["fieldKey"] = academic_key

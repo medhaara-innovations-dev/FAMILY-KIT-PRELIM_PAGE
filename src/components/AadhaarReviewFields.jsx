@@ -17,7 +17,7 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, editing, setEditing, pan, aadhaar, childNameOnly, education,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, editing, setEditing, pan, aadhaar, childNameOnly, education,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice, educationLayout = false }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
@@ -60,7 +60,9 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
             <dt><Icon size={20} aria-hidden="true" />{label}</dt>
             <dd>{editing ? <input aria-label={label} maxLength={500} value={value ?? ""}
               onChange={(event) => setDraft({ ...shown, details: shown.details.map((entry, i) =>
-                i === index ? { ...entry, value: event.target.value } : entry) })} /> : value}</dd>
+                i === index ? { ...entry, value: event.target.value } : entry) })} />
+              : label === "PAN number" && value ? <AadhaarNumber key={documentId} pan documentId={documentId}
+                lastFourDigits={value.slice(-4)} canReveal={canRevealPan} /> : value}</dd>
           </div>;
         })}
         {rows.map(([key, label, Icon]) => <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>

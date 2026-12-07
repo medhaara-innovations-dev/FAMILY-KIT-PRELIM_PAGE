@@ -127,7 +127,7 @@ class PolicyCacheTests(unittest.TestCase):
                      bucket="fixture", FORMATS={"application/pdf": ("pdf", 1024, b"%PDF-")},
                      s3=SimpleNamespace(get_object=lambda **_: {"Body": BytesIO(b"fixture")}),
                      scans=SimpleNamespace(update_item=self.table), ExtractionRequest=ExtractionRequest,
-                     ExtractionError=ExtractionError, extract_bedrock=self.model, bedrock_field_retry=Mock(),
+                     ExtractionError=ExtractionError, extract_document=self.model, bedrock_field_retry=Mock(),
                      logger=Mock())
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "scanner", "exec"), scope)
         self.details = scope["additional_policy_details"]

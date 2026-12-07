@@ -19,10 +19,11 @@ function Fields({ fields, captions }) {
   ))}</dl>;
 }
 
-export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false }) {
+export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false, pan = false }) {
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const label = pan ? "PAN" : bankAccount ? "account" : "Aadhaar";
 
   async function toggle() {
     if (busy) return;
@@ -34,10 +35,10 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccou
     setError("");
     try {
       const path = `/${encodeURIComponent(documentId)}`;
-      const result = bankAccount ? await scannerRequest(`${path}/review`, { data: { action: "revealBankAccount" } })
+      const result = pan || bankAccount ? await scannerRequest(`${path}/review`, { data: { action: pan ? "revealPan" : "revealBankAccount" } })
         : await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" });
-      if (!(bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/).test(result.number)) {
-        throw new Error(bankAccount ? "The full account number is unavailable." : "The full Aadhaar number is unavailable.");
+      if (!(pan ? /^[A-Z]{5}[0-9]{4}[A-Z]$/ : bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/).test(result.number)) {
+        throw new Error(`The full ${label} number is unavailable.`);
       }
       setNumber(result.number);
     } catch (failure) {
@@ -48,14 +49,14 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccou
   }
 
   return <dl className="fk-aadhaar-field"><div>
-    <dt>{bankAccount ? "Account number" : "Aadhaar number"}</dt>
+    <dt>{bankAccount ? "Account number" : `${label} number`}</dt>
     <dd>
       <span className="fk-aadhaar-value">
-        {number ? (bankAccount ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
-          : `XXXX XXXX ${lastFourDigits}`}
+        {number ? (pan || bankAccount ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
+          : pan ? `•••• ${lastFourDigits}` : `XXXX XXXX ${lastFourDigits}`}
       </span>
       {canReveal && <button type="button" disabled={busy}
-        aria-label={`${number ? "Hide" : "Show"} ${bankAccount ? "account" : "Aadhaar"} number`} aria-pressed={Boolean(number)} onClick={toggle}>
+        aria-label={`${number ? "Hide" : "Show"} ${label} number`} aria-pressed={Boolean(number)} onClick={toggle}>
         {number ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
       </button>}
       {error && <span role="alert">{error}</span>}
@@ -204,7 +205,10 @@ export default function ScanDetails({ document, onClose }) {
         <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field))
           .sort((a, b) => extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label))
           .map(({ label, value, fieldKey }, index) =>
-          <div key={index}><dt>{label}</dt><dd>{displayExtractedField(value, fieldKey, label)}</dd></div>
+          <div key={index}><dt>{label}</dt><dd>{data.documentType === "PAN Card" && label === "PAN number" && value
+            ? <AadhaarNumber key={documentId} pan documentId={documentId} lastFourDigits={value.slice(-4)}
+                canReveal={document.canRevealPan} />
+            : displayExtractedField(value, fieldKey, label)}</dd></div>
         )}</dl>
         {data.familyMembers?.length > 0 && <>
           <h3>Family members</h3>
