@@ -8,15 +8,15 @@ export function reviewDocumentRows(extracted) {
     for (const [key, value] of Object.entries(node ?? {})) {
       if (structural.has(key)) continue;
       const fieldPath = [...path, key];
-      const label = Array.isArray(node) ? `Entry ${Number(key) + 1}`
-        : key === "value" && node.label ? node.label : captionFor(key);
+      const rowLabel = key === "value" && (node.label || (node.fieldKey && captionFor(node.fieldKey)));
+      const label = Array.isArray(node) ? `Entry ${Number(key) + 1}` : rowLabel || captionFor(key);
       if (value && typeof value === "object") {
         const nextGroups = key === "details" && Array.isArray(value) ? groups
           : [...groups, label];
         visit(value, fieldPath, nextGroups);
       } else if (typeof value === "string" && (value.trim() ||
         (extracted?.documentType === "Birth Certificate" && key === "value" && node.fieldKey === "childName"))) {
-        const groupLabel = key === "value" && node.label && groups.length === 1 && /^Entry \d+$/.test(groups[0])
+        const groupLabel = rowLabel && groups.length === 1 && /^Entry \d+$/.test(groups[0])
           ? label : [...groups, label].join(" · ");
         const policyCaption = path[0] === "advisorContact" || (path[0] === "policy" && key === "renewalDate")
           ? extracted.policyCaptions?.[key] : null;

@@ -51,12 +51,45 @@ class EducationExtractionTests(unittest.TestCase):
                   "admissionNumber": "Excluded"}
         result = education.extract({"documentType": "Marks Memo", "fields": fields,
                                     "totals": {"marksObtained": "777", "maximumMarks": "1000"}})
-        self.assertEqual(list(education.field_values(result)), [key for key, _ in education.FIELDS])
+        self.assertEqual(list(education.field_values(result)), [key for key, _ in education.FIELDS if key in fields] + ["marksObtained"])
         self.assertEqual(result["education"]["percentage"], {"source": "printed", "value": "73.50%"})
         self.assertNotIn("admissionNumber", education.field_values(result))
         for totals in ({"marksObtained": "777"}, {"marksObtained": "777", "maximumMarks": "0"},
                        {"marksObtained": "777", "maximumMarks": "700"}):
             document = education.extract({"documentType": "Marks Memo", "fields": {"cgpa": "9"},
                                           "totals": totals})
-            self.assertEqual(document["details"], [])
+            self.assertEqual(education.field_values(document), {"marksObtained": "777"})
             self.assertNotIn("percentage", document["education"])
+
+    def test_printed_labels_and_independent_aggregate_marks(self):
+        labels = {"studentName": "This is to certify that", "rollNumber": "H.T. No.",
+                  "marksObtained": "Total marks in figures", "marksInWords": "Total in words"}
+        document = education.extract({"documentType": "Marks Memo",
+            "fields": {"studentName": "Fixture Learner", "rollNumber": "000123"},
+            "fieldLabels": labels, "totals": {"marksObtained": "943", "marksInWords": "Nine four three"}})
+        self.assertEqual({row["fieldKey"]: row["label"] for row in document["details"]}, labels)
+        values = education.field_values(document)
+        self.assertEqual(values["rollNumber"], "000123")
+        self.assertEqual(values["marksObtained"], "943")
+        self.assertNotIn("percentage", values)
+        self.assertEqual(education.project(education.MARKS, values, document["education"], labels), document)
+
+    def test_unlabelled_holder_and_words_only_do_not_invent_printed_values(self):
+        document = education.extract({"documentType": "SSC Certificate",
+            "fields": {"studentName": "Fixture Learner"}, "totals": {"marksInWords": "Nine four three"}})
+        self.assertEqual(education.field_values(document), {"studentName": "Fixture Learner", "marksInWords": "Nine four three"})
+        self.assertTrue(all(not row["label"] for row in document["details"]))
+
+    def test_passing_year_retains_printed_caption_and_omits_ambiguous_values(self):
+        document = education.extract({"documentType": "SSC Certificate",
+            "fields": {"passingYear": "15 May 2022"}, "fieldLabels": {"passingYear": "Examination passed in"}})
+        self.assertEqual(document["details"], [
+            {"fieldKey": "passingYear", "label": "Examination passed in", "value": "2022"}])
+        for value in ("May", "2021 / 2022"):
+            document = education.extract({"documentType": "SSC Certificate", "fields": {"passingYear": value}})
+            self.assertEqual(document["details"], [])
+
+    def test_exam_period_fills_missing_passing_year_only(self):
+        for fields, expected in (({}, "2022"), ({"passingYear": "2023"}, "2023")):
+            document = education.extract({"documentType": "Marks Memo", "memoPeriod": "MAY-2022", "fields": fields})
+            self.assertEqual(education.field_values(document)["passingYear"], expected)

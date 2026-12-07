@@ -393,7 +393,11 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     (aadhaarReview || sameNameSpelling(primarySuggestions[0].person.name, primarySuggestions[0].matches[0].displayName))
     ? primarySuggestions[0] : null;
 
-  return <div className={reviewingDocument ? "fk-scan-review fk-extracted-review fk-aadhaar-review" : "fk-scan-review"}>
+  const educationLayout = Boolean(detail?.education) || category === "Education & Career" ||
+    /\beducation certificate\b/i.test(fields?.documentType || "");
+  return <div className={reviewingDocument
+    ? `fk-scan-review fk-extracted-review fk-aadhaar-review${educationLayout ? " fk-education-review" : ""}`
+    : "fk-scan-review"}>
     {phase === "scan" ? <ScanProgress scan={detail ? { ...scan, ...detail } : scan} onDone={loadDetails} onChooseAnotherUpload={chooseAnotherUpload}
       restartBusy={busy} autoReview={!returnedToScan} doneLabel="Review details" /> : <>
       {!reviewingDocument && phase !== "saved" && <ol className="fk-scan-progress-steps" aria-label="Document steps">
@@ -423,6 +427,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             } : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} education={detail?.education} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
+            educationLayout={educationLayout}
             extraFields={restrictedCertificate || birth || aadhaarReview || panReview || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType) ? [] : extraFields.filter((field) =>
               field.originalValue || field.correctedValue || additionalCorrections[field.id])}
             additionalCorrections={additionalCorrections} onApplyAdditional={setAdditionalCorrections}

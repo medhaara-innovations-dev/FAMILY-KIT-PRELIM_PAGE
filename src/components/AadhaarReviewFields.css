@@ -118,6 +118,30 @@
   max-inline-size: 100%;
   white-space: pre-wrap;
 }
+.fk-education-review-layout .fk-aadhaar-review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fk-education-review-layout .fk-aadhaar-review-row > :is(dt, dd) {
+  inline-size: auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.fk-education-review-layout .fk-aadhaar-review-row > dd { white-space: pre-wrap; }
+.fk-education-review-layout textarea { box-sizing: border-box; }
+.fk-document-dialog:has(.fk-education-review) { overflow-x: hidden; }
+.fk-education-review {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.fk-education-review > *,
+.fk-education-review-layout .fk-aadhaar-review-row > dt > span {
+  min-inline-size: 0;
+}
+.fk-education-review-layout :is(dt, dd) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .fk-aadhaar-metadata span { font-size: 14px; }
 .fk-aadhaar-metadata strong { font-size: 16px; font-weight: 600; }
 .fk-aadhaar-review textarea,

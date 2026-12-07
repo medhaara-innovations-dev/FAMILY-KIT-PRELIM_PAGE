@@ -350,8 +350,12 @@ function qualificationsFor(records, details) {
     const level = educationRanks.find(([pattern]) => pattern.test(description));
     const name = qualification || (level ? level[1] : nameOf(item));
     const provider = get(/\b(?:university|board)\b/i) || get(/\b(?:institution|school|college)\b/i);
-    const completion = get(/\b(?:award date|passing date|passing year|passing date or year|graduation date|completion year|completion date)\b/i);
-    const year = completion?.match(/\b(?:19|20)\d{2}\b/)?.[0];
+    const completion = get(/\bpassingYear\b/i) ||
+      get(/\b(?:award date|passing date|passing year|year of passing|passing date or year|graduation date|completion year|completion date)\b/i) ||
+      get(/\b(?:examination held|exam date|examination date|exam year|examination year|examination session)\b/i) ||
+      detail?.education?.memoPeriod;
+    const years = new Set(completion?.match(/(?<!\d)(?:18|19|20|21)\d{2}(?!\d)/g));
+    const year = years.size === 1 ? [...years][0] : undefined;
     const stream = get(/\b(?:speciali[sz]ation|stream|discipline|major)\b/i);
     const grade = get(/\b(?:grade|gpa|percentage|cgpa|class awarded|aggregate marks|marks obtained)\b/i);
     const certificateNameField = fields.find(({ fieldKey, semanticId, label, value, correctedValue, originalValue }) =>
@@ -368,14 +372,14 @@ function qualificationsFor(records, details) {
     const key = detail?.education && qualification ? JSON.stringify(["education", normalize(qualification)])
       : qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
     const past = groups.get(key);
-    const summary = { provider, completion, stream, grade, certificateName, rollNumber };
+    const summary = { provider, year, stream, grade, certificateName, rollNumber };
     if (past) {
       past.records.push(item);
       for (const [field, value] of Object.entries(summary)) past[field] ||= value;
       past.pursuing ||= pursuing;
     } else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, ...summary, pursuing, records: [item] });
   }
-  return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.completion || "").localeCompare(a.completion || ""));
+  return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.year || "").localeCompare(a.year || ""));
 }
 
 function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage, selectedMember, onSelectMember }) {
@@ -451,15 +455,16 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
         <small>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small>
       </header>
       {loading && <p role="status">Loading qualification details…</p>}
-      {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, completion, grade,
+      {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, year, grade,
         certificateName, rollNumber, pursuing, records: originals }) => {
         const ids = originals.map(keyOf);
         return <article key={key} className="fk-cat-document-group fk-education-qualification fk-education-qualification-card">
           <header>
             <span className="fk-education-qualification-icon"><GraduationCap size={20} strokeWidth={1.5} aria-hidden="true" /></span>
             <span className="fk-education-qualification-name"><h3>{name}
-              {completion && !pursuing && <Check size={14} aria-label="Completed" />}</h3>
-              {stream && <small>{stream}</small>}{completion && <small>{completion}</small>}
+              {year && !pursuing && <Check size={14} aria-label="Completed" />}</h3>
+              {year && <small>{year}</small>}
+              {stream && <small>{stream}</small>}
               {pursuing && <small>Currently pursuing</small>}
             </span>
             <button type="button" aria-label={`More actions for ${name}`} aria-haspopup="dialog"
@@ -471,8 +476,8 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
               <button type="button" aria-label={`Share documents for ${name}`}
                 onClick={() => setGallery({ ids, selection: ids })}><Share2 size={16} /></button>}
           </header>
-          <dl>{[["Name on Certificate", certificateName, true], ["Hall Ticket / Reg. No.", rollNumber],
-            ["Marks / Grade", grade], ["University / Board", provider, true]].filter(([, value]) => value)
+          <dl>{[["Name on Certificate", certificateName, true], ["Hall Ticket / Reg. No.", rollNumber, !grade],
+            ["Marks / Grade", grade, !rollNumber], ["University / Board", provider, true]].filter(([, value]) => value)
             .map(([label, value, full]) => <div key={label} className={full ? "fk-education-qualification-wide" : undefined}>
               <dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <footer>

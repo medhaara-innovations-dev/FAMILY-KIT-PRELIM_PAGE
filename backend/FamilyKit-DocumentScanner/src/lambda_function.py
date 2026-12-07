@@ -774,6 +774,7 @@ def extract(content, mime, run=None):
             "subject": {"name": names[0] if names else None, "dateOfBirth": None},
             "people": [{"name": name, "filingRole": "joint"} for name in names] if fields.get("ownership") == "Joint" else []}
     education_hint = education_extraction.recognized_type(type_key) or education_extraction.recognized_type(document_type)
+    education_identified = type_key == "Education Certificate" or document_type.casefold() == "education certificate"
     household_types = {kind for kind in household_extraction.TYPES
                        if kind.casefold() in {(type_key or "").casefold(), document_type.casefold()}}
     if household_types:
@@ -787,12 +788,12 @@ def extract(content, mime, run=None):
         return household, None, {"category": household_extraction.CATEGORY, "subcategory": household_type,
                                  "people": [], "subject": {"name": household["invoice"].get("buyerName")}}
     broad_category = safe_text(value.get("category"))
-    if (broad_category == education_extraction.CATEGORY
+    if (education_identified or broad_category == education_extraction.CATEGORY
             or (not broad_category and (education_hint or type_key == "Education Certificate"))):
         academic = read_extraction(bedrock_field_retry, media, education_extraction.PROMPT, 10000, "education_extraction")
         if extracted := education_extraction.extract(academic):
             return extracted, None, education_extraction.filing_suggestion(extracted)
-        if education_hint or type_key == "Education Certificate":
+        if education_hint or education_identified:
             raise UploadValidationBlocked("uncertain")
     if pilot_enabled and type_key == "Education Certificate":
         proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
@@ -1788,7 +1789,8 @@ def save_review(key, item, data):
             if fields.get("dateOfBirth") and not driving_licence_extraction.printed_date(fields["dateOfBirth"]):
                 raise InvalidRequest("Enter a valid date of birth.")
             kind = original["documentType"]
-            reviewed = education_extraction.project(kind, fields, original["education"])
+            labels = {row["fieldKey"]: row["label"] for row in edited["details"]}
+            reviewed = education_extraction.project(kind, fields, original["education"], labels)
             values.update({":category": education_extraction.CATEGORY, ":sub": kind})
         elif original.get("documentType") == "Bank Details":
             if data.get("additionalCorrections"):
