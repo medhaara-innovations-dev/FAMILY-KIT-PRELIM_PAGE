@@ -654,6 +654,62 @@ def extract_voter_id(media, page_count):
                              "subject": subject, "people": []}
 
 
+def extract_bank_details(media):
+    payload = read_extraction(bedrock_field_retry, media, bank_details_extraction.PROMPT,
+                              2048, "bank_details_extraction")
+    if payload.get("confirmedBankDetails") is not True:
+        raise UploadValidationBlocked("uncertain")
+    fields = payload.get("fields")
+    fields = fields if isinstance(fields, dict) else {}
+    names = fields.get("holders")
+    names = [name for item in names if (name := safe_text(item))] if isinstance(names, list) else []
+    labels = payload.get("labels")
+    labels = {**labels, "account number": labels.get("accountNumber")} if isinstance(labels, dict) else {}
+    extracted = bank_details_extraction.project({
+        **fields, "holders": ", ".join(names), "account number": fields.get("accountNumber"),
+    }, labels)
+    joint = safe_text(fields.get("ownership"))
+    return extracted, None, {"category": "Finance & Tax", "subcategory": "Bank Accounts",
+        "subject": {"name": names[0] if names else None, "dateOfBirth": None},
+        "people": [{"name": name, "filingRole": "joint"} for name in names] if (joint or "").casefold() == "joint" else []}
+
+
+def extract_income_or_ews(media, document_type):
+    payload = read_extraction(bedrock_field_retry, media, income_ews_extraction.prompt(document_type),
+                              2048, "income_ews_certificate_extraction")
+    if payload.get("confirmedCertificateType") != document_type:
+        raise UploadValidationBlocked("unverified_certificate")
+    fields = payload.get("fields")
+    extracted = income_ews_extraction.from_model(
+        document_type, fields if isinstance(fields, dict) else {}, payload.get("labels"))
+    return extracted, None, income_ews_extraction.filing_suggestion(extracted)
+
+
+def extract_caste_certificate(media):
+    payload = read_extraction(bedrock_field_retry, media, caste_certificate_extraction.PROMPT,
+                              2048, "caste_certificate_extraction")
+    if payload.get("confirmedCasteCertificate") is not True:
+        raise UploadValidationBlocked("uncertain")
+    fields = payload.get("fields")
+    extracted = caste_certificate_extraction.from_model(fields if isinstance(fields, dict) else {})
+    return extracted, None, caste_certificate_extraction.filing_suggestion(extracted)
+
+
+def extract_ration_card(media, page_count):
+    payload = read_extraction(bedrock_field_retry, media, ration_card_extraction.PROMPT,
+                              8192, "ration_card_extraction")
+    verdict, number = ration_card_extraction.validate_regions(payload, page_count)
+    if verdict != "single_document":
+        raise UploadValidationBlocked(verdict)
+    fields = payload.get("fields")
+    fields = fields if isinstance(fields, dict) else {}
+    candidate = ration_card_extraction.number_key(fields.get("number"))
+    if number and candidate and candidate != ration_card_extraction.number_key(number):
+        raise UploadValidationBlocked("uncertain")
+    extracted = ration_card_extraction.project(fields, number=number)
+    return extracted, None, ration_card_extraction.filing_suggestion(extracted)
+
+
 def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
     if run and run.get("provider") == "gemini":
@@ -671,6 +727,21 @@ def extract(content, mime, run=None):
         if voter_id_extraction.is_voter_id(payload.get("documentType")):
             modality = "document" if media_format == "pdf" else "image"
             return extract_voter_id({modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
+        if bank_details_extraction.is_bank_details(payload.get("documentType")):
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_bank_details({modality: {"format": media_format, "source": {"bytes": content}}})
+        if identity_type(safe_text(payload.get("documentType")) or "") == caste_certificate_extraction.TYPE:
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_caste_certificate({modality: {"format": media_format, "source": {"bytes": content}}})
+        discovered_type = safe_text(payload.get("documentType")) or ""
+        if discovered_type.casefold() == ration_card_extraction.TYPE.casefold() or identity_type(discovered_type) == ration_card_extraction.TYPE:
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_ration_card(
+                {modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
+        if safe_text(payload.get("documentType")) and payload["documentType"].strip().casefold() == income_ews_extraction.INCOME.casefold():
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_income_or_ews(
+                {modality: {"format": media_format, "source": {"bytes": content}}}, income_ews_extraction.INCOME)
         extracted, number, filing = gemini_discovery.project(
             payload, DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
         if (extracted["documentType"] == driving_licence_extraction.TYPE
@@ -787,19 +858,7 @@ def extract(content, mime, run=None):
             or any(not values.get(key) for key in ("registrationNumber", "chassisNumber")),
         }
     if type_key == "Ration Card" or document_type.casefold() == "ration card":
-        payload = read_extraction(bedrock_field_retry, media, ration_card_extraction.PROMPT,
-                                  8192, "ration_card_extraction")
-        verdict, number = ration_card_extraction.validate_regions(
-            payload, document_validation.page_count(content, media_format))
-        if verdict != "single_document":
-            raise UploadValidationBlocked(verdict)
-        fields = payload.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        candidate = ration_card_extraction.number_key(fields.get("number"))
-        if number and candidate and candidate != ration_card_extraction.number_key(number):
-            raise UploadValidationBlocked("uncertain")
-        extracted = ration_card_extraction.project(fields, number=number)
-        return extracted, None, ration_card_extraction.filing_suggestion(extracted)
+        return extract_ration_card(media, document_validation.page_count(content, media_format))
     if type_key == "Birth Certificate":
         payload = read_extraction(bedrock_field_retry, media, birth_certificate_extraction.PROMPT,
                                   2048, "birth_certificate_extraction")
@@ -819,38 +878,13 @@ def extract(content, mime, run=None):
         printed_type = identity_type(document_type)
         if printed_type in income_ews_extraction.FIELDS and printed_type != type_key:
             raise UploadValidationBlocked("unverified_certificate")
-        payload = read_extraction(bedrock_field_retry, media, income_ews_extraction.prompt(type_key),
-                                  2048, "income_ews_certificate_extraction")
-        if payload.get("confirmedCertificateType") != type_key:
-            raise UploadValidationBlocked("unverified_certificate")
-        fields = payload.get("fields")
-        extracted = income_ews_extraction.from_model(type_key, fields if isinstance(fields, dict) else {})
-        return extracted, None, income_ews_extraction.filing_suggestion(extracted)
+        return extract_income_or_ews(media, type_key)
     if type_key == caste_certificate_extraction.TYPE:
-        payload = read_extraction(bedrock_field_retry, media, caste_certificate_extraction.PROMPT,
-                                  2048, "caste_certificate_extraction")
-        if payload.get("confirmedCasteCertificate") is not True:
-            raise UploadValidationBlocked("uncertain")
-        fields = payload.get("fields")
-        extracted = caste_certificate_extraction.from_model(fields if isinstance(fields, dict) else {})
-        return extracted, None, caste_certificate_extraction.filing_suggestion(extracted)
+        return extract_caste_certificate(media)
     if type_key in ("Bank Details", "Bank Passbook", "Bank Statement") or document_type.casefold() in (
         "bank details", "bank passbook", "bank statement", "cancelled cheque", "canceled check"
     ):
-        payload = read_extraction(bedrock_field_retry, media, bank_details_extraction.PROMPT,
-                                  2048, "bank_details_extraction")
-        if payload.get("confirmedBankDetails") is not True:
-            raise UploadValidationBlocked("uncertain")
-        fields = payload.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        names = fields.get("holders")
-        names = [name for item in names if (name := safe_text(item))] if isinstance(names, list) else []
-        extracted = bank_details_extraction.project({
-            **fields, "holders": ", ".join(names), "account number": fields.get("accountNumber"),
-        })
-        return extracted, None, {"category": "Finance & Tax", "subcategory": "Bank Accounts",
-            "subject": {"name": names[0] if names else None, "dateOfBirth": None},
-            "people": [{"name": name, "filingRole": "joint"} for name in names] if fields.get("ownership") == "Joint" else []}
+        return extract_bank_details(media)
     education_hint = education_extraction.recognized_type(type_key) or education_extraction.recognized_type(document_type)
     education_identified = type_key == "Education Certificate" or document_type.casefold() == "education certificate"
     household_types = {kind for kind in household_extraction.TYPES

@@ -182,3 +182,150 @@
   font-size: clamp(12px, 3.8vw, 16px);
 }
 .fk-aadhaar-review .fk-review-footer-actions svg { vertical-align: middle; }
+
+.fk-document-dialog.fk-document-dialog:has(.fk-aadhaar-reference-review) {
+  box-sizing: border-box;
+  max-width: 100vw;
+  padding: 8px 14px 0;
+  overflow-x: hidden;
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--bg);
+}
+.fk-document-dialog:has(.fk-aadhaar-reference-review) > .fk-document-close {
+  inset: 8px 8px auto auto;
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+}
+.fk-document-dialog:has(.fk-aadhaar-reference-review) > .fk-document-close svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+.fk-aadhaar-reference-review {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.fk-aadhaar-reference-review > *,
+.fk-aadhaar-reference-review :is(dt, dd, strong, label, button, select, textarea) {
+  min-inline-size: 0;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-title {
+  padding: 8px 36px 10px;
+  border-block-end: 1px solid var(--line);
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-back,
+.fk-aadhaar-reference-review .fk-aadhaar-review-row dt svg {
+  color: var(--fk-primary);
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-identification {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px;
+}
+.fk-aadhaar-reference-review .fk-review-file-icon {
+  inline-size: 40px;
+  block-size: 40px;
+  color: var(--fk-primary);
+  background: var(--lavender);
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-badge {
+  align-self: start;
+  padding-inline: 7px;
+  color: var(--fk-primary);
+  background: var(--lavender);
+  font-size: 11px;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-badge svg { flex: none; }
+.fk-aadhaar-reference-review .fk-review-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-color: var(--fk-primary);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fk-primary);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-extracted header .fk-review-secondary {
+  min-height: 36px;
+  padding: 5px 8px;
+  background: var(--lavender);
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-card { padding: 4px 10px; }
+.fk-aadhaar-reference-review .fk-aadhaar-review-row {
+  grid-template-columns: minmax(0, 43%) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding-block: 7px;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-row > dt::after {
+  content: ":";
+  flex: none;
+  margin-inline-start: auto;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-row > dd { white-space: pre-wrap; }
+.fk-aadhaar-reference-review .fk-aadhaar-review-address {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-review-address > dt::after { content: none; }
+.fk-aadhaar-reference-review .fk-review-address-field {
+  inline-size: 100%;
+  min-block-size: 4.5em;
+  field-sizing: content;
+}
+.fk-aadhaar-reference-review .fk-review-address-field:read-only {
+  border-color: var(--line);
+  background: var(--hero);
+  resize: none;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-field dd { flex-wrap: nowrap; }
+.fk-aadhaar-reference-review .fk-aadhaar-field dd > button {
+  inline-size: 26px;
+  block-size: 24px;
+  color: var(--fk-primary);
+  margin-inline-start: auto;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-field dd:has(> [role="alert"]) { flex-wrap: wrap; }
+.fk-aadhaar-reference-review .fk-aadhaar-metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding-block: 10px;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-metadata > div {
+  inline-size: auto;
+  padding-inline: 8px;
+  align-content: start;
+}
+.fk-aadhaar-reference-review .fk-aadhaar-metadata > div + div { border-inline-start: 1px solid var(--line); }
+.fk-aadhaar-reference-review .fk-aadhaar-metadata span { color: var(--muted); font-size: 12px; }
+.fk-aadhaar-reference-review .fk-aadhaar-metadata strong { font-size: 14px; }
+.fk-aadhaar-reference-review .fk-aadhaar-profile-suggestion { background: var(--hero); }
+.fk-aadhaar-reference-review .fk-aadhaar-profile-suggestion p { grid-column: 1; }
+.fk-aadhaar-reference-review .fk-review-match-actions { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.fk-aadhaar-reference-review .fk-review-match-actions svg { flex: none; }
+.fk-aadhaar-reference-review .fk-review-filing label { font-weight: 700; }
+.fk-aadhaar-reference-review .fk-review-filing :is(select, input) { border-color: var(--line); font-weight: 400; }
+.fk-aadhaar-custom-subcategory { grid-column: 1 / -1; }
+.fk-aadhaar-reference-review .fk-review-footer {
+  position: sticky;
+  z-index: 1;
+  inset-block-end: 0;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+.fk-aadhaar-reference-review .fk-review-footer-actions { margin: 0; }
+.fk-aadhaar-reference-review .fk-review-footer-actions > button {
+  border-color: var(--fk-primary);
+  border-radius: 8px;
+}
+.fk-aadhaar-reference-review .fk-review-footer-actions > .fk-document-primary { background: var(--fk-primary); color: var(--bg); }
+.fk-aadhaar-reference-review .fk-review-footer-actions svg { flex: none; }

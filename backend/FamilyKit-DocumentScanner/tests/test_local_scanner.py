@@ -3,12 +3,14 @@
 import json
 from threading import Thread
 from time import monotonic, sleep
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import build_opener, ProxyHandler, Request
 
-from local_scanner import PREFIX, create_server, fixture
+from local_scanner import PREFIX, Storage, create_server, fixture, scanner
 
 
 class LocalScannerHttpTests(unittest.TestCase):
@@ -196,6 +198,22 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(uncertain["extractionOutcome"], "partial")
         self.assertNotIn("chassisNumber", [row["fieldKey"] for row in uncertain["extracted"]["details"]])
 
+    def test_gemini_ration_card_uses_dedicated_validation_and_extraction(self):
+        code = scanner(Storage())
+        discovery = SimpleNamespace(require_payload=lambda: {"documentType": "Rice Card"})
+        extract_document = code["extract_document"]
+        with patch.dict(code, {"extract_document": lambda client, request: (
+            extract_document(client, request) if request.scope == "ration_card_extraction" else discovery
+        )}), patch.object(code["extraction_trace"], "record_result"):
+            run = {"provider": "gemini"}
+            extracted, _, filing = code["extract"](fixture("ration"), "application/pdf", run)
+            self.assertEqual(extracted["familyMembers"], ["Fixture Head", "Fixture Member"])
+            self.assertEqual(filing["subcategory"], "Ration Card")
+            review = code["ration_card_extraction"].for_review(extracted)
+            self.assertEqual(review["details"][0]["value"], "1234")
+            with self.assertRaises(code["UploadValidationBlocked"]):
+                code["extract"](fixture("ration-conflict"), "application/pdf", run)
+
     def test_ration_card_save_reopen_and_family_suggestions(self):
         path, draft = self.scan("ration")
         self.assertEqual(draft["scanStatus"], "READY")
@@ -244,6 +262,22 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual([details[i]["value"] for i in (1, 4)], ["2020-02-01", "SYNTHETIC1234"])
         self.assertNotIn("Excluded", json.dumps(draft))
         self.assertNotIn("additionalFields", draft)
+
+    def test_gemini_caste_certificate_routes_to_dedicated_extractor(self):
+        code = scanner(Storage())
+        discovery = SimpleNamespace(require_payload=lambda: {"documentType": "Community Certificate"})
+        extract_document = code["extract_document"]
+        with patch.dict(code, {"extract_document": lambda client, request: (
+            extract_document(client, request) if request.scope == "caste_certificate_extraction" else discovery
+        )}), patch.object(
+            code["extraction_trace"], "record_result",
+        ):
+            extracted, _, filing = code["extract"](
+                fixture("caste-integrated"), "application/pdf", {"provider": "gemini"},
+            )
+        self.assertEqual(extracted["documentType"], "Caste Certificate")
+        self.assertEqual(len(extracted["details"]), 10)
+        self.assertEqual(filing["subcategory"], "Caste Certificate")
 
     def test_caste_certificate_review_save_and_reopen(self):
         path, draft = self.scan("caste-integrated")
@@ -322,6 +356,20 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(applicable["details"][-1]["value"], "Applicable for FY 2025–26")
         ews = certificates.from_model(certificates.EWS, {"validityYear": "2025–26", "validity": "2025–26"})
         self.assertEqual([row["fieldKey"] for row in ews["details"]], ["validityYear"])
+
+    def test_income_certificate_preserves_printed_captions(self):
+        import income_ews_extraction as certificates
+
+        extracted = certificates.from_model(certificates.INCOME, {
+            "holderName": "Demo Person", "annualIncome": "INR 120000",
+            "certificateNumber": "QA-123456", "applicationNumber": "APP-123",
+        }, {"holderName": "Certified in favour of", "annualIncome": "Total income per annum",
+            "certificateNumber": "Certificate Serial", "validity": "Valid until"})
+        self.assertEqual(certificates.project_saved(extracted), extracted)
+        rows = certificates.for_review(extracted)["details"]
+        self.assertEqual([row["label"] for row in rows],
+                         ["Certified in favour of", "Total income per annum", "Certificate Serial"])
+        self.assertEqual(rows[-1]["value"], "3456")
 
     def test_bank_details_reveal_save_reopen_and_duplicates(self):
         path, draft = self.scan("bank-passbook")

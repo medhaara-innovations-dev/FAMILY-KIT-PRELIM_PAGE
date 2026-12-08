@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Crop, Plus, RotateCw, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Camera, Check, Crop, Plus, RotateCw, Trash2 } from "lucide-react";
 import { analyzeFrame, flatten, fullFrame, stableCorners, STABILITY_MS } from "./smartScanImage.js";
 import "./SmartDocumentScanner.css";
 
@@ -119,14 +119,15 @@ export function CropViewport({ source, crop, onChange }) {
   const [left, top, right, bottom] = crop.bounds || fullCrop;
   function resize(horizontal, vertical, x, y) {
     const bounds = [...(current.current.bounds || fullCrop)];
-    bounds[horizontal] = horizontal === 0 ? Math.max(0, Math.min(bounds[2] - 0.1, x))
+    if (horizontal !== null) bounds[horizontal] = horizontal === 0 ? Math.max(0, Math.min(bounds[2] - 0.1, x))
       : Math.min(1, Math.max(bounds[0] + 0.1, x));
-    bounds[vertical] = vertical === 1 ? Math.max(0, Math.min(bounds[3] - 0.1, y))
+    if (vertical !== null) bounds[vertical] = vertical === 1 ? Math.max(0, Math.min(bounds[3] - 0.1, y))
       : Math.min(1, Math.max(bounds[1] + 0.1, y));
     update({ ...current.current, bounds });
   }
   return <>
-    <p>Drag the frame corners to crop. Drag the document to move it, or pinch to zoom.</p>
+    <p>Drag the frame edges or corners to crop. Pinch to zoom.</p>
+    <div className="fk-smart-crop-stage">
     <div className="fk-smart-crop-viewport" tabIndex={0}
       aria-label="Document crop preview. Use arrow keys to move the image."
       style={{ "--crop-x": `${crop.x * 100}%`, "--crop-y": `${crop.y * 100}%`, "--crop-zoom": crop.zoom }}
@@ -147,9 +148,15 @@ export function CropViewport({ source, crop, onChange }) {
       }}>
       <Preview source={source} label="Document being cropped" />
       <div className="fk-smart-crop-outline" style={{ inset: `${top * 100}% ${(1 - right) * 100}% ${(1 - bottom) * 100}% ${left * 100}%` }}>
-        {[[0, 1, left, top], [2, 1, right, top], [2, 3, right, bottom], [0, 3, left, bottom]].map(([h, v, x, y], index) =>
-          <button key={index} type="button" className="fk-smart-crop-corner" aria-label={`Resize crop corner ${index + 1}`}
-            data-right={h === 2} data-bottom={v === 3}
+        {[
+          [0, 1, left, top, "top left"], [null, 1, 0, top, "top"],
+          [2, 1, right, top, "top right"], [2, null, right, 0, "right"],
+          [2, 3, right, bottom, "bottom right"], [null, 3, 0, bottom, "bottom"],
+          [0, 3, left, bottom, "bottom left"], [0, null, left, 0, "left"],
+        ].map(([h, v, x, y, side]) =>
+          <button key={side} type="button" className="fk-smart-crop-corner" aria-label={`Resize crop from ${side}`}
+            data-x={h === null ? "center" : h === 0 ? "left" : "right"}
+            data-y={v === null ? "center" : v === 1 ? "top" : "bottom"}
             onPointerDown={(event) => {
               event.stopPropagation();
               if (event.button !== 0 || cornerDrag.current) return;
@@ -175,14 +182,6 @@ export function CropViewport({ source, crop, onChange }) {
             }} />)}
       </div>
     </div>
-    <div className="fk-smart-crop-zoom">
-      <ZoomOut size={20} aria-hidden="true" />
-      <input aria-label="Crop zoom" type="range" min="1" max="3" step="0.01" value={crop.zoom} onChange={(event) => {
-        const zoom = Number(event.target.value);
-        const max = (zoom - 1) / 2;
-        update({ ...crop, zoom, x: clamp(crop.x, max), y: clamp(crop.y, max) });
-      }} />
-      <ZoomIn size={20} aria-hidden="true" />
     </div>
   </>;
 }

@@ -189,6 +189,7 @@ export function documentCategoryAppearance(name) {
 const identitySection = "Identity & Personal";
 const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
   "Income Certificate", "EWS Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport", "Bank Accounts"];
+const identityOverviewTypes = identityTypes.filter((name) => name !== "Bank Passbook" && name !== "EWS Certificate");
 const identityAliases = new Map([
   ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],
   ["driving license", "driving licence"], ["rice card", "ration card"], ["pan", "pan card"],
@@ -840,7 +841,7 @@ export default function CategoriesPage() {
                 ) : <p role="status">This document is unavailable for the selected profile.</p>)
                 : identityOverview ? (
                   <div className="fk-cat-document-groups fk-cat-identity-grid" aria-label="Identity and Personal document types">
-                    {identityTypes.filter((name) => !query || name.toLowerCase().includes(query) ||
+                    {identityOverviewTypes.filter((name) => !query || name.toLowerCase().includes(query) ||
                       matches.some((item) => inDocumentSection(item, identitySection) && identityType(item) === name)).map((name) => {
                       const records = identityRecords.filter((item) => identityType(item) === name);
                       const count = new Set(records.map(({ documentId }) => documentId)).size;

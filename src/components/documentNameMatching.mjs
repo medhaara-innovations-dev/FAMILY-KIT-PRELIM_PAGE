@@ -4,9 +4,16 @@ const foldName = (value) => typeof value === "string"
   ? value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}]+/gu) || []
   : [];
 
+const ordered = (tokens) => [...tokens].sort().join(" ");
+
 export function sameNameSpelling(first, second) {
-  const spelling = foldName(first).join("");
-  return Boolean(spelling && spelling === foldName(second).join(""));
+  const left = foldName(first);
+  const right = foldName(second);
+  return Boolean(left.length && right.length && (
+    left.join("") === right.join("") ||
+    ordered(left) === ordered(right) ||
+    ordered(joinAdjacentInitials(left)) === ordered(joinAdjacentInitials(right))
+  ));
 }
 
 function spellingNear(a, b) {
@@ -41,7 +48,6 @@ function joinAdjacentInitials(tokens) {
 }
 
 function comparison(documentName, profileName, sameDate) {
-  const ordered = (tokens) => [...tokens].sort().join(" ");
   if (documentName.join(" ") === profileName.join(" ")) return 4;
   if (ordered(documentName) === ordered(profileName)) return 3;
   if (documentName.join("") === profileName.join("")) return 3;
@@ -67,7 +73,7 @@ function comparison(documentName, profileName, sameDate) {
     unused.splice(index, 1);
     return true;
   });
-  if (partial) return 0.5;
+  if (partial && shorterName.filter((token) => Array.from(token).length > 1).length > 1) return 0.5;
 
   // Require a matching full birth date for spelling changes or expansions.
   const sharedWordSuggestion = sharedFullComponent ? 0.25 : 0;
@@ -113,8 +119,13 @@ export function profileNameCandidates(subject, profiles) {
     if ((candidates.get(profile.memberId)?.score ?? 0) < score) {
       candidates.set(profile.memberId, {
         profile, displayName, score, birthDateConflict, keepExistingOnConfirm: birthDateConflict || quality < 3,
+        uncorroboratedSharedWord: quality === 0.25 && !sameDate,
       });
     }
   }
-  return [...candidates.values()].sort((a, b) => b.score - a.score);
+  const matches = [...candidates.values()];
+  const hasStrongerMatch = matches.some((match) => !match.birthDateConflict && !match.uncorroboratedSharedWord);
+  return matches
+    .filter((match) => !hasStrongerMatch || !match.uncorroboratedSharedWord)
+    .sort((a, b) => b.score - a.score);
 }

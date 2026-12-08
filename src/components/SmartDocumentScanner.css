@@ -95,14 +95,17 @@
 .fk-smart-scan-pages button[aria-pressed="true"] { border-color: var(--fk-primary); }
 .fk-smart-scan-pages canvas { display: block; width: 48px; height: 44px; object-fit: contain; }
 
+.fk-smart-crop-stage {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fk-primary);
+}
 .fk-smart-crop-viewport {
   position: relative;
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
   overflow: hidden;
-  border: 2px solid var(--fk-primary);
-  border-radius: 8px;
   touch-action: none;
   cursor: grab;
 }
@@ -116,12 +119,9 @@
   transform: translate(var(--crop-x), var(--crop-y)) scale(var(--crop-zoom));
   pointer-events: none;
 }
-.fk-smart-crop-zoom { display: flex; align-items: center; gap: 10px; }
-.fk-smart-crop-zoom input { flex: 1; min-width: 0; accent-color: var(--fk-primary); }
-
 .fk-smart-crop-outline {
   position: absolute;
-  border: 2px solid var(--lavender);
+  border: 1px dashed var(--lavender);
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ink) 48%, transparent);
   pointer-events: none;
 }
@@ -135,9 +135,22 @@
   border-radius: 0;
   background: transparent;
   pointer-events: auto;
-  cursor: nwse-resize;
+  cursor: var(--crop-cursor, nwse-resize);
 }
-.fk-smart-crop-corner[data-right="false"] { left: 0; }
-.fk-smart-crop-corner[data-right="true"] { right: 0; }
-.fk-smart-crop-corner[data-bottom="false"] { top: 0; }
-.fk-smart-crop-corner[data-bottom="true"] { bottom: 0; }
+.fk-smart-crop-corner::after {
+  content: "";
+  position: absolute;
+  left: var(--mark-x, 50%);
+  top: var(--mark-y, 50%);
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--lavender);
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.fk-smart-crop-corner[data-x="left"] { left: 0; --mark-x: 6px; }
+.fk-smart-crop-corner[data-x="right"] { right: 0; --mark-x: calc(100% - 6px); }
+.fk-smart-crop-corner[data-x="center"] { left: calc(50% - 22px); --crop-cursor: ns-resize; }
+.fk-smart-crop-corner[data-y="top"] { top: 0; --mark-y: 6px; }
+.fk-smart-crop-corner[data-y="bottom"] { bottom: 0; --mark-y: calc(100% - 6px); }
+.fk-smart-crop-corner[data-y="center"] { top: calc(50% - 22px); --crop-cursor: ew-resize; }

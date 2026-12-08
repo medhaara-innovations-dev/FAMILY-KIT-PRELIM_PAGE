@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, Contact, FileText, MapPin, Pencil, UserRound, UsersRound } from "lucide-react";
 import { AadhaarNumber } from "./ScanDetails.jsx";
-import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
+import { displayExtractedField, extractedFieldRank, normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate, replaceReviewValue, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "./AadhaarReviewFields.css";
 
@@ -18,6 +18,10 @@ const companyPanFields = [
   panFields[2],
 ];
 
+const aadhaarReviewDate = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+});
+
 function AddressField({ label, value, onChange }) {
   return <textarea className="fk-review-address-field" aria-label={label} rows={3} maxLength={500}
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
@@ -32,10 +36,10 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
   const incomeOrEws = isIncomeOrEwsCertificate(fields.documentType);
   const rows = !aadhaar ? [] : [
     ["fullName", "Name", UserRound],
-    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth?.length === 4 || !identity.dateOfBirth ? "Year of birth" : "Date of birth", CalendarDays],
-    ["lastFourDigits", "Aadhaar number", Contact],
+    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth?.length === 4 || !identity.dateOfBirth ? "Year of Birth" : "Date of Birth", CalendarDays],
+    ["fatherName", "Father’s Name", UsersRound],
+    ["lastFourDigits", "Aadhaar Number", Contact],
     ["address", "Address", MapPin],
-    ["fatherName", "Father’s name", UsersRound],
   ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
     .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
@@ -74,8 +78,11 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
                 lastFourDigits={value.slice(-4)} canReveal={canRevealPan} /> : value}</dd>
           </div>;
         })}
-        {rows.map(([key, label, Icon]) => <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>
-          <dt><Icon size={20} aria-hidden="true" />{label}</dt>
+        {rows.map(([key, label, Icon]) => {
+          const iso = key === "dateOfBirth" ? normalizedBirthDate(identity[key]) : "";
+          const value = iso.length === 10 ? aadhaarReviewDate.format(new Date(`${iso}T00:00:00Z`)) : identity[key];
+          return <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>
+          <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
           <dd>{key === "lastFourDigits"
             ? <AadhaarNumber documentId={documentId} lastFourDigits={identity.lastFourDigits} canReveal={canReveal} />
             : key === "address" ? <AddressField label={label} value={identity[key]} onChange={editing ? (event) =>
@@ -83,8 +90,9 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
             : editing ? <textarea aria-label={label} rows={1} maxLength={500}
               value={identity[key] ?? ""} onChange={(event) =>
                 setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
-              : displayExtractedField(identity[key], key) || (key === "fullName" ? "Enter the name from the original" : "")}</dd>
-        </div>)}
+              : value || (key === "fullName" ? "Enter the name from the original" : "")}</dd>
+        </div>;
+        })}
         {dynamicRows.map(({ path, label, fieldKey }) => {
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label, fields.documentType);
           const birth = fields.documentType === "Birth Certificate";

@@ -45,6 +45,17 @@ For an Indian passport identified by its biodata or booklet layout and issuing c
 return documentType Passport and leave details empty. Passport fields are read separately.
 For an Indian Voter ID confidently identified from Election Commission and elector evidence,
 return documentType Voter ID and leave details empty. The card is read separately.
+For an Indian bank passbook, bank statement or cancelled cheque with bank account evidence,
+return documentType Bank Details and leave details empty. Account fields are read separately.
+For a certificate whose primary purpose is to certify income, return documentType Income Certificate
+and leave details empty. Income fields are read separately. An explicit EWS eligibility certificate
+is a distinct type, even when it includes annual family income.
+For a certificate that explicitly certifies caste or community, including integrated community
+certificates, return documentType Caste Certificate and leave details empty. Its fields are read
+separately. A passing reference to caste or a separate Non-Creamy Layer certificate is insufficient.
+For an Indian ration, rice, or public distribution card, return documentType Ration Card and leave
+details empty. Its household fields and card identifiers are checked separately across all pages.
+Do not classify receipts or other payment records as bank accounts.
 For a civil birth certificate, return documentType Birth Certificate and discover only the
 registered child's name (person.name), birth date (person.birth_date), mother's full name
 (person.mother_name), father's full name (person.father_name), and the birth registration
