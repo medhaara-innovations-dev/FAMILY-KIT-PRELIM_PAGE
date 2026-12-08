@@ -66,3 +66,5 @@ Sources: [dashboard](../src/MyFamilyPage.jsx), [member form](../src/AddFamilyMem
 In Identity & Personal, All Family shows ten document-type headings. Opening a type lists accessible records. Selecting an individual shows available summaries and opens a single record directly.
 
 After creating a family profile from document review, a successful save returns to Home. If filing needs further action, the existing review opens over Home with the new profile and any available review state, without uploading the original again.
+
+From the plus button, choose **Upload Images** and select up to eight JPEG or PNG pages of one document at once. Review the selected pages together before extracting details. **Replace** swaps just the current page.

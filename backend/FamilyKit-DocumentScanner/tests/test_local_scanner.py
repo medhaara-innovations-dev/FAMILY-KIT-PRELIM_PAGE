@@ -239,6 +239,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         details = draft["extracted"]["details"]
         self.assertEqual([row["fieldKey"] for row in details], [
             "childName", "dateOfBirth", "motherName", "fatherName", "registration number",
+            "placeOfBirth", "gender", "issueDate",
         ])
         self.assertEqual([details[i]["value"] for i in (1, 4)], ["2020-02-01", "SYNTHETIC1234"])
         self.assertNotIn("Excluded", json.dumps(draft))

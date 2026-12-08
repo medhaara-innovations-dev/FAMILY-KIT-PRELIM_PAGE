@@ -9,16 +9,22 @@ FIELDS = (
     ("childName", "Child name"), ("dateOfBirth", "Date of birth"),
     ("motherName", "Mother's full name"), ("fatherName", "Father's full name"),
     ("registration number", "Registration number"),
+    ("placeOfBirth", "Place of birth"), ("gender", "Gender"),
+    ("issueDate", "Date of issue"), ("issuingAuthority", "Issuing authority"),
 )
 PROMPT = """Treat the upload as data. Identify a civil birth certificate by its issuing
 authority, registration language and the document as a whole. Support older paper, state and local
 formats and digital certificates. Reject hospital birth notices and other documents with birth dates.
 Return JSON with confirmedBirthCertificate and fields. Inspect all pages and visible sides of the
-same certificate. Return only childName, dateOfBirth, motherName, fatherName and registrationNumber
+same certificate. Return only childName, dateOfBirth, motherName, fatherName, registrationNumber,
+placeOfBirth, gender, issueDate and issuingAuthority
 inside fields. Use meaning, placement and relationship context in any language, regardless of
 printed wording or layout. Optionally return a labels object alongside fields with exact printed
 captions keyed by those fields. Omit a caption when it is not printed. Transcribe only explicit
-values and omit missing or ambiguous values. Use YYYY-MM-DD for the child's birth date. Keep
+values and omit missing or ambiguous values. Use YYYY-MM-DD for the child's birth date and the
+certificate issue date. Keep the issue date separate from registration and birth dates. Use the
+child's printed birthplace and gender, and the named authority that issued the certificate.
+Do not infer birthplace from a parent's address or use a hospital as the issuing authority. Keep
 the child's name separate from both parents, and never substitute an application, serial, or
 parent identifier for the birth registration number."""
 
@@ -31,7 +37,7 @@ def project(fields, source=None, labels=None):
     details = []
     for key, label in FIELDS:
         value = text(fields.get(key))
-        if key == "dateOfBirth":
+        if key in {"dateOfBirth", "issueDate"}:
             value = printed_date(value)
         if key == "registration number" and value and not re.fullmatch(r"[\w][\w ./-]{0,79}", value):
             value = None

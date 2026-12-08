@@ -12,6 +12,12 @@ const panFields = [
   ["fathers name", "Father's name", UsersRound],
 ];
 
+const companyPanFields = [
+  ["company name", "Company name", FileText],
+  ["incorporation date", "Date of incorporation", CalendarDays],
+  panFields[2],
+];
+
 function AddressField({ label, value, onChange }) {
   return <textarea className="fk-review-address-field" aria-label={label} rows={3} maxLength={500}
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
@@ -51,7 +57,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
       </header>
       {notice}
       <dl className={educationLayout ? "fk-aadhaar-review-card fk-education-review-layout" : "fk-aadhaar-review-card"}>
-        {pan && panFields.map(([key, fallback, Icon]) => {
+        {pan && (fields.panHolderType === "company" ? companyPanFields : panFields).map(([key, fallback, Icon]) => {
           const index = fields.details?.findIndex((field, i) =>
             (field.fieldKey ? field.fieldKey === key : field.label === fallback) &&
             (field.value || originalFields?.details?.[i]?.value)) ?? -1;

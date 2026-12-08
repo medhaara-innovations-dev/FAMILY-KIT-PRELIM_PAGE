@@ -31,11 +31,16 @@ when available and use the semantic identifiers above, regardless of language or
 For Aadhaar fields, also set printedLabel to the exact caption or null if no caption is printed.
 Read both sides when supplied. Copy the Aadhaar number exactly as printed, retaining any masking.
 Never substitute a VID, enrolment number, QR code, or a relative's name. Omit gender on Aadhaar.
-For a PAN card, discover only the cardholder name, the full printed date of birth, the PAN number,
+For an individual PAN card, discover only the cardholder name, the full printed date of birth, the PAN number,
 and the father's name when clearly indicated. Preserve each exact printed caption as printedLabel,
 or return null for a field identified from layout without a caption. Use the holder's own details.
 If two unlabeled personal names share the name section, use the second as the father only when
 the layout makes their roles clear. Omit missing or uncertain values.
+For a company PAN card, return documentType PAN Card and panHolderType company when the printed
+business name, incorporation caption or layout establishes company ownership. Return only the
+registered company name (organization.name), incorporation date (organization.incorporation_date),
+and PAN number (identity.pan_number), using exact printed captions as printedLabel when present.
+Never put an incorporation date under person.birth_date or a company name under subject.name.
 For an Indian passport identified by its biodata or booklet layout and issuing country,
 return documentType Passport and leave details empty. Passport fields are read separately.
 For an Indian Voter ID confidently identified from Election Commission and elector evidence,
@@ -43,12 +48,17 @@ return documentType Voter ID and leave details empty. The card is read separatel
 For a civil birth certificate, return documentType Birth Certificate and discover only the
 registered child's name (person.name), birth date (person.birth_date), mother's full name
 (person.mother_name), father's full name (person.father_name), and the birth registration
-number (identity.birth_registration_number). Determine roles and fields by context in any
+number (identity.birth_registration_number), birthplace (person.birth_place), printed gender
+(person.gender), certificate issue date (document.issue_date), and issuing authority
+(document.issuing_authority). Distinguish issue from registration and birth dates. Use the authority
+that issued the certificate. Determine roles and fields by context in any
 language or layout. Use only the child as subject. If unnamed, omit the child's name.
 Never substitute a parent name, application number, serial number or parent ID. Preserve exact
 printed captions as printedLabel when available. Hospital birth notices are a separate type.
 For a Driving Licence, discover only the holder's name, indicated relative's name, driving licence
-number, holder address, transport validity date, date of birth and explicitly printed licence type.
+number, holder address, transport validity date, date of birth, explicitly printed licence type,
+and optional blood group. Use person.blood_group only when explicitly printed on the licence.
+Copy the blood group and any printed Rh sign. Do not infer a missing sign.
 Read the labeled holder-name field if present. In an unlabeled personal-details block, copy only
 the first printed name line, preserve initials and spacing, and stop at the line break. Never append
 the next line. Use this same value for person.name and subject.name. Leave printedLabel null when
@@ -120,7 +130,16 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
             "fatherName": father if document_recognition.browser_safe("Relative name", father) else None,
             "labels": {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()},
         })
-    if identity_type in ("pan", "pan card", "permanent account number"):
+    if identity_type in ("pan", "pan card", "permanent account number") or is_company_pan(identity_type):
+        if is_company_pan(identity_type) or payload.get("panHolderType") == "company" or (
+            semantic.get("organization.name") and semantic.get("organization.incorporation_date")
+        ):
+            meanings = {"companyName": "organization.name", "incorporationDate": "organization.incorporation_date",
+                        "panNumber": "identity.pan_number"}
+            return project_company_pan(
+                {key: semantic.get(meaning) for key, meaning in meanings.items()},
+                {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in meanings.items()},
+            )
         kind = "PAN Card"
         birth = next((value for value in (birth, field_birth) if value and len(value) == 10), None)
         father = semantic.get("person.father_name")
@@ -147,7 +166,9 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                          "indian birth certificate", "civil birth certificate"):
         meanings = {"childName": "person.name", "dateOfBirth": "person.birth_date",
                     "motherName": "person.mother_name", "fatherName": "person.father_name",
-                    "registration number": "identity.birth_registration_number"}
+                    "registration number": "identity.birth_registration_number", "placeOfBirth": "person.birth_place",
+                    "gender": "person.gender", "issueDate": "document.issue_date",
+                    "issuingAuthority": "document.issuing_authority"}
         fields = {key: semantic.get(meaning) for key, meaning in meanings.items()}
         fields.update(childName=name, dateOfBirth=birth if birth and len(birth) == 10 else fields["dateOfBirth"])
         extracted = birth_certificate_extraction.project(
@@ -158,7 +179,7 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                          "indian driving license", "driver's licence", "driver's license"):
         keys = {"holderName": "person.name", "licenceNumber": "identity.driving_licence_number",
                 "address": "person.address", "transportValidity": "licence.transport_validity",
-                "dateOfBirth": "person.birth_date"}
+                "dateOfBirth": "person.birth_date", "bloodGroup": "person.blood_group"}
         labels = {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()}
         type_rows = {code: semantic_rows[meaning] for code, meaning in (
             ("NT", "licence.type.nt"), ("TR", "licence.type.tr")) if meaning in semantic_rows}
@@ -191,3 +212,29 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
 def pan_caption(value, fallback):
     caption = aadhaar_extraction.text(value)
     return caption if caption and len(caption) <= 80 and not re.search(r"\d|@|[\r\n]", caption) else fallback
+
+
+def is_company_pan(document_type):
+    return isinstance(document_type, str) and document_type.strip().casefold() in {"company pan", "company pan card"}
+
+
+def project_company_pan(fields, labels=None):
+    fields = fields if isinstance(fields, dict) else {}
+    labels = labels if isinstance(labels, dict) else {}
+    company = aadhaar_extraction.text(fields.get("companyName"))
+    if not document_recognition.browser_safe("Organization name", company, heading=True):
+        company = None
+    number = re.sub(r"\s+", "", aadhaar_extraction.text(fields.get("panNumber")) or "").upper()
+    rows = (
+        ("companyName", "company name", "Company name", company),
+        ("incorporationDate", "incorporation date", "Date of incorporation",
+         driving_licence_extraction.printed_date(fields.get("incorporationDate"))),
+        ("panNumber", "pan number", "PAN number", number if re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", number) else None),
+    )
+    return {"documentType": "PAN Card", "panHolderType": "company",
+            "title": f"{company} – PAN Card" if company else "Company PAN Card",
+            "details": [{"fieldKey": key, "label": pan_caption(labels.get(field), fallback), "value": value}
+                        for field, key, fallback, value in rows if value]}, None, {
+        "category": "Identity & Personal", "subcategory": "PAN Card",
+        "subject": {"name": None, "dateOfBirth": None}, "people": [],
+    }

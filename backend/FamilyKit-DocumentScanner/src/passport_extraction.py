@@ -13,6 +13,7 @@ FIELDS = (
     ("address", "Address"),
     ("fatherName", "Father's full name"),
     ("motherName", "Mother's full name"),
+    ("spouseName", "Spouse name"),
     ("nationality", "Nationality"),
 )
 DATE_FIELDS = {"dateOfBirth", "issueDate", "expiryDate"}
@@ -34,7 +35,7 @@ matching names across pages. Reject ambiguous regions and mixed or unrelated doc
 
 EXTRACT_PROMPT = GROUPING_PROMPT + """
 Also return a fields object containing only: holderName, dateOfBirth, passportNumber,
-issueDate, expiryDate, address, fatherName, motherName and nationality. Locate these by meaning
+issueDate, expiryDate, address, fatherName, motherName, spouseName and nationality. Locate these by meaning
 and layout on the biodata and continuation pages, regardless of wording, language or position.
 Combine printed given names followed by surname when separate, and use the full name as written
 when a single field is printed. A mononym is a valid holderName. In a separate labels object keyed
@@ -42,7 +43,8 @@ by field, copy exact printed captions when readable. For combined names, join bo
 the same order using a slash. Omit labels that are absent. Return dates as YYYY-MM-DD. Keep date
 of issue, expiry and birth distinct. Use only the current passport number. Copy the holder address
 and the full names explicitly listed for the father and mother. Never infer parentage from other
-relatives. Copy the printed nationality.
+relatives. Return spouseName only when the passport explicitly identifies a spouse and prints
+their name. Copy the printed nationality.
 Omit unreadable or absent fields. The MRZ may corroborate values but never return it as a field.
 Do not return gender, file number, old passport number, signature, or photograph."""
 

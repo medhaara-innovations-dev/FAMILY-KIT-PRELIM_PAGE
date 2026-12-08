@@ -17,7 +17,7 @@ class PassportExtractionTests(unittest.TestCase):
         }, {"holderName": "Given names / Surname", "issueDate": "Issued on", "fatherName": "Paternal parent"})
         self.assertEqual([row["fieldKey"] for row in extracted["details"]], [
             "holderName", "dateOfBirth", "passportNumber", "issueDate", "expiryDate", "address",
-            "fatherName", "motherName", "nationality",
+            "fatherName", "motherName", "spouseName", "nationality",
         ])
         self.assertEqual([extracted["details"][i]["label"] for i in (0, 3, 6)],
                          ["Given names / Surname", "Issued on", "Paternal parent"])

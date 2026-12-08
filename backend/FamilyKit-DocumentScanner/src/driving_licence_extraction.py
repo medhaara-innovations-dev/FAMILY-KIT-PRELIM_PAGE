@@ -12,8 +12,8 @@ vehicle classes, licence validity labels, or a recognizable official licence lay
 examples, not requirements for fixed positions or one card design. Accept a clearly identifiable
 front or back alone as well as a matched pair. Permit newer smart cards, older licences and
 digital documents. Reject applications, unrelated transport papers and mixed licences.
-Return only JSON with confirmedLicence and these seven fields:
-holderName, relative, licenceNumber, address, transportValidity, dateOfBirth, licenceType.
+Return only JSON with confirmedLicence and the following fields:
+holderName, relative, licenceNumber, address, transportValidity, dateOfBirth, licenceType, bloodGroup.
 Optionally return labels, keyed by these field names, with exact printed captions.
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
 Use the holder's labeled name field when present, even if the value wraps. If the personal-details
@@ -37,11 +37,12 @@ Read only genuine expiry or validity dates. Return dates in YYYY-MM-DD. Use null
 or ambiguous values. Do not infer dates, eligibility, relationships or identifiers.
 For address, copy only the licence holder's printed address, including the reverse when supplied.
 Do not use the licensing office's address or infer missing address lines.
-Do not return blood group, photographs, signatures, issuing authority or extra fields."""
+Return bloodGroup only when explicitly printed. Copy the blood group and any printed Rh sign
+without guessing a missing sign. Do not return photographs, signatures, issuing authority or extra fields."""
 
 REVIEW_FIELD_KEYS = (
     "name", "relationship and relative's name", "licence number", "address",
-    "transport validity date", "date of birth", "licence type",
+    "transport validity date", "date of birth", "licence type", "blood group",
 )
 
 UNKNOWN = {"not found", "unknown", "unreadable", "n/a", "not available", "none", "-", "null"}
@@ -165,6 +166,10 @@ def project_requested(payload):
     validity = printed_date(payload.get("transportValidity"))
     if scope_codes(labels.get("transportValidity")) == {"NT"}:
         validity = None
+    blood_group = text(payload.get("bloodGroup"))
+    if blood_group and not re.fullmatch(r"(?:AB|A|B|O)(?:\s*(?:Rh\s*)?(?:[+\-−]|positive|negative))?",
+                                        blood_group, re.I):
+        blood_group = None
     rows = (
         ("holderName", "name", "Name", subject["name"]),
         ("relative", RELATIVE_KEY, None, None),
@@ -173,6 +178,7 @@ def project_requested(payload):
         ("transportValidity", "transport validity date", "Transport validity", validity),
         ("dateOfBirth", "date of birth", "Date of birth", subject["dateOfBirth"]),
         ("licenceType", "licence type", "Licence type", licence_type),
+        ("bloodGroup", "blood group", "Blood group", blood_group),
     )
     details = []
     for field, key, fallback, value in rows:

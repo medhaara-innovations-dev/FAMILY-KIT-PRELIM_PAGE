@@ -10,6 +10,36 @@ import birth_certificate_extraction
 
 
 class GeminiDiscoveryTests(unittest.TestCase):
+    def test_driving_licence_blood_group_is_optional_and_preserves_caption(self):
+        for value, expected in (("AB−", "AB−"), ("O", "O"), ("unreadable", None), (None, None)):
+            with self.subTest(value=value):
+                extracted, _, _ = self.project({"documentType": "Driving Licence", "details": [
+                    {"fieldKey": "person.blood_group", "printedLabel": "Blood Type", "value": value},
+                ]})
+                self.assertEqual(extracted["details"], [
+                    {"fieldKey": "blood group", "label": "Blood Type", "value": expected},
+                ] if expected else [])
+
+    def test_company_pan_keeps_incorporation_and_does_not_suggest_a_person(self):
+        extracted, _, filing = self.project({
+            "documentType": "PAN Card", "panHolderType": "company",
+            "subject": {"name": "Demo Systems Limited", "dateOfBirth": "2020-01-02"},
+            "details": [
+                {"fieldKey": "organization.name", "printedLabel": "Registered Name", "value": "Demo Systems Limited"},
+                {"fieldKey": "organization.incorporation_date", "printedLabel": "Incorporated On", "value": "02/01/2020"},
+                {"fieldKey": "identity.pan_number", "printedLabel": "Permanent Account Number", "value": "ZZZCZ0000Z"},
+                {"fieldKey": "person.father_name", "value": "Ignore"},
+            ],
+        })
+        self.assertEqual(extracted["panHolderType"], "company")
+        self.assertEqual([(row["fieldKey"], row["label"], row["value"]) for row in extracted["details"]], [
+            ("company name", "Registered Name", "Demo Systems Limited"),
+            ("incorporation date", "Incorporated On", "2020-01-02"),
+            ("pan number", "Permanent Account Number", "ZZZCZ0000Z"),
+        ])
+        self.assertEqual(filing["subject"], {"name": None, "dateOfBirth": None})
+        self.assertEqual(filing["people"], [])
+
     def test_birth_certificate_preserves_printed_labels_and_full_registration(self):
         extracted, _, filing = self.project({
             "documentType": "Certificate of Birth",
@@ -19,14 +49,20 @@ class GeminiDiscoveryTests(unittest.TestCase):
                 {"fieldKey": "person.name", "printedLabel": "Registered child", "value": "Demo Child"},
                 {"fieldKey": "person.birth_date", "printedLabel": "Born on", "value": "12/04/2020"},
                 {"fieldKey": "person.mother_name", "printedLabel": "Maternal parent", "value": "Demo Mother"},
+                {"fieldKey": "person.birth_place", "printedLabel": "Birth locality", "value": "Demo Town"},
+                {"fieldKey": "person.gender", "printedLabel": "Sex", "value": "Female"},
+                {"fieldKey": "document.issue_date", "printedLabel": "Issued on", "value": "14/05/2020"},
+                {"fieldKey": "document.issuing_authority", "printedLabel": "Registrar", "value": "Demo Municipal Office"},
                 {"fieldKey": "hospital", "printedLabel": "Hospital", "value": "Extra field"},
             ],
         })
         self.assertEqual(filing["subject"], {"name": "Demo Child", "dateOfBirth": "2020-04-12"})
         shown = birth_certificate_extraction.project_saved(extracted)
         self.assertEqual([row["label"] for row in shown["details"]],
-                         ["Registered child", "Born on", "Maternal parent", "Paternal parent", "Entry Number"])
-        self.assertEqual(shown["details"][-1]["value"], "TEST/1234")
+                         ["Registered child", "Born on", "Maternal parent", "Paternal parent", "Entry Number",
+                          "Birth locality", "Sex", "Issued on", "Registrar"])
+        self.assertEqual(shown["details"][4]["value"], "TEST/1234")
+        self.assertEqual(shown["details"][7]["value"], "2020-05-14")
         self.assertEqual(shown, extracted)
 
     def project(self, payload):

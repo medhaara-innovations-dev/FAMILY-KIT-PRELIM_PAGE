@@ -173,7 +173,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
               <input type="file" multiple={scannerAvailable && !replacement} accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
             </label>
             <button type="button" className="fk-document-file" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("images")}>
-              <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Image
+              <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Images
             </button>
           </div>
           </>}

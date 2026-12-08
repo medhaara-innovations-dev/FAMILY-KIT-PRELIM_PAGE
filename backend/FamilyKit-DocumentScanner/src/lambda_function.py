@@ -113,6 +113,9 @@ area, the first personal name is the holder and a clearly distinct second person
 that same area is the father. If there is only one name, leave fatherName null. Ignore signatures,
 addresses, and text outside the name area. If roles or order are unclear, omit the uncertain name.
 Copy only readable values. DOB is optional. Find the PAN number wherever it appears.
+For a company PAN card, use documentType and typeKey PAN Card with panHolderType company.
+Return pan.companyName, pan.incorporationDate and pan.panNumber, with exact printed captions
+in pan.labels when available. Keep incorporation date separate from personal date of birth.
 For an Indian Driving Licence, confirm its identity using multiple available signals such as
 Driving Licence wording, Indian state or RTO context, DL number, vehicle classes, and validity labels.
 Do not rely on one word or on a fixed card layout. Return documentType as Driving Licence when confirmed.
@@ -361,6 +364,7 @@ def apply_identity_holder(filing, holder, birth_date=None, related_names=()):
 IDENTITY_TYPE_ALIASES = {
     "aadhar card": "Aadhaar Card", "aadhaar": "Aadhaar Card", "aadhar": "Aadhaar Card",
     "pan": "PAN Card", "permanent account number card": "PAN Card", "permanent account number": "PAN Card",
+    "company pan": "PAN Card", "company pan card": "PAN Card",
     "driving license": "Driving Licence", "indian driving licence": "Driving Licence",
     "indian driving license": "Driving Licence", "voter id": "Voter Card", "voter id card": "Voter Card",
     "epic": "Voter Card", "epic card": "Voter Card", "elector photo identity card": "Voter Card",
@@ -723,6 +727,9 @@ def extract(content, mime, run=None):
             "subject": {"name": None, "dateOfBirth": None}, "people": [],
         }
     if type_key == "PAN Card":
+        if value.get("panHolderType") == "company" or gemini_discovery.is_company_pan(document_type):
+            pan = value.get("pan")
+            return gemini_discovery.project_company_pan(pan, pan.get("labels") if isinstance(pan, dict) else None)
         details = pan_details(media, value)
         fields = {field["fieldKey"]: field["value"] for field in details}
         holder = fields.get("name")
@@ -1297,7 +1304,7 @@ def reviewed_fields(original, edited):
     if isinstance(original, dict):
         if not isinstance(edited, dict) or set(edited) != set(original):
             raise InvalidRequest("Review fields must match the extracted document.")
-        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "aadhaarLabels"} else reviewed_fields(original[field], edited[field])
+        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "aadhaarLabels", "panHolderType"} else reviewed_fields(original[field], edited[field])
                 for field in original}
     if isinstance(original, list):
         if not isinstance(edited, list) or len(edited) != len(original):

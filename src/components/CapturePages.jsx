@@ -97,15 +97,18 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     return () => { closed = true; stream?.getTracks().forEach((track) => track.stop()); };
   }, [live]);
 
-  function add(file) {
-    if (!file) return;
-    if (!/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
-      setError("Choose a JPEG or PNG image up to 10 MB.");
+  function add(files) {
+    if (!files.length) return;
+    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
+      setError("Choose JPEG or PNG images up to 10 MB each.");
       return;
     }
     const replace = replacing.current && index >= 0;
-    if (!replace && pages.length >= 8) return;
-    setPages(replace ? pages.map((item, i) => i === index ? file : item) : [...pages, file]);
+    if (!replace && pages.length + files.length > 8) {
+      setError("Choose up to eight images for one document.");
+      return;
+    }
+    setPages(replace ? pages.map((item, i) => i === index ? files[0] : item) : [...pages, ...files]);
     setActive(replace ? index : pages.length);
     setLive(false);
     setError("");
@@ -115,7 +118,10 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     replacing.current = replace;
     setError("");
     if (useCamera && navigator.mediaDevices?.getUserMedia) setLive(true);
-    else input.current.click();
+    else {
+      input.current.multiple = !camera && !replace;
+      input.current.click();
+    }
   }
 
   async function canvasFile(canvas, name) {
@@ -138,7 +144,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         setLive(false);
         return;
       }
-      add(file);
+      add([file]);
       replacing.current = false;
     } catch (failure) { setError(failure.message); }
     finally { setWorking(false); }
@@ -201,7 +207,12 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   const locked = disabled || working;
   return <section className={live ? "fk-camera-screen" : blurry ? "fk-camera-blur" : camera ? "fk-scan-review fk-camera-review" : "fk-scan-review"} aria-label={live ? "Scan document" : "Review Pages"}>
     <input ref={input} hidden type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-      capture={camera ? "environment" : undefined} onChange={(event) => { add(event.target.files[0]); event.target.value = ""; }} />
+      capture={camera ? "environment" : undefined} onChange={(event) => {
+        const files = Array.from(event.target.files);
+        event.target.value = "";
+        add(files);
+        replacing.current = false;
+      }} />
     {!camera && page && showCrop ? <ImageCrop file={page} disabled={locked}
       onCancel={() => setShowCrop(false)} onApply={async (canvas) => {
         setWorking(true);
@@ -301,7 +312,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       {(!camera || !page) && <button type="button" className={!camera && !page ? "fk-document-primary" : undefined}
         disabled={locked || pages.length >= 8} onClick={() => choose(false)}>
         {!camera && <Plus size={17} aria-hidden="true" />}
-        {camera && !pages.length ? "Open camera" : page ? "Add page" : "Choose image"}
+        {camera && !pages.length ? "Open camera" : page ? "Add pages" : "Choose images"}
       </button>}
       {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false, false)}>Use device camera or choose image</button>}
       {page && <button type="button" className="fk-document-primary" disabled={locked} onClick={extract}><Sparkles size={17} aria-hidden="true" />{locked ? "Preparing document…" : "Extract Details"}</button>}
