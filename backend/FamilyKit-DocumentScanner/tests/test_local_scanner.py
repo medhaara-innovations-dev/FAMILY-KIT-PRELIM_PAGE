@@ -132,6 +132,9 @@ class LocalScannerHttpTests(unittest.TestCase):
             ("Mother's Name", "Fixture Relative"), ("Address", "Fictional locality"),
         ])
         self.assertNotIn("ZZZ0001234", json.dumps(draft))
+        self.assertTrue(draft["canRevealVoterId"])
+        self.assertEqual(self.request(path + "/review", {"action": "revealVoterId"}),
+                         (200, {"number": "ZZZ0001234"}))
         self.assertNotIn("additionalFields", draft)
         payload = {"memberId": "PROFILE#SELF", "category": "Identity & Personal", "subcategory": "Voter ID",
                    "extracted": extracted, "identityVerified": True}
@@ -147,6 +150,8 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(reopened["extracted"]["details"][2]["label"], "Mother's Name")
         self.assertEqual(reopened["extracted"]["details"][2]["value"], "Corrected Relative")
         self.assertNotIn("ZZZ0001234", json.dumps(reopened))
+        self.assertEqual(self.request(path + "/review", {"action": "revealVoterId"}),
+                         (200, {"number": "ZZZ0001234"}))
         self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
 
     def test_voter_id_conflicting_numbers_block_review(self):

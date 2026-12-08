@@ -19,11 +19,14 @@ function Fields({ fields, captions }) {
   ))}</dl>;
 }
 
-export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false, pan = false }) {
+export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false, pan = false, voterId = false }) {
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const label = pan ? "PAN" : bankAccount ? "account" : "Aadhaar";
+  const label = voterId ? "voter card" : pan ? "PAN" : bankAccount ? "account" : "Aadhaar";
+  const action = voterId ? "revealVoterId" : pan ? "revealPan" : bankAccount ? "revealBankAccount" : null;
+  const numberPattern = voterId ? /^[A-Z0-9/-]{5,24}$/ : pan ? /^[A-Z]{5}[0-9]{4}[A-Z]$/
+    : bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/;
 
   async function toggle() {
     if (busy) return;
@@ -35,9 +38,9 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccou
     setError("");
     try {
       const path = `/${encodeURIComponent(documentId)}`;
-      const result = pan || bankAccount ? await scannerRequest(`${path}/review`, { data: { action: pan ? "revealPan" : "revealBankAccount" } })
+      const result = action ? await scannerRequest(`${path}/review`, { data: { action } })
         : await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" });
-      if (!(pan ? /^[A-Z]{5}[0-9]{4}[A-Z]$/ : bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/).test(result.number)) {
+      if (typeof result.number !== "string" || !numberPattern.test(result.number)) {
         throw new Error(`The full ${label} number is unavailable.`);
       }
       setNumber(result.number);
@@ -52,8 +55,8 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccou
     <dt>{bankAccount ? "Account number" : `${label} number`}</dt>
     <dd>
       <span className="fk-aadhaar-value">
-        {number ? (pan || bankAccount ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
-          : pan ? `•••• ${lastFourDigits}` : `XXXX XXXX ${lastFourDigits}`}
+        {number ? (action ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
+          : pan || voterId ? `•••• ${lastFourDigits}` : `XXXX XXXX ${lastFourDigits}`}
       </span>
       {canReveal && <button type="button" disabled={busy}
         aria-label={`${number ? "Hide" : "Show"} ${label} number`} aria-pressed={Boolean(number)} onClick={toggle}>
@@ -132,7 +135,7 @@ export default function ScanDetails({ document, onClose }) {
         <span><strong>{(document.education && data.title) || data.documentType}</strong><small>Original document available</small></span>
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
-      <AadhaarReviewFields fields={data} pan={pan} canRevealPan={document.canRevealPan}
+      <AadhaarReviewFields fields={data} pan={pan} canRevealPan={document.canRevealPan} canRevealVoterId={document.canRevealVoterId}
         childNameOnly={birth} editing={birth && editingChildName}
         documentId={documentId} canRevealBankAccount={document.canRevealBankAccount} education={document.education}
         setEditing={setEditingChildName} onApply={birth && !document.reviewPending ? saveChildName : undefined} />

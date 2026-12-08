@@ -122,3 +122,11 @@ def for_review(extracted):
         if row["fieldKey"] == NUMBER:
             row["value"] = re.sub(r"[^A-Z0-9]", "", row["value"])[-4:]
     return projected
+
+
+def number_for_reveal(extracted):
+    if extracted.get("documentType") != TYPE:
+        return None
+    return next((number for row in extracted.get("details", [])
+                 if isinstance(row, dict) and row.get("fieldKey") == NUMBER
+                 and (number := epic_number(row.get("value")))), None)

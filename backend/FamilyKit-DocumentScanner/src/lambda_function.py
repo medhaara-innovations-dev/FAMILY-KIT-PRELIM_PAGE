@@ -261,6 +261,7 @@ def public(item, details=False):
             result["extracted"], _ = passport_extraction.project(*passport_extraction.saved_fields(item["extracted"]))
         if voter:
             result["extracted"] = voter_id_extraction.for_review(item["extracted"])
+            result["canRevealVoterId"] = bool(voter_id_extraction.number_for_reveal(extracted))
         if rc:
             result["extracted"] = rc_book_extraction.project_saved(item["extracted"])
         if ration:
@@ -2174,6 +2175,9 @@ def api(event):
         if data.get("action") == "revealPan":
             number = None if item.get("internalKind") else pan_number_for_reveal(item.get("extracted") or {})
             return response(200, {"number": number}) if number else response(404, {"message": "The full PAN number is unavailable."})
+        if data.get("action") == "revealVoterId":
+            number = None if item.get("internalKind") else voter_id_extraction.number_for_reveal(item.get("extracted") or {})
+            return response(200, {"number": number}) if number else response(404, {"message": "The full voter card number is unavailable."})
         if data.get("action") == "updateBirthCertificateName":
             original = item.get("extracted") or {}
             if item.get("internalKind") or item.get("reviewPending") or original.get("documentType") != "Birth Certificate":

@@ -429,6 +429,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             } : undefined} documentId={scan.documentId}
             pan={panReview} aadhaar={aadhaarReview} education={detail?.education} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
             canRevealPan={detail?.canRevealPan}
+            canRevealVoterId={detail?.canRevealVoterId}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             educationLayout={educationLayout}
             extraFields={aadhaarReview || panReview || (!discovery && (restrictedCertificate || birth || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType))) ? [] : extraFields.filter((field) =>
