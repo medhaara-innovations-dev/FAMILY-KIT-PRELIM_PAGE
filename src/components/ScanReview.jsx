@@ -56,7 +56,7 @@ function missingFieldCount(data, documentType) {
 function hasExtractedValues(value) {
   if (!value || typeof value !== "object") return typeof value === "string" && Boolean(value.trim());
   return Object.entries(value).some(([key, entry]) =>
-    !["title", "documentType", "label", "fieldKey", "policyCaptions", "childNameSource"].includes(key) && hasExtractedValues(entry));
+    !["title", "documentType", "label", "fieldKey", "policyCaptions", "aadhaarLabels", "childNameSource"].includes(key) && hasExtractedValues(entry));
 }
 
 function identityFields(extracted) {
@@ -387,6 +387,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   })) : [];
 
   const aadhaarReview = phase === "details" && Boolean(fields?.aadhaar) && /aadhaa?r/i.test(fields.documentType || "");
+  const missingAadhaarName = Boolean(fields?.aadhaar && Object.hasOwn(fields.aadhaar, "fullName") && !fields.aadhaar.fullName?.trim());
   const panReview = phase === "details" && fields?.documentType === "PAN Card";
   const reviewingDocument = phase === "details";
   const suggestedProfile = reviewingDocument && !choosingAadhaarProfile && primarySuggestions.length === 1 &&
@@ -437,7 +438,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               <div className="fk-review-notice" data-tone={needsAttention ? "attention" : "ready"} role="status">
                 {needsAttention ? <TriangleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
                 <div><strong>{needsAttention ? "Needs attention" : edited ? "Details updated" : "Ready to review"}</strong>
-                  <p>{!hasDetails ? "No details were extracted. Check the original before filing."
+                  <p>{missingAadhaarName ? "Enter the cardholder’s name from the original Aadhaar card before saving."
+                    : !hasDetails ? "No details were extracted. Check the original before filing."
                     : rcNeedsVerification ? "Check the vehicle identifiers against the original before saving."
                     : missing ? "Check the original for missing details." : "Check the details against the original before saving."}</p>
                 </div>
@@ -594,7 +596,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <div className="fk-review-footer-actions">
             <button className="fk-review-secondary" type="button" onClick={original}>
               <FileText size={20} aria-hidden="true" /> View Original</button>
-            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || !householdReady || editingAadhaar || (verificationRequired && !identityVerified)} onClick={save}>
+            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || !householdReady || editingAadhaar || missingAadhaarName || (verificationRequired && !identityVerified)} onClick={save}>
               {edited ? "Save changes" : "Save document"}
             </button>}
           </div>
@@ -625,7 +627,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <h3>Ready to Save</h3><p>{title} will be filed under {profileName} in {category}.</p>
         <label>Reminder date (optional)<input type="date" value={reminder} onChange={(event) => setReminder(event.target.value)} /></label>
         <button type="button" onClick={() => setPhase("connections")}>Back</button>
-        {!comparison && <button type="button" className="fk-document-primary" disabled={verificationRequired && !identityVerified} onClick={save}>Save document</button>}
+        {!comparison && <button type="button" className="fk-document-primary" disabled={missingAadhaarName || (verificationRequired && !identityVerified)} onClick={save}>Save document</button>}
       </>}
       {phase === "saving" && <p role="status">Saving your document, reviewed details and connections...</p>}
       {phase === "duplicate" && duplicate && <>

@@ -17,9 +17,23 @@ supporting), and sensitivity (public, personal, or restricted). Preserve meaning
 Put the primary document holder's name first when available, with fieldKey person.name. Never use a
 parent, spouse, witness, signatory or care-of name as the primary holder. Return the holder's birth
 date in YYYY-MM-DD, or the printed year alone, under subject.dateOfBirth when confidently readable.
-Use semantic identifiers person.birth_date, person.father_name, person.gender, person.address,
+Use semantic identifiers person.birth_date, person.father_name, person.address,
 identity.aadhaar_number and identity.pan_number when those meanings are clear. These identifiers
 support FamilyKit's existing identity review and masking. They are optional.
+For a confirmed Aadhaar card, discover only the cardholder name, birth date (or the printed birth
+year if no full birth date is shown), Aadhaar number, address, and the father's name if explicitly printed.
+Use person.father_name only when the text identifies the person as the cardholder's father in context.
+Do not infer fatherhood from a care-of line, spouse name or shared address. Omit if unclear.
+Return the exact printed labels
+when available and use the semantic identifiers above, regardless of language or placement.
+For Aadhaar fields, also set printedLabel to the exact caption or null if no caption is printed.
+Read both sides when supplied. Copy the Aadhaar number exactly as printed, retaining any masking.
+Never substitute a VID, enrolment number, QR code, or a relative's name. Omit gender on Aadhaar.
+For a PAN card, discover only the cardholder name, the full printed date of birth, the PAN number,
+and the father's name when clearly indicated. Preserve each exact printed caption as printedLabel,
+or return null for a field identified from layout without a caption. Use the holder's own details.
+If two unlabeled personal names share the name section, use the second as the father only when
+the layout makes their roles clear. Omit missing or uncertain values.
 Omit missing facts, example values, security codes, credentials, barcode contents and boilerplate.
 Never infer missing values, calculate marks, or treat sample wording as a fact about the holder.
 Report at most 24 high-value fields. Do not echo the entire document.
@@ -53,40 +67,54 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
     subject = subject if isinstance(subject, dict) else {}
     details = payload.get("details")
     details = [row for row in details[:24] if isinstance(row, dict)] if isinstance(details, list) else []
-    semantic = {row["fieldKey"]: row.get("value") for row in reversed(details)
-                if isinstance(row.get("fieldKey"), str)}
-    name = aadhaar_extraction.text(subject.get("name") or semantic.get("person.name"))
-    if not document_recognition.browser_safe("Name", name):
-        name = None
-    birth = aadhaar_extraction.birth_date(subject.get("dateOfBirth") or semantic.get("person.birth_date"))
+    semantic_rows = {row["fieldKey"]: row for row in reversed(details)
+                     if isinstance(row.get("fieldKey"), str) and aadhaar_extraction.text(row.get("value"))}
+    semantic = {key: row["value"] for key, row in semantic_rows.items()}
+    name = next((name for raw in (subject.get("name"), semantic.get("person.name"))
+                 if (name := aadhaar_extraction.text(raw)) and document_recognition.browser_safe("Name", name)), None)
+    field_birth = aadhaar_extraction.birth_date(semantic.get("person.birth_date"))
+    birth = aadhaar_extraction.birth_date(subject.get("dateOfBirth")) or field_birth
     filing = {"category": category, "subcategory": kind[:100],
               "subject": {"name": name, "dateOfBirth": birth}, "people": []}
     if identity_type in ("aadhaar", "aadhaar card", "e-aadhaar"):
-        kind = aadhaar_extraction.TYPE
+        if field_birth and len(field_birth) > len(birth or ""):
+            birth = field_birth
         address = semantic.get("person.address")
         if not document_recognition.browser_safe("Location", address):
             address = None
-        identity, number = aadhaar_extraction.normalize({
+        keys = {"fullName": "person.name", "dateOfBirth": "person.birth_date",
+                "number": "identity.aadhaar_number", "address": "person.address",
+                "fatherName": "person.father_name"}
+        father = semantic.get("person.father_name")
+        return aadhaar_extraction.extraction_result({
             "fullName": name, "dateOfBirth": birth,
-            "gender": safe_heading(semantic.get("person.gender"), None),
             "address": address, "number": semantic.get("identity.aadhaar_number"),
+            "fatherName": father if document_recognition.browser_safe("Relative name", father) else None,
+            "labels": {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()},
         })
-        filing.update(category="Identity & Personal", subcategory=kind)
-        return {"documentType": kind, "title": f"{name} – {kind}" if name else kind, "aadhaar": identity}, number, filing
     if identity_type in ("pan", "pan card", "permanent account number"):
         kind = "PAN Card"
+        birth = next((value for value in (birth, field_birth) if value and len(value) == 10), None)
         father = semantic.get("person.father_name")
+        if not document_recognition.browser_safe("Relative name", father) or (name and father.casefold() == name.casefold()):
+            father = None
         number = semantic.get("identity.pan_number")
         number = re.sub(r"\s+", "", number).upper() if isinstance(number, str) else ""
         fields = [
-            ("Name", name),
-            ("Father's name", father if document_recognition.browser_safe("Father's name", father) else None),
-            ("Date of birth", birth),
-            ("PAN number", number if re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", number) else None),
+            ("name", "Name", "person.name", name),
+            ("date of birth", "Date of birth", "person.birth_date", birth),
+            ("pan number", "PAN number", "identity.pan_number",
+             number if re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", number) else None),
+            ("fathers name", "Father’s name", "person.father_name", father),
         ]
         filing.update(category="Identity & Personal", subcategory=kind)
+        filing["subject"]["dateOfBirth"] = birth
         return {"documentType": kind, "title": f"{name} – {kind}" if name else kind,
-                "details": [{"label": label, "value": value} for label, value in fields if value]}, None, filing
+                "details": [
+                    {"fieldKey": key, "label": pan_caption(semantic_rows.get(meaning, {}).get("printedLabel"), fallback),
+                     "value": value}
+                    for key, fallback, meaning, value in fields if value
+                ]}, None, filing
     evidence = {"details": details, "subject": filing["subject"], "category": category}
     review, extras = document_recognition.review_fields(
         evidence, page_count, education=category == "Education & Career", discovery=True)
@@ -96,3 +124,8 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                   additionalFields=extras, unknownExtractionType=kind == "Unknown Document")
     title = safe_heading(payload.get("title"), kind)
     return {"documentType": kind, "title": title, "details": review}, None, filing
+
+
+def pan_caption(value, fallback):
+    caption = aadhaar_extraction.text(value)
+    return caption if caption and len(caption) <= 80 and not re.search(r"\d|@|[\r\n]", caption) else fallback

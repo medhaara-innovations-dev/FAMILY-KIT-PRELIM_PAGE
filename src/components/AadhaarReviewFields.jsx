@@ -6,10 +6,10 @@ import { isIncomeOrEwsCertificate, replaceReviewValue, reviewDocumentRows } from
 import "./AadhaarReviewFields.css";
 
 const panFields = [
-  ["Name", UserRound],
-  ["Father's name", UsersRound],
-  ["Date of birth", CalendarDays],
-  ["PAN number", Contact],
+  ["name", "Name", UserRound],
+  ["date of birth", "Date of birth", CalendarDays],
+  ["pan number", "PAN number", Contact],
+  ["fathers name", "Father's name", UsersRound],
 ];
 
 function AddressField({ label, value, onChange }) {
@@ -26,11 +26,12 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
   const incomeOrEws = isIncomeOrEwsCertificate(fields.documentType);
   const rows = !aadhaar ? [] : [
     ["fullName", "Name", UserRound],
-    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth ? "Date of birth" : "Year of birth", CalendarDays],
-    ["gender", "Gender", UserRound],
+    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth?.length === 4 || !identity.dateOfBirth ? "Year of birth" : "Date of birth", CalendarDays],
     ["lastFourDigits", "Aadhaar number", Contact],
     ["address", "Address", MapPin],
-  ].filter(([key]) => fields.aadhaar[key]);
+    ["fatherName", "Father’s name", UsersRound],
+  ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
+    .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
     .sort((a, b) => education || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
@@ -50,18 +51,20 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
       </header>
       {notice}
       <dl className={educationLayout ? "fk-aadhaar-review-card fk-education-review-layout" : "fk-aadhaar-review-card"}>
-        {pan && panFields.map(([label, Icon]) => {
+        {pan && panFields.map(([key, fallback, Icon]) => {
           const index = fields.details?.findIndex((field, i) =>
-            field.label === label && (field.value || originalFields?.details?.[i]?.value)) ?? -1;
+            (field.fieldKey ? field.fieldKey === key : field.label === fallback) &&
+            (field.value || originalFields?.details?.[i]?.value)) ?? -1;
           if (index < 0) return null;
           const field = shown.details[index];
-          const value = displayExtractedField(field.value, field.fieldKey, label);
-          return <div className="fk-aadhaar-review-row" key={label}>
+          const label = field.label || fallback;
+          const value = displayExtractedField(field.value, key, label);
+          return <div className="fk-aadhaar-review-row" key={key}>
             <dt><Icon size={20} aria-hidden="true" />{label}</dt>
             <dd>{editing ? <input aria-label={label} maxLength={500} value={value ?? ""}
               onChange={(event) => setDraft({ ...shown, details: shown.details.map((entry, i) =>
                 i === index ? { ...entry, value: event.target.value } : entry) })} />
-              : label === "PAN number" && value ? <AadhaarNumber key={documentId} pan documentId={documentId}
+              : key === "pan number" && value ? <AadhaarNumber key={documentId} pan documentId={documentId}
                 lastFourDigits={value.slice(-4)} canReveal={canRevealPan} /> : value}</dd>
           </div>;
         })}
@@ -74,7 +77,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
             : editing ? <textarea aria-label={label} rows={1} maxLength={500}
               value={identity[key] ?? ""} onChange={(event) =>
                 setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
-              : displayExtractedField(identity[key], key)}</dd>
+              : displayExtractedField(identity[key], key) || (key === "fullName" ? "Enter the name from the original" : "")}</dd>
         </div>)}
         {dynamicRows.map(({ path, label, fieldKey }) => {
           const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);

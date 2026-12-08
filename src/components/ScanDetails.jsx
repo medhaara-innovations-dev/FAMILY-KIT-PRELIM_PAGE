@@ -122,7 +122,8 @@ export default function ScanDetails({ document, onClose }) {
       setBirthError(error.message);
     }
   }
-  if (birth || document.education || document.household || isIncomeOrEwsCertificate(data?.documentType) ||
+  const pan = data?.documentType === "PAN Card";
+  if (pan || birth || document.education || document.household || isIncomeOrEwsCertificate(data?.documentType) ||
     ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details", "Caste Certificate"].includes(data?.documentType)) {
     return <section className="fk-scan-review fk-extracted-review fk-aadhaar-review" aria-label={`Saved ${data.documentType} details`}>
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
@@ -131,7 +132,8 @@ export default function ScanDetails({ document, onClose }) {
         <span><strong>{(document.education && data.title) || data.documentType}</strong><small>Original document available</small></span>
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
-      <AadhaarReviewFields fields={data} childNameOnly={birth} editing={birth && editingChildName}
+      <AadhaarReviewFields fields={data} pan={pan} canRevealPan={document.canRevealPan}
+        childNameOnly={birth} editing={birth && editingChildName}
         documentId={documentId} canRevealBankAccount={document.canRevealBankAccount} education={document.education}
         setEditing={setEditingChildName} onApply={birth && !document.reviewPending ? saveChildName : undefined} />
       {birth && birthError && <p role="alert">{birthError}</p>}
@@ -184,7 +186,8 @@ export default function ScanDetails({ document, onClose }) {
           "Full name": data.aadhaar.fullName,
           "Date of birth": data.aadhaar.dateOfBirth || data.aadhaar.yearOfBirth,
           "Address": data.aadhaar.address,
-        }} /> : <p>This earlier scan saved only the document type and title.</p>}
+          fatherName: data.aadhaar.fatherName,
+        }} captions={{ fatherName: data.aadhaarLabels?.fatherName || "Father’s name" }} /> : <p>This earlier scan saved only the document type and title.</p>}
         {data.aadhaar?.lastFourDigits && <AadhaarNumber key={document.documentId}
           documentId={document.documentId} lastFourDigits={data.aadhaar.lastFourDigits}
           canReveal={document.canRevealAadhaar} />}
@@ -205,10 +208,7 @@ export default function ScanDetails({ document, onClose }) {
         <dl>{data.details.filter((field) => !hideMissingPanFather(data.documentType, field))
           .sort((a, b) => extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label))
           .map(({ label, value, fieldKey }, index) =>
-          <div key={index}><dt>{label}</dt><dd>{data.documentType === "PAN Card" && label === "PAN number" && value
-            ? <AadhaarNumber key={documentId} pan documentId={documentId} lastFourDigits={value.slice(-4)}
-                canReveal={document.canRevealPan} />
-            : displayExtractedField(value, fieldKey, label)}</dd></div>
+          <div key={index}><dt>{label}</dt><dd>{displayExtractedField(value, fieldKey, label)}</dd></div>
         )}</dl>
         {data.familyMembers?.length > 0 && <>
           <h3>Family members</h3>

@@ -108,7 +108,7 @@ If the document appears to be Aadhaar, return only documentType and omit all per
 Identify a PAN Card from its identity and visual layout. The printed heading Permanent Account
 Number supports identification even when personal fields are unlabeled. For a confirmed PAN
 Card, return documentType and a pan object with holderName, fatherName, dateOfBirth, and panNumber
-only. Use explicit personal-name captions when available. In an unlabeled standard PAN name
+and an optional labels object with the exact printed captions keyed by field. In an unlabeled standard PAN name
 area, the first personal name is the holder and a clearly distinct second personal name in
 that same area is the father. If there is only one name, leave fatherName null. Ignore signatures,
 addresses, and text outside the name area. If roles or order are unclear, omit the uncertain name.
@@ -400,13 +400,17 @@ def pan_number_for_reveal(extracted):
     if extracted.get("documentType") != "PAN Card":
         return None
     return next((number for row in extracted.get("details", [])
-                 if row.get("label") == "PAN number" and (number := full_pan_number(row.get("value")))), None)
+                 if is_pan_number_row(row) and (number := full_pan_number(row.get("value")))), None)
+
+
+def is_pan_number_row(row):
+    return row.get("fieldKey") == "pan number" or (not row.get("fieldKey") and row.get("label") == "PAN number")
 
 
 def pan_review_projection(extracted):
     return {**extracted, "details": [
         {**row, "value": "•••• " + number[-4:]}
-        if row.get("label") == "PAN number" and (number := full_pan_number(row.get("value"))) else row
+        if is_pan_number_row(row) and (number := full_pan_number(row.get("value"))) else row
         for row in extracted.get("details", [])
     ]}
 
@@ -468,32 +472,37 @@ def retry_licence_fields(media, missing_name, missing_validity):
 
 PAN_SEMANTIC_FIELDS = {
     "Name": ("holderName", "the cardholder's own full name"),
-    "Father's name": ("fatherName", "the father's full name, separate from the cardholder"),
     "Date of birth": ("dateOfBirth", "the cardholder's printed date of birth"),
     "PAN number": ("panNumber", "the complete ten-character permanent account number"),
+    "Father's name": ("fatherName", "the father's full name, separate from the cardholder"),
 }
 
 
 def pan_details(media, value):
     keys = tuple(key for key, _ in PAN_SEMANTIC_FIELDS.values())
-    semantic = named_fields(value.get("pan"), keys)
+    pan = value.get("pan")
+    semantic = named_fields(pan, keys)
+    printed = named_fields(pan.get("labels") if isinstance(pan, dict) else None, keys)
     raw_details = value.get("details")
     if isinstance(raw_details, dict):
         raw_details = [{"label": label, "value": entry} for label, entry in raw_details.items()]
-    legacy = {detail_label_key(label): safe_text(field.get("value"))
+    legacy = {detail_label_key(label): (label, safe_text(field.get("value")))
               for field in (raw_details[:24] if isinstance(raw_details, list) else [])
               if isinstance(field, dict) and (label := safe_text(field.get("label")))}
-    resolved = {}
+    resolved, captions = {}, {}
     for label, (key, _) in PAN_SEMANTIC_FIELDS.items():
         canonical = detail_label_key(label)
         aliases = PAN_FIELD_ALIASES[canonical]
         if key == "holderName":
             aliases += ("name of card holder", "applicant name")
-        candidates = (semantic[key], *(legacy.get(alias) for alias in (canonical, *aliases)))
+        legacy_rows = [legacy[alias] for alias in (canonical, *aliases) if alias in legacy]
+        candidates = (semantic[key], *(entry for _, entry in legacy_rows))
         if key == "panNumber":
             candidates = map(full_pan_number, candidates)
         resolved[key] = next((entry for entry in candidates if entry and entry.casefold() not in
                               {"n/a", "not found", "not available", "unreadable", "unknown", "none", "null", "-"}), None)
+        captions[key] = printed[key] or next((caption for caption, entry in legacy_rows if entry and
+                              (full_pan_number(entry) if key == "panNumber" else entry) == resolved[key]), None)
         extraction_trace.observe_field(f"pan.{key}", resolved[key], resolved[key])
     missing = {key: description for key, description in PAN_SEMANTIC_FIELDS.values()
                if not resolved[key]}
@@ -503,18 +512,24 @@ def pan_details(media, value):
                   + ". Use explicit captions when present. In an unlabeled PAN name area, the first personal name "
                     "is the holder and the second is the father only if clearly separate within the same name area. "
                     "When only one name appears, it is the holder. Ignore signatures, address names and unrelated "
-                    "text. Find the PAN anywhere on the card. Use null if absent, unreadable or ambiguous.")
+                    "text. Find the PAN anywhere on the card. Use null if absent, unreadable or ambiguous. "
+                    "Optionally include labels with exact printed captions keyed by the fields returned.")
         try:
-            recovered = named_fields(read_extraction(bedrock_field_retry, media, prompt, 256, "pan_fields"), tuple(missing))
+            retry = read_extraction(bedrock_field_retry, media, prompt, 256, "pan_fields")
+            recovered = named_fields(retry, tuple(missing))
         except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
             logger.warning("PAN fallback failed (%s)", type(exc).__name__)
         else:
+            retry_labels = named_fields(retry.get("labels") if isinstance(retry, dict) else None, tuple(missing))
             for key, entry in recovered.items():
                 resolved[key] = full_pan_number(entry) if key == "panNumber" else entry
+                if resolved[key] and retry_labels[key]:
+                    captions[key] = retry_labels[key]
                 extraction_trace.observe_field(f"pan.{key}", entry, resolved[key], "pan_fields")
     if (resolved["fatherName"] or "").casefold() == (resolved["holderName"] or "").casefold():
         resolved["fatherName"] = None
-    return [{"label": label, "value": resolved[key]} for label, (key, _) in PAN_SEMANTIC_FIELDS.items()
+    return [{"label": gemini_discovery.pan_caption(captions[key], label), "fieldKey": detail_label_key(label),
+             "value": resolved[key]} for label, (key, _) in PAN_SEMANTIC_FIELDS.items()
             if resolved[key] and resolved[key].casefold() not in
             {"n/a", "not found", "not available", "unreadable", "unknown", "none", "null", "-"}]
 
@@ -625,13 +640,7 @@ def extract(content, mime, run=None):
         identification = {}
     if identification.get("confirmedAadhaar") is True:
         payload = read_extraction(bedrock, media, aadhaar_extraction.EXTRACT, 768, "aadhaar_extraction")
-        fields, number = aadhaar_extraction.normalize(payload)
-        holder = fields.get("fullName")
-        extracted = {"documentType": aadhaar_extraction.TYPE,
-                     "title": (f"{holder} \u2013 {aadhaar_extraction.TYPE}" if holder else aadhaar_extraction.TYPE)[:500],
-                     "aadhaar": fields}
-        return extracted, number, {"category": "Identity & Personal", "subcategory": aadhaar_extraction.TYPE,
-                                   "subject": {"name": holder, "dateOfBirth": fields.get("dateOfBirth")}, "people": []}
+        return aadhaar_extraction.extraction_result(payload)
     prompt = PROMPT
     if pilot_enabled:
         prompt = (PROMPT +
@@ -663,12 +672,12 @@ def extract(content, mime, run=None):
         }
     if type_key == "PAN Card":
         details = pan_details(media, value)
-        fields = {field["label"]: field["value"] for field in details}
-        holder = fields.get("Name")
+        fields = {field["fieldKey"]: field["value"] for field in details}
+        holder = fields.get("name")
         title = (f"{holder} \u2013 PAN Card" if holder else "PAN Card")[:500]
         return {"documentType": type_key, "title": title, "details": details}, None, {
             "category": "Identity & Personal", "subcategory": type_key,
-            "subject": {"name": holder, "dateOfBirth": fields.get("Date of birth")}, "people": [],
+            "subject": {"name": holder, "dateOfBirth": fields.get("date of birth")}, "people": [],
         }
     if type_key == driving_licence_extraction.TYPE:
         licence = read_extraction(bedrock_field_retry, media, driving_licence_extraction.PROMPT,
@@ -1260,7 +1269,7 @@ def reviewed_fields(original, edited):
     if isinstance(original, dict):
         if not isinstance(edited, dict) or set(edited) != set(original):
             raise InvalidRequest("Review fields must match the extracted document.")
-        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions"} else reviewed_fields(original[field], edited[field])
+        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "aadhaarLabels"} else reviewed_fields(original[field], edited[field])
                 for field in original}
     if isinstance(original, list):
         if not isinstance(edited, list) or len(edited) != len(original):
@@ -1734,6 +1743,8 @@ def save_review(key, item, data):
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Aadhaar does not support additional review fields.")
             reviewed = aadhaar_extraction.project(reviewed_fields(original, data.get("extracted")))
+            if "fullName" in original["aadhaar"] and not reviewed["aadhaar"].get("fullName"):
+                raise InvalidRequest("Enter the cardholder's name from the original Aadhaar card before saving.")
         elif original.get("documentType") == "Passport":
             original, _ = passport_extraction.project(passport_extraction.approved_values(original))
             reviewed = reviewed_fields(original, data.get("extracted"))
@@ -1887,7 +1898,7 @@ def save_review(key, item, data):
             reviewed, _ = passport_extraction.project(approved)
         if item["extracted"].get("documentType") == "PAN Card":
             for before, after in zip(item["extracted"].get("details", []), reviewed.get("details", [])):
-                if before["label"] != "PAN number" or before["value"] == after["value"] or not after["value"]:
+                if not is_pan_number_row(before) or before["value"] == after["value"] or not after["value"]:
                     continue
                 stored_number = full_pan_number(before["value"])
                 if stored_number and after["value"] == "•••• " + stored_number[-4:]:

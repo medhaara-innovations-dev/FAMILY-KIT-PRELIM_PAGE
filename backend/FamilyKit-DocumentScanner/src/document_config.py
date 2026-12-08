@@ -83,6 +83,11 @@ for kind in ("Health", "Life", "Vehicle", "Other"):
 def field_values(extracted, config):
     details = {row["label"]: row.get("value") for row in (extracted.get("details") or [])
                if isinstance(row, dict) and isinstance(row.get("label"), str)}
+    if extracted.get("documentType") == "PAN Card":
+        pan_labels = {"name": "Name", "fathers name": "Father's name",
+                      "date of birth": "Date of birth", "pan number": "PAN number"}
+        details.update({pan_labels[row["fieldKey"]]: row.get("value") for row in (extracted.get("details") or [])
+                        if isinstance(row, dict) and row.get("fieldKey") in pan_labels})
     return {key: read_value(extracted, details, path) for key, path in config["sources"].items()}
 
 

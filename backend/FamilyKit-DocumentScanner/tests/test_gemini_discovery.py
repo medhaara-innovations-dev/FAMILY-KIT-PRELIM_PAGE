@@ -34,18 +34,25 @@ class GeminiDiscoveryTests(unittest.TestCase):
     def test_pan_keeps_full_number_for_explicit_reveal_and_masks_review(self):
         result, _, filing = self.project({
             "documentType": "PAN Card", "subject": {"name": "Demo Orion"},
-            "details": [{"label": "Permanent A/C No.", "value": "ZZZPZ0000Z", "fieldKey": "identity.pan_number"}],
+            "details": [
+                {"printedLabel": "Parent (Father)", "value": "Demo Parent", "fieldKey": "person.father_name"},
+                {"printedLabel": "Permanent A/C No.", "value": "ZZZPZ0000Z", "fieldKey": "identity.pan_number"},
+                {"printedLabel": "Born on", "value": "1980-04-11", "fieldKey": "person.birth_date"},
+                {"printedLabel": "Holder", "value": "Demo Orion", "fieldKey": "person.name"},
+            ],
         })
         source = Path(__file__).resolve().parents[1] / "src" / "lambda_function.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))
-        names = {"safe_text", "full_pan_number", "pan_number_for_reveal", "pan_review_projection"}
+        names = {"safe_text", "full_pan_number", "is_pan_number_row", "pan_number_for_reveal", "pan_review_projection"}
         code = ast.Module(body=[node for node in tree.body if isinstance(node, ast.FunctionDef)
                                 and node.name in names], type_ignores=[])
         scope = {"re": re}
         exec(compile(code, str(source), "exec"), scope)
         self.assertEqual(scope["pan_number_for_reveal"](result), "ZZZPZ0000Z")
         masked = scope["pan_review_projection"](result)
-        self.assertEqual(masked["details"][-1]["value"], "•••• 000Z")
+        self.assertEqual([row["label"] for row in masked["details"]],
+                         ["Holder", "Born on", "Permanent A/C No.", "Parent (Father)"])
+        self.assertEqual(masked["details"][2]["value"], "•••• 000Z")
         self.assertNotIn("ZZZPZ0000Z", str(masked))
         self.assertIsNone(scope["pan_number_for_reveal"](masked))
         self.assertIsNone(scope["pan_number_for_reveal"]({**result, "documentType": "Other Document"}))
@@ -59,6 +66,46 @@ class GeminiDiscoveryTests(unittest.TestCase):
         })
         self.assertIsNone(number)
         self.assertEqual(result["aadhaar"], {"fullName": "Demo Orion", "address": "Fictional Street"})
+
+    def test_aadhaar_discovers_unfamiliar_captions_and_printed_year(self):
+        result, number, filing = self.project({
+            "documentType": "e-Aadhaar",
+            "details": [
+                {"printedLabel": "Holder / Bearer", "value": "Demo Orion", "fieldKey": "person.name"},
+                {"printedLabel": "Born", "value": "1980", "fieldKey": "person.birth_date"},
+                {"value": "XXXX XXXX 6789", "fieldKey": "identity.aadhaar_number"},
+                {"printedLabel": "Residence", "value": "Fictional Street", "fieldKey": "person.address", "page": 2},
+                {"value": "Female", "fieldKey": "person.gender"},
+            ],
+        })
+        self.assertIsNone(number)
+        self.assertEqual(result["aadhaar"], {"fullName": "Demo Orion", "dateOfBirth": "1980",
+                                             "lastFourDigits": "6789", "address": "Fictional Street"})
+        self.assertEqual(result["aadhaarLabels"], {"fullName": "Holder / Bearer", "dateOfBirth": "Born",
+                                                    "address": "Residence"})
+        self.assertFalse(filing["extractionHasUnreadableFields"])
+
+    def test_aadhaar_missing_holder_keeps_an_editable_slot_and_prefers_full_dob(self):
+        result, _, filing = self.project({
+            "documentType": "Aadhaar Card", "subject": {"dateOfBirth": "1980"},
+            "details": [{"fieldKey": "person.birth_date", "value": "1980-04-12"},
+                        {"fieldKey": "person.father_name", "value": "Demo Relative"}],
+        })
+        self.assertEqual(result["aadhaar"], {"fullName": None, "dateOfBirth": "1980-04-12",
+                                             "fatherName": "Demo Relative"})
+        self.assertTrue(filing["extractionHasUnreadableFields"])
+
+    def test_aadhaar_preserves_printed_father_caption_and_ignores_care_of(self):
+        result, _, filing = self.project({
+            "documentType": "Aadhaar Card", "subject": {"name": "Demo Holder"},
+            "details": [
+                {"printedLabel": "D/O", "fieldKey": "person.father_name", "value": "Demo Parent"},
+                {"printedLabel": "C/O", "fieldKey": "person.care_of", "value": "Demo Contact"},
+            ],
+        })
+        self.assertEqual(result["aadhaar"], {"fullName": "Demo Holder", "fatherName": "Demo Parent"})
+        self.assertEqual(result["aadhaarLabels"], {"fatherName": "D/O"})
+        self.assertEqual(filing["subject"]["name"], "Demo Holder")
 
 
 if __name__ == "__main__":

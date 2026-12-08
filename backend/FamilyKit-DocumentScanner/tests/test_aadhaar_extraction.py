@@ -8,6 +8,10 @@ from unittest.mock import Mock
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
 import aadhaar_extraction
+import caste_certificate_extraction
+import education_extraction
+import household_extraction
+import income_ews_extraction
 
 
 class AadhaarExtractionTests(unittest.TestCase):
@@ -15,10 +19,12 @@ class AadhaarExtractionTests(unittest.TestCase):
         fields, private_number = aadhaar_extraction.normalize({
             "fullName": "Synthetic Holder", "dateOfBirth": "2000-02-29", "gender": "Female",
             "number": "2345 0000 6789", "address": "Fictional location",
-            "fatherName": "Do not retain", "mobile": "Do not retain",
+            "fatherName": "Demo Parent", "mobile": "Do not retain",
         })
         self.assertEqual(tuple(fields), aadhaar_extraction.REVIEW_KEYS)
         self.assertEqual(fields["lastFourDigits"], "6789")
+        self.assertNotIn("gender", fields)
+        self.assertEqual(fields["fatherName"], "Demo Parent")
         self.assertEqual(private_number, "234500006789")
         self.assertNotIn(private_number, str(fields))
 
@@ -34,7 +40,7 @@ class AadhaarExtractionTests(unittest.TestCase):
     def test_legacy_projection_removes_extra_fields(self):
         projected = aadhaar_extraction.project({
             "title": "Synthetic Aadhaar", "details": [{"label": "Unapproved field"}],
-            "aadhaar": {"fullName": "Synthetic Holder", "fatherName": "Do not expose", "lastFourDigits": "6789"},
+            "aadhaar": {"fullName": "Synthetic Holder", "spouseName": "Do not expose", "lastFourDigits": "6789"},
         })
         self.assertEqual(projected["aadhaar"], {"fullName": "Synthetic Holder", "lastFourDigits": "6789"})
         self.assertNotIn("details", projected)
@@ -52,7 +58,7 @@ class AadhaarExtractionTests(unittest.TestCase):
         exec(compile(ast.Module(body=[fn], type_ignores=[]), str(SOURCE), "exec"), scope)
         for mime in scope["FORMATS"]:
             read.reset_mock()
-            read.side_effect = [{"confirmedAadhaar": True}, {"fullName": "Synthetic Holder", "fatherName": "Ignore"}]
+            read.side_effect = [{"confirmedAadhaar": True}, {"fullName": "Synthetic Holder", "spouseName": "Ignore"}]
             result, _, filing = scope["extract"](b"fixture", mime)
             self.assertEqual(result["aadhaar"], {"fullName": "Synthetic Holder"})
             self.assertEqual(filing["people"], [])
@@ -69,7 +75,10 @@ class AadhaarExtractionTests(unittest.TestCase):
         tree = ast.parse((SOURCE / "lambda_function.py").read_text(encoding="utf-8"))
         names = {"reviewed_fields", "public", "safe_text"}
         functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
-        scope = {"aadhaar_extraction": aadhaar_extraction, "InvalidRequest": ValueError}
+        scope = {"aadhaar_extraction": aadhaar_extraction, "InvalidRequest": ValueError,
+                 "education_extraction": education_extraction, "household_extraction": household_extraction,
+                 "caste_certificate_extraction": caste_certificate_extraction,
+                 "income_ews_extraction": income_ews_extraction}
         exec(compile(ast.Module(body=functions, type_ignores=[]), str(SOURCE), "exec"), scope)
         original = {"documentType": "Aadhaar Card", "title": "Synthetic document",
                     "aadhaar": {"fullName": "Synthetic Holder", "lastFourDigits": "6789"}}
