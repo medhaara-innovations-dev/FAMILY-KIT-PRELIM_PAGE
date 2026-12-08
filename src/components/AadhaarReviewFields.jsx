@@ -80,12 +80,12 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
               : displayExtractedField(identity[key], key) || (key === "fullName" ? "Enter the name from the original" : "")}</dd>
         </div>)}
         {dynamicRows.map(({ path, label, fieldKey }) => {
-          const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
+          const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label, fields.documentType);
           const birth = fields.documentType === "Birth Certificate";
           const childName = birth && fieldKey === "childName";
-          const canEdit = editing && (!childNameOnly || childName) && !(education && fieldKey === "percentage");
-          const maskedNumber = (birth && fieldKey === "registration number") ||
-            (incomeOrEws && fieldKey === "certificate number") ||
+          const canEdit = editing && (!childNameOnly || childName) && !(education && fieldKey === "percentage") &&
+            !(birth && fieldKey === "registration number");
+          const maskedNumber = (incomeOrEws && fieldKey === "certificate number") ||
             (fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number") ||
             (fields.documentType === "Voter ID" && fieldKey === "voter card number") ||
             (fields.documentType === "Ration Card" && fieldKey === "rice card number");

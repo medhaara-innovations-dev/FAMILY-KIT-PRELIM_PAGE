@@ -6,9 +6,29 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import gemini_discovery
+import birth_certificate_extraction
 
 
 class GeminiDiscoveryTests(unittest.TestCase):
+    def test_birth_certificate_preserves_printed_labels_and_full_registration(self):
+        extracted, _, filing = self.project({
+            "documentType": "Certificate of Birth",
+            "details": [
+                {"fieldKey": "person.father_name", "printedLabel": "Paternal parent", "value": "Demo Father"},
+                {"fieldKey": "identity.birth_registration_number", "printedLabel": "Entry Number", "value": "TEST/1234"},
+                {"fieldKey": "person.name", "printedLabel": "Registered child", "value": "Demo Child"},
+                {"fieldKey": "person.birth_date", "printedLabel": "Born on", "value": "12/04/2020"},
+                {"fieldKey": "person.mother_name", "printedLabel": "Maternal parent", "value": "Demo Mother"},
+                {"fieldKey": "hospital", "printedLabel": "Hospital", "value": "Extra field"},
+            ],
+        })
+        self.assertEqual(filing["subject"], {"name": "Demo Child", "dateOfBirth": "2020-04-12"})
+        shown = birth_certificate_extraction.project_saved(extracted)
+        self.assertEqual([row["label"] for row in shown["details"]],
+                         ["Registered child", "Born on", "Maternal parent", "Paternal parent", "Entry Number"])
+        self.assertEqual(shown["details"][-1]["value"], "TEST/1234")
+        self.assertEqual(shown, extracted)
+
     def project(self, payload):
         return gemini_discovery.project(payload, {"Education & Career", "Identity & Personal"}, 2,
                                         "gemini-test", "timestamp", "run")
@@ -112,7 +132,7 @@ class GeminiDiscoveryTests(unittest.TestCase):
             "documentType": "Indian Driving License",
             "details": [
                 {"printedLabel": "Born", "fieldKey": "person.birth_date", "value": "1980-04-11"},
-                {"printedLabel": "Authorisation", "fieldKey": "licence.type", "value": "Non-Transport / Transport"},
+                {"printedLabel": "Authorisation", "fieldKey": "licence.type.nt", "value": "Motor Cycle With / Without Gear"},
                 {"printedLabel": "Transport valid through", "fieldKey": "licence.transport_validity", "value": "20/05/2028"},
                 {"printedLabel": "Permittee", "fieldKey": "person.name", "value": "Demo Holder"},
                 {"printedLabel": "D / O:", "fieldKey": "person.relative_name", "value": "Demo Parent"},
@@ -124,7 +144,8 @@ class GeminiDiscoveryTests(unittest.TestCase):
         self.assertEqual([row["label"] for row in result["details"]],
                          ["Permittee", "D / O:", "Credential Reference", "Residence",
                           "Transport valid through", "Born", "Authorisation"])
-        self.assertEqual([row["value"] for row in result["details"]][-3:], ["2028-05-20", "1980-04-11", "NT/TR"])
+        self.assertEqual([row["value"] for row in result["details"]][-3:],
+                         ["2028-05-20", "1980-04-11", "NT (Motor Cycle With / Without Gear)"])
         self.assertEqual(filing["subject"]["name"], "Demo Holder")
 
     def test_driving_licence_does_not_project_non_transport_validity_or_vehicle_class_as_type(self):
@@ -133,6 +154,15 @@ class GeminiDiscoveryTests(unittest.TestCase):
             {"fieldKey": "licence.type", "value": "MCWG"},
         ]})
         self.assertEqual(result["details"], [])
+
+    def test_unlabeled_driving_licence_holder_stops_at_first_line(self):
+        result, _, filing = self.project({
+            "documentType": "Driving Licence",
+            "subject": {"name": "N K EXAMPLE OTHER PERSON"},
+            "details": [{"fieldKey": "person.name", "value": "N K EXAMPLE\nOTHER PERSON"}],
+        })
+        self.assertEqual(result["details"][0]["value"], "N K EXAMPLE")
+        self.assertEqual(filing["subject"]["name"], "N K EXAMPLE")
 
 
 if __name__ == "__main__":

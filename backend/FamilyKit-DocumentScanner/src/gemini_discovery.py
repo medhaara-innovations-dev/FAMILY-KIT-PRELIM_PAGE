@@ -3,6 +3,7 @@
 import re
 
 import aadhaar_extraction
+import birth_certificate_extraction
 import document_recognition
 import driving_licence_extraction
 import dynamic_fields
@@ -35,15 +36,30 @@ and the father's name when clearly indicated. Preserve each exact printed captio
 or return null for a field identified from layout without a caption. Use the holder's own details.
 If two unlabeled personal names share the name section, use the second as the father only when
 the layout makes their roles clear. Omit missing or uncertain values.
+For an Indian passport identified by its biodata or booklet layout and issuing country,
+return documentType Passport and leave details empty. Passport fields are read separately.
+For a civil birth certificate, return documentType Birth Certificate and discover only the
+registered child's name (person.name), birth date (person.birth_date), mother's full name
+(person.mother_name), father's full name (person.father_name), and the birth registration
+number (identity.birth_registration_number). Determine roles and fields by context in any
+language or layout. Use only the child as subject. If unnamed, omit the child's name.
+Never substitute a parent name, application number, serial number or parent ID. Preserve exact
+printed captions as printedLabel when available. Hospital birth notices are a separate type.
 For a Driving Licence, discover only the holder's name, indicated relative's name, driving licence
 number, holder address, transport validity date, date of birth and explicitly printed licence type.
+Read the labeled holder-name field if present. In an unlabeled personal-details block, copy only
+the first printed name line, preserve initials and spacing, and stop at the line break. Never append
+the next line. Use this same value for person.name and subject.name. Leave printedLabel null when
+there is no printed name caption. Do not make up a caption.
 Use person.relative_name for the relative, with only their name as the value and the exact printed
 relationship wording as printedLabel, including slashes and punctuation. Use identity.driving_licence_number
 for the complete DL number, person.address for the holder's address, and licence.transport_validity
 only for a date explicitly tied to Transport (TR). Never use a Non-Transport or general expiry date.
-Use licence.type with NT, TR or NT/TR only when explicitly printed or written as Transport or Non-Transport.
-Vehicle classes such as MCWG and LMV do not establish licence type. Preserve each printed caption
-as printedLabel when present, even when its wording or location varies.
+Use licence.type.nt and licence.type.tr for the exact printed vehicle descriptions explicitly
+associated with Non-Transport and Transport, respectively. Return only the description text as
+the value. Omit the field when the category code or heading appears without a readable description.
+Never infer categories from vehicle codes or invent or expand descriptions. Preserve each printed
+caption as printedLabel when present, even when its wording or location varies.
 Omit missing facts, example values, security codes, credentials, barcode contents and boilerplate.
 Never infer missing values, calculate marks, or treat sample wording as a fact about the holder.
 Report at most 24 high-value fields. Do not echo the entire document.
@@ -125,17 +141,36 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                      "value": value}
                     for key, fallback, meaning, value in fields if value
                 ]}, None, filing
+    if identity_type in ("birth certificate", "certificate of birth", "birth registration certificate",
+                         "indian birth certificate", "civil birth certificate"):
+        meanings = {"childName": "person.name", "dateOfBirth": "person.birth_date",
+                    "motherName": "person.mother_name", "fatherName": "person.father_name",
+                    "registration number": "identity.birth_registration_number"}
+        fields = {key: semantic.get(meaning) for key, meaning in meanings.items()}
+        fields.update(childName=name, dateOfBirth=birth if birth and len(birth) == 10 else fields["dateOfBirth"])
+        extracted = birth_certificate_extraction.project(
+            fields, "extracted", {key: semantic_rows.get(meaning, {}).get("printedLabel")
+                                  for key, meaning in meanings.items()})
+        return extracted, None, birth_certificate_extraction.filing_suggestion(extracted)
     if identity_type in ("driving licence", "driving license", "indian driving licence",
                          "indian driving license", "driver's licence", "driver's license"):
         keys = {"holderName": "person.name", "licenceNumber": "identity.driving_licence_number",
                 "address": "person.address", "transportValidity": "licence.transport_validity",
-                "dateOfBirth": "person.birth_date", "licenceType": "licence.type"}
+                "dateOfBirth": "person.birth_date"}
         labels = {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()}
+        type_rows = {code: semantic_rows[meaning] for code, meaning in (
+            ("NT", "licence.type.nt"), ("TR", "licence.type.tr")) if meaning in semantic_rows}
+        if len(type_rows) == 1:
+            labels["licenceType"] = next(iter(type_rows.values())).get("printedLabel")
+        licence_name = next((value for raw in (semantic.get("person.name"), subject.get("name"))
+                             if (value := driving_licence_extraction.holder_name(raw, labels["holderName"]))
+                             and document_recognition.browser_safe("Name", value)), None)
         relative = semantic_rows.get("person.relative_name", {})
         extracted, holder = driving_licence_extraction.project_requested({
             **{key: semantic.get(meaning) for key, meaning in keys.items()},
-            "holderName": name, "dateOfBirth": birth if birth and len(birth) == 10 else semantic.get("person.birth_date"),
+            "holderName": licence_name, "dateOfBirth": birth if birth and len(birth) == 10 else semantic.get("person.birth_date"),
             "relative": {"relationship": relative.get("printedLabel"), "name": relative.get("value")},
+            "licenceType": {code: row["value"] for code, row in type_rows.items()},
             "labels": labels,
         })
         filing.update(category="Identity & Personal", subcategory=driving_licence_extraction.TYPE, subject=holder)

@@ -97,9 +97,9 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Synthetic Holder")
         extracted = draft["extracted"]
         fields = {row["fieldKey"]: row["value"] for row in extracted["details"]}
-        self.assertEqual(fields, {"givenNames": "Synthetic Holder", "dateOfBirth": "2000-01-02",
-                                  "passportNumber": "TEST0123", "expiryDate": "2032-02-03",
-                                  "address": "Fictional address"})
+        self.assertEqual(fields, {"holderName": "Synthetic Holder", "dateOfBirth": "2000-01-02",
+                                  "passportNumber": "TEST0123", "issueDate": "2022-02-04",
+                                  "expiryDate": "2032-02-03", "address": "Fictional address"})
         self.assertNotIn("additionalFields", draft)
         self.assertEqual(draft["filingSuggestion"]["category"], "Identity & Personal")
         self.assertEqual(draft["filingSuggestion"]["subcategory"], "Passport")
@@ -233,10 +233,9 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(draft["extracted"]["childNameSource"], "extracted")
         details = draft["extracted"]["details"]
         self.assertEqual([row["fieldKey"] for row in details], [
-            "childName", "dateOfBirth", "gender", "fatherName", "motherName", "hospitalName", "placeOfBirth",
-            "registration number", "registrationDate", "addressAtBirth", "permanentAddress", "issueDate",
+            "childName", "dateOfBirth", "motherName", "fatherName", "registration number",
         ])
-        self.assertEqual([details[i]["value"] for i in (1, 8, 11)], ["2020-02-01", "2020-02-04", "2020-02-08"])
+        self.assertEqual([details[i]["value"] for i in (1, 4)], ["2020-02-01", "SYNTHETIC1234"])
         self.assertNotIn("Excluded", json.dumps(draft))
         self.assertNotIn("additionalFields", draft)
 

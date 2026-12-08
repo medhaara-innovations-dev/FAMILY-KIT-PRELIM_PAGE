@@ -11,6 +11,16 @@ import document_duplicates
 
 
 class DrivingLicenceExtractionTests(unittest.TestCase):
+    def test_recovered_holder_respects_label_and_line_boundary(self):
+        original, subject = licence.project_requested({})
+        for labels, expected in (({}, "A B EXAMPLE"), ({"holderName": "Permittee"}, "A B EXAMPLE\nSURNAME")):
+            with self.subTest(labels=labels):
+                result, filing = licence.recover_missing_fields(original, {"subject": subject}, {
+                    "confirmedLicence": True, "holderName": "A B EXAMPLE\nSURNAME", "labels": labels,
+                })
+                self.assertEqual(result["details"][0]["value"], expected)
+                self.assertEqual(filing["subject"]["name"], expected)
+
     def test_recovery_only_fills_missing_fields_and_preserves_captions(self):
         original, subject = licence.project_requested({
             "holderName": "Demo Holder", "licenceNumber": "AP0120001234567",
@@ -19,14 +29,27 @@ class DrivingLicenceExtractionTests(unittest.TestCase):
         merged, filing = licence.recover_missing_fields(original, {"subject": subject}, {
             "confirmedLicence": True, "holderName": "Different Reading",
             "relative": {"relationship": "D / O:", "name": "Demo Relative"},
-            "dateOfBirth": "10/11/1949", "licenceType": "NT",
+            "dateOfBirth": "10/11/1949", "licenceType": {"NT": "Non Transport"},
             "transportValidity": "15/09/2031", "labels": {"transportValidity": "Validity (NT)"},
         })
         self.assertEqual([row["label"] for row in merged["details"]],
-                         ["Permittee", "D / O:", "Driving licence number", "Date of birth", "Licence type"])
+                         ["Permittee", "D / O:", "Driving licence number", "Date of birth"])
         self.assertEqual(filing["subject"], {"name": "Demo Holder", "dateOfBirth": "1949-11-10"})
         self.assertEqual(licence.recover_missing_fields(original, filing, {"confirmedLicence": False}),
                          (original, filing))
+
+    def test_licence_type_keeps_categories_with_printed_descriptions_only(self):
+        for raw, expected in (
+            ({"NT": "Motor Cycle With / Without Gear", "TR": "Goods Carriage"},
+             "NT (Motor Cycle With / Without Gear); TR (Goods Carriage)"),
+            ({"NT": "NT", "TR": "Goods Carriage"}, "TR (Goods Carriage)"),
+            ({"NT": "NT", "TR": "Transport"}, None),
+            ("NT/TR", None),
+        ):
+            with self.subTest(raw=raw):
+                result, _ = licence.project_requested({"licenceType": raw})
+                values = [row["value"] for row in result["details"] if row["fieldKey"] == "licence type"]
+                self.assertEqual(values, [expected] if expected else [])
 
     def test_allowlist_preserves_classes_and_distinct_validity_dates(self):
         extracted, subject = licence.project({

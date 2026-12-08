@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from passport_extraction import project, validate_regions
+from passport_extraction import project, saved_fields, validate_regions
 
 
 class PassportExtractionTests(unittest.TestCase):
@@ -11,21 +11,24 @@ class PassportExtractionTests(unittest.TestCase):
         extracted, subject = project({
             "givenNames": "Example Given", "surname": "Example Surname", "dateOfBirth": "14/05/1980",
             "passportNumber": "TEST0123", "expiryDate": "2031-02-03", "placeOfBirth": "Birth City",
-            "placeOfIssue": "Issue City", "nationality": "Example", "fatherOrGuardianName": "Example Father",
+            "placeOfIssue": "Issue City", "nationality": "Example", "fatherName": "Example Father",
             "motherName": "Example Mother", "spouseName": "Example Spouse", "address": "Example Address",
             "issueDate": "2021-02-03", "mrz": "Excluded", "gender": "Excluded",
-        })
+        }, {"holderName": "Given names / Surname", "issueDate": "Issued on", "fatherName": "Paternal parent"})
         self.assertEqual([row["fieldKey"] for row in extracted["details"]], [
-            "givenNames", "surname", "dateOfBirth", "passportNumber", "expiryDate", "placeOfBirth",
-            "placeOfIssue", "nationality", "fatherOrGuardianName", "motherName", "spouseName", "address",
+            "holderName", "dateOfBirth", "passportNumber", "issueDate", "expiryDate", "address",
+            "fatherName", "motherName", "nationality",
         ])
+        self.assertEqual([extracted["details"][i]["label"] for i in (0, 3, 6)],
+                         ["Given names / Surname", "Issued on", "Paternal parent"])
+        self.assertEqual(project(*saved_fields(extracted))[0], extracted)
         self.assertEqual(subject, {"name": "Example Given Example Surname", "dateOfBirth": "1980-05-14"})
         self.assertEqual(extracted["details"][4]["value"], "2031-02-03")
 
-    def test_missing_fields_and_issue_date_are_omitted(self):
+    def test_missing_fields_are_omitted_and_issue_date_stays_separate(self):
         extracted, _ = project({"givenNames": "Example", "surname": "N/A", "motherName": "",
                                 "expiryDate": "2030-02-30", "issueDate": "2020-02-25"})
-        self.assertEqual([row["fieldKey"] for row in extracted["details"]], ["givenNames"])
+        self.assertEqual([row["fieldKey"] for row in extracted["details"]], ["holderName", "issueDate"])
 
     def test_single_region_combined_image_and_separate_pages(self):
         front = {"page": 1, "side": "biodata", "number": "TEST0123"}

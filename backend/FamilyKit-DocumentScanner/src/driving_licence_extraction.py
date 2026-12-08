@@ -16,7 +16,10 @@ Return only JSON with confirmedLicence and these seven fields:
 holderName, relative, licenceNumber, address, transportValidity, dateOfBirth, licenceType.
 Optionally return labels, keyed by these field names, with exact printed captions.
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
-Read the holder's own name by context even without a printed heading. Return relative as
+Use the holder's labeled name field when present, even if the value wraps. If the personal-details
+block is unlabeled, copy only its first printed name line as holderName. Stop at the line break.
+Preserve initials and spacing. Never join a separately printed following name or address line.
+Return relative as
 {relationship, name} only when the relationship is printed or clearly established. Preserve
 the exact printed relationship caption in relationship. Transcribe it character by character from
 the image, preserving all visible slashes, spaces and punctuation between words. Keep S/O and any
@@ -27,8 +30,9 @@ Do not guess from position.
 Read the holder's printed birth date and complete printed DL number wherever they appear. Do not
 use issue dates, badge, application or reference numbers. Return transportValidity only for an
 expiry explicitly linked to Transport (TR). Omit Non-Transport and general expiry dates.
-Return licenceType as a string of explicitly printed NT and/or TR designations, using NT/TR if
-both are present. Do not infer those designations from vehicle classes (MCWG, LMV, etc.).
+Return licenceType as an object keyed by NT and/or TR. For each category, read its exact printed
+vehicle description. Omit a key when only the category code or heading is printed, or when its
+description is unclear. Never expand vehicle codes or infer a description or category.
 Read only genuine expiry or validity dates. Return dates in YYYY-MM-DD. Use null for unavailable
 or ambiguous values. Do not infer dates, eligibility, relationships or identifiers.
 For address, copy only the licence holder's printed address, including the reverse when supplied.
@@ -147,17 +151,17 @@ def project(payload):
 
 
 def project_requested(payload):
-    base, subject = project({**payload, "vehicleClasses": None, "licenceValidity": None})
-    existing = {row["fieldKey"]: row for row in base["details"]}
     labels = payload.get("labels")
     labels = labels if isinstance(labels, dict) else {}
+    holder = holder_name(payload.get("holderName"), labels.get("holderName"))
+    base, subject = project({**payload, "holderName": holder, "vehicleClasses": None, "licenceValidity": None})
+    existing = {row["fieldKey"]: row for row in base["details"]}
     def scope_codes(value):
         value = re.sub(r"\bnon[\s\u2010-\u2013-]*transport\b", "NT", text(value) or "", flags=re.I)
         value = re.sub(r"\btransport\b", "TR", value, flags=re.I)
         return set(re.findall(r"\b(?:NT|TR)\b", value.upper()))
 
-    tokens = scope_codes(payload.get("licenceType"))
-    licence_type = "/".join(code for code in ("NT", "TR") if code in tokens)
+    licence_type = licence_type_description(payload.get("licenceType"))
     validity = printed_date(payload.get("transportValidity"))
     if scope_codes(labels.get("transportValidity")) == {"NT"}:
         validity = None
@@ -184,6 +188,28 @@ def project_requested(payload):
                 caption = fallback
             details.append({"fieldKey": key, "label": caption, "value": value})
     return {"documentType": TYPE, "title": base["title"], "details": details}, subject
+
+
+def licence_type_description(value):
+    if not isinstance(value, dict):
+        return None
+    entries = []
+    for code in ("NT", "TR"):
+        description = text(value.get(code))
+        if description and len(description) <= 240 and not re.fullmatch(
+            r"(?:non[\s-]*transport|transport|NT|TR)(?:\s*[/,]\s*(?:non[\s-]*transport|transport|NT|TR))*",
+            description, re.I,
+        ):
+            entries.append(f"{code} ({description})")
+    return "; ".join(entries) or None
+
+
+def holder_name(value, caption):
+    name = text(value)
+    if not name or text(caption):
+        return name
+    # Keep the visual line boundary when the model returns multiple unlabeled lines.
+    return text(name.splitlines()[0])
 
 
 def recover_missing_fields(extracted, filing, payload):

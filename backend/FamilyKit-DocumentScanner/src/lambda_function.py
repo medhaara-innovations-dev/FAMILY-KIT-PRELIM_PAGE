@@ -121,7 +121,7 @@ For an Indian Registration Certificate, RC Book, RC Smart Card or digital RTO RC
 as Vehicle Registration and omit other data. The RC-specific pass reads its fields.
 For an Indian ration card, rice card or household civil supplies ration card, return only the typeKey
 and documentType as Ration Card. The ration card-specific pass reads its fields.
-For an Indian civil birth certificate return typeKey and documentType as Birth Certificate.
+For a civil birth certificate return typeKey and documentType as Birth Certificate.
 Omit other fields. Do not classify a hospital birth notice as a civil birth certificate.
 For Indian caste or community certificates, including integrated community and community,
 nativity and date of birth certificates, return only typeKey and documentType as Caste Certificate.
@@ -258,7 +258,7 @@ def public(item, details=False):
             result["extracted"] = pan_review_projection(extracted)
             result["canRevealPan"] = bool(pan_number_for_reveal(extracted))
         if passport:
-            result["extracted"], _ = passport_extraction.project(passport_extraction.approved_values(item["extracted"]))
+            result["extracted"], _ = passport_extraction.project(*passport_extraction.saved_fields(item["extracted"]))
         if voter:
             result["extracted"] = voter_id_extraction.for_review(item["extracted"])
         if rc:
@@ -268,7 +268,7 @@ def public(item, details=False):
             if result.get("filingSuggestion"):
                 result["filingSuggestion"] = ration_card_extraction.filing_suggestion(result["extracted"])
         if birth:
-            result["extracted"] = birth_certificate_extraction.for_review(item["extracted"])
+            result["extracted"] = birth_certificate_extraction.project_saved(item["extracted"])
             if result.get("filingSuggestion"):
                 result["filingSuggestion"] = birth_certificate_extraction.filing_suggestion(result["extracted"])
         if not discovery and item["extracted"].get("documentType") == "Driving Licence":
@@ -617,6 +617,22 @@ def apply_policy_renewal_reference(extracted, type_key, document_type):
         extracted.setdefault("policyCaptions", {})["renewalDate"] = caption
 
 
+def extract_passport(media, page_count):
+    payload = read_extraction(bedrock_field_retry, media, passport_extraction.EXTRACT_PROMPT,
+                              2048, "passport_extraction")
+    verdict, number = passport_extraction.validate_regions(payload, page_count)
+    if verdict != "single_document":
+        raise UploadValidationBlocked(verdict)
+    fields = payload.get("fields")
+    fields = dict(fields) if isinstance(fields, dict) else {}
+    extracted_number = passport_extraction.normalize("passportNumber", fields.get("passportNumber"))
+    if number and extracted_number and number != extracted_number:
+        raise UploadValidationBlocked("uncertain")
+    fields["passportNumber"] = number
+    extracted, subject = passport_extraction.project(fields, payload.get("labels"))
+    return extracted, None, {"category": "Identity & Personal", "subcategory": "Passport", "subject": subject, "people": []}
+
+
 def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
     if run and run.get("provider") == "gemini":
@@ -627,8 +643,12 @@ def extract(content, mime, run=None):
         )
         result = extract_document(bedrock, request)
         extraction_trace.record_result(run, result)
+        payload = result.require_payload()
+        if passport_extraction.is_passport(payload.get("documentType")):
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_passport({modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
         extracted, number, filing = gemini_discovery.project(
-            result.require_payload(), DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
+            payload, DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
         if (extracted["documentType"] == driving_licence_extraction.TYPE
                 and len(extracted["details"]) < len(driving_licence_extraction.REVIEW_FIELD_KEYS)):
             modality = "document" if media_format == "pdf" else "image"
@@ -702,20 +722,7 @@ def extract(content, mime, run=None):
         extracted, subject = driving_licence_extraction.project_requested(licence)
         return extracted, None, {"category": "Identity & Personal", "subcategory": type_key, "subject": subject, "people": []}
     if type_key == "Passport":
-        payload = read_extraction(bedrock_field_retry, media, passport_extraction.EXTRACT_PROMPT,
-                                  2048, "passport_extraction")
-        verdict, number = passport_extraction.validate_regions(
-            payload, document_validation.page_count(content, media_format))
-        fields = payload.get("fields")
-        if verdict != "single_document":
-            raise UploadValidationBlocked(verdict)
-        fields = dict(fields) if isinstance(fields, dict) else {}
-        extracted_number = passport_extraction.normalize("passportNumber", fields.get("passportNumber"))
-        if number and extracted_number and number != extracted_number:
-            raise UploadValidationBlocked("uncertain")
-        fields["passportNumber"] = number
-        extracted, subject = passport_extraction.project(fields)
-        return extracted, None, {"category": "Identity & Personal", "subcategory": type_key, "subject": subject, "people": []}
+        return extract_passport(media, document_validation.page_count(content, media_format))
     if type_key == "Voter Card":
         payload = read_extraction(bedrock_field_retry, media, voter_id_extraction.PROMPT,
                                   1536, "voter_id_extraction")
@@ -786,9 +793,11 @@ def extract(content, mime, run=None):
             raise UploadValidationBlocked("uncertain")
         fields = payload.get("fields")
         fields = fields if isinstance(fields, dict) else {}
+        labels = payload.get("labels")
+        labels = {**labels, "registration number": labels.get("registrationNumber")} if isinstance(labels, dict) else {}
         extracted = birth_certificate_extraction.project({
             **fields, "registration number": fields.get("registrationNumber"),
-        }, "extracted")
+        }, "extracted", labels)
         return extracted, None, birth_certificate_extraction.filing_suggestion(extracted)
     if income_ews_extraction.UNVERIFIED.casefold() in {(type_key or "").casefold(), document_type.casefold()}:
         raise UploadValidationBlocked("unverified_certificate")
@@ -1758,7 +1767,7 @@ def save_review(key, item, data):
             if "fullName" in original["aadhaar"] and not reviewed["aadhaar"].get("fullName"):
                 raise InvalidRequest("Enter the cardholder's name from the original Aadhaar card before saving.")
         elif original.get("documentType") == "Passport":
-            original, _ = passport_extraction.project(passport_extraction.approved_values(original))
+            original, _ = passport_extraction.project(*passport_extraction.saved_fields(original))
             reviewed = reviewed_fields(original, data.get("extracted"))
         elif original.get("documentType") == "Voter ID":
             if data.get("additionalCorrections"):
@@ -1787,14 +1796,11 @@ def save_review(key, item, data):
         elif original.get("documentType") == "Birth Certificate":
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Birth certificates do not support additional review fields.")
-            displayed = birth_certificate_extraction.for_review(original)
+            displayed = birth_certificate_extraction.project_saved(original)
             reviewed = reviewed_fields(displayed, data.get("extracted"))
-            for before, after, stored in zip(displayed["details"], reviewed["details"],
-                                             birth_certificate_extraction.project_saved(original)["details"]):
-                if before["fieldKey"] == "registration number":
-                    if before["value"] != after["value"]:
-                        raise InvalidRequest("The masked registration number cannot be edited.")
-                    after["value"] = stored["value"]
+            for before, after in zip(displayed["details"], reviewed["details"]):
+                if before["fieldKey"] == "registration number" and before["value"] != after["value"]:
+                    raise InvalidRequest("The registration number cannot be edited.")
             reviewed["childNameSource"] = displayed["childNameSource"] if (
                 reviewed["details"][0]["value"] or "") == displayed["details"][0]["value"] else "user_entered"
             sanitized = birth_certificate_extraction.project_saved(reviewed)
@@ -1907,12 +1913,12 @@ def save_review(key, item, data):
         if not discovery and original.get("documentType") == "Passport":
             if data.get("additionalCorrections"):
                 raise InvalidRequest("Passport does not support additional review fields.")
-            approved = passport_extraction.approved_values(reviewed)
+            approved, captions = passport_extraction.saved_fields(reviewed)
             for field, label in passport_extraction.FIELDS:
                 if (field in passport_extraction.DATE_FIELDS or field == "passportNumber") and approved.get(field):
                     if not passport_extraction.normalize(field, approved[field]):
                         raise InvalidRequest(f"Check the reviewed {label.lower()}.")
-            reviewed, _ = passport_extraction.project(approved)
+            reviewed, _ = passport_extraction.project(approved, captions)
         if item["extracted"].get("documentType") == "PAN Card":
             for before, after in zip(item["extracted"].get("details", []), reviewed.get("details", [])):
                 if not is_pan_number_row(before) or before["value"] == after["value"] or not after["value"]:
@@ -2006,7 +2012,7 @@ def identity_list_summary(item):
     aadhaar = extracted.get("aadhaar") or {}
     details = {row.get("fieldKey", row["label"].casefold()): row.get("value") for row in (extracted.get("details") or [])
                if isinstance(row, dict) and isinstance(row.get("label"), str)}
-    holder_labels = ("name", "full name", "applicant's full name", "account holder's name", "family head's name")
+    holder_labels = ("name", "holderName", "full name", "applicant's full name", "account holder's name", "family head's name")
     number_labels = ("pan number", "licence number", "voter card number", "passport number", "registration number",
                      "caste certificate number", "certificate number", "account number", "rice card number",
                      "pan last four", "licence last four", "passport last four")
