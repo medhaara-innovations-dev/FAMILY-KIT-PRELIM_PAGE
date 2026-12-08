@@ -68,7 +68,7 @@ DOCUMENT_TYPES = {
     "Aadhaar Card": ("Identity & Personal", ()),
     "PAN Card": ("Identity & Personal", ("Name", "Father's name", "Date of birth", "PAN number")),
     "Driving Licence": ("Identity & Personal", ("Name", "Licence number", "Date of birth", "Relationship and relative's name", "Address", "Validity date", "Licence type")),
-    "Voter Card": ("Identity & Personal", ("Name", "Relative name", "Date of birth or age", "Gender", "Voter ID number", "Address")),
+    "Voter Card": ("Identity & Personal", ("Name", "Date of birth", "Voter ID number", "Relative name", "Address")),
     "Birth Certificate": ("Family", tuple(label for _, label in birth_certificate_extraction.FIELDS)),
     "Caste Certificate": (caste_certificate_extraction.CATEGORY, tuple(label for _, label in caste_certificate_extraction.FIELDS)),
     **{kind: (income_ews_extraction.CATEGORY, tuple(label for _, label in fields))
@@ -633,6 +633,22 @@ def extract_passport(media, page_count):
     return extracted, None, {"category": "Identity & Personal", "subcategory": "Passport", "subject": subject, "people": []}
 
 
+def extract_voter_id(media, page_count):
+    payload = read_extraction(bedrock_field_retry, media, voter_id_extraction.PROMPT,
+                              1536, "voter_id_extraction")
+    verdict, number = voter_id_extraction.validate_sides(payload, page_count)
+    if verdict != "single_document":
+        raise UploadValidationBlocked(verdict)
+    fields = payload.get("fields")
+    fields = fields if isinstance(fields, dict) else {}
+    extracted_number = voter_id_extraction.epic_number(fields.get("epicNumber"))
+    if number and extracted_number and number != extracted_number:
+        raise UploadValidationBlocked("uncertain")
+    extracted, subject = voter_id_extraction.project(fields, number=number, labels=payload.get("labels"))
+    return extracted, None, {"category": "Identity & Personal", "subcategory": voter_id_extraction.TYPE,
+                             "subject": subject, "people": []}
+
+
 def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
     if run and run.get("provider") == "gemini":
@@ -647,6 +663,9 @@ def extract(content, mime, run=None):
         if passport_extraction.is_passport(payload.get("documentType")):
             modality = "document" if media_format == "pdf" else "image"
             return extract_passport({modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
+        if voter_id_extraction.is_voter_id(payload.get("documentType")):
+            modality = "document" if media_format == "pdf" else "image"
+            return extract_voter_id({modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
         extracted, number, filing = gemini_discovery.project(
             payload, DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
         if (extracted["documentType"] == driving_licence_extraction.TYPE
@@ -724,20 +743,7 @@ def extract(content, mime, run=None):
     if type_key == "Passport":
         return extract_passport(media, document_validation.page_count(content, media_format))
     if type_key == "Voter Card":
-        payload = read_extraction(bedrock_field_retry, media, voter_id_extraction.PROMPT,
-                                  1536, "voter_id_extraction")
-        verdict, number = voter_id_extraction.validate_sides(
-            payload, document_validation.page_count(content, media_format))
-        if verdict != "single_document":
-            raise UploadValidationBlocked(verdict)
-        fields = payload.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        extracted_number = voter_id_extraction.epic_number(fields.get("epicNumber"))
-        if number and extracted_number and number != extracted_number:
-            raise UploadValidationBlocked("uncertain")
-        extracted, subject = voter_id_extraction.project(fields, number=number)
-        return extracted, None, {"category": "Identity & Personal", "subcategory": voter_id_extraction.TYPE,
-                                 "subject": subject, "people": []}
+        return extract_voter_id(media, document_validation.page_count(content, media_format))
     if type_key == "Vehicle Registration" or any(
         candidate.strip().casefold() in {"rc book", "rc smart card", "vehicle registration",
                                        "vehicle registration certificate", "certificate of registration"}
@@ -1780,7 +1786,7 @@ def save_review(key, item, data):
                     if after["value"] != before["value"]:
                         raise InvalidRequest("The masked Voter ID number cannot be edited.")
                     after["value"] = stored["value"]
-                elif before["fieldKey"] in ("date of birth", "age") and after["value"]:
+                elif before["fieldKey"] == "date of birth" and after["value"]:
                     if not voter_id_extraction.project_saved({"details": [after]})["details"]:
                         raise InvalidRequest(f"Check the reviewed {before['label'].lower()}.")
             reviewed = voter_id_extraction.project_saved(reviewed)

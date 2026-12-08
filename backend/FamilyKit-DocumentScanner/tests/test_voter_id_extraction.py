@@ -9,25 +9,27 @@ import voter_id_extraction as voter
 
 class VoterIdTests(unittest.TestCase):
     def test_preserves_printed_relationship_and_keeps_dob_separate(self):
-        for label in ("Father's Name", "Mother's Name", "Husband's Name", "Son of", "Daughter of", "W/O", None):
+        for label in ("Father's Name", "Mother's Name", "Husband's Name", "Son of", "Daughter of", "W/O:", None):
             with self.subTest(label=label):
                 extracted, subject = voter.project({
                     "name": "Fixture Elector", "relative": {"label": label, "name": "Fixture Relative"},
                     "dateOfBirth": "15/08/1990", "age": "40", "partNumber": "999",
                     "address": "Fictional locality", "gender": "Female",
-                }, number="ZZZ0001234")
+                }, number="ZZZ0001234", labels={"name": "Elector", "dateOfBirth": "Born on",
+                                                 "epicNumber": "Elector ID", "address": "Residence"})
                 self.assertEqual(subject, {"name": "Fixture Elector", "dateOfBirth": "1990-08-15"})
                 self.assertEqual([(row["label"], row["value"]) for row in extracted["details"]], [
-                    ("Name", "Fixture Elector"), (label or "Relative name", "Fixture Relative"),
-                    ("Date of birth", "1990-08-15"), ("Gender", "Female"),
-                    ("Voter ID number", "ZZZ0001234"), ("Address", "Fictional locality"),
+                    ("Elector", "Fixture Elector"), ("Born on", "1990-08-15"),
+                    ("Elector ID", "ZZZ0001234"), (label or "Relative name", "Fixture Relative"),
+                    ("Residence", "Fictional locality"),
                 ])
-                self.assertEqual(voter.for_review(extracted)["details"][4]["value"], "1234")
+                self.assertEqual(voter.for_review(extracted)["details"][2]["value"], "1234")
+                self.assertEqual(voter.project_saved(extracted), extracted)
 
     def test_age_without_birth_date_and_no_blank_rows(self):
         extracted, subject = voter.project({"age": "42 years", "relative": {"label": "Son of"}})
         self.assertIsNone(subject["dateOfBirth"])
-        self.assertEqual(extracted["details"], [{"fieldKey": "age", "label": "Age", "value": "42 years"}])
+        self.assertEqual(extracted["details"], [])
         self.assertEqual(voter.project({"age": "42", "dateOfBirth": "2000-02-30"})[0]["details"], [])
 
     def test_validates_printed_epic_formats(self):

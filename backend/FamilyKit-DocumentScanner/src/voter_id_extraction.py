@@ -14,13 +14,15 @@ using its 1-based page number (1 for an image), front or back, and the complete 
 on that side or null. Read sides independently. Do not copy a number onto a side where it is absent.
 Set sameCard true only if all regions confidently belong to one card. A compatible reverse may omit
 the number. Do not require relative names to match. Reject conflicting or unrelated pages.
-Return only these fields when present: name (elector), relative ({label, name}), dateOfBirth, age,
-gender, epicNumber and address. Copy the elector's and relative's names without rearranging.
+Return only these fields when present: name (elector), dateOfBirth, epicNumber,
+relative ({label, name}), and address. Identify each field by meaning, layout and context across
+card formats and languages. Optionally return labels alongside fields, keyed by field name,
+with exact printed captions when present. Copy the elector's and relative's names without rearranging.
 Copy the actual printed relationship caption (for example Father's Name, Mother's Name, Husband's
 Name, Guardian's Name, Son of, Daughter of, W/O), including its original wording. Put only the
 person's name in relative.name. Use null label when the exact relationship is unclear, never infer
-it. Prefer the printed date of birth to age. Never compute DOB from age. Return DOB as YYYY-MM-DD
-and age as printed in years. Copy gender and the cardholder's address only when visible.
+it. Return the printed DOB as YYYY-MM-DD. Omit it if there is only an age. Copy the cardholder's
+address from whichever side prints it. Do not return age or gender.
 Return the complete printed EPIC identifier, including letters. Never use a constituency number,
 part number or electoral roll serial number in its place. Omit administrative details and QR data."""
 
@@ -59,34 +61,44 @@ def validate_sides(payload, total):
     return "single_document", next(iter(numbers), None)
 
 
-def project(fields, *, number=None):
+def is_voter_id(value):
+    return isinstance(value, str) and value.strip().casefold() in {
+        "voter id", "voter card", "voter id card", "voter identity card", "indian voter id",
+        "epic", "epic card", "elector photo identity card",
+    }
+
+
+def project(fields, *, number=None, labels=None):
+    labels = labels if isinstance(labels, dict) else {}
     name = text(fields.get("name"))
     birth = printed_date(fields.get("dateOfBirth"))
-    age = None if text(fields.get("dateOfBirth")) else text(fields.get("age"))
-    if age and (not (match := re.fullmatch(r"(\d{1,3})(?:\s+years?(?:\s+old)?)?", age, re.I))
-                or int(match[1]) > 130):
-        age = None
     relative = fields.get("relative")
     relative = relative if isinstance(relative, dict) else {}
-    label = (text(relative.get("label")) or "").rstrip(" :\uFF1A")
+    label = text(relative.get("label")) or ""
     if len(label) > 80 or not any(char.isalpha() for char in label) or any(char.isdigit() or ord(char) < 32 for char in label):
         label = ""
     relative_name = text(relative.get("name"))
     if label and relative_name:
-        relative_name = text(re.sub(rf"^{re.escape(label)}\s*[:\uFF1A]\s*", "", relative_name, flags=re.I))
+        prefix = re.escape(label.rstrip(" :\uFF1A"))
+        relative_name = text(re.sub(rf"^{prefix}\s*[:\uFF1A]\s*", "", relative_name, flags=re.I))
     details = [
-        ("name", "Name", name),
-        ("relative name", label or "Relative name", relative_name),
-        ("date of birth", "Date of birth", birth) if birth else ("age", "Age", age),
-        ("gender", "Gender", text(fields.get("gender"))),
-        (NUMBER, "Voter ID number", number),
-        ("address", "Address", text(fields.get("address"))),
+        ("name", "name", "Name", name),
+        ("dateOfBirth", "date of birth", "Date of birth", birth),
+        ("epicNumber", NUMBER, "Voter ID number", number),
+        ("relative", "relative name", label or "Relative name", relative_name),
+        ("address", "address", "Address", text(fields.get("address"))),
     ]
+    rows = []
+    for field, key, fallback, value in details:
+        if value is not None:
+            caption = text(labels.get(field)) if field != "relative" else None
+            if not caption or len(caption) > 80 or re.search(r"\d|@|[\r\n]", caption):
+                caption = fallback
+            rows.append({"fieldKey": key, "label": caption, "value": value})
     return {
         "documentType": TYPE,
         "title": (f"{name} \u2013 {TYPE}" if name else TYPE)[:500],
-        "details": [{"fieldKey": key, "label": caption, "value": value}
-                    for key, caption, value in details if value is not None],
+        "details": rows,
     }, {"name": name, "dateOfBirth": birth}
 
 
@@ -95,10 +107,13 @@ def project_saved(extracted):
     values = {key: row.get("value") for key, row in rows.items()}
     relative = rows.get("relative name", {})
     return project({
-        "name": values.get("name"), "dateOfBirth": values.get("date of birth"), "age": values.get("age"),
+        "name": values.get("name"), "dateOfBirth": values.get("date of birth"),
         "relative": {"label": relative.get("label"), "name": relative.get("value")},
-        "gender": values.get("gender"), "address": values.get("address"),
-    }, number=epic_number(values.get(NUMBER)))[0]
+        "address": values.get("address"),
+    }, number=epic_number(values.get(NUMBER)), labels={
+        field: rows.get(key, {}).get("label") for field, key in
+        (("name", "name"), ("dateOfBirth", "date of birth"), ("epicNumber", NUMBER), ("address", "address"))
+    })[0]
 
 
 def for_review(extracted):

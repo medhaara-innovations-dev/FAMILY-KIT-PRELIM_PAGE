@@ -38,6 +38,8 @@ If two unlabeled personal names share the name section, use the second as the fa
 the layout makes their roles clear. Omit missing or uncertain values.
 For an Indian passport identified by its biodata or booklet layout and issuing country,
 return documentType Passport and leave details empty. Passport fields are read separately.
+For an Indian Voter ID confidently identified from Election Commission and elector evidence,
+return documentType Voter ID and leave details empty. The card is read separately.
 For a civil birth certificate, return documentType Birth Certificate and discover only the
 registered child's name (person.name), birth date (person.birth_date), mother's full name
 (person.mother_name), father's full name (person.father_name), and the birth registration

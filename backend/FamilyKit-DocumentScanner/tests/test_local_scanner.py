@@ -128,24 +128,24 @@ class LocalScannerHttpTests(unittest.TestCase):
         extracted = draft["extracted"]
         self.assertEqual(extracted["documentType"], "Voter ID")
         self.assertEqual([(row["label"], row["value"]) for row in extracted["details"]], [
-            ("Name", "Fixture Elector"), ("Mother's Name", "Fixture Relative"), ("Age", "42"),
-            ("Gender", "Female"), ("Voter ID number", "1234"), ("Address", "Fictional locality"),
+            ("Name", "Fixture Elector"), ("Voter ID number", "1234"),
+            ("Mother's Name", "Fixture Relative"), ("Address", "Fictional locality"),
         ])
         self.assertNotIn("ZZZ0001234", json.dumps(draft))
         self.assertNotIn("additionalFields", draft)
         payload = {"memberId": "PROFILE#SELF", "category": "Identity & Personal", "subcategory": "Voter ID",
                    "extracted": extracted, "identityVerified": True}
-        extracted["details"][4]["value"] = "4321"
+        extracted["details"][1]["value"] = "4321"
         self.assertEqual(self.request(path + "/review", payload)[0], 400)
-        extracted["details"][4]["value"] = "1234"
-        extracted["details"][1]["value"] = "Corrected Relative"
+        extracted["details"][1]["value"] = "1234"
+        extracted["details"][2]["value"] = "Corrected Relative"
         before = self.request(f"{PREFIX}/metrics")[1]
         status, saved = self.request(path + "/review", payload)
         self.assertEqual(status, 200)
         reopened = self.request(path)[1]
         self.assertEqual(reopened["extracted"], saved["extracted"])
-        self.assertEqual(reopened["extracted"]["details"][1]["label"], "Mother's Name")
-        self.assertEqual(reopened["extracted"]["details"][1]["value"], "Corrected Relative")
+        self.assertEqual(reopened["extracted"]["details"][2]["label"], "Mother's Name")
+        self.assertEqual(reopened["extracted"]["details"][2]["value"], "Corrected Relative")
         self.assertNotIn("ZZZ0001234", json.dumps(reopened))
         self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
 
