@@ -55,6 +55,24 @@ def project(fields, source=None, labels=None):
             "details": details}
 
 
+def from_model(payload):
+    fields = payload.get("fields")
+    fields = fields if isinstance(fields, dict) else {}
+    labels = payload.get("labels")
+    labels = labels if isinstance(labels, dict) else {}
+    return project({**fields, "registration number": fields.get("registrationNumber")}, "extracted",
+                   {**labels, "registration number": labels.get("registrationNumber")})
+
+
+def recover_missing_fields(extracted, payload):
+    if payload.get("confirmedBirthCertificate") is not True:
+        return extracted
+    recovered = from_model(payload)
+    rows = {row["fieldKey"]: row for row in recovered["details"]}
+    rows.update({row["fieldKey"]: row for row in extracted["details"] if row["value"]})
+    return project_saved({**extracted, "childNameSource": "extracted", "details": list(rows.values())})
+
+
 def project_saved(extracted):
     fields, labels = {}, {}
     for row in extracted.get("details", []):

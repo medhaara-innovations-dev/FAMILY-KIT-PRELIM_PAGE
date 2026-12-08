@@ -85,8 +85,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
           <dd>{key === "lastFourDigits"
             ? <AadhaarNumber documentId={documentId} lastFourDigits={identity.lastFourDigits} canReveal={canReveal} />
-            : key === "address" ? <AddressField label={label} value={identity[key]} onChange={editing ? (event) =>
-                setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } }) : undefined} />
+            : key === "address" && editing ? <AddressField label={label} value={identity[key]} onChange={(event) =>
+                setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
             : editing ? <textarea aria-label={label} rows={1} maxLength={500}
               value={identity[key] ?? ""} onChange={(event) =>
                 setDraft({ ...shown, aadhaar: { ...identity, [key]: event.target.value } })} />
@@ -119,8 +119,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
               {!canEdit && value && fields.childNameSource && <p>{fields.childNameSource === "user_entered"
                 ? "Entered by you" : "Extracted from certificate"}</p>}
               {!canEdit && !value && onApply && <p>Use Edit Details to enter the child’s name.</p>}
-            </> : isAddress && (!educationLayout || canEdit) ? <AddressField label={label} value={value} onChange={canEdit ? (event) =>
-                setDraft(replaceReviewValue(shown, path, event.target.value)) : undefined} />
+            </> : isAddress && canEdit ? <AddressField label={label} value={value} onChange={(event) =>
+                setDraft(replaceReviewValue(shown, path, event.target.value))} />
               : fields.documentType === "Bank Details" && fieldKey === "account number"
                 ? <AadhaarNumber key={documentId} bankAccount documentId={documentId} lastFourDigits={value} canReveal={canRevealBankAccount} />
               : voterNumber ? <AadhaarNumber key={documentId} voterId documentId={documentId} lastFourDigits={value}
@@ -140,8 +140,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const Icon = isAddress ? MapPin : FileText;
           return <div className={`fk-aadhaar-review-row ${isAddress ? "fk-aadhaar-review-address" : "fk-dynamic-review-row"}`} key={id}>
             <dt><Icon size={20} aria-hidden="true" />{label}</dt>
-            <dd>{isAddress && (!educationLayout || editing) ? <AddressField label={label} value={value} onChange={editing ? (event) =>
-                setDraftAdditional({ ...draftAdditional, [id]: event.target.value }) : undefined} />
+            <dd>{isAddress && editing ? <AddressField label={label} value={value} onChange={(event) =>
+                setDraftAdditional({ ...draftAdditional, [id]: event.target.value })} />
               : editing ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraftAdditional({ ...draftAdditional, [id]: event.target.value })} /> : value}</dd>

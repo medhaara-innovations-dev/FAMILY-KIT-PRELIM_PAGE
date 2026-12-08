@@ -744,6 +744,18 @@ def extract(content, mime, run=None):
                 {modality: {"format": media_format, "source": {"bytes": content}}}, income_ews_extraction.INCOME)
         extracted, number, filing = gemini_discovery.project(
             payload, DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
+        if (extracted["documentType"] == birth_certificate_extraction.TYPE
+                and sum(bool(row["value"]) for row in extracted["details"]) < len(birth_certificate_extraction.FIELDS)):
+            modality = "document" if media_format == "pdf" else "image"
+            media = {modality: {"format": media_format, "source": {"bytes": content}}}
+            try:
+                recovery = read_extraction(bedrock_field_retry, media, birth_certificate_extraction.PROMPT,
+                                           2048, "birth_certificate_extraction")
+            except ExtractionError:
+                pass  # Keep the first pass available for review.
+            else:
+                extracted = birth_certificate_extraction.recover_missing_fields(extracted, recovery)
+                filing = birth_certificate_extraction.filing_suggestion(extracted)
         if (extracted["documentType"] == driving_licence_extraction.TYPE
                 and len(extracted["details"]) < len(driving_licence_extraction.REVIEW_FIELD_KEYS)):
             modality = "document" if media_format == "pdf" else "image"
@@ -864,13 +876,7 @@ def extract(content, mime, run=None):
                                   2048, "birth_certificate_extraction")
         if payload.get("confirmedBirthCertificate") is not True:
             raise UploadValidationBlocked("uncertain")
-        fields = payload.get("fields")
-        fields = fields if isinstance(fields, dict) else {}
-        labels = payload.get("labels")
-        labels = {**labels, "registration number": labels.get("registrationNumber")} if isinstance(labels, dict) else {}
-        extracted = birth_certificate_extraction.project({
-            **fields, "registration number": fields.get("registrationNumber"),
-        }, "extracted", labels)
+        extracted = birth_certificate_extraction.from_model(payload)
         return extracted, None, birth_certificate_extraction.filing_suggestion(extracted)
     if income_ews_extraction.UNVERIFIED.casefold() in {(type_key or "").casefold(), document_type.casefold()}:
         raise UploadValidationBlocked("unverified_certificate")

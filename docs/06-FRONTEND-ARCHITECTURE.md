@@ -55,3 +55,5 @@ Both My Family's Add menu and the managed member's profile actions open the same
 Launching the installed PWA at the root opens its first-run splash and three onboarding slides. Skip and Get Started record completion on the device and open the account entry screen. Later standalone launches open Home when a session is available, or the account entry screen when signed out. The public landing and invitation entry remain available in their existing routes.
 
 CategoriesPage uses the same family-filtered records for Identity & Personal type lists and record counts. It reuses SavedDocumentPreview for typed scan records and keeps untyped records available in Other Documents.
+
+Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.

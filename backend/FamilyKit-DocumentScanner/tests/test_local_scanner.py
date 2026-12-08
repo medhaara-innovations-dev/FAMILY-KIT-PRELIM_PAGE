@@ -249,6 +249,41 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(conflict["scanStatus"], "VALIDATION_BLOCKED")
         self.assertEqual(conflict["validation"]["verdict"], "separate_documents")
 
+    def test_gemini_birth_certificate_recovers_missing_fields(self):
+        code = scanner(Storage())
+        discovery = SimpleNamespace(require_payload=lambda: {
+            "documentType": "Birth Certificate",
+            "subject": {"name": "Fixture Child", "dateOfBirth": "2020-02-01"},
+        })
+        recovered = {
+            "confirmedBirthCertificate": True,
+            "fields": {"childName": "Different Name", "dateOfBirth": "2020-02-02",
+                       "motherName": "Fixture Mother", "fatherName": "Fixture Father",
+                       "registrationNumber": "QA-123456", "placeOfBirth": "Fixture Town",
+                       "gender": "Male", "issueDate": "2020-02-03", "issuingAuthority": "Fixture Council"},
+            "labels": {"registrationNumber": "Entry reference"},
+        }
+        with patch.dict(code), patch.object(code["extraction_trace"], "record_result"):
+            code["extract_document"] = lambda *_: discovery
+            for response in (recovered, {"confirmedBirthCertificate": False}, None):
+                with self.subTest(response=response):
+                    def retry(*args):
+                        self.assertEqual(args[-1], "birth_certificate_extraction")
+                        if response is None:
+                            raise code["ExtractionError"]("test_failure")
+                        return response
+
+                    code["read_extraction"] = retry
+                    extracted, _, filing = code["extract"](
+                        fixture("birth"), "application/pdf", {"provider": "gemini", "runId": "test"},
+                    )
+                    rows = extracted["details"]
+                    self.assertEqual(len(rows), 9 if response is recovered else 2)
+                    self.assertEqual(filing["subject"], {"name": "Fixture Child", "dateOfBirth": "2020-02-01"})
+                    if response is recovered:
+                        self.assertEqual(rows[4]["label"], "Entry reference")
+                        self.assertEqual(rows[4]["value"], "QA-123456")
+
     def test_birth_certificate_all_fields_and_suggested_child(self):
         _, draft = self.scan("birth")
         self.assertEqual(draft["scanStatus"], "READY")
@@ -356,6 +391,22 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(applicable["details"][-1]["value"], "Applicable for FY 2025–26")
         ews = certificates.from_model(certificates.EWS, {"validityYear": "2025–26", "validity": "2025–26"})
         self.assertEqual([row["fieldKey"] for row in ews["details"]], ["validityYear"])
+
+    def test_income_certificate_disambiguates_date_and_omits_designation(self):
+        import income_ews_extraction as certificates
+
+        fields = {"issueDate": "2022-06-14", "issuingAuthority": "Deputy Tahsildar"}
+        extracted = certificates.from_model(certificates.INCOME, fields, {
+            "issueDate": "Date:", "issuingAuthority": "Designation",
+        })
+        self.assertEqual(extracted["details"], [
+            {"fieldKey": "issueDate", "label": "Date of issue", "value": "2022-06-14"},
+        ])
+        extracted = certificates.from_model(certificates.INCOME, {
+            **fields, "issuingAuthority": "Fixture Revenue Office",
+        }, {"issueDate": "Issued on", "issuingAuthority": "Issuing office"})
+        self.assertEqual([row["label"] for row in extracted["details"]], ["Issued on", "Issuing office"])
+        self.assertEqual(certificates.project_saved(extracted), extracted)
 
     def test_income_certificate_preserves_printed_captions(self):
         import income_ews_extraction as certificates

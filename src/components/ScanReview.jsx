@@ -147,6 +147,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const conflict = Boolean(replacement && memberId && replacement.memberId !== memberId);
 
   function showDuplicate(warning) {
+    if (!replacementTarget && warning.kind === "verification") {
+      setDuplicate(null);
+      setComparison(null);
+      setVerificationRequired(true);
+      setPhase("details");
+      return;
+    }
     if (replacementTarget) {
       const candidates = warning.candidates.filter(({ documentId }) => documentId === replacementTarget.documentId);
       warning = { ...warning, candidates, kind: candidates.length ? warning.kind : "replacement-unavailable" };
@@ -229,7 +236,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       }
       try {
         const result = await saveScanReview(scan.documentId, { duplicateAction: "check" });
-        if (replacementTarget) showDuplicate(result.duplicate || { candidates: [] });
+        if (replacementTarget || result.duplicate) showDuplicate(result.duplicate || { candidates: [] });
         else setPhase("details");
       } catch (failure) {
         if (!failure.duplicate) throw failure;
@@ -407,11 +414,15 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <span>2</span>Review</li><li aria-current={["ready", "saving"].includes(phase) ? "step" : undefined}><span>3</span>Save</li>
       </ol>}
       {phase === "details" && <>
+        <header className="fk-review-screen-header">
           <button type="button" className="fk-aadhaar-review-back" aria-label="Back to scan status" disabled={busy}
             onClick={() => { setEditingAadhaar(false); setChoosingAadhaarProfile(false); setReturnedToScan(true); setPhase("scan"); }}>
             {aadhaarReview ? <ChevronLeft size={22} aria-hidden="true" /> : <ArrowLeft size={20} aria-hidden="true" />}
           </button>
           <h2 className="fk-aadhaar-review-title">Review Document</h2>
+        </header>
+        <div className="fk-review-screen-scroll">
+          {replacementTarget && <p>Replacing {replacementTarget.fileName}</p>}
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
             <span><strong>{(detail?.education && fields?.title) || fields?.documentType || "Document"}</strong><small>Original document available</small></span>
@@ -564,10 +575,6 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             duplicate.candidates.filter(({ match }) => match === "exact" || match === "identity").length > 1}
             onClick={() => save("replace")}>Replace existing document</button>
         </fieldset>}
-        {verificationRequired && <label className="fk-scan-review-check">
-          <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
-          I checked the original and confirmed this is a separate document.
-        </label>}
         {products.length > 0 && <fieldset className="fk-review-filing" disabled={!memberId || busy}>
           <legend>Link to a device</legend>
           {products.map((product, index) => {
@@ -599,10 +606,19 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             Keep this warranty alongside existing coverage
           </label>}
         </fieldset>}
-        <footer className="fk-review-footer">
+        <div className="fk-review-filing-actions">
+          {verificationRequired && <label className="fk-scan-review-check">
+            <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
+            I checked the original and confirmed this is a separate document.
+          </label>}
           {!memberId && !suggestedProfile && <p>Choose the family profile this document belongs to.</p>}
           {!aadhaarReview && <button className="fk-review-secondary" type="button" disabled={!memberId}
             onClick={() => setPhase("connections")}>Review connections</button>}
+          {!aadhaarReview && <small>Make sure all the details are right.</small>}
+          {error && <p role="alert">{error}</p>}
+        </div>
+        </div>
+        <footer className="fk-review-footer">
           <div className="fk-review-footer-actions">
             <button className="fk-review-secondary" type="button" onClick={original}>
               <FileText size={20} aria-hidden="true" /> View Original</button>
@@ -611,7 +627,6 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               {aadhaarReview ? "Save Document" : edited ? "Save changes" : "Save document"}
             </button>}
           </div>
-          {!aadhaarReview && <small>Make sure all the details are right.</small>}
         </footer>
       </>}
       {phase === "connections" && <>
@@ -646,12 +661,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <TriangleAlert size={18} aria-hidden="true" />
           <div>
             <h3>{duplicate.kind === "replacement-unavailable" ? "Replacement could not be verified"
-              : duplicate.kind === "verification" ? "Verify document identity" : duplicate.kind === "verified"
+              : duplicate.kind === "verified"
               ? `${replacement?.documentType || "Document"} already exists` : "Possible duplicate document"}</h3>
             <p>{duplicate.kind === "replacement-unavailable"
               ? "FamilyKit could not match this upload to the selected certificate. Cancel to keep the original."
-              : duplicate.kind === "verification"
-              ? "FamilyKit could not verify the document identity. Compare the extracted details with the original and check your saved documents before filing."
               : ownerName ? `A matching document is already attached to ${ownerName}. Would you like to continue?`
                 : "Review the matching saved document before continuing."}</p>
           </div>
@@ -664,11 +677,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </select></label>}
         <div className="fk-review-footer-actions">
           <button type="button" className="fk-review-secondary" disabled={busy} onClick={discardDuplicate}>Cancel</button>
-          {duplicate.kind === "replacement-unavailable" ? null : duplicate.kind === "verification"
-            ? <button type="button" className="fk-document-primary" disabled={busy} onClick={() => {
-              setDuplicate(null); setVerificationRequired(true); setPhase("details");
-            }}>Review details</button>
-            : <button type="button" className="fk-document-primary" disabled={!replacementId || busy} onClick={continueDuplicate}>Continue</button>}
+          {duplicate.kind !== "replacement-unavailable" &&
+            <button type="button" className="fk-document-primary" disabled={!replacementId || busy} onClick={continueDuplicate}>Continue</button>}
         </div>
       </>}
       {phase === "saved" && <>
@@ -689,6 +699,6 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       </>}
     </>}
     {busy && phase === "scan" && <p role="status">Loading extracted details...</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && !reviewingDocument && <p role="alert">{error}</p>}
   </div>;
 }

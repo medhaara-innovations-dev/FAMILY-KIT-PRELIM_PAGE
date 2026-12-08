@@ -31,7 +31,9 @@ For an ambiguous Income/EWS certificate return documentType and typeKey as Unver
 INSTRUCTIONS = {
     INCOME: """Extract holderName, relativeName, annualIncome, financialYear, certificateNumber,
 issueDate, issuingAuthority, address and validity only. For validity include an explicitly printed
-expiry date, duration or applicable financial year. Omit any EWS eligibility or declaration.""",
+expiry date, duration or applicable financial year. Identify the issue date by its meaning and
+context, even when the caption is generic. For issuingAuthority, use the issuing office or body
+when printed. Omit a signer's job title or designation by itself. Omit any EWS eligibility or declaration.""",
     EWS: """Extract holderName, relativeName, certificateNumber, annualIncome, financialYear,
 validityYear, declaration, address, issueDate, issuingAuthority and validity only. Keep the assessed
 income year separate from the explicit validity year. For validity include only an explicit expiry or
@@ -70,7 +72,11 @@ def project(document_type, fields, relationship=None, labels=None):
     for key, label in FIELDS[document_type]:
         if document_type == INCOME and labels:
             caption = text(labels.get(key))
-            if caption and len(caption) <= 100 and caption.isprintable():
+            caption_key = (caption or "").casefold().strip(" :.")
+            if key == "issuingAuthority" and caption_key in {"designation", "officer designation", "signatory designation"}:
+                continue
+            generic_date = key == "issueDate" and caption_key == "date"
+            if caption and len(caption) <= 100 and caption.isprintable() and not generic_date:
                 label = caption
         value = text(fields.get(key))
         if key == "issueDate":
