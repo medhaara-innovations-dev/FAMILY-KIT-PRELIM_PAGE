@@ -4,6 +4,7 @@ import re
 
 import aadhaar_extraction
 import document_recognition
+import driving_licence_extraction
 import dynamic_fields
 
 
@@ -34,6 +35,15 @@ and the father's name when clearly indicated. Preserve each exact printed captio
 or return null for a field identified from layout without a caption. Use the holder's own details.
 If two unlabeled personal names share the name section, use the second as the father only when
 the layout makes their roles clear. Omit missing or uncertain values.
+For a Driving Licence, discover only the holder's name, indicated relative's name, driving licence
+number, holder address, transport validity date, date of birth and explicitly printed licence type.
+Use person.relative_name for the relative, with only their name as the value and the exact printed
+relationship wording as printedLabel, including slashes and punctuation. Use identity.driving_licence_number
+for the complete DL number, person.address for the holder's address, and licence.transport_validity
+only for a date explicitly tied to Transport (TR). Never use a Non-Transport or general expiry date.
+Use licence.type with NT, TR or NT/TR only when explicitly printed or written as Transport or Non-Transport.
+Vehicle classes such as MCWG and LMV do not establish licence type. Preserve each printed caption
+as printedLabel when present, even when its wording or location varies.
 Omit missing facts, example values, security codes, credentials, barcode contents and boilerplate.
 Never infer missing values, calculate marks, or treat sample wording as a fact about the holder.
 Report at most 24 high-value fields. Do not echo the entire document.
@@ -115,6 +125,21 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                      "value": value}
                     for key, fallback, meaning, value in fields if value
                 ]}, None, filing
+    if identity_type in ("driving licence", "driving license", "indian driving licence",
+                         "indian driving license", "driver's licence", "driver's license"):
+        keys = {"holderName": "person.name", "licenceNumber": "identity.driving_licence_number",
+                "address": "person.address", "transportValidity": "licence.transport_validity",
+                "dateOfBirth": "person.birth_date", "licenceType": "licence.type"}
+        labels = {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()}
+        relative = semantic_rows.get("person.relative_name", {})
+        extracted, holder = driving_licence_extraction.project_requested({
+            **{key: semantic.get(meaning) for key, meaning in keys.items()},
+            "holderName": name, "dateOfBirth": birth if birth and len(birth) == 10 else semantic.get("person.birth_date"),
+            "relative": {"relationship": relative.get("printedLabel"), "name": relative.get("value")},
+            "labels": labels,
+        })
+        filing.update(category="Identity & Personal", subcategory=driving_licence_extraction.TYPE, subject=holder)
+        return extracted, None, filing
     evidence = {"details": details, "subject": filing["subject"], "category": category}
     review, extras = document_recognition.review_fields(
         evidence, page_count, education=category == "Education & Career", discovery=True)

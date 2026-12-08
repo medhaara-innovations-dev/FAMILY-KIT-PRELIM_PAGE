@@ -13,7 +13,8 @@ examples, not requirements for fixed positions or one card design. Accept a clea
 front or back alone as well as a matched pair. Permit newer smart cards, older licences and
 digital documents. Reject applications, unrelated transport papers and mixed licences.
 Return only JSON with confirmedLicence and these seven fields:
-holderName, relative, dateOfBirth, licenceNumber, vehicleClasses, licenceValidity, address.
+holderName, relative, licenceNumber, address, transportValidity, dateOfBirth, licenceType.
+Optionally return labels, keyed by these field names, with exact printed captions.
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
 Read the holder's own name by context even without a printed heading. Return relative as
 {relationship, name} only when the relationship is printed or clearly established. Preserve
@@ -24,15 +25,20 @@ are not printed. If the caption cannot be read reliably, return null for relatio
 Return only the person's name in name, without the printed relationship caption.
 Do not guess from position.
 Read the holder's printed birth date and complete printed DL number wherever they appear. Do not
-use issue dates, badge, application or reference numbers. Return vehicleClasses as separate
-printed class strings. Keep codes and descriptions as printed rather than inferring vehicle types.
-Return licenceValidity as an array of {scope, date} objects, pairing each expiry date with the
-printed vehicle class or Transport/Non-Transport scope. Use null scope for a general date.
+use issue dates, badge, application or reference numbers. Return transportValidity only for an
+expiry explicitly linked to Transport (TR). Omit Non-Transport and general expiry dates.
+Return licenceType as a string of explicitly printed NT and/or TR designations, using NT/TR if
+both are present. Do not infer those designations from vehicle classes (MCWG, LMV, etc.).
 Read only genuine expiry or validity dates. Return dates in YYYY-MM-DD. Use null for unavailable
 or ambiguous values. Do not infer dates, eligibility, relationships or identifiers.
 For address, copy only the licence holder's printed address, including the reverse when supplied.
 Do not use the licensing office's address or infer missing address lines.
 Do not return blood group, photographs, signatures, issuing authority or extra fields."""
+
+REVIEW_FIELD_KEYS = (
+    "name", "relationship and relative's name", "licence number", "address",
+    "transport validity date", "date of birth", "licence type",
+)
 
 UNKNOWN = {"not found", "unknown", "unreadable", "n/a", "not available", "none", "-", "null"}
 RELATIVE_KEY = "relationship and relative's name"
@@ -69,7 +75,10 @@ def normalize_relative(extracted):
     details = []
     for row in extracted["details"]:
         if row.get("fieldKey") == RELATIVE_KEY:
-            row = relative_field(row.get("label"), row.get("value"))
+            caption = text(row.get("label"))
+            row = relative_field(caption, row.get("value"))
+            if row and caption and caption.rstrip(" :\uFF1A") == row["label"]:
+                row["label"] = caption
         if row:
             details.append(row)
     return {**extracted, "details": details}
@@ -135,3 +144,59 @@ def project(payload):
     if address := text(payload.get("address")):
         record["address"] = address
     return record, {"name": holder, "dateOfBirth": birth}
+
+
+def project_requested(payload):
+    base, subject = project({**payload, "vehicleClasses": None, "licenceValidity": None})
+    existing = {row["fieldKey"]: row for row in base["details"]}
+    labels = payload.get("labels")
+    labels = labels if isinstance(labels, dict) else {}
+    def scope_codes(value):
+        value = re.sub(r"\bnon[\s\u2010-\u2013-]*transport\b", "NT", text(value) or "", flags=re.I)
+        value = re.sub(r"\btransport\b", "TR", value, flags=re.I)
+        return set(re.findall(r"\b(?:NT|TR)\b", value.upper()))
+
+    tokens = scope_codes(payload.get("licenceType"))
+    licence_type = "/".join(code for code in ("NT", "TR") if code in tokens)
+    validity = printed_date(payload.get("transportValidity"))
+    if scope_codes(labels.get("transportValidity")) == {"NT"}:
+        validity = None
+    rows = (
+        ("holderName", "name", "Name", subject["name"]),
+        ("relative", RELATIVE_KEY, None, None),
+        ("licenceNumber", "licence number", "Driving licence number", existing.get("licence number", {}).get("value")),
+        ("address", "address", "Address", base.get("address")),
+        ("transportValidity", "transport validity date", "Transport validity", validity),
+        ("dateOfBirth", "date of birth", "Date of birth", subject["dateOfBirth"]),
+        ("licenceType", "licence type", "Licence type", licence_type),
+    )
+    details = []
+    for field, key, fallback, value in rows:
+        if key == RELATIVE_KEY and key in existing:
+            relative = existing[key]
+            caption = text(payload["relative"].get("relationship"))
+            if caption and caption.rstrip(" :\uFF1A") == relative["label"]:
+                relative = {**relative, "label": caption}
+            details.append(relative)
+        elif value:
+            caption = text(labels.get(field))
+            if not caption or len(caption) > 80 or re.search(r"\d|@|[\r\n]", caption):
+                caption = fallback
+            details.append({"fieldKey": key, "label": caption, "value": value})
+    return {"documentType": TYPE, "title": base["title"], "details": details}, subject
+
+
+def recover_missing_fields(extracted, filing, payload):
+    if payload.get("confirmedLicence") is not True:
+        return extracted, filing
+    recovered, _ = project_requested(payload)
+    rows = {row["fieldKey"]: row for row in recovered["details"]}
+    rows.update({row["fieldKey"]: row for row in extracted["details"]})
+    subject = {
+        "name": rows.get("name", {}).get("value"),
+        "dateOfBirth": rows.get("date of birth", {}).get("value"),
+    }
+    holder = subject["name"]
+    return ({**extracted, "title": (f"{holder} – {TYPE}" if holder else TYPE)[:500],
+             "details": [rows[key] for key in REVIEW_FIELD_KEYS if key in rows]},
+            {**filing, "subject": subject})

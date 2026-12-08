@@ -627,8 +627,20 @@ def extract(content, mime, run=None):
         )
         result = extract_document(bedrock, request)
         extraction_trace.record_result(run, result)
-        return gemini_discovery.project(result.require_payload(), DOCUMENT_CATEGORIES, page_count,
-                                        model, now(), run["runId"])
+        extracted, number, filing = gemini_discovery.project(
+            result.require_payload(), DOCUMENT_CATEGORIES, page_count, model, now(), run["runId"])
+        if (extracted["documentType"] == driving_licence_extraction.TYPE
+                and len(extracted["details"]) < len(driving_licence_extraction.REVIEW_FIELD_KEYS)):
+            modality = "document" if media_format == "pdf" else "image"
+            media = {modality: {"format": media_format, "source": {"bytes": content}}}
+            try:
+                recovery = read_extraction(bedrock_field_retry, media, driving_licence_extraction.PROMPT,
+                                           1536, "driving_licence_field_recovery")
+            except ExtractionError:
+                pass  # The first pass remains usable if the supplementary call fails.
+            else:
+                extracted, filing = driving_licence_extraction.recover_missing_fields(extracted, filing, recovery)
+        return extracted, number, filing
     if media_format == "pdf":
         media = {"document": {"format": media_format, "name": "Uploaded document", "source": {"bytes": content}}}
     else:
@@ -687,7 +699,7 @@ def extract(content, mime, run=None):
                 "category": "Other Documents", "subcategory": "Unconfirmed document", "unknownExtractionType": True,
                 "subject": {"name": None, "dateOfBirth": None}, "people": [],
             }
-        extracted, subject = driving_licence_extraction.project(licence)
+        extracted, subject = driving_licence_extraction.project_requested(licence)
         return extracted, None, {"category": "Identity & Personal", "subcategory": type_key, "subject": subject, "people": []}
     if type_key == "Passport":
         payload = read_extraction(bedrock_field_retry, media, passport_extraction.EXTRACT_PROMPT,
@@ -1882,6 +1894,11 @@ def save_review(key, item, data):
         else:
             reviewed = reviewed_fields(original, data.get("extracted"))
         if not discovery and original.get("documentType") == driving_licence_extraction.TYPE:
+            for row in reviewed.get("details", []):
+                if row.get("fieldKey") == "transport validity date" and row.get("value"):
+                    if not (validity := driving_licence_extraction.printed_date(row["value"])):
+                        raise InvalidRequest("Enter a valid transport expiry date.")
+                    row["value"] = validity
             for entry in reviewed.get("licenceValidity", []):
                 if entry.get("date") and not driving_licence_extraction.printed_date(entry["date"]):
                     raise InvalidRequest("Enter a valid licence expiry date.")

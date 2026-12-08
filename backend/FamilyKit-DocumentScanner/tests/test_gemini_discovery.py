@@ -107,6 +107,33 @@ class GeminiDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["aadhaarLabels"], {"fatherName": "D/O"})
         self.assertEqual(filing["subject"]["name"], "Demo Holder")
 
+    def test_driving_licence_projects_only_requested_fields_in_order(self):
+        result, _, filing = self.project({
+            "documentType": "Indian Driving License",
+            "details": [
+                {"printedLabel": "Born", "fieldKey": "person.birth_date", "value": "1980-04-11"},
+                {"printedLabel": "Authorisation", "fieldKey": "licence.type", "value": "Non-Transport / Transport"},
+                {"printedLabel": "Transport valid through", "fieldKey": "licence.transport_validity", "value": "20/05/2028"},
+                {"printedLabel": "Permittee", "fieldKey": "person.name", "value": "Demo Holder"},
+                {"printedLabel": "D / O:", "fieldKey": "person.relative_name", "value": "Demo Parent"},
+                {"printedLabel": "Credential Reference", "fieldKey": "identity.driving_licence_number", "value": "MH-00 20001234567"},
+                {"printedLabel": "Residence", "fieldKey": "person.address", "value": "Fictional Street", "page": 2},
+                {"fieldKey": "licence.vehicle_class", "value": "MCWG"},
+            ],
+        })
+        self.assertEqual([row["label"] for row in result["details"]],
+                         ["Permittee", "D / O:", "Credential Reference", "Residence",
+                          "Transport valid through", "Born", "Authorisation"])
+        self.assertEqual([row["value"] for row in result["details"]][-3:], ["2028-05-20", "1980-04-11", "NT/TR"])
+        self.assertEqual(filing["subject"]["name"], "Demo Holder")
+
+    def test_driving_licence_does_not_project_non_transport_validity_or_vehicle_class_as_type(self):
+        result, _, _ = self.project({"documentType": "Driving Licence", "details": [
+            {"printedLabel": "Validity NT", "fieldKey": "licence.transport_validity", "value": "2030-05-20"},
+            {"fieldKey": "licence.type", "value": "MCWG"},
+        ]})
+        self.assertEqual(result["details"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

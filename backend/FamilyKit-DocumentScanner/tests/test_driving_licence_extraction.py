@@ -11,6 +11,23 @@ import document_duplicates
 
 
 class DrivingLicenceExtractionTests(unittest.TestCase):
+    def test_recovery_only_fills_missing_fields_and_preserves_captions(self):
+        original, subject = licence.project_requested({
+            "holderName": "Demo Holder", "licenceNumber": "AP0120001234567",
+            "labels": {"holderName": "Permittee"},
+        })
+        merged, filing = licence.recover_missing_fields(original, {"subject": subject}, {
+            "confirmedLicence": True, "holderName": "Different Reading",
+            "relative": {"relationship": "D / O:", "name": "Demo Relative"},
+            "dateOfBirth": "10/11/1949", "licenceType": "NT",
+            "transportValidity": "15/09/2031", "labels": {"transportValidity": "Validity (NT)"},
+        })
+        self.assertEqual([row["label"] for row in merged["details"]],
+                         ["Permittee", "D / O:", "Driving licence number", "Date of birth", "Licence type"])
+        self.assertEqual(filing["subject"], {"name": "Demo Holder", "dateOfBirth": "1949-11-10"})
+        self.assertEqual(licence.recover_missing_fields(original, filing, {"confirmedLicence": False}),
+                         (original, filing))
+
     def test_allowlist_preserves_classes_and_distinct_validity_dates(self):
         extracted, subject = licence.project({
             "holderName": "Example Holder", "relative": {"relationship": "W/O", "name": "Example Spouse"},

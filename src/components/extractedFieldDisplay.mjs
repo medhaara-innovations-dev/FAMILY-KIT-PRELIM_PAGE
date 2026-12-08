@@ -21,7 +21,8 @@ export function extractedFieldRank(key, label = "") {
 }
 
 export function displayExtractedField(value, key, label) {
-  if (extractedFieldRank(key, label) !== 1 && !(key === "expiryDate" && label === "Date of expiry")) return value;
+  if (extractedFieldRank(key, label) !== 1 && key !== "transport validity date" &&
+      !(key === "expiryDate" && label === "Date of expiry")) return value;
   const iso = normalizedBirthDate(value);
   return iso.length === 10 ? iso.split("-").reverse().join("/") : value;
 }
