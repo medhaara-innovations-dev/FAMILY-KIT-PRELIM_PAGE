@@ -544,6 +544,30 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(self.request(warranty_path + "/original")[0], 200)
         self.assertEqual(self.request(invoice_path + "/original")[0], 200)
 
+    def test_delete_household_device_keeps_its_saved_originals(self):
+        warranty_path, warranty = self.scan("household-warranty")
+        invoice_path, invoice = self.scan("household-invoice")
+        for path, draft in ((warranty_path, warranty), (invoice_path, invoice)):
+            status, _ = self.request(path + "/review", {
+                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
+            })
+            self.assertEqual(status, 200)
+
+        _, listing = self.request(f"{PREFIX}/scans?household=1")
+        self.assertEqual(len(listing["devices"]), 1)
+        asset_id = quote(listing["devices"][0]["assetId"])
+        request = Request(f"{self.base}{PREFIX}/scans/{asset_id}", method="DELETE")
+        for _ in range(2):
+            with self.client.open(request, timeout=6) as response:
+                self.assertEqual(response.status, 200)
+
+        self.assertEqual(self.request(f"{PREFIX}/scans?household=1")[1]["devices"], [])
+        self.assertEqual(self.request(f"{PREFIX}/scans?household={asset_id}")[0], 404)
+        for path in (warranty_path, invoice_path):
+            self.assertFalse(self.request(path)[1]["householdLinked"])
+            self.assertEqual(self.request(path + "/original")[0], 200)
+
     def test_household_warranty_can_be_filed_without_a_device(self):
         path, draft = self.scan("household-warranty")
         product = draft["extracted"]["products"][0]

@@ -57,6 +57,7 @@ import { getFamilyKitProfile } from "./auth/authService.js";
 import { getValidAccessToken } from "./auth/sessionManager.js";
 import "./CategoriesPage.css";
 import emptyDocumentsArt from "./assets/images/first-document-folder.svg";
+import emptyWarrantiesArt from "./assets/images/warranties-empty.png";
 import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
 
 // ==========================================
@@ -454,6 +455,9 @@ export default function CategoriesPage() {
       (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
+  const emptyWarranties = householdJourney && !householdAssetId && !recordId && !showingAttention &&
+    !documentsError && Boolean(selectedDocuments) && !selectedDocuments.some((item) =>
+      inDocumentSection(item, "Bills & Warranties") && /\bwarrant(?:y|ies)\b/i.test(item.subcategory || ""));
   const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
     selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
       (memberId === selectedFamily || linkedMemberIds?.includes(selectedFamily))))
@@ -650,7 +654,7 @@ export default function CategoriesPage() {
   };
 
   return (
-    <main className={documentsOpen ? "fk-cat-page fk-cat-page--documents" : "fk-cat-page"}>
+    <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}`}>
       <div className="fk-cat-container">
         <div className="fk-cat-top fk-glass-header">
 
@@ -668,7 +672,7 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
+            <h1>{emptyWarranties ? "Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (mainCategory?.displayLabel ?? mainCategory?.name ??
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
@@ -777,7 +781,7 @@ export default function CategoriesPage() {
             )}
           </section>
 
-          {!educationMember && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!educationMember && !emptyWarranties && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{(section ? sectionDocuments : matches).length} {(section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
             </>) : "All Categories"}
@@ -789,8 +793,18 @@ export default function CategoriesPage() {
             ========================================== */}
 
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
-          aria-labelledby={recordId ? undefined : "all-categories-heading"} aria-label={recordId ? "Document details" : undefined}>
-          {documentsOpen ? (
+          aria-labelledby={emptyWarranties ? "fk-warranties-empty-title" : recordId ? undefined : "all-categories-heading"}
+          aria-label={recordId ? "Document details" : undefined}>
+          {emptyWarranties ? (
+            <div className="fk-warranties-empty">
+              <img src={emptyWarrantiesArt} alt="" />
+              <h2 id="fk-warranties-empty-title">No Warranties Yet</h2>
+              <p>Add product warranties to track coverage and renewal dates easily.</p>
+              <button type="button" onClick={openUpload}>
+                <span><Plus size={14} aria-hidden="true" /></span> Add Documents
+              </button>
+            </div>
+          ) : documentsOpen ? (
             <div className="fk-cat-document-groups">
               {section?.[0] !== "Education & Career" && !recordId && !showingAttention && visibleAttention.length > 0 &&
                 <button type="button" className="fk-cat-document-tile fk-doc-attention-banner" onClick={() => {
@@ -936,6 +950,7 @@ export default function CategoriesPage() {
                   <HouseholdDeviceDetails key={householdAssetId || "devices"} assetId={householdAssetId}
                     memberId={selectedFamily} query={query}
                     onSelect={(id) => setParams({ section: section[0], household: "1", device: id })}
+                    onDeleted={() => openSection(section[0])}
                     records={(sectionDocuments || []).filter((item) => !item.householdLinked)}
                     renderRecord={(item) => item.scanStatus
                       ? <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />

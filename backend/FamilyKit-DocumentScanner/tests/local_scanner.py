@@ -13,7 +13,7 @@ import sys
 from threading import RLock, Timer
 from time import sleep
 from types import SimpleNamespace
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from botocore.exceptions import ClientError
 from pypdf import PdfReader, PdfWriter
@@ -117,7 +117,14 @@ class Storage:
             before = deepcopy(self.rows)
             try:
                 for operation in TransactItems:
-                    self.put_item(**operation["Put"])
+                    if "Put" in operation:
+                        self.put_item(**operation["Put"])
+                    else:
+                        action = operation["Delete"]
+                        index = self.index(action["Key"])
+                        self.check(self.rows.get(index, {}), action["ConditionExpression"],
+                                   action["ExpressionAttributeValues"], {})
+                        self.rows.pop(index, None)
             except Exception:
                 self.rows = before
                 raise
@@ -451,7 +458,7 @@ def create_server(port=0):
             if self.command == "GET" and path.startswith(f"/original/documents/{OWNER}/"):
                 result = storage.get_object(Key=path.removeprefix("/original/"))
                 return self.reply(200, result["Body"].read(), result["ContentType"])
-            match = re.fullmatch(r"/scans(?:/([0-9a-f-]{36})(/complete|/review|/original|/aadhaar/reveal)?)?", path)
+            match = re.fullmatch(r"/scans(?:/((?:_asset%23)?[0-9a-f-]{36})(/complete|/review|/original|/aadhaar/reveal)?)?", path)
             if not match and path != "/scans/upload":
                 return self.reply(404, {})
             doc_id, action = match.groups() if match else (None, None)
@@ -459,7 +466,7 @@ def create_server(port=0):
             if path == "/scans/upload":
                 route = path
             event = {"routeKey": f"{self.command} {route}", "body": body.decode(),
-                     "pathParameters": {"documentId": doc_id},
+                     "pathParameters": {"documentId": unquote(doc_id) if doc_id else None},
                      "queryStringParameters": {key: value[-1] for key, value in parse_qs(url.query).items()},
                      "requestContext": {"authorizer": {"jwt": {"claims": {"sub": OWNER, "token_use": "access"}}}}}
             result = code["lambda_handler"](event, None)

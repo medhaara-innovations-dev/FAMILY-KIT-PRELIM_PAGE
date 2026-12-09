@@ -46,6 +46,14 @@
   flex-wrap: wrap;
 }
 
+.fk-household .fk-household-delete-warranty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #b42332;
+}
+
 @media (min-width: 768px) {
   .fk-household-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

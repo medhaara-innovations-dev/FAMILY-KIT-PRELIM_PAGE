@@ -6,6 +6,7 @@ import os
 import re
 import unicodedata
 from datetime import datetime, timezone
+from urllib.parse import unquote
 from uuid import UUID, uuid4
 
 import boto3
@@ -1609,6 +1610,48 @@ def household_device_view(user, selection):
                           "documents": household_documents(user, device_details=True).get(selection, [])})
 
 
+def delete_household_device(user, asset_id):
+    key = key_for(user, asset_id)
+    asset = record(key)
+    if not asset:
+        return response(200, {"deleted": True})
+    if asset.get("internalKind") != "householdAsset":
+        return response(404, {"message": "Device not found."})
+
+    revision = asset.get("revision")
+    condition = "internalKind = :kind AND "
+    condition += "revision = :revision" if revision else "attribute_not_exists(revision)"
+    expected = {":kind": "householdAsset"}
+    if revision:
+        expected[":revision"] = revision
+    actions = [("Delete", {"Key": key, "ConditionExpression": condition, "ExpressionAttributeValues": expected})]
+    linked_ids = {item["documentId"] for item in household_documents(user).get(asset_id, [])}
+    for document_id in sorted(linked_ids):
+        item = record(key_for(user, document_id))
+        if not item or item.get("internalKind") or item.get("reviewPending"):
+            continue
+        links = item.get("householdLinks", [])
+        remaining = [link for link in links if link["assetId"] != asset_id]
+        if len(remaining) == len(links):
+            continue
+        expected = {":object": item["objectKey"]}
+        condition = "objectKey = :object AND "
+        if item.get("revision"):
+            condition += "revision = :revision"
+            expected[":revision"] = item["revision"]
+        else:
+            condition += "attribute_not_exists(revision)"
+        actions.append(("Put", {"Item": {**item, "householdLinks": remaining, "revision": str(uuid4())},
+                                "ConditionExpression": condition, "ExpressionAttributeValues": expected}))
+    if len(actions) > 100:
+        return response(409, {"message": "Remove some document links before deleting this device."})
+    try:
+        scanner_transaction(*actions)
+    except transaction_client.exceptions.TransactionCanceledException:
+        return response(409, {"message": "The device or a linked document changed. Refresh before deleting."})
+    return response(200, {"deleted": True})
+
+
 def unlink_household_document(key, item, data):
     if item.get("internalKind") or item.get("reviewPending"):
         return response(404, {"message": "Saved document not found."})
@@ -2418,7 +2461,12 @@ def api(event):
         upload = s3.generate_presigned_post(bucket, f"uploads/{user}/{doc}", Fields={"Content-Type": mime},
             Conditions=[{"Content-Type": mime}, ["content-length-range", 1, FORMATS[mime][1]]], ExpiresIn=600)
         return response(201, {"documentId": doc, "upload": upload, "reviewSupported": True, "autoAssignSupported": True})
-    doc = str(UUID(event.get("pathParameters", {}).get("documentId", "")))
+    raw_id = event.get("pathParameters", {}).get("documentId", "")
+    if route == "DELETE /scans/{documentId}" and isinstance(raw_id, str):
+        asset_id = unquote(raw_id)
+        if asset_id.startswith("_asset#"):
+            return delete_household_device(user, "_asset#" + str(UUID(asset_id.removeprefix("_asset#"))))
+    doc = str(UUID(raw_id))
     key = key_for(user, doc)
     if route == "POST /scans/{documentId}/complete":
         item = finalize(key, json.loads(event.get("body") or "{}"))
@@ -2525,8 +2573,8 @@ def api(event):
 def lambda_handler(event, _context):
     if "Records" in event:
         for entry in event["Records"]:
-            item = {key: decode(value) for key, value in entry["dynamodb"]["NewImage"].items()}
-            scan(item)
+            if image := entry["dynamodb"].get("NewImage"):
+                scan({key: decode(value) for key, value in image.items()})
         return
     try:
         return api(event)

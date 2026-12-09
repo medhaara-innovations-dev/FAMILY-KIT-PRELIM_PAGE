@@ -60,6 +60,12 @@ Identity & Personal document cards use the saved preview renderer for inline pag
 
 The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
 
+The main category shows an illustrated Warranties empty state when the selected family filter has no saved warranty. The Add Documents button opens the existing upload flow.
+
+Device details offer Delete Warranty on manufacturer and extended warranty cards. After confirmation, the existing scanner delete endpoint removes that warranty original and its device links. Linked invoices and other documents remain available. Manage Linked Documents still offers Remove Link when the original should be kept.
+
+The device card's More Actions menu also offers Delete Device. It returns to the device list and leaves the unlinked originals in Documents.
+
 The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
 
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.

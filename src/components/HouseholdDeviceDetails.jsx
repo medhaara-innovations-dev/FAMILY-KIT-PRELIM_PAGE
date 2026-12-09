@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Ellipsis, FileText, X } from "lucide-react";
+import { ChevronRight, Ellipsis, FileText, Trash2, X } from "lucide-react";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
-import { downloadScan, scannerRequest } from "../api/documentScannerApi.js";
+import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { warrantyStatus } from "./householdWarrantyStatus.mjs";
 import "./HouseholdDeviceDetails.css";
 
 const INVOICE = "Purchase Invoice";
+const WARRANTY_TYPES = new Set(["Manufacturer Warranty", "Extended Warranty"]);
 
 function Details({ rows }) {
   return <dl className="fk-household-details">{rows.filter(([, value]) => value).map(([label, value]) =>
@@ -14,13 +15,15 @@ function Details({ rows }) {
 
 const deviceName = (device) => device.productName || device.modelNumber || device.serialNumber;
 
-export default function HouseholdDeviceDetails({ assetId, memberId, query, onSelect, records, renderRecord }) {
+export default function HouseholdDeviceDetails({ assetId, memberId, query, onSelect, onDeleted, records, renderRecord }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [manage, setManage] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
+  const [deletingWarranty, setDeletingWarranty] = useState(null);
+  const [deletingDevice, setDeletingDevice] = useState(false);
   const menu = useRef(null);
 
   useEffect(() => {
@@ -64,6 +67,43 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
     }
   }
 
+  async function removeWarranty(item) {
+    if (deletingWarranty || !window.confirm(
+      `Permanently delete "${item.fileName || item.documentType}" from FamilyKit? This removes the warranty original and its links to any devices.`
+    )) return;
+    setDeletingWarranty(item.documentId);
+    setActionError("");
+    try {
+      await deleteScan(item.documentId);
+      setView((current) => current?.device?.assetId === assetId ? {
+        ...current, documents: current.documents.filter(({ documentId }) => documentId !== item.documentId),
+      } : current);
+      window.dispatchEvent(new Event(DOCUMENT_SAVED));
+    } catch (cause) {
+      setActionError(cause.message);
+    } finally {
+      setDeletingWarranty(null);
+    }
+  }
+
+  async function removeDevice(device) {
+    menu.current?.close();
+    if (deletingDevice || !window.confirm(
+      `Delete "${deviceName(device)}" from Invoice & Warranties? Its invoice and warranty originals will stay in Documents.`
+    )) return;
+    setDeletingDevice(true);
+    setActionError("");
+    try {
+      await deleteScan(device.assetId);
+      onDeleted();
+      window.dispatchEvent(new Event(DOCUMENT_SAVED));
+    } catch (cause) {
+      setActionError(cause.message);
+    } finally {
+      setDeletingDevice(false);
+    }
+  }
+
   if (error) return <><p role="alert">{error}</p><button className="fk-review-secondary" type="button"
     onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Retry</button></>;
   if (!view) return <p role="status">Loading devices…</p>;
@@ -94,7 +134,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
     <article className="fk-aadhaar-review-card fk-household-card">
       <header className="fk-household-device-header"><h2>{deviceName(device)}</h2>
         <button type="button" className="fk-cat-search-btn" aria-label="More device actions" aria-haspopup="dialog"
-          onClick={() => menu.current?.showModal()}><Ellipsis size={20} aria-hidden="true" /></button></header>
+          disabled={deletingDevice} onClick={() => menu.current?.showModal()}><Ellipsis size={20} aria-hidden="true" /></button></header>
       <Details rows={[["Brand", device.brand], ["Model number", device.modelNumber], ["Serial number", device.serialNumber],
         ["Device category", device.category], ["Status", device.status]]} />
       <button type="button" className="fk-document-primary" onClick={() => upload(device)}>Add Document</button>
@@ -132,11 +172,17 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
         </section>)}
         <div className="fk-review-footer-actions">
           <button type="button" className="fk-review-secondary" onClick={() => viewOriginal(item)}>View Original</button>
+          {WARRANTY_TYPES.has(item.documentType) && <button type="button"
+            className="fk-review-secondary fk-household-delete-warranty" disabled={Boolean(deletingWarranty) || unlinking}
+            onClick={() => removeWarranty(item)}>
+            <Trash2 size={15} aria-hidden="true" />
+            {deletingWarranty === item.documentId ? "Deleting…" : "Delete Warranty"}
+          </button>}
           {manage && <>
             <button type="button" className="fk-review-secondary" onClick={() => upload(device, {
               documentId: item.documentId, memberId: device.memberId, fileName: item.fileName,
             })}>Replace Document</button>
-            <button type="button" className="fk-review-secondary" disabled={unlinking}
+            <button type="button" className="fk-review-secondary" disabled={unlinking || Boolean(deletingWarranty)}
               onClick={() => removeLink(device, item)}>Remove Link</button>
           </>}
         </div>
@@ -149,6 +195,10 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
       <h2>More Actions</h2>
       <button type="button" className="fk-review-secondary" onClick={() => { menu.current?.close(); setManage((value) => !value); }}>
         {manage ? "Done managing documents" : "Manage Linked Documents"}</button>
+      <button type="button" className="fk-review-secondary fk-household-delete-warranty"
+        disabled={deletingDevice || unlinking || Boolean(deletingWarranty)} onClick={() => removeDevice(device)}>
+        <Trash2 size={15} aria-hidden="true" /> Delete Device
+      </button>
     </dialog>
   </section>;
 }
