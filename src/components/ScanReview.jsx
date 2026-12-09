@@ -8,8 +8,9 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
+import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
 import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
-import { profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
+import { insuredProfileLinks, profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
 import ScanProgress from "./ScanProgress.jsx";
@@ -129,9 +130,15 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }));
   const [category, setCategory] = useState("Other Documents");
   const [subcategory, setSubcategory] = useState("");
-  const [links, setLinks] = useState([]);
+  const [selectedLinks, setLinks] = useState(null);
+  const policy = Boolean(fields?.policy);
+  const insuredNames = policy ? fields.coveredMembers ?? [] : [];
+  const suggestedLinks = policy && profilesReady ? insuredProfileLinks(insuredNames, people, profiles) : [];
+  const links = (selectedLinks ?? suggestedLinks)
+    .filter((id) => id !== memberId && profiles.some((profile) => profile.memberId === id));
   const [reminder, setReminder] = useState("");
   const [saved, setSaved] = useState(null);
+  const [advisorSave, setAdvisorSave] = useState(null);
   const [reminderSaved, setReminderSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -282,7 +289,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     setKeepSeparateWarranty(false);
     setMemberId(id);
     setResolution(null);
-    setLinks((current) => current.filter((value) => value !== id));
+    setLinks((current) => current?.filter((value) => value !== id) ?? null);
 
   }
 
@@ -377,9 +384,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
-  const relatedPeople = people.filter(({ filingRole }) => filingRole === "related");
+  const relatedPeople = people.filter(({ filingRole, role }) =>
+    filingRole === "related" && (!policy || role === "Insured member"));
   const knownPeople = new Set([...primaryPeople, ...relatedPeople].map(({ name }) => name.trim().toLowerCase()));
-  const legacyNames = [...(detail?.extracted?.coveredMembers ?? []),
+  const legacyNames = policy ? insuredNames : [...(detail?.extracted?.coveredMembers ?? []),
     ...(detail?.extracted?.nominees ?? []).map(({ name }) => name)];
   for (const name of legacyNames) {
     if (typeof name !== "string" || !name.trim()) continue;
@@ -392,6 +400,19 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const connectionSuggestions = phase === "connections" ? [...primaryPeople, ...relatedPeople].map((person) => ({
     person, matches: profileNameCandidates(person, profiles).filter(({ profile }) => profile.memberId !== memberId),
   })) : [];
+  const advisor = policy && fields.advisorContact?.name && fields.advisorContact?.mobile ? fields.advisorContact : null;
+
+  async function addAdvisor() {
+    if (!advisor || advisorSave?.busy || advisorSave?.complete) return;
+    setAdvisorSave({ busy: true });
+    try {
+      const result = await saveInsuranceAdvisor(advisor);
+      setAdvisorSave({ complete: true, message: result.alreadySaved
+        ? "This mobile number is already in Important Contacts." : "Advisor added to Important Contacts." });
+    } catch (failure) {
+      setAdvisorSave({ error: failure.message });
+    }
+  }
 
   const aadhaarReview = phase === "details" && Boolean(fields?.aadhaar) && /aadhaa?r/i.test(fields.documentType || "");
   const missingAadhaarName = Boolean(fields?.aadhaar && Object.hasOwn(fields.aadhaar, "fullName") && !fields.aadhaar.fullName?.trim());
@@ -444,6 +465,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             canRevealPan={detail?.canRevealPan}
             canRevealVoterId={detail?.canRevealVoterId}
             canRevealCasteCertificate={detail?.canRevealCasteCertificate}
+            canRevealRationCard={detail?.canRevealRationCard}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             educationLayout={educationLayout && !aadhaarReview}
             extraFields={aadhaarReview || panReview || (!discovery && (restrictedCertificate || birth || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType))) ? [] : extraFields.filter((field) =>
@@ -608,6 +630,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           </label>}
         </fieldset>}
         <div className="fk-review-filing-actions">
+          {policy && links.length > 0 && <p>Linked insured profiles: {profiles
+            .filter((profile) => links.includes(profile.memberId)).map(({ name }) => name).join(", ")}</p>}
           {verificationRequired && <label className="fk-scan-review-check">
             <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
             I checked the original and confirmed this is a separate document.
@@ -636,7 +660,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           {connectionProfiles.map(({ memberId: id, name }) => <label key={id} className="fk-scan-review-check">
             <input type="checkbox" checked={links.includes(id)} onChange={(event) => {
               const checked = event.target.checked;
-              setLinks((current) => checked ? [...current, id] : current.filter((value) => value !== id));
+              setLinks((current) => checked ? [...(current ?? links), id] : (current ?? links).filter((value) => value !== id));
             }} /> {name}
           </label>)}
           {connectionSuggestions.map(({ person, matches }, index) => <p key={index}>
@@ -686,6 +710,16 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <CheckCircle2 size={36} aria-hidden="true" /><h3>Document Saved!</h3>
         <p>{title} was filed under {profileName} in {category}{subcategory ? ` / ${subcategory}` : ""}.</p>
         {reminderSaved && <p>Reminder created for {reminder}.</p>}
+        {advisor && <fieldset>
+          <legend>Suggested Important Contact</legend>
+          <strong>{advisor.name}</strong>
+          <p>{advisor.mobile} · Insurance Advisor · Insurance</p>
+          {advisorSave?.complete ? <p role="status">{advisorSave.message}</p> :
+            <button type="button" className="fk-review-secondary" disabled={advisorSave?.busy} onClick={addAdvisor}>
+              {advisorSave?.busy ? "Adding advisor…" : "Add to Important Contacts"}
+            </button>}
+          {advisorSave?.error && <p role="alert">{advisorSave.error}</p>}
+        </fieldset>}
         <button type="button" className="fk-review-secondary fk-saved-review-action" aria-expanded={recordOpen}
           onClick={() => setRecordOpen((open) => !open)}>
           <FileText size={18} aria-hidden="true" /> {recordOpen ? "Hide record" : "View record"}

@@ -102,6 +102,13 @@ def project_saved(extracted):
                                     for row in extracted.get("familyMembers", [])]}, number=number)
 
 
+def number_for_reveal(extracted):
+    if extracted.get("documentType") != TYPE:
+        return None
+    return next((row["value"] for row in project_saved(extracted)["details"]
+                 if row["fieldKey"] == NUMBER_KEY and len(number_key(row["value"])) > 4), None)
+
+
 def for_review(extracted):
     result = project_saved(extracted)
     for row in result["details"]:

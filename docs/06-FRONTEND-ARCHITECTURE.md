@@ -57,3 +57,7 @@ Launching the installed PWA at the root opens its first-run splash and three onb
 CategoriesPage uses the same family-filtered records for Identity & Personal type lists and record counts. It reuses SavedDocumentPreview for typed scan records and keeps untyped records available in Other Documents.
 
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
+
+In Education Documents, More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
+
+Insurance policy review preselects related links for uniquely matching insured names in the current account. Review Connections can override these selections before save. The policy is filed once and appears in the linked profiles' Connected Documents. The saved screen offers to add the extracted advisor to Important Contacts and checks the current account for an existing normalized mobile number before creating a contact.

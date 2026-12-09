@@ -120,6 +120,30 @@ export async function addImportantContact(contactData) {
   return data.contact;
 }
 
+function normalizedContactMobile(value) {
+  const cleaned = value?.trim();
+  if (!cleaned || !/^\+?[\d() .-]+$/.test(cleaned)) return "";
+  const digits = cleaned.replace(/\D/g, "");
+  if (/^[6-9]\d{9}$/.test(digits)) return `+91${digits}`;
+  if (/^0[6-9]\d{9}$/.test(digits)) return `+91${digits.slice(1)}`;
+  if (/^91[6-9]\d{9}$/.test(digits)) return `+${digits}`;
+  return cleaned.startsWith("+") && /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : "";
+}
+
+export async function saveInsuranceAdvisor({ name, mobile }) {
+  const mobileNumber = normalizedContactMobile(mobile);
+  if (!name?.trim() || name.trim().length > 100 || !mobileNumber) {
+    throw new Error("Check the advisor name and mobile number before adding the contact.");
+  }
+  const contacts = await getImportantContacts();
+  const existing = contacts.find((contact) => normalizedContactMobile(contact.mobileNumber) === mobileNumber);
+  if (existing) return { contact: existing, alreadySaved: true };
+  const contact = await addImportantContact({
+    name: name.trim(), mobileNumber, category: "Insurance", role: "Insurance Advisor",
+  });
+  return { contact, alreadySaved: false };
+}
+
 // ======================================================
 // PUT: UPDATE CONTACT
 // ======================================================

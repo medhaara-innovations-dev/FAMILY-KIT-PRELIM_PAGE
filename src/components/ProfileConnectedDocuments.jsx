@@ -186,12 +186,16 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const grants = permissionState.recipients || NO_GRANTS;
   const owned = accessEnabled && !readOnly
     ? (documents || []).filter((item) => item.memberId === memberId && !item.reviewPending) : [];
+  const linkedPolicies = accessEnabled && !readOnly
+    ? (documents || []).filter((item) => item.category === "Insurance" && item.memberId !== memberId &&
+        !item.reviewPending && Array.isArray(item.linkedMemberIds) && item.linkedMemberIds.includes(memberId)) : [];
+  const records = [...owned, ...linkedPolicies];
   const shared = readOnly
     ? sharedRecords.map((item) => ({ ...item, documentId: item.id }))
     : owned.filter((item) => accessFor(grants, item).length > 0);
   const activeId = params.get("profile-document");
-  const active = (readOnly ? shared : owned).find((item) => item.documentId === activeId);
-  const visible = tab === "shared" ? shared : owned;
+  const active = (readOnly ? shared : records).find((item) => item.documentId === activeId);
+  const visible = tab === "shared" ? shared : records;
   const selectedRecords = useRef([]);
   selectedRecords.current = visible.filter((item) => selection?.includes(item.documentId));
 
@@ -289,7 +293,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   return <section className={`fk-profile-connected-docs fk-profile-records${profileLayout ? " fk-profile-records--reference" : ""}`}>
     <h3>Connected Documents</h3>
     <div className="fk-profile-document-filters" role="group" aria-label="Document ownership">
-      <button type="button" aria-pressed={tab === "mine"} onClick={() => changeTab("mine")}>My Records ({owned.length})</button>
+      <button type="button" aria-pressed={tab === "mine"} onClick={() => changeTab("mine")}>My Records ({records.length})</button>
       <button type="button" aria-pressed={tab === "shared"} onClick={() => changeTab("shared")}>Shared ({shared.length})</button>
     </div>
     {profileLayout && <div className="fk-profile-document-filters fk-profile-record-shortcuts" aria-label="Jump to document category">
@@ -350,7 +354,8 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
       onCancel={(event) => { event.preventDefault(); close(); }}>
       {active && <ProfileRecordViewer key={active.documentId} item={active} memberId={memberId}
         profileLayout={profileLayout}
-        memberName={memberName} readOnly={readOnly} canManage={canManage} grants={accessFor(grants, active)}
+        memberName={memberName} readOnly={readOnly} linked={!readOnly && active.memberId !== memberId}
+        canManage={canManage && active.memberId === memberId} grants={accessFor(grants, active)}
         permissionsReady={Boolean(permissionState.recipients)} permissionError={permissionState.error}
         onPermissionsClose={() => setPermissionRevision((value) => value + 1)}
         onClose={close} />}
@@ -358,7 +363,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   </section>;
 }
 
-function ProfileRecordViewer({ item, memberId, memberName, readOnly, canManage, grants, permissionsReady, permissionError, profileLayout,
+function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, canManage, grants, permissionsReady, permissionError, profileLayout,
   onPermissionsClose, onClose }) {
   const [history, setHistory] = useState({});
   const [version, setVersion] = useState(null);
@@ -428,9 +433,9 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, canManage, 
     <SavedDocumentPreview key={version?.versionId || "current"} item={viewed} title={viewed.fileName}
       profileLabel={memberName} profilePreview originalUrl={originalUrl} allowShare={!readOnly}
       profileActions={profileLayout} actionsOpen={profileLayout && menuOpen} onActionsClose={() => setMenuOpen(false)}
-      onProfile={onClose} onReplace={hasHistory && !version ? replace : undefined}
-      onRemove={!readOnly && !version && !removing ? remove : undefined} />
-    {!profileLayout && !readOnly && !version && <div className="fk-cat-document-actions">
+      onProfile={onClose} onReplace={hasHistory && !linked && !version ? replace : undefined}
+      onRemove={!readOnly && !linked && !version && !removing ? remove : undefined} />
+    {!profileLayout && !readOnly && !linked && !version && <div className="fk-cat-document-actions">
       {hasHistory && <button type="button" onClick={replace}>Replace original</button>}
       {canManage && <button type="button" aria-expanded={editingAccess} onClick={() => {
         if (editingAccess) onPermissionsClose();

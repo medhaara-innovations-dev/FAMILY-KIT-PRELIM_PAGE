@@ -224,6 +224,9 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(extracted["familyMembers"], ["Fixture Head", "Fixture Member"])
         self.assertEqual(extracted["details"][0]["value"], "1234")
         self.assertNotIn("SYNTHETIC001234", json.dumps(draft))
+        self.assertTrue(draft["canRevealRationCard"])
+        self.assertEqual(self.request(path + "/review", {"action": "revealRationCard"}),
+                         (200, {"number": "SYNTHETIC001234"}))
         self.assertNotIn("Excluded", json.dumps(draft))
         self.assertNotIn("additionalFields", draft)
         payload = {"memberId": "PROFILE#SELF", "category": "Family", "subcategory": "Ration Card",
@@ -500,6 +503,29 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(draft["extracted"]["details"][0]["value"], "Fixture Learner")
         self.assertNotIn("additionalFields", draft)
 
+    def test_gemini_household_routes_invoices_and_warranties_to_structured_extraction(self):
+        code = scanner(Storage())
+        extract_document = code["extract_document"]
+        for fixture_name, kind in (("household-invoice", "Purchase Invoice"),
+                                   ("household-warranty", "Manufacturer Warranty"),
+                                   ("household-extended", "Extended Warranty")):
+            with self.subTest(kind=kind):
+                discovery = SimpleNamespace(require_payload=lambda: {"documentType": kind})
+                with patch.dict(code, {"extract_document": lambda client, request: (
+                    extract_document(client, request) if request.scope == "household_document_extraction" else discovery
+                )}), patch.object(code["extraction_trace"], "record_result"):
+                    extracted, _, filing = code["extract"](
+                        fixture(fixture_name), "application/pdf", {"provider": "gemini"},
+                    )
+                self.assertEqual(extracted["documentType"], kind)
+                self.assertEqual(filing["category"], "Bills & Warranties")
+                self.assertEqual(extracted["products"][0]["serialNumber"], "QATEST1234")
+                if kind == "Purchase Invoice":
+                    self.assertEqual(len(extracted["products"]), 3)
+                    self.assertEqual(extracted["invoice"]["invoiceNumber"], "QA-INV-1234")
+                else:
+                    self.assertEqual(extracted["products"][0]["warranties"][0]["type"], kind)
+
     def test_household_invoice_multiple_assets_and_separate_warranties(self):
         def save(path, draft, devices, keep_separate=False):
             return self.request(path + "/review", {"memberId": "PROFILE#SELF",
@@ -560,6 +586,45 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(self.request(f"{PREFIX}/scans?household={quote(fridge)}")[1]["documents"], [])
         self.assertEqual(self.request(invoice_path + "/original")[0], 200)
 
+    def test_education_recovers_an_intermediate_stream_without_overwriting_marks(self):
+        code = scanner(Storage())
+        first = {"documentType": "Marks Memo", "fields": {
+            "qualification": "Intermediate", "specialization": "HEC", "institution": "Fixture College",
+        }, "fieldLabels": {"institution": "Principal"}, "totals": {"marksObtained": "943"}}
+        second = {"streamSubjects": ["Mathematics IA", "Mathematics IB", "Physics", "Chemistry"],
+                  "totals": {"marksObtained": "1000"}}
+        with patch.dict(code):
+            code["read_extraction"] = lambda *args: second if args[-1] == "education_stream_recovery" else first
+            extracted = code["extract_academic_document"]({})
+        rows = {row["fieldKey"]: (row["label"], row["value"]) for row in extracted["details"]}
+        self.assertEqual(rows["institution"], ("School / College name", "Fixture College"))
+        self.assertEqual(rows["specialization"], ("Stream (inferred)", "MPC"))
+        self.assertEqual(rows["marksObtained"][1], "943")
+
+    def test_education_recovers_printed_aggregate_before_using_grade(self):
+        code = scanner(Storage())
+        first = {"documentType": "Marks Memo", "fields": {"studentName": "Fixture Learner", "grade": "A"}}
+        second = {"totals": {"marksObtained": 943}, "fieldLabels": {"marksObtained": "Grand Total"}}
+        with patch.dict(code), patch.object(code["extraction_trace"], "record_result"):
+            code["read_extraction"] = lambda *args: second if args[-1] == "education_marks_recovery" else first
+            extracted = code["extract_academic_document"]({})
+        self.assertIn({"fieldKey": "marksObtained", "label": "Grand Total", "value": "943"}, extracted["details"])
+        self.assertNotIn("grade", code["education_extraction"].field_values(extracted))
+
+    def test_gemini_education_routes_to_shared_extractor(self):
+        code = scanner(Storage())
+        discovery = SimpleNamespace(require_payload=lambda: {"documentType": "Statement of Marks"})
+        extract_document = code["extract_document"]
+        with patch.dict(code, {"extract_document": lambda client, request: (
+            extract_document(client, request) if request.scope == "education_extraction" else discovery
+        )}), patch.object(code["extraction_trace"], "record_result"):
+            extracted, _, filing = code["extract"](
+                fixture("education-consolidated"), "application/pdf", {"provider": "gemini"},
+            )
+        self.assertEqual(extracted["documentType"], "Marks Memo")
+        self.assertEqual(filing["category"], "Education & Career")
+        self.assertNotIn("subjects", extracted["education"])
+
     def test_education_marks_save_reopen_and_distinct_originals(self):
         certificate_path, certificate = self.scan("education")
         marks_path, marks = self.scan("education-consolidated")
@@ -581,7 +646,7 @@ class LocalScannerHttpTests(unittest.TestCase):
             self.assertEqual(reopened["extracted"], saved["extracted"])
             ids.add(reopened["documentId"])
             if path == marks_path:
-                self.assertEqual([row["subjectName"] for row in reopened["education"]["subjects"]], ["Mathematics", "Physics"])
+                self.assertNotIn("subjects", reopened["education"])
                 self.assertNotIn("Excluded", json.dumps(reopened))
         self.assertEqual(len(ids), 2)
         self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
@@ -632,6 +697,46 @@ class LocalScannerHttpTests(unittest.TestCase):
             self.assertEqual(original.read(5), b"%PDF-")
         self.assertEqual(self.request(path + "/original?version=12345678-1234-4234-8234-123456789abc")[0], 404)
 
+    def test_gemini_policy_uses_separate_structured_summary(self):
+        code = scanner(Storage())
+        result = SimpleNamespace(require_payload=lambda: {"documentType": "Insurance Policy", "category": "Insurance"})
+        extract_document = code["extract_document"]
+        with patch.dict(code, {"extract_document": lambda client, request: (
+            extract_document(client, request) if request.scope == "insurance_policy_summary" else result
+        )}), patch.object(code["extraction_trace"], "record_result"):
+            extracted, _, filing = code["extract"](
+                fixture("policy-error"), "application/pdf", {"provider": "gemini"},
+            )
+        self.assertEqual(filing["category"], "Insurance")
+        self.assertEqual(extracted["policy"]["inceptionDate"], "2020-01-01")
+        self.assertEqual(extracted["policy"]["startDate"], "2026-01-01")
+        self.assertEqual(extracted["policy"]["paymentFrequency"], "Quarterly")
+        self.assertEqual(extracted["policyCaptions"]["inceptionDate"], "Original inception")
+        self.assertEqual(extracted["nominees"][0]["dateOfBirth"], "1998-01-02")
+        self.assertEqual(extracted["coveredMembers"], ["Fixture Person", "Fixture Member"])
+        self.assertEqual(filing["people"], [{"name": "Fixture Member", "dateOfBirth": "2005-05-01",
+                                            "role": "Insured member", "filingRole": "related"}])
+        self.assertNotIn("preExistingConditions", extracted)
+
+    def test_policy_nominees_list_saved_associated_policies(self):
+        path, draft = self.scan("policy-error")
+        path2, draft2 = self.scan("policy")
+        endpoint = f"{PREFIX}/scans?nominees=1"
+        self.assertEqual(self.request(endpoint), (200, {"nominees": []}))
+        for record_path, record in ((path, draft), (path2, draft2)):
+            status, _ = self.request(record_path + "/review", {"memberId": "PROFILE#SELF", "category": "Insurance",
+                "subcategory": "Health Insurance Policy", "extracted": record["extracted"]})
+            self.assertEqual(status, 200)
+        status, result = self.request(endpoint)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(result["nominees"]), 1)
+        nominee = result["nominees"][0]
+        self.assertEqual(nominee["name"], "Fixture Nominee")
+        self.assertEqual({policy["documentId"] for policy in nominee["policies"]},
+                         {draft["documentId"], draft2["documentId"]})
+        self.assertTrue(all(row["relationship"] == "Spouse" for row in nominee["policies"]))
+        self.assertNotIn("1998-01-02", json.dumps(result))
+
     def test_policy_failure_then_cache_hit_over_http(self):
         path, draft = self.scan("policy-error")
         status, _ = self.request(path + "/review", {"memberId": "PROFILE#SELF", "category": "Insurance",
@@ -641,5 +746,10 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(self.request(path + "/review", action)[0], 503)
         success = self.request(path + "/review", action)
         self.assertEqual(success[0], 200)
+        fields = {row["label"]: row for row in success[1]["additionalFields"]}
+        self.assertEqual(fields["Pre-existing conditions · Fixture Person"]["page"], 1)
+        self.assertEqual(fields["Annual health check-ups"]["page"], 1)
+        self.assertEqual(fields["Insurer toll-free numbers"]["originalValue"], "1800 000 000")
+        self.assertEqual(fields["Insurer email addresses"]["originalValue"], "claims@example.invalid")
         self.assertEqual(success, self.request(path + "/review", action))
         self.assertEqual(self.request(f"{PREFIX}/metrics")[1]["policy-error:additional"], 2)

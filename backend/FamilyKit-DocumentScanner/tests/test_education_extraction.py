@@ -7,6 +7,66 @@ import education_extraction as education
 
 
 class EducationExtractionTests(unittest.TestCase):
+    def test_study_certificate_keeps_attendance_fields(self):
+        result = education.extract({"documentType": "Study Certificate", "fields": {
+            "studentName": "Fixture Learner", "fatherName": "Fixture Parent",
+            "qualification": "Classes VIII to X", "studyPeriod": "2020–2023",
+            "institution": "Fixture School", "board": "Fixture Board",
+            "passingYear": "2023", "percentage": "90%", "grade": "A",
+        }, "fieldLabels": {"studyPeriod": "Studied from and to"}, "totals": {"marksObtained": "900"}})
+        self.assertEqual(set(education.field_values(result)),
+                         {"studentName", "fatherName", "qualification", "studyPeriod", "institution"})
+        self.assertEqual(next(row["label"] for row in result["details"] if row["fieldKey"] == "studyPeriod"),
+                         "Studied from and to")
+
+    def test_academic_results_keep_institution_and_awarder_separate(self):
+        fields = {"institution": "Fixture College", "board": "Fixture University",
+                  "passingYear": "2024", "studyPeriod": "2021–2024", "grade": "First Class with Distinction"}
+        payload = {"documentType": "Marks Memo", "fields": fields, "fieldLabels": {"grade": "Class awarded"},
+                   "subjects": [{"subjectName": "Physics", "marksObtained": "90"}]}
+        result = education.extract(payload)
+        self.assertEqual(education.field_values(result), {key: value for key, value in fields.items() if key != "studyPeriod"})
+        self.assertNotIn("subjects", result["education"])
+        result = education.extract({**payload, "totals": {"marksObtained": "750", "maximumMarks": "1000",
+                                    "maximumMarksEvidence": "Maximum marks: 1,000"}})
+        self.assertEqual(education.field_values(result)["percentage"], "75%")
+        self.assertNotIn("grade", education.field_values(result))
+
+    def test_degree_splits_printed_branch_and_keeps_location_separate(self):
+        result = education.extract({"documentType": "Provisional Certificate", "fields": {
+            "qualification": "M. Tech. (Power Electronics)", "institution": "Fixture College",
+            "institutionCity": "Fixture Town", "board": "Fixture University",
+        }, "fieldLabels": {
+            "qualification": "passed M. Tech. (Power Electronics) degree", "institution": "College:",
+            "institutionCity": "College:", "board": "Fixture University",
+        }})
+        self.assertEqual(education.field_values(result), {
+            "qualification": "M. Tech.", "specialization": "Power Electronics",
+            "institution": "Fixture College", "institutionCity": "Fixture Town", "board": "Fixture University",
+        })
+        labels = {row["fieldKey"]: row["label"] for row in result["details"]}
+        self.assertEqual(labels["institution"], "College:")
+        self.assertEqual(labels["institutionCity"], "Institution location")
+        self.assertEqual(labels["qualification"], "Class / Qualification")
+        self.assertEqual(labels["board"], "Board / University")
+
+    def test_intermediate_stream_requires_a_clear_subject_combination(self):
+        for subjects, model_group, evidence, expected, inferred in (
+            (["Mathematics IA", "Mathematics IB", "Physics", "Chemistry"], "HEC", None, "MPC", True),
+            (["Botany", "Zoology", "Physics", "Chemistry"], None, None, "BiPC", True),
+            (["History", "Economics", "Civics"], None, None, "HEC", True),
+            (["Physics", "Chemistry"], "HEC", None, None, False),
+            (["Mathematics", "Physics", "Chemistry"], "Vocational Group",
+             "Group: Vocational Group", "Vocational Group", False),
+        ):
+            with self.subTest(subjects=subjects, model_group=model_group):
+                result = education.extract({"documentType": "Marks Memo", "streamSubjects": subjects,
+                    "printedStreamEvidence": evidence,
+                    "fields": {"qualification": "Intermediate", "specialization": model_group}})
+                self.assertEqual(education.field_values(result).get("specialization"), expected)
+                self.assertEqual(any(row["label"] == "Stream (inferred)" for row in result["details"]), inferred)
+                self.assertNotIn("streamSubjects", result["education"])
+
     def test_generated_titles(self):
         for kind, qualification, expected in (
             ("TC", "10th", "10th TC"),
@@ -62,7 +122,7 @@ class EducationExtractionTests(unittest.TestCase):
             self.assertNotIn("percentage", document["education"])
 
     def test_printed_labels_and_independent_aggregate_marks(self):
-        labels = {"studentName": "This is to certify that", "rollNumber": "H.T. No.",
+        labels = {"studentName": "Candidate name", "rollNumber": "H.T. No.",
                   "marksObtained": "Total marks in figures", "marksInWords": "Total in words"}
         document = education.extract({"documentType": "Marks Memo",
             "fields": {"studentName": "Fixture Learner", "rollNumber": "000123"},
@@ -78,7 +138,30 @@ class EducationExtractionTests(unittest.TestCase):
         document = education.extract({"documentType": "SSC Certificate",
             "fields": {"studentName": "Fixture Learner"}, "totals": {"marksInWords": "Nine four three"}})
         self.assertEqual(education.field_values(document), {"studentName": "Fixture Learner", "marksInWords": "Nine four three"})
-        self.assertTrue(all(not row["label"] for row in document["details"]))
+        self.assertEqual([row["label"] for row in document["details"]], ["Student name", "Marks in words"])
+
+    def test_review_captions_and_unsubstantiated_maximum(self):
+        payload = {"documentType": "Marks Memo", "passingYearSource": "exam",
+                   "fields": {"studentName": "Fixture Learner", "rollNumber": "123",
+                              "institution": "Fixture College", "institutionCity": "Fixture District",
+                              "passingYear": "2022"},
+                   "fieldLabels": {"studentName": "CERTIFIED THAT", "rollNumber": "bearing ROLL NO.",
+                                   "institution": "Fixture College", "institutionCity": "DISTRICT",
+                                   "passingYear": "MAY-2022"},
+                   "totals": {"marksObtained": "943", "maximumMarks": "1000", "marksInWords": "NINE***FOUR***THREE*"}}
+        result = education.extract(payload)
+        rows = {row["fieldKey"]: (row["label"], row["value"]) for row in result["details"]}
+        self.assertEqual(rows["studentName"][0], "Student name")
+        self.assertEqual(rows["rollNumber"][0], "ROLL NO.")
+        self.assertEqual(rows["institution"][0], "School / College name")
+        self.assertEqual(rows["institutionDistrict"], ("DISTRICT", "Fixture District"))
+        self.assertNotIn("institutionCity", rows)
+        self.assertEqual(rows["passingYear"], ("Exam year", "2022"))
+        self.assertEqual(rows["marksInWords"][1], "NINE FOUR THREE")
+        self.assertNotIn("percentage", rows)
+        payload["totals"]["marksInWords"] = "FIVETHREEZERO"
+        result = education.extract(payload)
+        self.assertEqual(education.field_values(result)["marksInWords"], "FIVE THREE ZERO")
 
     def test_passing_year_retains_printed_caption_and_omits_ambiguous_values(self):
         document = education.extract({"documentType": "SSC Certificate",

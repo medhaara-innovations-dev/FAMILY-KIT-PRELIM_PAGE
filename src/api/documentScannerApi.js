@@ -19,6 +19,13 @@ export async function scannerRequest(path, { data, signal, method = data ? "POST
   return payload;
 }
 
+export async function listPolicyNominees(signal) {
+  if (!scannerAvailable) return [];
+  const { nominees } = await scannerRequest("?nominees=1", { signal });
+  if (!Array.isArray(nominees)) throw new Error("Policy nominees are unavailable.");
+  return nominees;
+}
+
 export async function stageScan(file, mime, reviewRequired = false) {
   const { documentId, upload, reviewSupported, autoAssignSupported } = await scannerRequest("/upload", { data: { mime } });
   if (reviewRequired && (!reviewSupported || !autoAssignSupported)) throw new Error("The document review service needs an update before this flow can be used.");

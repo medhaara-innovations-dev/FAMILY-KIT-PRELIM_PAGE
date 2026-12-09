@@ -129,3 +129,19 @@ export function profileNameCandidates(subject, profiles) {
     .filter((match) => !hasStrongerMatch || !match.uncorroboratedSharedWord)
     .sort((a, b) => b.score - a.score);
 }
+
+export function insuredProfileLinks(names, people, profiles) {
+  const links = new Set();
+  for (const name of names) {
+    if (typeof name !== "string" || !name.trim()) continue;
+    const recordedDates = new Set(people
+      .filter((person) => person.role === "Insured member" && sameNameSpelling(name, person.name))
+      .map((person) => birthDate(person.dateOfBirth)).filter(Boolean));
+    if (recordedDates.size > 1) continue;
+    const [dateOfBirth] = recordedDates;
+    const strong = profileNameCandidates({ name, dateOfBirth }, profiles)
+      .filter((match) => !match.birthDateConflict && sameNameSpelling(name, match.displayName));
+    if (strong.length === 1) links.add(strong[0].profile.memberId);
+  }
+  return [...links];
+}

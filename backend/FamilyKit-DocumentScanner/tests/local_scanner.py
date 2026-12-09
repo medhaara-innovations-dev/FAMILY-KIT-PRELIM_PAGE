@@ -182,7 +182,11 @@ class Provider:
             if kind == "policy-error" and count == 1:
                 raise error("SyntheticFailure")
             result = {"waitingPeriods": "36 months" if kind.endswith("replacement") else "24 months",
-                      "roomRentLimits": "Shared room", "copayment": "10%"}
+                      "roomRentLimits": "Shared room", "copayment": "10%",
+                      "annualHealthCheckups": {"value": "One check-up per policy year", "page": 1},
+                      "tollFreeNumbers": "1800 000 000",
+                      "emails": "claims@example.invalid",
+                      "preExistingConditions": [{"memberName": "Fixture Person", "value": "Printed disclosure", "page": 1}]}
         elif scope == "retry":
             result = {"dateOfBirth": "2000-01-02"}
         elif kind.startswith("passport"):
@@ -305,10 +309,17 @@ class Provider:
             result = {"documentType": "Health Insurance Policy", "typeKey": "Health Insurance Policy",
                       "policy": {"insurer": "Fixture Insurer", "policyholder": "Fixture Person",
                                  "policyNumber": "SYN-LOCAL-2" if kind == "policy-error" else "SYN-LOCAL-1",
+                                 "planName": "Fixture Plan", "inceptionDate": "2020-01-01",
+                                 "startDate": "2026-01-01", "premium": "INR 3502", "paymentFrequency": "Quarterly",
                                  "renewalDate": "2027-01-01",
                                  "expiryDate": "2027-01-01"},
+                      "policyCaptions": {"inceptionDate": "Original inception", "startDate": "Period begins"},
+                      "coveredMembers": ["Fixture Person", "Fixture Member"],
+                      "insuredPeople": [{"name": "Fixture Member", "dateOfBirth": "2005-05-01"},
+                                        {"name": "Fixture Nominee", "dateOfBirth": "1998-01-02"}],
+                      "nominees": [{"name": "Fixture Nominee", "dateOfBirth": "1998-01-02", "relationship": "Spouse"}],
                       "advisorContact": {"name": "Fixture Advisor", "mobile": "0000000000"}}
-        elif kind in {"education", "class-ten-alternate", "education-consolidated", "partial"} and "memoPeriod, totals, and subjects" in prompt:
+        elif kind in {"education", "class-ten-alternate", "education-consolidated", "partial"} and "memoPeriod, and totals" in prompt:
             is_marks = kind in {"class-ten-alternate", "education-consolidated"}
             result = {"documentType": "Marks Memo" if is_marks else
                       "Provisional Certificate" if kind == "education" else "Other Education Document",
@@ -318,7 +329,8 @@ class Provider:
                                  "institution": "Fixture College" if is_marks else None,
                                  "schoolAssessmentScheme": "Excluded"},
                       "memoType": "Consolidated" if kind == "education-consolidated" else "Individual Examination",
-                      "totals": {"marksObtained": "777", "maximumMarks": "1000"},
+                      "totals": {"marksObtained": "777", "maximumMarks": "1000",
+                                 "maximumMarksEvidence": "Maximum marks: 1000"},
                       "subjects": [{"subjectName": "Mathematics", "marksObtained": "80", "maximumMarks": "100",
                                     "result": "Pass", "grade": "A", "unapproved": "Excluded"},
                                    {"subjectName": "Physics", "marksObtained": "95", "maximumMarks": "100"}]}

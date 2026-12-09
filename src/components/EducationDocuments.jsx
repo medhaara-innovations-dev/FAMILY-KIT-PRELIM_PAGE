@@ -126,12 +126,14 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const [active, setActive] = useState(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selection, setSelection] = useState(initialSelection);
+  const [choosingRemoval, setChoosingRemoval] = useState(false);
   const [shareFiles, setShareFiles] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const activeItem = records.find((item) => keyOf(item) === active);
   const actionItem = selection?.length === 1 ? records.find((item) => keyOf(item) === selection[0])
     : !selection?.length && records.length === 1 ? records[0] : null;
+  const removable = career ? [] : records.filter((item) => !item.sharedSource);
   const recordRef = useRef(records);
   recordRef.current = records;
   const urlRef = useRef(originalUrl);
@@ -190,13 +192,13 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     viewer.current?.close();
     openReplacement(item);
   }
-  async function removeOriginal() {
-    if (busy || !actionItem || actionItem.sharedSource ||
-      !window.confirm(`Permanently remove "${actionItem.fileName}" from FamilyKit?`)) return;
+  async function removeOriginal(item) {
+    if (busy || !item || item.sharedSource ||
+      !window.confirm(`Permanently remove "${item.fileName}" from FamilyKit?`)) return;
     setBusy(true);
     setError("");
     try {
-      await onDelete(actionItem);
+      await onDelete(item);
       setSelection(null);
       galleryActions.current?.close();
     } catch (cause) {
@@ -211,9 +213,19 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       <h2 id="fk-education-title">{career ? "Career Documents" : "Education Documents"}</h2>
       <button type="button" aria-label="More actions" aria-haspopup="dialog" onClick={() => galleryActions.current?.showModal()}><MoreVertical size={20} /></button>
     </header>
-    <dialog ref={galleryActions} className="fk-document-dialog fk-identity-actions-dialog fk-education-actions" aria-label="More Actions">
+    <dialog ref={galleryActions} className="fk-document-dialog fk-identity-actions-dialog fk-education-actions"
+      aria-label="More Actions" onClose={() => setChoosingRemoval(false)}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => galleryActions.current?.close()}><X size={18} /></button>
       <h2>More Actions</h2>
+      {choosingRemoval ? <>
+        <p>Choose a certificate to remove.</p>
+        {removable.map((item) => <button type="button" key={keyOf(item)} disabled={busy}
+          onClick={() => removeOriginal(item)}><FileText size={18} />
+          <span className="fk-education-removal-name">{nameOf(item)}
+            {item.fileName && item.fileName !== nameOf(item) && <small>{item.fileName}</small>}
+          </span></button>)}
+        <button type="button" disabled={busy} onClick={() => setChoosingRemoval(false)}>Back</button>
+      </> : <>
       <button type="button" onClick={() => {
         galleryActions.current?.close();
         onProfile({ memberId: profile.id, sharedSource: records.find((record) => record.sharedSource)?.sharedSource });
@@ -221,9 +233,11 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       <button type="button" disabled={!canReplace(actionItem) || busy}
         onClick={() => replaceOriginal(actionItem)}><RefreshCw size={18} /> Replace original</button>
       <button type="button" disabled><Lock size={18} /> Manage access</button>
-      <button type="button" className="fk-education-remove" disabled={busy || !actionItem || Boolean(actionItem.sharedSource)}
-        onClick={removeOriginal}><Trash2 size={18} /> Remove</button>
-      {!actionItem && records.length > 1 && <p>Select one document to remove it.</p>}
+      <button type="button" className="fk-education-remove"
+        disabled={busy || (actionItem ? Boolean(actionItem.sharedSource) : !removable.length)}
+        onClick={() => actionItem ? removeOriginal(actionItem) : setChoosingRemoval(true)}><Trash2 size={18} /> Remove</button>
+      {career && !actionItem && records.length > 1 && <p>Select one document to remove it.</p>}
+      </>}
       {error && <p role="alert">{error}</p>}
     </dialog>
     <div className="fk-education-filters">

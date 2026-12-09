@@ -456,6 +456,8 @@
 }
 
 .fk-education-actions.fk-document-dialog { width: min(270px, calc(100% - 32px)); }
+.fk-education-removal-name { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.fk-education-removal-name small { display: block; }
 :is(.fk-education-gallery, .fk-education-journey) .fk-education-actions button:not(.fk-document-close):not(.fk-document-primary) {
   width: 100%;
   justify-content: flex-start;

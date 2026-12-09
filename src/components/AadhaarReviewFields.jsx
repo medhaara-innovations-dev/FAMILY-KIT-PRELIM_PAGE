@@ -27,7 +27,7 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, canRevealCasteCertificate, editing, setEditing, pan, aadhaar, childNameOnly, education,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, canRevealCasteCertificate, canRevealRationCard, editing, setEditing, pan, aadhaar, childNameOnly, education,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice, educationLayout = false }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
@@ -43,7 +43,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
   ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
     .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
   const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
-    .sort((a, b) => education || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
+    .sort((a, b) => education || fields.policy || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
@@ -101,8 +101,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
             !(birth && fieldKey === "registration number");
           const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
           const casteNumber = fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number";
-          const maskedNumber = (incomeOrEws && fieldKey === "certificate number") ||
-            (fields.documentType === "Ration Card" && fieldKey === "rice card number");
+          const rationNumber = fields.documentType === "Ration Card" && fieldKey === "rice card number";
+          const maskedNumber = incomeOrEws && fieldKey === "certificate number";
           const rank = extractedFieldRank(fieldKey, label);
           const isAddress = fieldKey === "nativePlace" || /address/i.test(label) || /address/i.test(fieldKey || "");
           const isLicenceRelationship = fields.documentType === "Driving Licence" &&
@@ -127,6 +127,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
                   canReveal={canRevealVoterId} />
               : casteNumber ? <AadhaarNumber key={documentId} casteCertificate documentId={documentId} lastFourDigits={value}
                   canReveal={canRevealCasteCertificate} />
+              : rationNumber ? <AadhaarNumber key={documentId} rationCard documentId={documentId} lastFourDigits={value}
+                  canReveal={canRevealRationCard} />
               : maskedNumber ? `•••• ${value}` : canEdit ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : <>

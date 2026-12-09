@@ -32,7 +32,7 @@ import {
 
 import { ImportantContactsIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
 import useDocuments from "./components/useDocuments.js";
-import { scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
+import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
@@ -136,6 +136,8 @@ const categories = [
     Icon: UserRoundCheck,
     background: "#FAEFFB",
     color: "#C628C1",
+    route: "/nominees",
+    loadRecords: listPolicyNominees,
   },
   {
     name: "Notes",
@@ -440,9 +442,9 @@ export default function CategoriesPage() {
   // ==========================================
 
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
-    ({ memberId, linkedMemberIds }) => selectedFamily === "all-family" ||
+    ({ memberId, linkedMemberIds, category }) => selectedFamily === "all-family" ||
       (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
-        (documentsOpen && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
+        ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
   const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
     selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
@@ -465,7 +467,7 @@ export default function CategoriesPage() {
     }
     const records = categoryRecords[category.route];
     if (!records) return records;
-    if (category.route === "/important-contacts") return records.length;
+    if (category.route === "/important-contacts" || category.route === "/nominees") return records.length;
     const matchingRecords = category.route === "/events" && otherFamilySelected ? records.filter(({ familyEvent }) => familyEvent === true)
       : selectedFamily === "all-family" ? records : records.filter(
       ({ memberId }) => (memberId || SELF_PROFILE_ID) === selectedFamily
@@ -614,7 +616,7 @@ export default function CategoriesPage() {
       return;
     }
     if (category.route) {
-      const state = ["/important-contacts", "/diary", "/notes", "/events"].includes(category.route)
+      const state = ["/important-contacts", "/diary", "/notes", "/events", "/nominees"].includes(category.route)
         ? { fromCategories: true, selectedFamily, familyEventsOnly: otherFamilySelected && category.route === "/events" } : undefined;
       navigate(category.route, { state });
     }

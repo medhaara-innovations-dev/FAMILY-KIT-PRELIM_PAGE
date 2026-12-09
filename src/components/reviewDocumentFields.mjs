@@ -1,6 +1,11 @@
 const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits", "childNameSource"]);
 export const isIncomeOrEwsCertificate = (type) => type === "Income Certificate" || type === "EWS Certificate";
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
+const policyLabels = {
+  policyholder: "Policyholder / Proposer", insurer: "Insurer", planName: "Plan name",
+  inceptionDate: "Policy inception date", startDate: "Policy start date", expiryDate: "Policy expiry date",
+  premium: "Premium amount", paymentFrequency: "Payment frequency",
+};
 
 export function reviewDocumentRows(extracted) {
   const rows = [];
@@ -25,6 +30,22 @@ export function reviewDocumentRows(extracted) {
     }
   }
   visit(extracted, [], []);
+  if (extracted?.policy) {
+    const headline = ({ fieldKey }) => ["policyholder", "insurer", "planName"].includes(fieldKey);
+    const policies = Object.keys(policyLabels).flatMap((key) => rows.filter(({ path }) =>
+      path[0] === "policy" && path[1] === key).map((row) =>
+      ({ ...row, label: extracted.policyCaptions?.[key] || policyLabels[key] })));
+    const related = (group) => rows.filter(({ path }) => path[0] === group);
+    return [
+      ...policies.filter(headline),
+      ...related("coveredMembers").map((row) => ({ ...row, label: `Insured member ${Number(row.path[1]) + 1}` })),
+      ...policies.filter((row) => !headline(row)),
+      ...related("nominees").filter(({ path }) => path[2] !== "share").map((row) =>
+        ({ ...row, label: `Nominee ${Number(row.path[1]) + 1} · ${row.fieldKey === "dateOfBirth" ? "Date of birth" : captionFor(row.fieldKey)}` })),
+      ...related("advisorContact").map((row) => ({ ...row,
+        label: extracted.policyCaptions?.[row.fieldKey] || (row.fieldKey === "name" ? "Advisor name" : "Advisor mobile number") })),
+    ];
+  }
   if (extracted?.documentType === "Ration Card") {
     return rows.map((row) => row.path[0] === "familyMembers"
       ? { ...row, label: `Family member ${Number(row.path[1]) + 1}`, fieldKey: "name" } : row);

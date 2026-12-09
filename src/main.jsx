@@ -18,6 +18,7 @@ import SharedDependentProfile from "./SharedDependentProfile.jsx";
 import FamilyMemberProfile from "./FamilyMemberProfile.jsx";
 import MyProfile from "./MyProfile.jsx";
 import CategoriesPage from "./CategoriesPage.jsx";
+import NomineesPage from "./NomineesPage.jsx";
 import DocumentScannerPage from "./DocumentScannerPage.jsx";
 import EventsCalendarPage from "./EventsCalendarPage.jsx";
 import DiaryPage from "./DiaryPage.jsx";
@@ -77,6 +78,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
         <Route path="/categories" element={<CategoriesPage />} />
+        <Route path="/nominees" element={<NomineesPage />} />
         <Route path="/documents" element={<CategoriesPage />} />
         <Route path="/documents/scanner" element={<DocumentScannerPage />} />
         <Route path="/events" element={<EventsCalendarPage />} />
