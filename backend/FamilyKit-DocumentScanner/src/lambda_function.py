@@ -30,6 +30,7 @@ import income_ews_extraction
 import education_extraction
 import household_extraction
 import bank_details_extraction
+import category_extraction
 import dynamic_fields
 import gemini_discovery
 import extraction_pilot
@@ -803,18 +804,74 @@ def extract_household_document(media, document_type):
         "subject": {"name": extracted["invoice"].get("buyerName")}, "people": []}
 
 
+def is_vehicle_registration(value):
+    return isinstance(value, str) and value.strip().casefold() in {
+        "rc book", "rc smart card", "vehicle registration", "vehicle registration certificate",
+        "certificate of registration",
+    }
+
+
+def extract_vehicle_registration(media, page_count):
+    payload = read_extraction(bedrock_field_retry, media, rc_book_extraction.PROMPT, 2048, "rc_book_extraction")
+    verdict, registration, chassis = rc_book_extraction.validate_regions(
+        payload, page_count)
+    if verdict != "single_document":
+        raise UploadValidationBlocked(verdict)
+    fields = payload.get("fields")
+    fields = dict(fields) if isinstance(fields, dict) else {}
+    reported = payload.get("uncertainIdentifiers")
+    uncertain = {key for key in ("registrationNumber", "chassisNumber", "powerUnit")
+                 if isinstance(reported, list) and key in reported}
+    mismatched = False
+    for field, verified in (("registrationNumber", registration), ("chassisNumber", chassis)):
+        candidate = rc_book_extraction.identifier_key(fields.get(field))
+        if verified and candidate and candidate != rc_book_extraction.identifier_key(verified):
+            fields[field] = None
+            mismatched = True
+        else:
+            fields[field] = verified or fields.get(field)
+    for field in uncertain:
+        fields[field] = None
+    extracted = rc_book_extraction.project(fields)
+    values = {row["fieldKey"]: row["value"] for row in extracted["details"]}
+    owner = values.get("ownerName")
+    return extracted, None, {
+        "category": rc_book_extraction.CATEGORY, "subcategory": rc_book_extraction.TYPE,
+        "subject": {"name": owner, "dateOfBirth": None}, "people": [],
+        "extractionHasUnreadableFields": bool(uncertain) or mismatched
+        or any(not values.get(key) for key in ("registrationNumber", "chassisNumber")),
+    }
+
+
+def extract_category_document(media, kind):
+    payload = read_extraction(bedrock_field_retry, media, category_extraction.prompt(kind),
+                              3072, "category_document_extraction")
+    if extracted := category_extraction.project(kind, payload):
+        return extracted
+    raise UploadValidationBlocked("uncertain")
+
+
 def extract(content, mime, run=None):
     media_format = FORMATS[mime][0]
     if run and run.get("provider") == "gemini":
         page_count = document_validation.page_count(content, media_format)
         request = ExtractionRequest(
             content, media_format, gemini_discovery.PROMPT + ", ".join(sorted(DOCUMENT_CATEGORIES))
-            + "\n" + education_extraction.IDENTIFICATION + "\n" + household_extraction.IDENTIFICATION,
+            + "\n" + education_extraction.IDENTIFICATION + "\n" + household_extraction.IDENTIFICATION
+            + category_extraction.IDENTIFICATION
+            + "\nIdentify confirmed Indian vehicle registration certificates as RC Book.",
             model, 4096, required_keys=("documentType",), max_input_bytes=FORMATS[mime][1],
         )
         result = extract_document(bedrock, request)
         extraction_trace.record_result(run, result)
         payload = result.require_payload()
+        discovered_kind = payload.get("documentType")
+        if is_vehicle_registration(discovered_kind) or (kind := category_extraction.recognized_type(discovered_kind)):
+            modality = "document" if media_format == "pdf" else "image"
+            media = {modality: {"format": media_format, "source": {"bytes": content}}}
+            if is_vehicle_registration(discovered_kind):
+                return extract_vehicle_registration(media, page_count)
+            return extract_category_document(media, kind)
         if passport_extraction.is_passport(payload.get("documentType")):
             modality = "document" if media_format == "pdf" else "image"
             return extract_passport({modality: {"format": media_format, "source": {"bytes": content}}}, page_count)
@@ -901,9 +958,9 @@ def extract(content, mime, run=None):
     if identification.get("confirmedAadhaar") is True:
         payload = read_extraction(bedrock, media, aadhaar_extraction.EXTRACT, 768, "aadhaar_extraction")
         return aadhaar_extraction.extraction_result(payload)
-    prompt = PROMPT
+    prompt = PROMPT + category_extraction.IDENTIFICATION
     if pilot_enabled:
-        prompt = (PROMPT +
+        prompt = (prompt +
                   extraction_pilot.PROMPT + extraction_pilot.UNIVERSAL_PROMPT +
                   document_recognition.PROMPT +
                   "\nReturn up to eight useful printed facts outside the requested fields as additionalDetails "
@@ -956,40 +1013,10 @@ def extract(content, mime, run=None):
         return extract_passport(media, document_validation.page_count(content, media_format))
     if type_key == "Voter Card":
         return extract_voter_id(media, document_validation.page_count(content, media_format))
-    if type_key == "Vehicle Registration" or any(
-        candidate.strip().casefold() in {"rc book", "rc smart card", "vehicle registration",
-                                       "vehicle registration certificate", "certificate of registration"}
-        for candidate in (type_key, document_type) if candidate
-    ):
-        payload = read_extraction(bedrock_field_retry, media, rc_book_extraction.PROMPT, 2048, "rc_book_extraction")
-        verdict, registration, chassis = rc_book_extraction.validate_regions(
-            payload, document_validation.page_count(content, media_format))
-        if verdict != "single_document":
-            raise UploadValidationBlocked(verdict)
-        fields = payload.get("fields")
-        fields = dict(fields) if isinstance(fields, dict) else {}
-        reported = payload.get("uncertainIdentifiers")
-        uncertain = {key for key in ("registrationNumber", "chassisNumber", "powerUnit")
-                     if isinstance(reported, list) and key in reported}
-        mismatched = False
-        for field, verified in (("registrationNumber", registration), ("chassisNumber", chassis)):
-            candidate = rc_book_extraction.identifier_key(fields.get(field))
-            if verified and candidate and candidate != rc_book_extraction.identifier_key(verified):
-                fields[field] = None
-                mismatched = True
-            else:
-                fields[field] = verified or fields.get(field)
-        for field in uncertain:
-            fields[field] = None
-        extracted = rc_book_extraction.project(fields)
-        values = {row["fieldKey"]: row["value"] for row in extracted["details"]}
-        owner = values.get("ownerName")
-        return extracted, None, {
-            "category": rc_book_extraction.CATEGORY, "subcategory": rc_book_extraction.TYPE,
-            "subject": {"name": owner, "dateOfBirth": None}, "people": [],
-            "extractionHasUnreadableFields": bool(uncertain) or mismatched
-            or any(not values.get(key) for key in ("registrationNumber", "chassisNumber")),
-        }
+    if any(is_vehicle_registration(candidate) for candidate in (type_key, document_type)):
+        return extract_vehicle_registration(media, document_validation.page_count(content, media_format))
+    if kind := category_extraction.recognized_type(type_key) or category_extraction.recognized_type(document_type):
+        return extract_category_document(media, kind)
     if type_key == "Ration Card" or document_type.casefold() == "ration card":
         return extract_ration_card(media, document_validation.page_count(content, media_format))
     if type_key == "Birth Certificate":
@@ -1560,7 +1587,9 @@ def household_documents(user, *, device_details=False):
                 if device_details:
                     info.update(fileName=item["fileName"], revision=item.get("revision"),
                                 invoice=extracted.get("invoice", {}),
-                                purchase={key: product[key] for key in ("purchasePrice", "quantity", "finalPayable") if key in product})
+                                purchase={key: product[key] for key in (
+                                    "purchasePrice", "quantity", "finalPayable", "purchaseDate", "dealerName", "dealerAddress"
+                                ) if key in product})
                 linked.setdefault(link["assetId"], []).append(info)
         if "LastEvaluatedKey" not in page:
             return linked
@@ -1640,6 +1669,83 @@ def household_link_writes(user, member, products, choices, acknowledge):
         writes.append(("Put", {"Item": asset, **condition}))
         links.append({"assetId": identifier, "productIndex": str(index), "name": asset["identity"].get("productName")
                       or asset["identity"].get("modelNumber") or asset["identity"].get("serialNumber")})
+    return writes, links
+
+
+def automatic_household_links(user, member, incoming, products):
+    extraction = incoming["extracted"]
+    invoice = extraction["documentType"] == household_extraction.INVOICE
+    assets = {}
+    for asset in household_assets(user):
+        serial = household_extraction.device_key("serialNumber", asset["identity"].get("serialNumber"))
+        if serial:
+            assets.setdefault(serial, []).append(asset)
+
+    counterparts = {}
+    args = {"KeyConditionExpression": Key("userId").eq(user), "ConsistentRead": True}
+    while True:
+        page = scans.query(**args)
+        for record in page.get("Items", []):
+            if (record.get("internalKind") or record.get("reviewPending") or record.get("memberId") != member
+                    or record.get("scanStatus") != "READY" or record["documentId"] == incoming["documentId"]):
+                continue
+            prior = record.get("extracted") or {}
+            kind = prior.get("documentType")
+            if kind not in household_extraction.TYPES or (kind == household_extraction.INVOICE) == invoice:
+                continue
+            linked_indexes = {int(link["productIndex"]) for link in record.get("householdLinks", [])}
+            for index, product in enumerate(prior.get("products", [])):
+                serial = household_extraction.device_key("serialNumber", product.get("serialNumber"))
+                if serial and index not in linked_indexes:
+                    counterparts.setdefault(serial, []).append((record, index, product))
+        if "LastEvaluatedKey" not in page:
+            break
+        args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+    writes, links, updates = [], [], {}
+    serials = [household_extraction.device_key("serialNumber", product.get("serialNumber")) for product in products]
+    for index, (product, serial) in enumerate(zip(products, serials)):
+        if not serial or serials.count(serial) != 1:
+            continue
+        candidates = assets.get(serial, [])
+        previous = counterparts.get(serial, [])
+        if len(candidates) > 1 or (not candidates and len(previous) != 1):
+            continue
+        identity = household_extraction.fields(product, household_extraction.IDENTITY)
+        if candidates:
+            asset = candidates[0]
+            if asset["memberId"] != member or household_extraction.identity_conflict(product, asset["identity"]):
+                continue
+            condition = {"ConditionExpression": "revision = :before",
+                         "ExpressionAttributeValues": {":before": asset["revision"]}}
+        else:
+            _, _, old_product = previous[0]
+            if household_extraction.identity_conflict(product, old_product):
+                continue
+            identity = {**household_extraction.fields(old_product, household_extraction.IDENTITY), **identity}
+            asset = {**key_for(user, "_asset#" + str(uuid4())), "internalKind": "householdAsset",
+                     "memberId": member, "identity": identity, "createdAt": now()}
+            condition = {"ConditionExpression": "attribute_not_exists(documentId)"}
+        asset = {**asset, "identity": {**identity, **asset["identity"]}, "revision": str(uuid4())}
+        writes.append(("Put", {"Item": asset, **condition}))
+        link = {"assetId": asset["documentId"], "productIndex": str(index),
+                "name": asset["identity"].get("productName") or asset["identity"].get("modelNumber") or serial}
+        links.append(link)
+        if len(previous) == 1:
+            record, offset, old_product = previous[0]
+            if not household_extraction.identity_conflict(old_product, asset["identity"]):
+                change = updates.setdefault(record["documentId"], (record, list(record.get("householdLinks", []))))
+                change[1].append({**link, "productIndex": str(offset)})
+    for record, saved_links in updates.values():
+        condition = "objectKey = :object AND attribute_not_exists(reviewPending)"
+        expected = {":object": record["objectKey"]}
+        if record.get("revision"):
+            condition += " AND revision = :before"
+            expected[":before"] = record["revision"]
+        else:
+            condition += " AND attribute_not_exists(revision)"
+        writes.append(("Put", {"Item": {**record, "householdLinks": saved_links, "revision": str(uuid4())},
+                               "ConditionExpression": condition, "ExpressionAttributeValues": expected}))
     return writes, links
 
 
@@ -1730,15 +1836,27 @@ def finish_duplicate_review(key, item, data, values):
     actions = [("Put", guard_write), ("Put", draft_write)]
     if action != "cancel":
         products = (incoming.get("extracted") or {}).get("products")
-        if isinstance(products, list) and (incoming.get("extracted") or {}).get("documentType") in household_extraction.TYPES:
+        if ("householdDevices" in data and isinstance(products, list)
+                and (incoming.get("extracted") or {}).get("documentType") in household_extraction.TYPES):
             device_writes, incoming["householdLinks"] = household_link_writes(
                 user, member, products, data.get("householdDevices"), data.get("keepSeparateWarranty"))
             if target and ({link["assetId"] for link in target.get("householdLinks", [])}
                            - {link["assetId"] for link in incoming["householdLinks"]}):
                 raise InvalidRequest("Keep all existing device links when replacing this original.")
             actions.extend(device_writes)
+        elif (target and target.get("householdLinks") and isinstance(products, list)
+              and (incoming.get("extracted") or {}).get("documentType") in household_extraction.TYPES):
+            incoming["householdLinks"] = household_extraction.replacement_links(target, products)
+            if incoming["householdLinks"] is None:
+                raise InvalidRequest("The replacement could not be matched to the existing linked devices.")
         elif target and target.get("householdLinks"):
             raise InvalidRequest("Review a household document before replacing this linked original.")
+        elif (not target and isinstance(products, list)
+              and incoming["extracted"].get("documentType") in household_extraction.TYPES):
+            device_writes, links = automatic_household_links(user, member, incoming, products)
+            if links:
+                incoming["householdLinks"] = links
+                actions.extend(device_writes)
     if target:
         history = {**key_for(user, f"_version#{target['documentId']}#{key['documentId']}"),
                    "internalKind": "version", "versionOf": target["documentId"], "archivedAt": now(),

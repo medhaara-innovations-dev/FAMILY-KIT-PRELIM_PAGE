@@ -1,6 +1,7 @@
 """Structured invoice and warranty extraction and device matching."""
 
 import json
+import re
 
 from document_duplicates import normalize
 from driving_licence_extraction import printed_date, text
@@ -12,6 +13,7 @@ EXTENDED = "Extended Warranty"
 TYPES = {INVOICE, MANUFACTURER, EXTENDED}
 IDENTITY = ("productName", "brand", "modelNumber", "serialNumber")
 PRODUCT_FIELDS = (*IDENTITY, "quantity", "purchasePrice", "finalPayable")
+WARRANTY_PRODUCT_FIELDS = (*IDENTITY, "purchaseDate", "dealerName", "dealerAddress")
 INVOICE_FIELDS = ("invoiceNumber", "purchaseDate", "sellerName", "sellerCity", "buyerName")
 WARRANTY_FIELDS = ("provider", "type", "duration", "startDate", "expiryDate", "registrationNumber",
                    "serviceContact", "coverage")
@@ -32,15 +34,26 @@ name, model and serial distinct. Never use an order number or invoice number as 
 Each product can have warranties, an array of printed coverages with provider, type (Manufacturer
 Warranty or Extended Warranty), duration, startDate, expiryDate, registrationNumber, serviceContact,
 coverage, and components (array of component and duration). For a dedicated certificate use the
-actual type and omit invoice details. Preserve distinct warranty plans and component durations.
+actual type and omit the invoice object. On a warranty certificate, include the printed purchaseDate,
+dealerName and dealerAddress on the relevant product when available. Read the dealer stamp or seller
+block as evidence even when those facts have no separate captions. Keep the dealer separate from the
+manufacturer and warranty provider. Copy the dealer address without the signature or stamp slogans.
+Keep purchaseDate separate from the warranty start or expiry date. Preserve distinct warranty plans
+and component durations.
 Use ISO dates only when explicitly printed. Never derive warranty dates from purchase dates or duration.
 Use strings for readable fields. Omit unavailable data. Do not reproduce full warranty text."""
+
+
+def field_value(value, key):
+    if key == "purchaseDate" and isinstance(value, str):
+        value = re.sub(r"^(\d{1,2})-([A-Za-z]+)-(\d{4})$", r"\1 \2 \3", value.strip())
+    return printed_date(value) if key.endswith("Date") else text(value)
 
 
 def fields(value, keys):
     value = value if isinstance(value, dict) else {}
     return {name: parsed for name in keys
-            if (parsed := (printed_date(value.get(name)) if name.endswith("Date") else text(value.get(name))))}
+            if (parsed := field_value(value.get(name), name))}
 
 
 def warranty(raw, kind):
@@ -62,7 +75,7 @@ def project(kind, payload):
         return None
     products = []
     for raw in raw_products:
-        product = fields(raw, PRODUCT_FIELDS if kind == INVOICE else IDENTITY)
+        product = fields(raw, PRODUCT_FIELDS if kind == INVOICE else WARRANTY_PRODUCT_FIELDS)
         if not any(key in product for key in ("productName", "modelNumber", "serialNumber")):
             return None
         warranties = raw.get("warranties")
@@ -95,6 +108,24 @@ def match(product, asset):
     if brand and brand == existing_brand and name and name == existing_name:
         return "product"
     return None
+
+
+def replacement_links(target, products):
+    previous = target.get("extracted", {}).get("products", [])
+    links = []
+    for link in target["householdLinks"]:
+        index = int(link["productIndex"])
+        if not 0 <= index < len(previous):
+            return None
+        original = previous[index]
+        identity = fields(original, IDENTITY)
+        matches = [offset for offset, product in enumerate(products)
+                   if not identity_conflict(product, original)
+                   and (match(product, original) or (identity and fields(product, IDENTITY) == identity))]
+        if len(matches) != 1:
+            return None
+        links.append({**link, "productIndex": str(matches[0])})
+    return links if len({link["productIndex"] for link in links}) == len(links) else None
 
 
 def identity_conflict(product, asset):

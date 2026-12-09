@@ -18,10 +18,6 @@ const companyPanFields = [
   panFields[2],
 ];
 
-const aadhaarReviewDate = new Intl.DateTimeFormat("en-GB", {
-  day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
-});
-
 function AddressField({ label, value, onChange }) {
   return <textarea className="fk-review-address-field" aria-label={label} rows={3} maxLength={500}
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
@@ -80,7 +76,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
         })}
         {rows.map(([key, label, Icon]) => {
           const iso = key === "dateOfBirth" ? normalizedBirthDate(identity[key]) : "";
-          const value = iso.length === 10 ? aadhaarReviewDate.format(new Date(`${iso}T00:00:00Z`)) : identity[key];
+          const value = iso.length === 10 ? iso.split("-").reverse().join("/") : identity[key];
           return <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>
           <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
           <dd>{key === "lastFourDigits"

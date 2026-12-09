@@ -30,6 +30,30 @@ export function reviewDocumentRows(extracted) {
     }
   }
   visit(extracted, [], []);
+  if (Array.isArray(extracted?.products) && ["Purchase Invoice", "Manufacturer Warranty", "Extended Warranty"].includes(extracted.documentType)) {
+    return rows.map((row) => {
+      const [section, productIndex, group, warrantyIndex, subsection, componentIndex] = row.path;
+      const caption = captionFor(row.fieldKey);
+      if (section === "invoice") return { ...row, label: caption };
+      if (section !== "products") return row;
+      const product = extracted.products[productIndex];
+      const prefixes = [];
+      if (extracted.products.length > 1) {
+        prefixes.push(product.productName || product.modelNumber || `Product ${Number(productIndex) + 1}`);
+      }
+      if (group === "warranties") {
+        const warranty = product.warranties[warrantyIndex];
+        if (product.warranties.length > 1) prefixes.push(`Warranty ${Number(warrantyIndex) + 1}`);
+        if (subsection === "components" && warranty.components.length > 1) {
+          prefixes.push(warranty.components[componentIndex]?.component || `Component ${Number(componentIndex) + 1}`);
+        }
+        prefixes.push(subsection === "components"
+          ? (row.fieldKey === "component" ? "Component" : `Component ${caption.toLowerCase()}`)
+          : `Warranty ${caption.toLowerCase()}`);
+      } else prefixes.push(caption);
+      return { ...row, label: prefixes.join(" · ") };
+    });
+  }
   if (extracted?.policy) {
     const headline = ({ fieldKey }) => ["policyholder", "insurer", "planName"].includes(fieldKey);
     const policies = Object.keys(policyLabels).flatMap((key) => rows.filter(({ path }) =>

@@ -708,22 +708,28 @@
   gap: var(--fk-space-1, 8px);
 }
 .fk-cat-document-tile.fk-cat-identity-tile {
-  --fk-identity-fold: 28px;
+  --fk-identity-fold: clamp(26px, 8vw, 54px);
   position: relative;
+  clip-path: polygon(0 0, calc(100% - var(--fk-identity-fold)) 0,
+    100% var(--fk-identity-fold), 100% 100%, 0 100%);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   align-items: start;
-  gap: var(--fk-space-1, 8px);
+  gap: 5px;
   min-width: 0;
-  padding: var(--fk-identity-fold) var(--fk-space-2, 12px) var(--fk-space-2, 12px);
+  min-height: 128px;
+  aspect-ratio: 0.82;
+  padding: 5px clamp(6px, 2vw, 15px) 10px;
   border: 1px solid var(--bg);
   background: color-mix(in srgb, var(--lavender) 65%, var(--bg));
+  box-shadow: none;
 }
+.fk-cat-document-tile.fk-cat-identity-tile:focus-visible { outline-offset: -3px; }
 .fk-cat-identity-tile::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto auto;
+  inset: -1px -1px auto auto;
   width: var(--fk-identity-fold);
   aspect-ratio: 1;
   clip-path: polygon(0 0, 100% 100%, 0 100%);
@@ -731,31 +737,41 @@
   background: color-mix(in srgb, var(--fk-focus) 52%, var(--lavender));
 }
 .fk-cat-identity-tile .fk-cat-document-tile-icon {
-  width: 30px;
-  height: 30px;
+  width: clamp(27px, 34%, 54px);
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border: 1px solid currentColor;
+  background: var(--bg);
 }
+.fk-cat-identity-tile .fk-cat-document-tile-icon[data-aadhaar] { color: var(--fk-primary); }
+.fk-cat-identity-tile .fk-cat-document-tile-icon > svg { width: 65%; height: 65%; }
+.fk-cat-identity-caption { align-self: end; min-width: 0; }
 .fk-cat-identity-owners {
   border-top: 1px solid var(--line);
-  padding-top: var(--fk-space-1, 8px);
+  padding-top: 6px;
+  min-height: 22px;
 }
 .fk-cat-identity-avatars {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  min-width: 0;
 }
 .fk-cat-identity-avatars .fk-cat-filter-avatar {
-  width: 22px;
-  height: 22px;
+  flex: 0 0 auto;
+  width: clamp(13px, 4vw, 24px);
+  height: clamp(13px, 4vw, 24px);
   border-radius: 50%;
   border: 1px solid var(--fk-focus);
   background: var(--bg);
   color: var(--fk-primary);
-  font: 600 10px/1 Poppins, sans-serif;
+  font: 600 8px/1 Poppins, sans-serif;
 }
+.fk-cat-identity-avatars .fk-cat-filter-avatar + .fk-cat-filter-avatar { margin-inline-start: -4px; }
+.fk-cat-identity-avatars > small { margin: 0 0 0 3px; font-size: clamp(8px, 2.5vw, 12px); }
 .fk-cat-identity-tile strong {
-  font-size: 12px;
+  font-size: clamp(11px, 3vw, 18px);
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 .fk-cat-identity-record {
@@ -940,6 +956,7 @@
 .fk-cat-scan-card { overflow-wrap: anywhere; }
 .fk-cat-scan-card p { font-size: 12px; }
 .fk-cat-scan-card > button { width: auto; }
+.fk-cat-scan-card-details { flex: 1 0 100%; min-width: 0; }
 .fk-cat-scan-header a { color: #fff; text-decoration: none; }
 
 .fk-cat-document-actions--with-view { grid-template-columns: repeat(3, minmax(0, 1fr)); }

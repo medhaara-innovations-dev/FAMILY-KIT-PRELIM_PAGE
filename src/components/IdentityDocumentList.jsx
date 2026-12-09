@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, Ellipsis, Eye, Lock, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
-import { deleteDocument, DOCUMENT_SAVED, downloadDocument } from "../api/documentsApi.js";
+import { deleteDocument, DOCUMENT_SAVED, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
+import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 
 async function originalUrl(item) {
   if (item.sharedSource) return (await dependentProfileAction("document", item.sharedSource)).url;
   return item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId);
 }
 
-export default function IdentityDocumentList({ records, profiles, documentType, onPreview, onProfile, onReplace, canManage }) {
+export default function IdentityDocumentList({ records, profiles, documentType, onPreview, onProfile, onReplace, canManage,
+  cardPreview = false, onRemoved }) {
   const [selection, setSelection] = useState([]);
   const [actionItem, setActionItem] = useState(null);
   const [prepared, setPrepared] = useState(null);
@@ -17,6 +19,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
   const [error, setError] = useState("");
   const dialog = useRef(null);
   const press = useRef(null);
+  const heldPreview = useRef(null);
   const selected = records.filter(({ documentId }) => selection.includes(documentId));
   const count = selected.length;
 
@@ -32,11 +35,14 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
   }
 
   function startPress(event, id) {
-    if (event.button !== 0 || event.target.closest("button")) return;
+    heldPreview.current = null;
+    const preview = event.target.closest(".fk-identity-preview-image");
+    if (event.button !== 0 || (!preview && event.target.closest("button"))) return;
     stopPress();
     const { clientX, clientY } = event;
     press.current = { clientX, clientY, timer: window.setTimeout(() => {
       toggleSelection(id);
+      if (preview) heldPreview.current = id;
       press.current = null;
     }, 500) };
   }
@@ -61,6 +67,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
         window.dispatchEvent(new Event(DOCUMENT_SAVED));
         if (result?.cleanupPending) setError("Document removed. File cleanup is still pending.");
         dialog.current.close();
+        onRemoved?.();
         return;
       }
       const key = JSON.stringify(items.map(({ documentId }) => documentId));
@@ -109,13 +116,34 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
       const holder = identitySummary?.holderName || profile?.name || fileName;
       const initials = holder.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase();
       const chosen = selected.some((record) => record.documentId === documentId);
-      return <article className="fk-cat-identity-record" data-selected={chosen} key={documentId}
+      return <article className={cardPreview ? "fk-cat-identity-record fk-identity-preview-record" : "fk-cat-identity-record"}
+        data-selected={chosen} key={documentId}
         onPointerDown={(event) => startPress(event, documentId)}
         onPointerMove={(event) => {
           if (press.current && Math.hypot(event.clientX - press.current.clientX, event.clientY - press.current.clientY) > 8) stopPress();
         }}
         onPointerUp={stopPress} onPointerCancel={stopPress} onPointerLeave={stopPress}
-        onContextMenu={(event) => { if (!event.target.closest("button")) event.preventDefault(); }}>
+        onClickCapture={(event) => {
+          if (heldPreview.current === documentId && event.target.closest(".fk-identity-preview-image")) {
+            heldPreview.current = null;
+            event.stopPropagation();
+          }
+        }}
+        onContextMenu={(event) => {
+          if (!event.target.closest("button") || event.target.closest(".fk-identity-preview-image")) event.preventDefault();
+        }}>
+        {cardPreview ? <>
+          {count > 0 && <button type="button" className="fk-cat-identity-select" aria-label={`Select ${holder}`}
+            aria-pressed={chosen} onClick={() => toggleSelection(documentId)}>
+            {chosen && <Check size={14} aria-hidden="true" />}
+          </button>}
+          <SavedDocumentPreview item={item} title={documentType} identityProfile={profile}
+            originalUrl={originalUrl} onIdentityActions={() => openActions(item)}
+            allowShare={!item.sharedSource} onReplace={item.scanStatus && !item.sharedSource ? () =>
+              window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, {
+                detail: { replacement: { documentId, memberId, fileName } },
+              })) : undefined} />
+        </> : <>
         <div className="fk-cat-identity-record-body">
           <span className="fk-cat-identity-record-avatar" aria-hidden="true">{initials}</span>
           <div>
@@ -137,6 +165,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
             <Ellipsis size={18} aria-hidden="true" />
           </button>
         </div>
+        </>}
       </article>;
     })}
     {count > 0 && <section className="fk-cat-identity-selection" aria-label="Selected documents">
@@ -158,20 +187,24 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
       <p><Lock size={12} aria-hidden="true" /> Sharing is subject to document permissions.</p>
       {error && !dialog.current?.open && <p role="alert">{error}</p>}
     </section>}
-    <dialog className="fk-document-dialog fk-identity-actions-dialog" ref={dialog} aria-label="More actions"
+    <dialog className={`fk-document-dialog fk-identity-actions-dialog${cardPreview ? " fk-identity-preview-menu" : ""}`}
+      ref={dialog} aria-label="More actions"
       onClose={() => { setActionItem(null); setPrepared(null); }}>
       {actionItem && <>
         <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => dialog.current.close()}><X size={18} /></button>
         <h2>More actions</h2>
         <button type="button" onClick={() => { dialog.current.close(); onProfile(actionItem); }}><UserRound size={18} /> View profile</button>
-        {!actionItem.sharedSource && <button type="button" onClick={() => { dialog.current.close(); onReplace(); }}><RefreshCw size={18} /> Replace original</button>}
-        <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
-        <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
-        {canManage(actionItem) && <button type="button" onClick={() => { dialog.current.close(); onProfile(actionItem, true); }}><Lock size={18} /> Manage access</button>}
+        {!cardPreview && <>
+          {!actionItem.sharedSource && <button type="button" onClick={() => { dialog.current.close(); onReplace(); }}><RefreshCw size={18} /> Replace original</button>}
+          <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
+          <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
+        </>}
+        {(cardPreview || canManage(actionItem)) && <button type="button" disabled={!canManage(actionItem)}
+          onClick={() => { dialog.current.close(); onProfile(actionItem, true); }}><Lock size={18} /> Manage access</button>}
         {!actionItem.sharedSource && <button className="fk-identity-remove" type="button" disabled={busy}
           onClick={() => run("remove", [actionItem])}><Trash2 size={18} /> Remove</button>}
-        <button type="button" aria-pressed={selection.includes(actionItem.documentId)}
-          onClick={() => { toggleSelection(actionItem.documentId); dialog.current.close(); }}><Check size={18} /> Select document</button>
+        {!cardPreview && <button type="button" aria-pressed={selection.includes(actionItem.documentId)}
+          onClick={() => { toggleSelection(actionItem.documentId); dialog.current.close(); }}><Check size={18} /> Select document</button>}
         {error && <p role="alert">{error}</p>}
       </>}
     </dialog>

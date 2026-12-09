@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Ellipsis, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
+import ProfileAvatar from "./ProfileAvatar.jsx";
+import "./IdentityDocumentPreview.css";
 
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
-  profilePreview = false, allowShare = true, profileActions = false, onRemove }) {
+  profilePreview = false, allowShare = true, profileActions = false, onRemove,
+  identityProfile, onIdentityActions }) {
+  const identityPreview = Boolean(onIdentityActions);
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
   const [total, setTotal] = useState(0);
@@ -21,6 +25,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const originalUrlRef = useRef(originalUrl);
   originalUrlRef.current = originalUrl;
   const actions = useRef(null);
+  const pageViewer = useRef(null);
   useEffect(() => {
     if (actionsOpen && actions.current && !actions.current.open) actions.current.showModal();
   }, [actionsOpen]);
@@ -81,7 +86,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
       setImageScan(captured);
       setTotal(pdf.numPages);
-      const visiblePages = education ? pdf.numPages : profilePreview || captured ? Math.min(shown, pdf.numPages) : 1;
+      const visiblePages = education ? pdf.numPages : profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
       for (let index = 1; index <= visiblePages; index += 1) {
         const page = await pdf.getPage(index);
         if (stopped) return;
@@ -96,7 +101,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         if (stopped) return;
         if (!image) throw new Error("Page preview unavailable.");
         urls.push(URL.createObjectURL(image));
-        if (education) setPages([...urls]);
+        if (education || identityPreview) setPages([...urls]);
         page.cleanup();
       }
       if (!stopped) setPages([...urls]);
@@ -108,7 +113,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       task?.destroy().catch(() => {});
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [original, shown, item.fileName, education, profilePreview]);
+  }, [original, shown, item.fileName, education, profilePreview, identityPreview]);
 
   async function action(kind) {
     if (busy) return;
@@ -116,7 +121,15 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     setBusy(true);
     setError("");
     try {
-      if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
+      if (kind === "download" && identityPreview && original) {
+        const url = URL.createObjectURL(original);
+        const link = window.document.createElement("a");
+        link.href = url;
+        link.download = original.name;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      else if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
       else if (kind === "share") await navigator.share({ files: [original] });
       else if (kind === "details") setDetails(education && (item.sharedSource || !item.scanStatus)
         ? item : await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
@@ -140,6 +153,57 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const currentPage = Math.min(activePage, Math.max(0, (pages?.length || 1) - 1));
   const changePage = (direction) =>
     setActivePage(Math.max(0, Math.min(currentPage + direction, (pages?.length || 1) - 1)));
+  if (identityPreview) {
+    const name = identityProfile?.name || holder || identityProfile?.label || item.fileName;
+    const focusAadhaarCard = !imageScan && /^aadhaar\b/i.test(title);
+    const pageLabel = (index) => total === 2 ? (index === 0 ? "Front" : "Back") : `Page ${index + 1}`;
+    return <section className="fk-identity-preview" aria-label={title}>
+      <header className="fk-identity-preview-header">
+        <ProfileAvatar memberId={item.memberId}
+          connectedPhotoUrl={item.sharedSource ? identityProfile?.connectedPhotoUrl ?? null : identityProfile?.connectedPhotoUrl}
+          name={name} className="fk-identity-preview-avatar">{name.trim().charAt(0).toUpperCase()}</ProfileAvatar>
+        <div>
+          <h3>{name}</h3>
+          <p>{identityProfile?.label && <span className="fk-cat-identity-record-relationship">{identityProfile.label}</span>}
+            {suffix && <span>{title}: •••• •••• {suffix}</span>}</p>
+        </div>
+        <button type="button" className="fk-cat-identity-menu-button" aria-label={`More actions for ${title}`}
+          onClick={onIdentityActions}><Ellipsis size={20} aria-hidden="true" /></button>
+      </header>
+      <div className="fk-identity-preview-frame">
+        {pages?.length ? <button type="button" className="fk-identity-preview-image"
+          data-focus-card={focusAadhaarCard || undefined} aria-label={`Open ${title} full screen`}
+          onClick={() => {
+            if (total > shown) { setPages(null); setShown(total); }
+            const viewer = pageViewer.current;
+            viewer?.showModal();
+            viewer?.scrollTo(0, 0);
+          }}><img key={pages[currentPage]} src={pages[currentPage]} alt={pageLabel(currentPage)} /></button>
+          : <p role="status">{error || "Loading preview…"}</p>}
+        {total > 1 && <nav aria-label="Document pages" className="fk-identity-preview-pager">
+          <button type="button" aria-label="Previous page" disabled={currentPage === 0} onClick={() => changePage(-1)}>
+            <ChevronLeft size={18} aria-hidden="true" /></button>
+          <span aria-live="polite">{pageLabel(currentPage)}</span>
+          <button type="button" aria-label="Next page" disabled={currentPage + 1 >= total || currentPage + 1 >= (pages?.length || 0)}
+            onClick={() => {
+              setActivePage(currentPage + 1);
+              if (currentPage + 2 >= shown && shown < total) setShown(Math.min(shown + 4, total));
+            }}><ChevronRight size={18} aria-hidden="true" /></button>
+        </nav>}
+      </div>
+      <footer className="fk-identity-preview-actions">
+        <button type="button" disabled={!onReplace || busy} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
+        <button type="button" disabled={!canShare || busy} onClick={() => action("share")}><Share2 size={16} aria-hidden="true" /> Share</button>
+        <button type="button" disabled={busy} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
+      </footer>
+      {error && pages?.length > 0 && <p role="alert">{error}</p>}
+      <dialog ref={pageViewer} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}>
+        <button type="button" aria-label="Close full screen" onClick={() => pageViewer.current?.close()}><X size={22} aria-hidden="true" /></button>
+        {pages?.length ? pages.map((url, index) => <img key={url} src={url} alt={pageLabel(index)} />)
+          : <p role="status">{error || "Loading pages…"}</p>}
+      </dialog>
+    </section>;
+  }
   return <section className="fk-cat-document-groups fk-saved-preview" aria-label="Uploaded document pages">
     {(holder || profileLabel || suffix) && <div className="fk-saved-preview-summary">
       <span>{holder}{holder && profileLabel ? " · " : ""}{profileLabel}</span>

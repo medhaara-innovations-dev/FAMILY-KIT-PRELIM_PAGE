@@ -32,6 +32,8 @@ Do not infer fatherhood from a care-of line, spouse name or shared address. Omit
 Return the exact printed labels
 when available and use the semantic identifiers above, regardless of language or placement.
 For Aadhaar fields, also set printedLabel to the exact caption or null if no caption is printed.
+For Aadhaar person.birth_date, copy the date or year exactly as printed into details.value.
+When converting a year-last numeric Aadhaar date for subject.dateOfBirth, read it as DD/MM/YYYY.
 Read both sides when supplied. Copy the Aadhaar number exactly as printed, retaining any masking.
 Never substitute a VID, enrolment number, QR code, or a relative's name. Omit gender on Aadhaar.
 For an individual PAN card, discover only the cardholder name, the full printed date of birth, the PAN number,
@@ -129,8 +131,7 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
     filing = {"category": category, "subcategory": kind[:100],
               "subject": {"name": name, "dateOfBirth": birth}, "people": []}
     if identity_type in ("aadhaar", "aadhaar card", "e-aadhaar"):
-        if field_birth and len(field_birth) > len(birth or ""):
-            birth = field_birth
+        birth = aadhaar_extraction.printed_birth_date(semantic.get("person.birth_date")) or birth
         address = semantic.get("person.address")
         if not document_recognition.browser_safe("Location", address):
             address = None

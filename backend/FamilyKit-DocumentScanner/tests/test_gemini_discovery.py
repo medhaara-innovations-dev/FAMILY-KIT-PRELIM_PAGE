@@ -151,6 +151,14 @@ class GeminiDiscoveryTests(unittest.TestCase):
                                              "fatherName": "Demo Relative"})
         self.assertTrue(filing["extractionHasUnreadableFields"])
 
+    def test_aadhaar_printed_day_first_dob_overrides_swapped_subject_date(self):
+        result, _, _ = self.project({
+            "documentType": "Aadhaar Card",
+            "subject": {"name": "Demo Holder", "dateOfBirth": "2004-12-10"},
+            "details": [{"fieldKey": "person.birth_date", "value": "12/10/2004"}],
+        })
+        self.assertEqual(result["aadhaar"]["dateOfBirth"], "2004-10-12")
+
     def test_aadhaar_preserves_printed_father_caption_and_ignores_care_of(self):
         result, _, filing = self.project({
             "documentType": "Aadhaar Card", "subject": {"name": "Demo Holder"},

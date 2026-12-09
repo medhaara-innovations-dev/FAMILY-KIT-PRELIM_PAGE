@@ -20,7 +20,8 @@ Use only the cardholder's own name. Never substitute a father, spouse, care-of o
 Return fatherName only if the document explicitly identifies that person as the cardholder's father.
 Use the relationship's meaning and context in any language. A care-of line or shared address alone
 does not establish parentage. Omit fatherName when the relationship or value is unclear.
-Return a printed birth date as YYYY-MM-DD, or YYYY if only a birth year is printed.
+Copy the birth date exactly as printed, or return the printed year if only a year is shown.
+On Aadhaar, numeric dates with the year last are day first (DD/MM/YYYY).
 Copy the printed address, including the reverse
 when supplied. Use the printed Aadhaar number, including its masking if it is masked. Never use a VID,
 QR code, enrolment ID, or another identifier. Use null for missing or unreadable values. Do not infer.
@@ -51,6 +52,14 @@ def birth_date(value):
         return None
 
 
+def printed_birth_date(value):
+    value = text(value)
+    if value and (parts := re.fullmatch(r"([0-9]{1,2})([/-])([0-9]{1,2})\2([0-9]{4})", value)):
+        day, _, month, year = parts.groups()
+        return birth_date(f"{year}-{month.zfill(2)}-{day.zfill(2)}")
+    return birth_date(value)
+
+
 def review_fields(identity):
     fields = {key: value for key in REVIEW_KEYS if (value := text(identity.get(key)))}
     if "lastFourDigits" in fields and not re.fullmatch(r"[0-9]{4}", fields["lastFourDigits"]):
@@ -59,7 +68,7 @@ def review_fields(identity):
 
 
 def normalize(payload):
-    fields = review_fields({**payload, "dateOfBirth": birth_date(payload.get("dateOfBirth")), "lastFourDigits": None})
+    fields = review_fields({**payload, "dateOfBirth": printed_birth_date(payload.get("dateOfBirth")), "lastFourDigits": None})
     number = unicodedata.normalize("NFKC", text(payload.get("number")) or "")
     number = "".join(str(unicodedata.decimal(char)) if char.isdecimal() else char
                      for char in number if not char.isspace() and char not in "-\u2010\u2011")

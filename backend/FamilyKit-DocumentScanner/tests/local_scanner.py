@@ -348,7 +348,8 @@ class Provider:
                         {"productName": "Fixture Fridge", "purchasePrice": "28000", "quantity": "1"},
                         {"productName": "Fixture Washer", "purchasePrice": "22000", "quantity": "1"}]
                 else:
-                    result["products"] = [{**item, "warranties": [{"provider": "Fixture Cover",
+                    result["products"] = [{**item, "purchaseDate": "15-Jan-2025", "dealerName": "Fixture Dealer",
+                        "dealerAddress": "24 Fixture Market", "warranties": [{"provider": "Fixture Cover",
                         "duration": "2 years" if kind == "household-extended" else "1 year",
                         "components": [{"component": "Panel", "duration": "5 years"}]}]}]
         elif kind == "class-ten-alternate":

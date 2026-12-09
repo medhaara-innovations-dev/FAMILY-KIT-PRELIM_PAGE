@@ -56,7 +56,15 @@ Launching the installed PWA at the root opens its first-run splash and three onb
 
 CategoriesPage uses the same family-filtered records for Identity & Personal type lists and record counts. It reuses SavedDocumentPreview for typed scan records and keeps untyped records available in Other Documents.
 
+Identity & Personal document cards use the saved preview renderer for inline paging and a full-screen vertical view of the original pages. Card actions continue to use the existing download, sharing, replacement, profile, and access flows.
+
+The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
+
+The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
+
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
+
+Aadhaar review displays full birth dates as DD/MM/YYYY and year-only values as YYYY.
 
 In Education Documents, More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
 

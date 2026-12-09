@@ -3,7 +3,7 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { ScanDetails, statusLabels } from "../DocumentScannerPage.jsx";
 
-export default function ScannedDocumentCard({ item, profileName }) {
+export default function ScannedDocumentCard({ item, profileName, inlineDetails = false }) {
   const [details, setDetails] = useState(null);
   const [loadingView, setLoadingView] = useState(false);
   const [viewError, setViewError] = useState("");
@@ -25,21 +25,28 @@ export default function ScannedDocumentCard({ item, profileName }) {
     }
   }
 
+  const detailsView = details && <ScanDetails document={details} onClose={() => setDetails(null)} />;
+
   return <>
     <article className="fk-cat-document-group fk-cat-scan-card" key={item.documentId}>
       <div>
-        <h4>{item.fileName}</h4>
+        <h4>{inlineDetails ? item.title || item.subcategory || item.fileName : item.fileName}</h4>
         <p>{profileName && `${profileName} · `}{statusLabels[item.scanStatus] || item.scanStatus}</p>
       </div>
       <div className="fk-scanner-actions">
-        {item.scanStatus === "READY" && <button type="button" disabled={loadingView} onClick={() => view(item.documentId)}>View</button>}
+        {item.scanStatus === "READY" && <button type="button" disabled={loadingView}
+          aria-expanded={inlineDetails ? Boolean(details) : undefined}
+          onClick={() => inlineDetails && details ? setDetails(null) : view(item.documentId)}>
+          {inlineDetails ? (details ? "Hide details" : "View details") : "View"}
+        </button>}
         <button type="button" disabled={loadingView} onClick={() => view(item.documentId, "download")}>Download original</button>
         <button type="button" disabled={loadingView} onClick={() => {
           if (window.confirm(`Permanently delete "${item.fileName}" and its scanned details?`)) view(item.documentId, "delete");
         }}>Delete</button>
       </div>
+      {inlineDetails && detailsView && <div className="fk-cat-scan-card-details">{detailsView}</div>}
     </article>
     {viewError && <p role="alert">{viewError}</p>}
-    {details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
+    {!inlineDetails && detailsView}
   </>;
 }

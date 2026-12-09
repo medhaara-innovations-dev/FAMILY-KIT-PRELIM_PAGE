@@ -1,4 +1,5 @@
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
+import { documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
 
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -34,6 +35,7 @@ import { ImportantContactsIcon, NotesIcon, VehiclesIcon } from "./components/Ref
 import useDocuments from "./components/useDocuments.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
+import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
 import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
@@ -107,6 +109,7 @@ const categories = [
   },
   {
     name: "Health & Reports",
+    displayLabel: "Medical Records",
     Icon: HeartPulse,
     background: "#FAEFF6",
     color: "#C62882",
@@ -161,6 +164,7 @@ const categories = [
   },
   {
     name: "Warranties",
+    displayLabel: "Invoice & Warranties",
     Icon: BadgeCheck,
     background: "#F9EDF3",
     color: "#B31351",
@@ -217,8 +221,8 @@ function inDocumentSection(document, name) {
   return documentSection(document) === name || (name === identitySection && identityType(document) === "Bank Accounts");
 }
 
-function categoryCountLabel(category, count) {
-  if ((!category.loadRecords && category.route !== "/documents" && category.name !== "Education") || count === 0) return "None";
+function categoryCountLabel(count) {
+  if (count === 0) return "None";
   if (count === null) return "Unavailable";
   return count ?? "Loading…";
 }
@@ -259,6 +263,8 @@ export default function CategoriesPage() {
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
   const section = documentSections.find(([name]) => name === params.get("section"));
+  const mainCategory = documentsOpen && params.get("category") === "1"
+    ? categories.find(({ name, route }) => !route && name === section?.[2]) : null;
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
   const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
@@ -280,7 +286,9 @@ export default function CategoriesPage() {
   const educationMemberId = educationJourney ? params.get("member") : null;
   const identityOpen = section?.[0] === identitySection;
   const financeOpen = section?.[0] === "Finance & Tax";
-  const householdOpen = documentsOpen && scannerAvailable && section?.[0] === "Bills & Warranties";
+  const householdJourney = documentsOpen && section?.[0] === "Bills & Warranties" &&
+    (params.get("household") === "1" || params.has("device"));
+  const householdOpen = scannerAvailable && householdJourney;
   const householdAssetId = householdOpen ? params.get("device") : null;
   const requestedType = identityOpen || (financeOpen && params.get("type") === "Bank Accounts") ? params.get("type") : null;
   const selectedType = identityTypes.includes(requestedType) ? requestedType : null;
@@ -432,7 +440,7 @@ export default function CategoriesPage() {
 
   const filteredCategories = categories.filter(
     (category) =>
-      category.name
+      (category.displayLabel ?? category.name)
         .toLowerCase()
         .includes(searchText.toLowerCase())
   );
@@ -459,10 +467,12 @@ export default function CategoriesPage() {
 
   function countForCategory(category) {
     if (category.route === "/documents") return documentCount;
-    if (category.name === "Education") {
+    const categorySection = category.name === "Warranties" ? "Bills & Warranties"
+      : documentSections.find(([, , theme]) => theme === category.name)?.[0];
+    if (categorySection) {
       if (documentsError) return null;
       return selectedDocuments && new Set(selectedDocuments
-        .filter((item) => documentSection(item) === "Education & Career")
+        .filter((item) => inDocumentSection(item, categorySection))
         .map((item) => item.sharedSource?.documentId ?? item.documentId)).size;
     }
     const records = categoryRecords[category.route];
@@ -535,6 +545,8 @@ export default function CategoriesPage() {
   function openSection(name, id, type = null) {
     const next = {};
     if (name) next.section = name;
+    if (mainCategory && name === section?.[0]) next.category = "1";
+    if (householdJourney && name === "Bills & Warranties") next.household = "1";
     if (id) next.record = id;
     if (type) next.type = type;
     setDownloadError("");
@@ -557,7 +569,7 @@ export default function CategoriesPage() {
     else if (householdAssetId) openSection(section?.[0]);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(section?.[0]);
-    else if (educationJourney) navigate("/categories", { state: { selectedFamily } });
+    else if (educationJourney || householdJourney || mainCategory) navigate("/categories", { state: { selectedFamily } });
     else if (section) openSection();
     else navigate("/categories", { state: { selectedFamily } });
   }
@@ -609,6 +621,13 @@ export default function CategoriesPage() {
         { state: { selectedFamily } });
       return;
     }
+    if (category.name === "Warranties") {
+      setSearchOpen(false);
+      setSearchText("");
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Bills & Warranties", household: "1" }).toString() },
+        { state: { selectedFamily } });
+      return;
+    }
     if (category.route === "/documents") {
       setSearchOpen(false);
       setSearchText("");
@@ -619,10 +638,15 @@ export default function CategoriesPage() {
       const state = ["/important-contacts", "/diary", "/notes", "/events", "/nominees"].includes(category.route)
         ? { fromCategories: true, selectedFamily, familyEventsOnly: otherFamilySelected && category.route === "/events" } : undefined;
       navigate(category.route, { state });
+      return;
     }
-
-    // Remaining category pages will be connected
-    // when their respective screens are created.
+    const destination = documentSections.find(([, , theme]) => theme === category.name);
+    if (destination) {
+      setSearchOpen(false);
+      setSearchText("");
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: destination[0], category: "1" }).toString() },
+        { state: { selectedFamily } });
+    }
   };
 
   return (
@@ -645,7 +669,8 @@ export default function CategoriesPage() {
             </button>
 
             <h1>{documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
-              (educationJourney ? "Education" : section?.[0])) || "Documents" : "Categories"}</h1>
+              (mainCategory?.displayLabel ?? mainCategory?.name ??
+                (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
               {!recordId && !householdAssetId && <button
@@ -660,7 +685,7 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {!householdAssetId && (record?.scanStatus ? <button type="button" className="fk-cat-search-btn"
+              {!householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => setPreviewActionsId(record.documentId)}><Ellipsis size={20} aria-hidden="true" /></button> : <button
                 type="button"
@@ -797,7 +822,11 @@ export default function CategoriesPage() {
                     </div>)}
                   </section>
                 ) : recordId ? (record ? (
-                  record.scanStatus ? <SavedDocumentPreview key={record.documentId} item={record}
+                  identityOpen ? <IdentityDocumentList key={record.documentId} records={[record]} profiles={familyFilters}
+                    documentType={selectedType || identityType(record) || record.fileName} cardPreview
+                    canManage={canManageDocument} onProfile={openDocumentProfile}
+                    onRemoved={() => openSection(identitySection, null, selectedType)} />
+                  : record.scanStatus ? <SavedDocumentPreview key={record.documentId} item={record}
                     title={selectedType || identityType(record)} profileLabel={profileLabel(record.memberId)}
                     actionsOpen={previewActionsId === record.documentId} onActionsClose={() => setPreviewActionsId(null)}
                     onProfile={() => openDocumentProfile(record)} onReplace={openUpload}
@@ -857,22 +886,25 @@ export default function CategoriesPage() {
                           setSearchText("");
                           openSection(identitySection, individual && records.length === 1 ? records[0].documentId : null, name);
                         }}>
-                        <span className="fk-cat-document-tile-icon"><IdCard size={20} aria-hidden="true" /></span>
-                        <span>
+                        <span className="fk-cat-document-tile-icon" data-aadhaar={name === "Aadhaar Card" || undefined}>
+                          <IdentityDocumentIcon type={name} />
+                        </span>
+                        <span className="fk-cat-identity-caption">
                           <strong>{name}</strong>
                           <small>{count} {count === 1 ? "document" : "documents"}</small>
                           {latest && identitySummary(latest)}
                         </span>
-                        {holders.length > 0 && <span className="fk-cat-identity-owners">
-                          <span className="fk-cat-identity-avatars" aria-hidden="true">
-                            {holders.map((holder) => <ProfileAvatar key={holder.id} memberId={holder.id}
+                        <span className="fk-cat-identity-owners">
+                          {holders.length > 0 && <span className="fk-cat-identity-avatars"
+                            role="img" aria-label={holders.map(({ name, label }) => name || label).join(", ")}>
+                            {holders.slice(0, 4).map((holder) => <ProfileAvatar key={holder.id} memberId={holder.id}
                               connectedPhotoUrl={holder.connectedPhotoUrl} name={holder.name || holder.label}
                               className="fk-cat-filter-avatar">
                               <span>{(holder.name || holder.label).trim().charAt(0)}</span>
                             </ProfileAvatar>)}
-                          </span>
-                          <small>{holders.map(({ label }) => label).join(", ")}</small>
-                        </span>}
+                            {holders.length > 4 && <small aria-hidden="true">+{holders.length - 4} More</small>}
+                          </span>}
+                        </span>
                       </button>;
                     })}
                   </div>
@@ -903,7 +935,7 @@ export default function CategoriesPage() {
                 ) : householdOpen ? (
                   <HouseholdDeviceDetails key={householdAssetId || "devices"} assetId={householdAssetId}
                     memberId={selectedFamily} query={query}
-                    onSelect={(id) => setParams({ section: section[0], device: id })}
+                    onSelect={(id) => setParams({ section: section[0], household: "1", device: id })}
                     records={(sectionDocuments || []).filter((item) => !item.householdLinked)}
                     renderRecord={(item) => item.scanStatus
                       ? <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />
@@ -911,7 +943,7 @@ export default function CategoriesPage() {
                           onClick={() => openSection(section[0], item.documentId)}>
                           <span>{item.fileName}</span><ChevronRight size={17} aria-hidden="true" />
                         </button>} />
-                ) : section && !sectionDocuments.length && !(financeOpen && !selectedType) ? (
+                ) : section && !sectionDocuments.length && !(financeOpen && !selectedType && !mainCategory) ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />
                     <p role="status">{selectedType && !query ? "No documents added yet." : "No Results"}</p>
@@ -921,17 +953,17 @@ export default function CategoriesPage() {
                   </div>
                 ) : selectedType ? (
                   <IdentityDocumentList key={`${selectedType}:${selectedFamily}`} records={sectionDocuments}
-                    profiles={familyFilters} documentType={selectedType}
+                    profiles={familyFilters} documentType={selectedType} cardPreview={identityOpen}
                     onPreview={(item) => openSection(section[0], item.documentId, selectedType)}
                     onReplace={openUpload} canManage={canManageDocument} onProfile={openDocumentProfile} />
-                ) : section ? <>{financeOpen && <button type="button" className="fk-cat-document-tile"
+                ) : section ? <>{financeOpen && !mainCategory && <button type="button" className="fk-cat-document-tile"
                   onClick={() => openSection(section[0], null, "Bank Accounts")}>
                   <span className="fk-cat-document-tile-icon"><Coins size={20} aria-hidden="true" /></span>
                   <span><strong>Bank Accounts</strong></span><ChevronRight size={17} aria-hidden="true" />
-                </button>}{sectionDocuments.filter((item) => !financeOpen || identityType(item) !== "Bank Accounts").map((document) => {
+                </button>}{sectionDocuments.filter((item) => mainCategory || !financeOpen || identityType(item) !== "Bank Accounts").map((document) => {
                   if (document.scanStatus && !identityOpen) {
                     return <ScannedDocumentCard key={document.documentId} item={document}
-                      profileName={profileLabel(document.memberId)} />;
+                      profileName={profileLabel(document.memberId)} inlineDetails={Boolean(mainCategory)} />;
                   }
                   const Icon = section[1];
                   return <button className="fk-cat-document-tile" type="button" key={document.documentId}
@@ -959,7 +991,7 @@ export default function CategoriesPage() {
                         <span className="fk-cat-doc-icon-circle">
                           {isInvoiceFolder ? <img src={invoiceIcon} alt="" /> : <Icon size={26} aria-hidden="true" />}
                         </span>
-                        <strong>{isInvoiceFolder ? "Invoice & Warranties" : name}</strong>
+                        <strong>{documentCategoryLabel(name)}</strong>
                         <small>{total} {total === 1 ? "document" : "documents"}</small>
                       </span>
                     </button>;
@@ -994,11 +1026,11 @@ export default function CategoriesPage() {
                   </span>
 
                   <span className="fk-cat-card-name">
-                    {category.name}
+                    {category.displayLabel ?? category.name}
                   </span>
 
                   <span className="fk-cat-card-count">
-                    {otherFamilySelected && isPersonalCategory(category) ? "Personal" : categoryCountLabel(category, countForCategory(category))}
+                    {otherFamilySelected && isPersonalCategory(category) ? "Personal" : categoryCountLabel(countForCategory(category))}
                   </span>
                 </button>
               );

@@ -87,6 +87,8 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
   const { device, documents } = view;
   if (!device || device.assetId !== assetId) return <p role="status">Loading device…</p>;
   const invoices = documents.filter(({ documentType }) => documentType === INVOICE);
+  const warrantyPurchase = documents.find(({ documentType, purchase }) => documentType !== INVOICE &&
+    (purchase?.purchaseDate || purchase?.dealerName || purchase?.dealerAddress))?.purchase;
   const hasWarranty = documents.some(({ warranties }) => warranties.length);
   return <section className="fk-household" aria-label="Device details">
     <article className="fk-aadhaar-review-card fk-household-card">
@@ -100,12 +102,17 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
     <h2>Purchase information</h2>
     {invoices.length ? <div className="fk-household-grid">{invoices.map((item) =>
       <article className="fk-aadhaar-review-card fk-household-card" key={item.documentId}>
-        <Details rows={[["Invoice number", item.invoice.invoiceNumber], ["Purchase date", item.invoice.purchaseDate],
+        <Details rows={[["Invoice number", item.invoice.invoiceNumber], ["Purchase date", item.invoice.purchaseDate || warrantyPurchase?.purchaseDate],
           ["Purchase price", item.purchase.purchasePrice], ["Quantity", item.purchase.quantity],
-          ["Final payable", item.purchase.finalPayable], ["Purchased from", item.invoice.sellerName],
+          ["Final payable", item.purchase.finalPayable], ["Purchased from", item.invoice.sellerName || warrantyPurchase?.dealerName],
+          ["Dealer address", warrantyPurchase && (!item.invoice.sellerName ||
+            item.invoice.sellerName.trim().toLowerCase() === warrantyPurchase.dealerName?.trim().toLowerCase())
+            ? warrantyPurchase.dealerAddress : undefined],
           ["Seller location", item.invoice.sellerCity], ["Buyer name", item.invoice.buyerName]]} />
       </article>)}</div> : <div className="fk-aadhaar-review-card fk-household-card">
         <p>No purchase invoice linked.</p>
+        {warrantyPurchase && <Details rows={[["Purchase date", warrantyPurchase.purchaseDate],
+          ["Purchased from", warrantyPurchase.dealerName], ["Dealer address", warrantyPurchase.dealerAddress]]} />}
         <button type="button" className="fk-review-secondary" onClick={() => upload(device)}>Add Invoice</button>
       </div>}
     <h2>Documents &amp; Warranties</h2>

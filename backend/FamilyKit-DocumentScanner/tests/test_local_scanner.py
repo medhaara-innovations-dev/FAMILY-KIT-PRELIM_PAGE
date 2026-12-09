@@ -526,6 +526,39 @@ class LocalScannerHttpTests(unittest.TestCase):
                 else:
                     self.assertEqual(extracted["products"][0]["warranties"][0]["type"], kind)
 
+    def test_household_invoice_automatically_links_existing_warranty_by_serial(self):
+        warranty_path, warranty = self.scan("household-warranty")
+        invoice_path, invoice = self.scan("household-invoice")
+        for path, draft in ((warranty_path, warranty), (invoice_path, invoice)):
+            status, _ = self.request(path + "/review", {
+                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
+            })
+            self.assertEqual(status, 200)
+        _, listing = self.request(f"{PREFIX}/scans?household=1")
+        self.assertEqual(len(listing["devices"]), 1)
+        asset = listing["devices"][0]["assetId"]
+        _, view = self.request(f"{PREFIX}/scans?household={quote(asset)}")
+        self.assertEqual({row["documentId"] for row in view["documents"]},
+                         {warranty["documentId"], invoice["documentId"]})
+        self.assertEqual(self.request(warranty_path + "/original")[0], 200)
+        self.assertEqual(self.request(invoice_path + "/original")[0], 200)
+
+    def test_household_warranty_can_be_filed_without_a_device(self):
+        path, draft = self.scan("household-warranty")
+        product = draft["extracted"]["products"][0]
+        self.assertEqual(product["purchaseDate"], "2025-01-15")
+        self.assertEqual(product["dealerName"], "Fixture Dealer")
+        self.assertEqual(product["dealerAddress"], "24 Fixture Market")
+        status, saved = self.request(path + "/review", {
+            "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+            "subcategory": "Manufacturer Warranty", "extracted": draft["extracted"],
+        })
+        self.assertEqual(status, 200)
+        self.assertFalse(saved["householdLinked"])
+        self.assertEqual(self.request(path)[1]["extracted"], draft["extracted"])
+        self.assertEqual(self.request(f"{PREFIX}/scans?household=1")[1]["devices"], [])
+
     def test_household_invoice_multiple_assets_and_separate_warranties(self):
         def save(path, draft, devices, keep_separate=False):
             return self.request(path + "/review", {"memberId": "PROFILE#SELF",

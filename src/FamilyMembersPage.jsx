@@ -26,6 +26,8 @@ import {
 } from "./auth/sessionManager.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
+import FamilyTree from "./components/FamilyTree.jsx";
+import useFamilyTreeStatus from "./components/useFamilyTreeStatus.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import { getWhatsAppUrl } from "./components/whatsAppUrl.js";
 import { familyRelationshipLabel } from "./familyMemberOptions.js";
@@ -37,6 +39,7 @@ export default function FamilyMembersPage() {
   const { state } = useLocation();
 
   const [primaryUser, setPrimaryUser] = useState(null);
+  const treeStatus = useFamilyTreeStatus(primaryUser ? SELF_PROFILE_ID : null);
   const [familyName, setFamilyName] = useState("");
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -344,7 +347,21 @@ export default function FamilyMembersPage() {
 
             {/* FAMILY TREE */}
 
-            <section className="fk-family-tree-placeholder" aria-label="Family tree display area" />
+            {primaryUser && <FamilyTree status={treeStatus} owner={{ id: SELF_PROFILE_ID, memberId: SELF_PROFILE_ID,
+              attentionMemberId: SELF_PROFILE_ID, name: primaryUser.name, relationship: "Me" }}
+              members={[
+                ...(connectedMember ? [{ id: CONNECTED_PROFILE_ID, name: connectedMember.name,
+                  attentionMemberId: connectedMember.linkedMemberId, relationship: familyRelationshipLabel(connectedMember),
+                  connectedPhotoUrl: connectedMember.photoUrl || null }] : []),
+                ...dependentProfiles.map((dependent) => ({
+                  id: `shared-${dependent.memberId}`, name: dependent.name,
+                  relationship: familyRelationshipLabel(dependent), connectedPhotoUrl: dependent.photoUrl || null,
+                })),
+                ...visibleManagedMembers.map((member) => ({
+                  id: member.memberId, memberId: member.memberId, name: member.name,
+                  attentionMemberId: member.memberId, relationship: familyRelationshipLabel(member),
+                })),
+              ]} />}
 
             {/* FAMILY MEMBERS */}
 
