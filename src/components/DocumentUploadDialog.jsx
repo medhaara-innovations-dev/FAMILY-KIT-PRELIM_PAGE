@@ -11,6 +11,7 @@ import SmartDocumentScanner from "./SmartDocumentScanner.jsx";
 import ScanReview from "./ScanReview.jsx";
 import DocumentPreview from "./DocumentPreview.jsx";
 import UploadPdfPreview from "./UploadPdfPreview.jsx";
+import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
 import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
@@ -54,23 +55,28 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     return () => controller.abort();
   }, [retry]);
 
-  function selectFile(event) {
+  async function selectFile(event) {
     const files = Array.from(event.target.files);
     event.target.value = "";
     if (!files.length || (!scannerAvailable && !member) || busy) return;
     setError("");
+    setBusy(true);
     try {
-      const originals = files.map((file) => {
+      const contentTypes = files.map((file) => {
         const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
         if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
           throw new Error("Choose PDF, JPEG, JPG or PNG files up to 10 MB each.");
         }
-        return { file, contentType };
+        return contentType;
       });
+      const copies = await snapshotSelectedFiles(files);
+      const originals = copies.map((file, index) => ({ file, contentType: contentTypes[index] }));
       setPending(originals[0]);
       if (originals.length > 1 || !pending) setQueuedOriginals(originals.slice(1));
     } catch (cause) {
       setError(cause.message);
+    } finally {
+      setBusy(false);
     }
   }
 

@@ -58,6 +58,8 @@ CategoriesPage uses the same family-filtered records for Identity & Personal typ
 
 Identity & Personal document cards use the saved preview renderer for inline paging and a full-screen vertical view of the original pages. Card actions continue to use the existing download, sharing, replacement, profile, and access flows.
 
+The upload and image pickers read selected files into memory before preview. The review screen and upload use the same snapshot so Chrome does not need to reopen the device file when submitting the upload. Unreadable selections prompt the user to pick a fresh copy.
+
 The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
 
 The main category shows an illustrated Warranties empty state when the selected family filter has no saved warranty. The Add Documents button opens the existing upload flow.

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import { Camera, Check, ChevronLeft, ChevronRight, CircleCheck, Crop, Images, Plus, RotateCcw, RotateCw, ScanLine, Sparkles, Trash2, TriangleAlert, Zap, ZapOff } from "lucide-react";
 import DocumentPreview from "./DocumentPreview.jsx";
+import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
 import { CropViewport, cropDocumentImage } from "./SmartDocumentScanner.jsx";
 
 function ImageCrop({ file, onCancel, onApply, disabled }) {
@@ -97,7 +98,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     return () => { closed = true; stream?.getTracks().forEach((track) => track.stop()); };
   }, [live]);
 
-  function add(files) {
+  async function add(files, fromPicker = false) {
     if (!files.length) return;
     if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
       setError("Choose JPEG or PNG images up to 10 MB each.");
@@ -108,10 +109,18 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
       setError("Choose up to eight images for one document.");
       return;
     }
-    setPages(replace ? pages.map((item, i) => i === index ? files[0] : item) : [...pages, ...files]);
-    setActive(replace ? index : pages.length);
-    setLive(false);
     setError("");
+    if (fromPicker) setWorking(true);
+    try {
+      const originals = fromPicker ? await snapshotSelectedFiles(files) : files;
+      setPages(replace ? pages.map((item, i) => i === index ? originals[0] : item) : [...pages, ...originals]);
+      setActive(replace ? index : pages.length);
+      setLive(false);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      if (fromPicker) setWorking(false);
+    }
   }
 
   function choose(replace, useCamera = camera) {
@@ -144,7 +153,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         setLive(false);
         return;
       }
-      add([file]);
+      await add([file]);
       replacing.current = false;
     } catch (failure) { setError(failure.message); }
     finally { setWorking(false); }
@@ -206,11 +215,11 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
 
   const locked = disabled || working;
   return <section className={live ? "fk-camera-screen" : blurry ? "fk-camera-blur" : camera ? "fk-scan-review fk-camera-review" : "fk-scan-review"} aria-label={live ? "Scan document" : "Review Pages"}>
-    <input ref={input} hidden type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+    <input ref={input} hidden type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" disabled={locked}
       capture={camera ? "environment" : undefined} onChange={(event) => {
         const files = Array.from(event.target.files);
         event.target.value = "";
-        add(files);
+        if (!locked) void add(files, true);
         replacing.current = false;
       }} />
     {!camera && page && showCrop ? <ImageCrop file={page} disabled={locked}
