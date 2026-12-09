@@ -19,13 +19,14 @@ function Fields({ fields, captions }) {
   ))}</dl>;
 }
 
-export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false, pan = false, voterId = false }) {
+export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccount = false, pan = false, voterId = false, casteCertificate = false }) {
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const label = voterId ? "voter card" : pan ? "PAN" : bankAccount ? "account" : "Aadhaar";
-  const action = voterId ? "revealVoterId" : pan ? "revealPan" : bankAccount ? "revealBankAccount" : null;
-  const numberPattern = voterId ? /^[A-Z0-9/-]{5,24}$/ : pan ? /^[A-Z]{5}[0-9]{4}[A-Z]$/
+  const label = casteCertificate ? "certificate" : voterId ? "voter card" : pan ? "PAN" : bankAccount ? "account" : "Aadhaar";
+  const action = casteCertificate ? "revealCasteCertificate" : voterId ? "revealVoterId" : pan ? "revealPan" : bankAccount ? "revealBankAccount" : null;
+  const numberPattern = casteCertificate ? /^[\p{L}\p{N}_][\p{L}\p{N}_ ./-]{0,79}$/u
+    : voterId ? /^[A-Z0-9/-]{5,24}$/ : pan ? /^[A-Z]{5}[0-9]{4}[A-Z]$/
     : bankAccount ? /^[0-9]{6,24}$/ : /^[0-9]{12}$/;
 
   async function toggle() {
@@ -56,7 +57,7 @@ export function AadhaarNumber({ documentId, lastFourDigits, canReveal, bankAccou
     <dd>
       <span className="fk-aadhaar-value">
         {number ? (action ? number : number.replace(/([0-9]{4})(?=[0-9])/g, "$1 "))
-          : pan || voterId ? `•••• ${lastFourDigits}` : `XXXX XXXX ${lastFourDigits}`}
+          : pan || voterId || casteCertificate ? `•••• ${lastFourDigits}` : `XXXX XXXX ${lastFourDigits}`}
       </span>
       {canReveal && <button type="button" disabled={busy}
         aria-label={`${number ? "Hide" : "Show"} ${label} number`} aria-pressed={Boolean(number)} onClick={toggle}>

@@ -27,7 +27,7 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, editing, setEditing, pan, aadhaar, childNameOnly, education,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, canRevealCasteCertificate, editing, setEditing, pan, aadhaar, childNameOnly, education,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice, educationLayout = false }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
@@ -100,8 +100,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           const canEdit = editing && (!childNameOnly || childName) && !(education && fieldKey === "percentage") &&
             !(birth && fieldKey === "registration number");
           const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
+          const casteNumber = fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number";
           const maskedNumber = (incomeOrEws && fieldKey === "certificate number") ||
-            (fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number") ||
             (fields.documentType === "Ration Card" && fieldKey === "rice card number");
           const rank = extractedFieldRank(fieldKey, label);
           const isAddress = fieldKey === "nativePlace" || /address/i.test(label) || /address/i.test(fieldKey || "");
@@ -125,6 +125,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
                 ? <AadhaarNumber key={documentId} bankAccount documentId={documentId} lastFourDigits={value} canReveal={canRevealBankAccount} />
               : voterNumber ? <AadhaarNumber key={documentId} voterId documentId={documentId} lastFourDigits={value}
                   canReveal={canRevealVoterId} />
+              : casteNumber ? <AadhaarNumber key={documentId} casteCertificate documentId={documentId} lastFourDigits={value}
+                  canReveal={canRevealCasteCertificate} />
               : maskedNumber ? `•••• ${value}` : canEdit ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : <>

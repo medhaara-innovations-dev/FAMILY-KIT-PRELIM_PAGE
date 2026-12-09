@@ -324,6 +324,10 @@ class LocalScannerHttpTests(unittest.TestCase):
             "issueDate", "issuingAuthority"])
         self.assertEqual(fields["details"][1]["label"], "Guardian's name")
         self.assertEqual(fields["details"][6]["value"], "2345")
+        self.assertTrue(draft["canRevealCasteCertificate"])
+        self.assertNotIn("QA-CERT-012345", json.dumps(draft))
+        self.assertEqual(self.request(path + "/review", {"action": "revealCasteCertificate"}),
+                         (200, {"number": "QA-CERT-012345"}))
         self.assertEqual(draft["filingSuggestion"]["subject"], {"name": "Fixture Holder", "dateOfBirth": "1980-01-01"})
         self.assertNotIn("additionalFields", draft)
         self.assertNotIn("Excluded", json.dumps(draft))

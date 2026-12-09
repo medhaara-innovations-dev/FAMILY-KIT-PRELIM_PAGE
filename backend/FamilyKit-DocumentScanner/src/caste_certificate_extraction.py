@@ -90,6 +90,13 @@ def filing_suggestion(extracted):
             "subject": {"name": values.get("holderName"), "dateOfBirth": values.get("dateOfBirth")}}
 
 
+def number_for_reveal(extracted):
+    if extracted.get("documentType") != TYPE:
+        return None
+    return next((row["value"] for row in project_saved(extracted)["details"]
+                 if row["fieldKey"] == NUMBER and len(re.sub(r"[^\w]", "", row["value"])) > 4), None)
+
+
 def for_review(extracted):
     projected = project_saved(extracted)
     for row in projected["details"]:

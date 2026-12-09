@@ -443,6 +443,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             pan={panReview} aadhaar={aadhaarReview} education={detail?.education} canReveal={detail?.canRevealAadhaar} canRevealBankAccount={detail?.canRevealBankAccount}
             canRevealPan={detail?.canRevealPan}
             canRevealVoterId={detail?.canRevealVoterId}
+            canRevealCasteCertificate={detail?.canRevealCasteCertificate}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             educationLayout={educationLayout && !aadhaarReview}
             extraFields={aadhaarReview || panReview || (!discovery && (restrictedCertificate || birth || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType))) ? [] : extraFields.filter((field) =>

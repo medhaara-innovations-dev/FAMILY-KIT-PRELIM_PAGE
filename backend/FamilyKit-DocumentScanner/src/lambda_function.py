@@ -285,6 +285,7 @@ def public(item, details=False):
             result["canRevealBankAccount"] = bool(bank_details_extraction.account_number(item["extracted"]))
         if caste:
             result["extracted"] = caste_certificate_extraction.for_review(item["extracted"])
+            result["canRevealCasteCertificate"] = bool(caste_certificate_extraction.number_for_reveal(item["extracted"]))
             if result.get("filingSuggestion"):
                 result["filingSuggestion"] = caste_certificate_extraction.filing_suggestion(result["extracted"])
         if income_or_ews:
@@ -2225,6 +2226,9 @@ def api(event):
         if data.get("action") == "revealVoterId":
             number = None if item.get("internalKind") else voter_id_extraction.number_for_reveal(item.get("extracted") or {})
             return response(200, {"number": number}) if number else response(404, {"message": "The full voter card number is unavailable."})
+        if data.get("action") == "revealCasteCertificate":
+            number = None if item.get("internalKind") else caste_certificate_extraction.number_for_reveal(item.get("extracted") or {})
+            return response(200, {"number": number}) if number else response(404, {"message": "The full certificate number is unavailable."})
         if data.get("action") == "updateBirthCertificateName":
             original = item.get("extracted") or {}
             if item.get("internalKind") or item.get("reviewPending") or original.get("documentType") != "Birth Certificate":
