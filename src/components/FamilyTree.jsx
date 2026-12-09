@@ -117,12 +117,15 @@ export default function FamilyTree({ owner, members, status }) {
           {layout.nodes.map((node) => (
             <li key={node.id} className={`fk-family-tree-member${node.primary ? " fk-family-tree-owner" : ""}`}
               style={{ left: `${node.x / WIDTH * 100}%`, top: `${node.y / layout.height * 100}%` }}>
-              <div aria-hidden="true"><ProfileAvatar memberId={node.memberId} connectedPhotoUrl={node.connectedPhotoUrl}
-                name={node.name} className="fk-family-tree-avatar" /></div>
+              <button type="button" className="fk-family-tree-profile" onClick={node.onOpen}
+                aria-label={node.primary ? "Open my profile" : `Open ${node.name} profile`}>
+                <ProfileAvatar memberId={node.memberId} connectedPhotoUrl={node.connectedPhotoUrl}
+                  name={node.name} className="fk-family-tree-avatar" />
+                <span className="fk-family-tree-relationship">{node.relationship || "Family member"}</span>
+              </button>
               {byProfile.has(node.id) && <span className="fk-family-tree-leaves">
                 {byProfile.get(node.id).map((item) => <StatusLeaf key={item.id} {...item} />)}
               </span>}
-              <span className="fk-family-tree-relationship">{node.relationship || "Family member"}</span>
             </li>
           ))}
         </ul>

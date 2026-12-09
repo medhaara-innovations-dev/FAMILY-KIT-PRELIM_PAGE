@@ -366,6 +366,33 @@
 .fk-family-summary { margin-bottom: 16px; }
 .fk-family-summary h2 { font-size: 23px; color: #211b2c; margin-bottom: 6px; }
 .fk-family-summary p { font-size: 16px; color: #777181; }
+.fk-family-view-switch {
+  display: flex;
+  width: max-content;
+  gap: 3px;
+  margin: 0 auto 16px;
+  padding: 4px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #f6f2ff;
+  box-shadow: 0 4px 12px rgba(45, 11, 132, .09);
+}
+.fk-family-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #2d0b84;
+  font: 600 13px/1 Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-family-view-switch button[aria-pressed="true"] { background: #2d0b84; color: #fff; }
+.fk-family-view-switch button:focus-visible { outline: 2px solid #2d0b84; outline-offset: 2px; }
 .fk-family-list-section { background: transparent; border: 0; padding: 0; }
 .fk-family-list-heading { margin: 0 0 13px; }
 .fk-family-list-heading h3 { font-size: 19px; color: #211442; }

@@ -1,6 +1,6 @@
 import FamilyInvitationForm from "./components/FamilyInvitationForm.jsx";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnectionProfile, listDependentProfiles } from "./api/familyConnectionsApi.js";
-import { CircleCheck, Send } from "lucide-react";
+import { CircleCheck, List, Send, TreeDeciduous } from "lucide-react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -39,6 +39,7 @@ export default function FamilyMembersPage() {
   const { state } = useLocation();
 
   const [primaryUser, setPrimaryUser] = useState(null);
+  const [familyView, setFamilyView] = useState("tree");
   const treeStatus = useFamilyTreeStatus(primaryUser ? SELF_PROFILE_ID : null);
   const [familyName, setFamilyName] = useState("");
   const [members, setMembers] = useState([]);
@@ -181,6 +182,9 @@ export default function FamilyMembersPage() {
     );
   };
 
+  const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true } });
+  const openSharedMember = (memberId) => navigate(`/family/shared/${encodeURIComponent(memberId)}`);
+
   // =====================================================
   // PHONE
   // =====================================================
@@ -308,6 +312,15 @@ export default function FamilyMembersPage() {
           </p>
         </section>
 
+        <div className="fk-family-view-switch" role="group" aria-label="Family view">
+          <button type="button" aria-pressed={familyView === "tree"} onClick={() => setFamilyView("tree")}>
+            <TreeDeciduous size={17} aria-hidden="true" /> Tree
+          </button>
+          <button type="button" aria-pressed={familyView === "list"} onClick={() => setFamilyView("list")}>
+            <List size={17} aria-hidden="true" /> List
+          </button>
+        </div>
+
         {state?.memberAdded && (
           <p className="fk-family-state" role="status">
             {state.photoUploadFailed
@@ -347,25 +360,28 @@ export default function FamilyMembersPage() {
 
             {/* FAMILY TREE */}
 
-            {primaryUser && <FamilyTree status={treeStatus} owner={{ id: SELF_PROFILE_ID, memberId: SELF_PROFILE_ID,
-              attentionMemberId: SELF_PROFILE_ID, name: primaryUser.name, relationship: "Me" }}
+            {familyView === "tree" && primaryUser && <FamilyTree status={treeStatus} owner={{ id: SELF_PROFILE_ID, memberId: SELF_PROFILE_ID,
+              attentionMemberId: SELF_PROFILE_ID, name: primaryUser.name, relationship: "Me", onOpen: openOwnProfile }}
               members={[
                 ...(connectedMember ? [{ id: CONNECTED_PROFILE_ID, name: connectedMember.name,
                   attentionMemberId: connectedMember.linkedMemberId, relationship: familyRelationshipLabel(connectedMember),
+                  onOpen: () => openMember(connectedMember.linkedMemberId || CONNECTED_PROFILE_ID),
                   connectedPhotoUrl: connectedMember.photoUrl || null }] : []),
                 ...dependentProfiles.map((dependent) => ({
                   id: `shared-${dependent.memberId}`, name: dependent.name,
+                  onOpen: () => openSharedMember(dependent.memberId),
                   relationship: familyRelationshipLabel(dependent), connectedPhotoUrl: dependent.photoUrl || null,
                 })),
                 ...visibleManagedMembers.map((member) => ({
                   id: member.memberId, memberId: member.memberId, name: member.name,
+                  onOpen: () => openMember(member.memberId),
                   attentionMemberId: member.memberId, relationship: familyRelationshipLabel(member),
                 })),
               ]} />}
 
             {/* FAMILY MEMBERS */}
 
-            <section className="fk-family-list-section">
+            {familyView === "list" && <section className="fk-family-list-section">
               <div className="fk-family-list-heading">
                 <h3>Family members</h3>
                 <button type="button" onClick={() =>
@@ -380,7 +396,7 @@ export default function FamilyMembersPage() {
                 {primaryUser && (
                   <article className="fk-family-member-card" key="primary-user">
                     <button type="button" className="fk-family-member-details"
-                      onClick={() => navigate("/my-profile", { state: { fromFamily: true } })} aria-label="Open my profile">
+                      onClick={openOwnProfile} aria-label="Open my profile">
                       <ProfileAvatar memberId={SELF_PROFILE_ID} name={primaryUser.name}
                         className="fk-family-avatar">
                         {primaryUser.name.charAt(0).toUpperCase()}
@@ -435,7 +451,7 @@ export default function FamilyMembersPage() {
                 {dependentProfiles.map((dependent) => (
                   <article className="fk-family-member-card" key={`shared-${dependent.memberId}`}>
                     <button type="button" className="fk-family-member-details"
-                      onClick={() => navigate(`/family/shared/${encodeURIComponent(dependent.memberId)}`)}
+                      onClick={() => openSharedMember(dependent.memberId)}
                       aria-label={`Open shared profile for ${dependent.name}`}>
                       <ProfileAvatar connectedPhotoUrl={dependent.photoUrl || null}
                         name={dependent.name} className="fk-family-avatar" />
@@ -447,7 +463,7 @@ export default function FamilyMembersPage() {
                     <div className="fk-family-member-trailing">
                       {renderContactActions(dependent)}
                       <button type="button" className="fk-family-chevron-button"
-                        onClick={() => navigate(`/family/shared/${encodeURIComponent(dependent.memberId)}`)}
+                        onClick={() => openSharedMember(dependent.memberId)}
                         aria-label={`Open ${dependent.name} profile`}>
                         <ChevronRight size={20} aria-hidden="true" />
                       </button>
@@ -534,7 +550,7 @@ export default function FamilyMembersPage() {
                   </button>
                 </section>
               )}
-            </section>
+            </section>}
           </>
         )}
       </main>
