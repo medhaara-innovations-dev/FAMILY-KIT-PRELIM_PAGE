@@ -34,6 +34,7 @@ INTERMEDIATE_STREAMS = {
     frozenset(("biology", "physics", "chemistry")): "BiPC",
     frozenset(("botany", "zoology", "physics", "chemistry")): "BiPC",
     frozenset(("history", "economics", "civics")): "HEC",
+    frozenset(("history", "economics", "commerce")): "HEC",
     frozenset(("civics", "economics", "commerce")): "CEC",
     frozenset(("mathematics", "economics", "commerce")): "MEC",
 }
@@ -71,9 +72,10 @@ in parentheses or elsewhere, put that branch in specialization. B.Sc., M.Sc. and
 qualifications. When the document identifies the
 qualification as Intermediate, retain that level in qualification and preserve the printed
 group in specialization only if it appears on the document. Also return printedStreamEvidence
-with the exact text that explicitly states that group. A subject list is not a printed group.
-When the group is absent, omit specialization and return the explicitly printed core stream
-subjects as a list of names in streamSubjects. Exclude languages and general or optional papers.
+with the full printed group or branch line. A subject list, prose, or a partial code like HE
+is not a printed group. When no complete group is printed, omit specialization.
+Always read the subject table and return the explicitly printed core stream subjects as a list
+of names in streamSubjects. Exclude languages and general or optional papers.
 Do not return subject marks or guess the group.
 For a Study Certificate or Transfer Certificate, read classesAttended as the printed class range,
 such as V to X. Keep the printed attendance dates or academic years in studyPeriod. Attendance
@@ -139,6 +141,23 @@ def is_intermediate(qualification):
     return bool(re.search(r"\bintermediate\b", normalized(qualification)))
 
 
+def printed_intermediate_stream(value, evidence):
+    group = normalized(value)
+    if not group:
+        return None
+    printed = normalized(text(evidence))
+    prefix = r"(?:(?:subject )?group|stream|specialization|branch|course group)\s+"
+    explicit = re.sub(rf"^{prefix}", "", printed)
+    standard = {code.casefold(): code for code in INTERMEDIATE_STREAMS.values()}
+    code = standard.get(group.replace(" ", ""))
+    if code:
+        return code if explicit.replace(" ", "") == code.casefold() else None
+    # A custom stream requires a complete, labelled name, not a short OCR fragment.
+    if explicit == group and explicit != printed and len(group.replace(" ", "")) >= 3:
+        return value
+    return None
+
+
 def number(value):
     value = marks_text(value)
     if value and re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", value):
@@ -163,9 +182,10 @@ Never sum obtained marks, convert words to digits, report subject scores, or gue
 
 STREAM_RECOVERY_PROMPT = """Inspect the Intermediate certificate, especially the subject table.
 Return a JSON object. If a group or branch is explicitly named, put it in fields.specialization,
-quote the printed group text in printedStreamEvidence, and use fieldLabels.specialization only
-for its actual caption. Otherwise omit the group and return the explicitly printed core subject
-names in streamSubjects. Read all pages. Exclude languages, optional papers and subject marks.
+quote the full printed group line in printedStreamEvidence, and use fieldLabels.specialization only
+for its actual caption. Ignore partial group codes and sentence fragments. Always return the
+explicitly printed core subject names in streamSubjects. Read all pages, including subject tables
+split by year or paper. Exclude languages, optional papers and subject marks.
 Do not guess or infer a group."""
 
 def percent(value):
@@ -285,9 +305,9 @@ def extract(payload):
         fields["qualification"] = qualification = branch[1]
         fields["specialization"] = specialization = specialization or branch[2].strip()
     if is_intermediate(qualification):
-        group = normalized(specialization)
-        evidence = normalized(text(payload.get("printedStreamEvidence")))
-        if not group or not re.search(rf"(?<!\w){re.escape(group)}(?!\w)", evidence):
+        if printed_stream := printed_intermediate_stream(specialization, payload.get("printedStreamEvidence")):
+            fields["specialization"] = printed_stream
+        else:
             fields.pop("specialization", None)
             labels.pop("specialization", None)
         if kind not in ATTENDANCE_TYPES and not fields.get("specialization") and (

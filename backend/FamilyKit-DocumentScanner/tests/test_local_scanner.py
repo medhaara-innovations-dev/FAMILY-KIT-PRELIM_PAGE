@@ -665,8 +665,9 @@ class LocalScannerHttpTests(unittest.TestCase):
     def test_education_recovers_an_intermediate_stream_without_overwriting_marks(self):
         code = scanner(Storage())
         first = {"documentType": "Marks Memo", "fields": {
-            "qualification": "Intermediate", "specialization": "HEC", "institution": "Fixture College",
-        }, "fieldLabels": {"institution": "Principal"}, "totals": {"marksObtained": "943"}}
+            "qualification": "Intermediate", "specialization": "HE", "institution": "Fixture College",
+        }, "printedStreamEvidence": "HE passed", "fieldLabels": {"institution": "Principal"},
+            "totals": {"marksObtained": "943"}}
         second = {"streamSubjects": ["Mathematics IA", "Mathematics IB", "Physics", "Chemistry"],
                   "totals": {"marksObtained": "1000"}}
         with patch.dict(code):

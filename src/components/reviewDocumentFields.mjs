@@ -8,13 +8,17 @@ const policyLabels = {
   premium: "Premium amount", paymentFrequency: "Payment frequency",
 };
 
-export function reviewDocumentRows(extracted) {
+export function reviewDocumentRows(extracted, { education = false } = {}) {
   const rows = [];
   function visit(node, path, groups) {
     for (const [key, value] of Object.entries(node ?? {})) {
       if (structural.has(key)) continue;
       const fieldPath = [...path, key];
-      const rowLabel = key === "value" && (node.label || (node.fieldKey && captionFor(node.fieldKey)));
+      const percentageCaption = key === "value" && node.fieldKey === "percentage"
+        ? node.label?.replace(/\(\s*%\s*\)|%/g, "").trim() : null;
+      const rowLabel = key === "value" && (node.fieldKey === "percentage"
+        ? (/\p{L}/u.test(percentageCaption || "") ? percentageCaption : captionFor(node.fieldKey))
+        : node.label || (node.fieldKey && captionFor(node.fieldKey)));
       const label = Array.isArray(node) ? `Entry ${Number(key) + 1}` : rowLabel || captionFor(key);
       if (value && typeof value === "object") {
         const nextGroups = key === "details" && Array.isArray(value) ? groups
@@ -31,6 +35,16 @@ export function reviewDocumentRows(extracted) {
     }
   }
   visit(extracted, [], []);
+  if (education) {
+    const rowsByField = new Map(rows.map((row) => [row.fieldKey, row]));
+    const resultFields = ["marksObtained", "percentage"];
+    const resultRows = resultFields.map((key) => rowsByField.get(key)).filter(Boolean);
+    if (!resultRows.length) return rows;
+    const identifier = rows.findIndex(({ fieldKey }) => fieldKey === "rollNumber");
+    const insertion = identifier >= 0 ? identifier + 1 : rows.findIndex((row) => resultRows.includes(row));
+    return [...rows.slice(0, insertion).filter((row) => !resultRows.includes(row)), ...resultRows,
+      ...rows.slice(insertion).filter((row) => !resultRows.includes(row))];
+  }
   if (Array.isArray(extracted?.products) && ["Purchase Invoice", "Manufacturer Warranty", "Extended Warranty"].includes(extracted.documentType)) {
     const invoice = extracted.documentType === "Purchase Invoice";
     return rows.filter(({ fieldKey, path }) => !invoice || !invoiceAmounts.has(fieldKey)

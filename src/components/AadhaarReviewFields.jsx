@@ -38,7 +38,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
     .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
-  const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields)
+  const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields, { education: Boolean(education) })
     .sort((a, b) => education || fields.policy || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
@@ -128,7 +128,8 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
               : maskedNumber ? `•••• ${value}` : canEdit ? <textarea aria-label={label} rows={(value?.length || 0) > 60 ? 3 : 1}
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : <>
-                  {value}
+                  {education && fieldKey === "percentage" && typeof value === "string"
+                    ? value.replace(/\s*%$/, " percent") : value}
                   {fieldKey === "marksObtained" && education?.maximumMarks && value && ` out of ${education.maximumMarks}`}
                   {fieldKey === "percentage" && education?.percentage?.source === "calculated" &&
                     <p>Calculated from {education.percentage.marksObtained} out of {education.percentage.maximumMarks} marks</p>}

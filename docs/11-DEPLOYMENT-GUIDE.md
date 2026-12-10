@@ -44,6 +44,8 @@ The shorter invoice title update was deployed to the same Lambda on 2026-12-10. 
 
 The shared education extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `6b8405d9-801d-4ee8-824d-d5fee4e349d3`, with a matching package hash. The inline “out of” maximum in Review Document requires a frontend release.
 
+The Intermediate stream validation fix was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `cafa55c6-6d0a-436b-aa04-da431a52afa8`, with a matching package hash.
+
 The scanner defaults to Bedrock when `SCANNER_EXTRACTION_PROVIDER` is unset. For a Gemini test, package the scanner with its `src/requirements.txt` dependencies and deploy only to the verified Development scanner. In the Development Lambda configuration, set `GEMINI_MODEL_ID` to a Vertex Gemini model available in the configured `GEMINI_LOCATION`. The service-account JSON supplies the project ID unless `GEMINI_PROJECT_ID` is set. For the temporary environment-variable authentication path, enter the full service-account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` directly in AWS, within Lambda's combined environment size limit. Keep it out of source control, logs and deployment arguments.
 
 Build the dependencies for the Lambda runtime and architecture because Google authentication brings native wheels. Set `SCANNER_EXTRACTION_PROVIDER=gemini` when ready to test with synthetic documents. This selects Gemini for initial extraction, supporting calls and on-demand policy extraction. Restore `SCANNER_EXTRACTION_PROVIDER=bedrock` to use Nova again. Gemini failures surface through the existing scanner errors without retrying the document on another provider.
