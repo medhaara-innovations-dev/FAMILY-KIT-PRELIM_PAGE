@@ -110,7 +110,7 @@ export default function ScanDetails({ document, onClose }) {
   const currentPolicyDetails = policyDetailsSupported && policyDetails?.documentId === documentId ? policyDetails : null;
   const additionalFields = [...(document.additionalFields || []), ...(currentPolicyDetails?.fields || [])];
   const isAadhaar = /aadhaar|aadhar/i.test(data?.documentType || "");
-  const licenceRows = data?.documentType === "Driving Licence" ? reviewDocumentRows(data) : [];
+  const vehicleIdentityRows = ["Driving Licence", "RC Book"].includes(data?.documentType) ? reviewDocumentRows(data) : [];
   const hasInsuranceDetails = Object.values(data?.policy || {}).some(Boolean) ||
     Object.values(data?.advisorContact || {}).some(Boolean) ||
     data?.coveredMembers?.length || data?.nominees?.length;
@@ -203,9 +203,9 @@ export default function ScanDetails({ document, onClose }) {
       <h3>Nominees</h3>
       {data.nominees?.length ? data.nominees.map((nominee, index) => <Fields key={index} fields={nominee} />)
         : <p>None extracted.</p>}
-      </> : licenceRows.length ? <>
+      </> : vehicleIdentityRows.length ? <>
         <h3>Document details</h3>
-        <dl>{licenceRows.map(({ path, label, fieldKey }) => <div key={JSON.stringify(path)}>
+        <dl>{vehicleIdentityRows.map(({ path, label, fieldKey }) => <div key={JSON.stringify(path)}>
           <dt>{label}</dt><dd>{displayExtractedField(path.reduce((value, key) => value?.[key], data), fieldKey, label)}</dd>
         </div>)}</dl>
       </> : data.details?.length ? <>

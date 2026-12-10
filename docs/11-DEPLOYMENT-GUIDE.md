@@ -46,6 +46,18 @@ The shared education extraction update was deployed to the same Lambda on 2026-1
 
 The Intermediate stream validation fix was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `cafa55c6-6d0a-436b-aa04-da431a52afa8`, with a matching package hash.
 
+The AI product-summary extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `09476629-72ee-4f8b-9f37-685f664b37ea`, with a matching package hash. Displaying the summary in one-line product cards requires a frontend release.
+
+The optional RC purchase-date extractor was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `b4cd95a9-60bd-49f8-b7a4-dc38e862bd5f`, with a matching package hash.
+
+The RC owner-registration date update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `41ef53c3-99e8-4291-a0a4-1d487a52ba8e`, with a matching package hash.
+
+The RC printed-caption extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `0e0c4b22-8283-4f38-8160-d99ecf7bc85f`, with a matching package hash.
+
+The RC printed-month date parser fix was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `1182b375-01cd-4245-932a-2583ba8cd105`, with a matching package hash.
+
+The education printed-results update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `f01c8f67-0899-4914-ba20-3881b669c42b`, with a matching package hash. The review field order and manual Percentage / CGPA input require the corresponding frontend release.
+
 The scanner defaults to Bedrock when `SCANNER_EXTRACTION_PROVIDER` is unset. For a Gemini test, package the scanner with its `src/requirements.txt` dependencies and deploy only to the verified Development scanner. In the Development Lambda configuration, set `GEMINI_MODEL_ID` to a Vertex Gemini model available in the configured `GEMINI_LOCATION`. The service-account JSON supplies the project ID unless `GEMINI_PROJECT_ID` is set. For the temporary environment-variable authentication path, enter the full service-account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` directly in AWS, within Lambda's combined environment size limit. Keep it out of source control, logs and deployment arguments.
 
 Build the dependencies for the Lambda runtime and architecture because Google authentication brings native wheels. Set `SCANNER_EXTRACTION_PROVIDER=gemini` when ready to test with synthetic documents. This selects Gemini for initial extraction, supporting calls and on-demand policy extraction. Restore `SCANNER_EXTRACTION_PROVIDER=bedrock` to use Nova again. Gemini failures surface through the existing scanner errors without retrying the document on another provider.

@@ -161,7 +161,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
 
   if (!assetId) {
     const cards = (view.cards || []).filter(({ device, source, plan, receipt }) => !query ||
-      [householdCardTitle({ device, source, plan }), device.brand, device.modelNumber, source.title, plan?.provider, receipt?.invoice?.sellerName]
+      [householdCardTitle({ device, source, plan, receipt }), deviceName(device), device.brand, device.modelNumber, source.title, plan?.provider, receipt?.invoice?.sellerName]
         .some((value) => value?.toLowerCase().includes(query)));
     const sourceIdsWithCards = new Set((view.cards || []).map(({ source }) => source.documentId));
     const otherRecords = records.filter((item) => !sourceIdsWithCards.has(item.documentId) &&

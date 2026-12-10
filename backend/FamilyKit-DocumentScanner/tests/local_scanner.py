@@ -230,6 +230,8 @@ class Provider:
                                 {"page": 2, "registrationNumber": "ZZ00AA9876" if kind == "rc-conflict" else None,
                                  "chassisNumber": None}],
                     "fields": {"ownerName": "Fixture Owner", "relative": {"label": "D/O", "name": "Fixture Relative"},
+                               "fieldLabels": {"ownerName": "Registered Keeper", "registrationNumber": "Regn. Mark",
+                                               "manufactureDate": "Mfg. Month / Year"},
                                "registrationDate": "2021-04-01", "manufactureDate": "03/2021",
                                "powerUnit": {"label": "Motor number", "number": "MOTOR0007"},
                                "hypothecationStatus": "Present", "financierName": "Fixture Finance",

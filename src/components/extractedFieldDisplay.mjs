@@ -20,12 +20,14 @@ export function extractedFieldRank(key, label = "") {
   return 2;
 }
 
-export function displayExtractedField(value, key, label, documentType) {
-  if (extractedFieldRank(key, label) !== 1 && key !== "transport validity date" &&
-      key !== "incorporation date" &&
-      !(documentType === "Passport" && ["issueDate", "expiryDate"].includes(key)) &&
-      !(documentType === "Birth Certificate" && key === "issueDate") &&
-      !(key === "expiryDate" && label === "Date of expiry")) return value;
+export function displayExtractedField(value, key, label) {
+  if (typeof value !== "string") return value;
+  const field = [key, label].filter(Boolean).join(" ").replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[^\p{L}\p{N}]+/gu, " ");
+  if (extractedFieldRank(key, label) !== 1 && !/\b(?:date|validity|valid (?:until|upto|up to|till))\b/i.test(field)) return value;
+  const monthOnly = value.trim().match(/^(\d{4})[-/](0[1-9]|1[0-2])$/);
+  if (monthOnly) return `${monthOnly[2]}-${monthOnly[1]}`;
   const iso = normalizedBirthDate(value);
-  return iso.length === 10 ? iso.split("-").reverse().join("/") : value;
+  return iso.length === 10 && new Date(iso + "T00:00:00Z").toISOString().startsWith(iso)
+    ? iso.split("-").reverse().join("-") : value;
 }

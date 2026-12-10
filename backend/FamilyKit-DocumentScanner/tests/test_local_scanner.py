@@ -169,6 +169,8 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(draft["filingSuggestion"]["subject"]["name"], "Fixture Owner")
         fields = {row["fieldKey"]: row for row in draft["extracted"]["details"]}
         self.assertEqual(fields["relative"]["label"], "D/O")
+        self.assertEqual(fields["ownerName"]["label"], "Registered Keeper")
+        self.assertEqual(fields["registrationNumber"]["label"], "Regn. Mark")
         self.assertEqual(fields["powerUnit"]["label"], "Motor number")
         self.assertEqual(fields["manufactureDate"]["value"], "2021-03")
         self.assertEqual(fields["chassisNumber"]["value"], "SYNTHETIC00001234")
@@ -662,7 +664,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(self.request(f"{PREFIX}/scans?household={quote(fridge)}")[1]["documents"], [])
         self.assertEqual(self.request(invoice_path + "/original")[0], 200)
 
-    def test_education_recovers_an_intermediate_stream_without_overwriting_marks(self):
+    def test_education_omits_unprinted_intermediate_stream_and_keeps_marks(self):
         code = scanner(Storage())
         first = {"documentType": "Marks Memo", "fields": {
             "qualification": "Intermediate", "specialization": "HE", "institution": "Fixture College",
@@ -671,14 +673,14 @@ class LocalScannerHttpTests(unittest.TestCase):
         second = {"streamSubjects": ["Mathematics IA", "Mathematics IB", "Physics", "Chemistry"],
                   "totals": {"marksObtained": "1000"}}
         with patch.dict(code):
-            code["read_extraction"] = lambda *args: second if args[-1] == "education_stream_recovery" else first
+            code["read_extraction"] = lambda *args: second if args[-1] == "education_marks_recovery" else first
             extracted = code["extract_academic_document"]({})
         rows = {row["fieldKey"]: (row["label"], row["value"]) for row in extracted["details"]}
         self.assertEqual(rows["institution"], ("School / College name", "Fixture College"))
-        self.assertEqual(rows["specialization"], ("Stream (inferred)", "MPC"))
+        self.assertNotIn("specialization", rows)
         self.assertEqual(rows["marksObtained"][1], "943")
 
-    def test_education_recovers_printed_aggregate_before_using_grade(self):
+    def test_education_recovers_printed_aggregate_without_removing_printed_grade(self):
         code = scanner(Storage())
         first = {"documentType": "Marks Memo", "fields": {"studentName": "Fixture Learner", "grade": "A"}}
         second = {"totals": {"marksObtained": 943}, "fieldLabels": {"marksObtained": "Grand Total"}}
@@ -686,7 +688,7 @@ class LocalScannerHttpTests(unittest.TestCase):
             code["read_extraction"] = lambda *args: second if args[-1] == "education_marks_recovery" else first
             extracted = code["extract_academic_document"]({})
         self.assertIn({"fieldKey": "marksObtained", "label": "Grand Total", "value": "943"}, extracted["details"])
-        self.assertNotIn("grade", code["education_extraction"].field_values(extracted))
+        self.assertEqual(code["education_extraction"].field_values(extracted)["grade"], "A")
 
     def test_gemini_education_routes_to_shared_extractor(self):
         code = scanner(Storage())
@@ -707,8 +709,8 @@ class LocalScannerHttpTests(unittest.TestCase):
         marks_path, marks = self.scan("education-consolidated")
         self.assertEqual(certificate["title"], "B.Tech PC")
         self.assertEqual(marks["title"], "B.Tech Consolidated Marks Memo")
-        self.assertEqual(marks["education"]["percentage"], {"source": "calculated", "value": "77.7%",
-                         "marksObtained": "777", "maximumMarks": "1000", "maximumSource": "printed"})
+        self.assertNotIn("percentage", marks["education"])
+        self.assertEqual(marks["education"]["maximumMarks"], "1000")
         self.assertNotIn("subjects", marks["education"])
         self.assertNotIn("Excluded", json.dumps(marks))
         before = self.request(f"{PREFIX}/metrics")[1]
@@ -716,9 +718,13 @@ class LocalScannerHttpTests(unittest.TestCase):
         for path, record in ((certificate_path, certificate), (marks_path, marks)):
             status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
                 "category": "Education & Career", "subcategory": record["extracted"]["documentType"],
-                "extracted": record["extracted"]})
-            self.assertEqual(status, 200)
+                "extracted": record["extracted"],
+                **({"manualEducationResult": "8.5 CGPA"} if path == marks_path else {})})
+            self.assertEqual(status, 200, saved)
             reopened = self.request(path)[1]
+            if path == marks_path:
+                self.assertEqual(reopened["education"]["manualResult"], "cgpa")
+                self.assertIn({"fieldKey": "cgpa", "label": "CGPA", "value": "8.5 CGPA"}, reopened["extracted"]["details"])
             self.assertEqual(reopened["education"], saved["education"])
             self.assertEqual(reopened["extracted"], saved["extracted"])
             ids.add(reopened["documentId"])

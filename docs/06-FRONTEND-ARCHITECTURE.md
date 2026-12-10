@@ -62,6 +62,8 @@ The upload and image pickers read selected files into memory before preview. The
 
 The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
 
+Product cards display a single-line heading and prefer the scanner's concise product summary. The original product description stays in the extracted details.
+
 Linked service receipts appear in a product's originals and Service history. Review offers existing products under the selected profile for manual linking. A single-product invoice or warranty can also create a product record in review. Repair charges appear separately from purchase amounts.
 
 Purchase Invoice review displays the extracted purchase date and only the explicitly printed invoice total as a monetary row. Printed captions are metadata and do not appear as extracted values.
@@ -80,8 +82,18 @@ The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property,
 
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
 
+Review displays complete numeric dates as day-month-year. Month-only dates display as month-year, and year-only fields retain their original precision.
+
 Aadhaar review displays full birth dates as DD/MM/YYYY and year-only values as YYYY.
 
 In Education Documents, More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
+
+The main Vehicles category shows an illustrated empty state when the selected family filter has no vehicle documents. Its Add Document button opens the existing upload flow.
+
+Saved vehicle registrations in the main Vehicles category show a summary card using the extracted make, model, class, plate, chassis, registration date, engine number, fuel and owner when available. Registration validity drives the status badge. View Records opens Uploaded Originals for that vehicle. The gallery groups documents with the same saved registration number under the same family profile and keeps other vehicles separate. Tapping a preview opens the existing original viewer.
+
+The Vehicles overflow menu opens in place and supports native file sharing, original download and confirmed removal of the selected file. From the vehicle gallery header, these actions apply to the registration original. Manage access remains an inactive option.
+
+The main Education journey groups originals for each family member by qualification. Equivalent labels such as M.Tech and Master of Technology share one milestone when their available exam identifiers agree. All original documents remain accessible.
 
 Insurance policy review preselects related links for uniquely matching insured names in the current account. Review Connections can override these selections before save. The policy is filed once and appears in the linked profiles' Connected Documents. The saved screen offers to add the extracted advisor to Important Contacts and checks the current account for an existing normalized mobile number before creating a contact.

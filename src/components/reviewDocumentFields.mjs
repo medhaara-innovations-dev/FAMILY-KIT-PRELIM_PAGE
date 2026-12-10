@@ -1,4 +1,4 @@
-const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "printedLabels", "lastFourDigits", "childNameSource"]);
+const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "printedLabels", "productSummary", "lastFourDigits", "childNameSource"]);
 const invoiceAmounts = new Set(["invoiceTotal", "taxAmount", "purchasePrice", "lineTotal", "finalPayable"]);
 export const isIncomeOrEwsCertificate = (type) => type === "Income Certificate" || type === "EWS Certificate";
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
@@ -8,7 +8,13 @@ const policyLabels = {
   premium: "Premium amount", paymentFrequency: "Payment frequency",
 };
 
-export function reviewDocumentRows(extracted, { education = false } = {}) {
+const educationOrder = [
+  "studentName", "fatherName", "qualification", "specialization", "rollNumber", "marksObtained",
+  "percentage", "cgpa", "sgpa", "manualEducationResult", "rank", "grade", "passingYear", "institution",
+  "institutionCity", "institutionDistrict", "board", "classesAttended", "studyPeriod", "dateOfBirth", "issueDate",
+];
+
+export function reviewDocumentRows(extracted, { education = false, manualEducationResult = false } = {}) {
   const rows = [];
   function visit(node, path, groups) {
     for (const [key, value] of Object.entries(node ?? {})) {
@@ -36,14 +42,11 @@ export function reviewDocumentRows(extracted, { education = false } = {}) {
   }
   visit(extracted, [], []);
   if (education) {
-    const rowsByField = new Map(rows.map((row) => [row.fieldKey, row]));
-    const resultFields = ["marksObtained", "percentage"];
-    const resultRows = resultFields.map((key) => rowsByField.get(key)).filter(Boolean);
-    if (!resultRows.length) return rows;
-    const identifier = rows.findIndex(({ fieldKey }) => fieldKey === "rollNumber");
-    const insertion = identifier >= 0 ? identifier + 1 : rows.findIndex((row) => resultRows.includes(row));
-    return [...rows.slice(0, insertion).filter((row) => !resultRows.includes(row)), ...resultRows,
-      ...rows.slice(insertion).filter((row) => !resultRows.includes(row))];
+    const fields = new Map(rows.map((row) => [row.fieldKey, row]));
+    if (manualEducationResult && !["percentage", "cgpa", "sgpa"].some((key) => fields.has(key))) {
+      fields.set("manualEducationResult", { fieldKey: "manualEducationResult", label: "Percentage / CGPA", path: [] });
+    }
+    return educationOrder.flatMap((key) => fields.has(key) ? [fields.get(key)] : []);
   }
   if (Array.isArray(extracted?.products) && ["Purchase Invoice", "Manufacturer Warranty", "Extended Warranty"].includes(extracted.documentType)) {
     const invoice = extracted.documentType === "Purchase Invoice";

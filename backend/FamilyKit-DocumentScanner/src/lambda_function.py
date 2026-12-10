@@ -759,22 +759,14 @@ def extract_academic_document(media):
     if not extracted:
         return extracted
     fields = education_extraction.field_values(extracted)
-    result_document = extracted["documentType"] in education_extraction.RESULT_TYPES
+    result_document = extracted["documentType"] in {education_extraction.MARKS, "SSC Certificate"}
     missing_total = result_document and not fields.get("marksObtained")
     missing_maximum = result_document and not extracted["education"].get("maximumMarks")
-    recover_marks = missing_total or missing_maximum
-    missing_stream = (extracted["documentType"] == education_extraction.MARKS
-                      and education_extraction.is_intermediate(fields.get("qualification"))
-                      and not fields.get("specialization"))
-    if not (recover_marks or missing_stream):
+    if not (missing_total or missing_maximum):
         return extracted
-    prompt = "\n\n".join(filter(None, (
-        education_extraction.MARKS_RECOVERY_PROMPT if recover_marks else None,
-        education_extraction.STREAM_RECOVERY_PROMPT if missing_stream else None,
-    )))
-    scope = "education_stream_recovery" if missing_stream and not missing_total else "education_marks_recovery"
     try:
-        recovery = read_extraction(bedrock_field_retry, media, prompt, 4096 if recover_marks else 1024, scope)
+        recovery = read_extraction(bedrock_field_retry, media, education_extraction.MARKS_RECOVERY_PROMPT,
+                                   1024, "education_marks_recovery")
     except ExtractionError:
         return extracted
     def group(payload, key):
@@ -790,16 +782,10 @@ def extract_academic_document(media):
         totals["marksObtained"] = marks
         labels["marksObtained"] = recovered_labels.get("marksObtained")
     if missing_maximum:
-        for key in ("maximumMarks", "maximumMarksEvidence", "subjectMaximums", "subjectMaximumsComplete"):
+        for key in ("maximumMarks", "maximumMarksEvidence"):
             if key in recovered_totals:
                 totals[key] = recovered_totals[key]
-    raw_fields = group(academic, "fields")
-    if missing_stream:
-        raw_fields["specialization"] = group(recovery, "fields").get("specialization")
-        labels["specialization"] = recovered_labels.get("specialization")
-        academic = {**academic, "streamSubjects": recovery.get("streamSubjects"),
-                    "printedStreamEvidence": recovery.get("printedStreamEvidence")}
-    return education_extraction.extract({**academic, "fields": raw_fields, "totals": totals, "fieldLabels": labels})
+    return education_extraction.extract({**academic, "totals": totals, "fieldLabels": labels})
 
 
 def extract_household_document(media, document_type):
@@ -1598,7 +1584,7 @@ def household_documents(user, *, device_details=False):
                                 invoice=extracted.get("invoice", {}),
                                 purchase={key: product[key] for key in (
                                     "purchasePrice", "quantity", "lineTotal", "taxAmount", "finalPayable",
-                                    "purchaseDate", "dealerName", "dealerAddress", "printedLabels"
+                                    "purchaseDate", "dealerName", "dealerAddress", "printedLabels", "productSummary"
                                 ) if key in product})
                     if extracted["documentType"] == household_extraction.SERVICE:
                         info["details"] = extracted.get("details", [])
@@ -2199,26 +2185,27 @@ def save_review(key, item, data):
                 raise InvalidRequest("Subject marks cannot be edited in document review.")
             edited = reviewed_fields(education_extraction.for_review(original), data.get("extracted"))
             fields = education_extraction.field_values(edited)
-            confirmed = education_extraction.field_values(original)
-            if fields.get("percentage") != confirmed.get("percentage"):
-                raise InvalidRequest("Compare the percentage with the original document.")
+            confirmed = education_extraction.field_values(education_extraction.for_review(original))
+            if any(fields.get(key) != confirmed.get(key) for key in education_extraction.RESULT_FIELDS):
+                raise InvalidRequest("Compare the printed result with the original document.")
             metadata = dict(original["education"])
+            if metadata.get("percentage", {}).get("source") == "calculated":
+                metadata.pop("percentage", None)
+            if "manualEducationResult" in data:
+                result = education_extraction.manual_result(data["manualEducationResult"])
+                if not result or any(confirmed.get(key) for key in education_extraction.RESULT_FIELDS):
+                    raise InvalidRequest("Enter a percentage from 0 to 100, or a value followed by CGPA or SGPA.")
+                result_field, result_value = result
+                fields[result_field] = result_value
+                metadata["manualResult"] = result_field
             if fields.get("marksObtained") != confirmed.get("marksObtained"):
-                previous = metadata.get("percentage") or {}
-                maximum = education_extraction.number(metadata.get("maximumMarks") or previous.get("maximumMarks"))
+                maximum = education_extraction.number(metadata.get("maximumMarks"))
                 obtained = education_extraction.number(fields.get("marksObtained"))
                 if fields.get("marksObtained") and (obtained is None or (maximum and obtained > maximum)):
                     raise InvalidRequest("Enter valid aggregate marks obtained.")
-                if previous.get("source") == "calculated":
-                    math = education_extraction.percentage({}, fields, maximum, previous.get("maximumSource") or "printed")
-                    if math:
-                        metadata["percentage"] = math
-                        fields["percentage"] = math["value"]
-                    else:
-                        metadata.pop("percentage", None)
-                        fields.pop("percentage", None)
-            if fields.get("dateOfBirth") and not driving_licence_extraction.printed_date(fields["dateOfBirth"]):
-                raise InvalidRequest("Enter a valid date of birth.")
+            for date_field, label in (("dateOfBirth", "date of birth"), ("issueDate", "issue date")):
+                if fields.get(date_field) and not education_extraction.education_date(fields[date_field]):
+                    raise InvalidRequest(f"Enter a valid {label}.")
             kind = original["documentType"]
             labels = {row["fieldKey"]: row["label"] for row in edited["details"]}
             reviewed = education_extraction.project(kind, fields, metadata, labels)

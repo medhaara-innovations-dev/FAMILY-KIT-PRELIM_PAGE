@@ -95,6 +95,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [returnedToScan, setReturnedToScan] = useState(false);
   const [detail, setDetail] = useState(null);
   const [fields, setFields] = useState(null);
+  const [manualEducationResult, setManualEducationResult] = useState("");
   const [editingAadhaar, setEditingAadhaar] = useState(false);
   const [choosingAadhaarProfile, setChoosingAadhaarProfile] = useState(false);
   const [additionalCorrections, setAdditionalCorrections] = useState({});
@@ -309,10 +310,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   const correctionPayload = Object.keys(additionalCorrections).length ? { additionalCorrections } : {};
+  const manualResultPayload = detail?.education && manualEducationResult.trim()
+    ? { manualEducationResult: manualEducationResult.trim() } : {};
 
   function createProfile(person) {
     stageProfileFiling(scan.documentId, {
       category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields), identityVerified, ...correctionPayload,
+      ...manualResultPayload,
       ...(customFields.length && { customFields }),
     });
     navigate("/family/add", { state: { documentDraft: {
@@ -331,6 +335,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
         identityVerified, ...correctionPayload,
+        ...manualResultPayload,
         ...(productChoice && { householdDevices: [productChoice], keepSeparateWarranty }),
         ...(customFields.length && { customFields }),
         ...(decision && { duplicateAction: decision }),
@@ -443,9 +448,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </header>
         <div className="fk-review-screen-scroll">
           {replacementTarget && <p>Replacing {replacementTarget.fileName}</p>}
+          <div className="fk-review-document-content">
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
-            <span><strong>{(detail?.education && fields?.title) || fields?.documentType || "Document"}</strong><small>Original document available</small></span>
+            <span className="fk-review-summary-copy"><strong>{(detail?.education && fields?.title) || fields?.documentType || "Document"}</strong><small>Original document available</small></span>
             <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
@@ -465,6 +471,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             canRevealVoterId={detail?.canRevealVoterId}
             canRevealCasteCertificate={detail?.canRevealCasteCertificate}
             canRevealRationCard={detail?.canRevealRationCard}
+            manualEducationResult={manualEducationResult}
+            onManualEducationResult={detail?.education ? setManualEducationResult : undefined}
             editing={editingAadhaar} setEditing={setEditingAadhaar}
             educationLayout={educationLayout && !aadhaarReview}
             extraFields={aadhaarReview || panReview || (!discovery && (restrictedCertificate || birth || ["Passport", "Voter ID", "RC Book", "Ration Card", "Bank Details"].includes(fields?.documentType))) ? [] : extraFields.filter((field) =>
@@ -483,6 +491,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
               {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
             </>} />
+          </div>
         {(!aadhaarReview || editingAadhaar) && <CustomDocumentFields fields={customFields}
           onChange={detail?.customFields ? setCustomFields : undefined} disabled={busy} />}
         <fieldset className="fk-review-filing"><legend>Record belongs to</legend>

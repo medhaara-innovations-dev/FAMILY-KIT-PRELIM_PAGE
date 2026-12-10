@@ -129,6 +129,10 @@
 }
 .fk-education-review-layout .fk-aadhaar-review-row > dd { white-space: pre-wrap; }
 .fk-education-review-layout textarea { box-sizing: border-box; }
+.fk-education-manual-result { display: grid; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.fk-education-manual-result dd { display: grid; gap: 4px; margin: 0; }
+.fk-education-manual-result input { box-sizing: border-box; width: 100%; min-width: 0; }
+.fk-education-manual-result small { color: var(--muted); }
 .fk-document-dialog:has(.fk-education-review) { overflow-x: hidden; }
 .fk-education-review {
   grid-template-columns: minmax(0, 1fr);
@@ -377,9 +381,8 @@
   min-height: 32px;
 }
 .fk-extracted-review .fk-review-screen-scroll {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   flex: 1;
   min-height: 0;
@@ -387,11 +390,30 @@
   overflow-x: hidden;
   padding: 10px 12px;
 }
+.fk-extracted-review .fk-review-screen-scroll > * { flex-shrink: 0; }
+.fk-extracted-review .fk-review-document-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  row-gap: 12px;
+}
 .fk-extracted-review .fk-aadhaar-review-identification {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  height: auto;
+  min-block-size: 48px;
   gap: 8px;
   padding: 8px 12px;
 }
-.fk-extracted-review .fk-aadhaar-review-identification strong { font-size: 14px; }
+.fk-extracted-review .fk-review-summary-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fk-extracted-review .fk-aadhaar-review-identification .fk-review-file-icon { inline-size: 34px; }
+.fk-extracted-review .fk-aadhaar-review-identification strong { display: block; font-size: 14px; }
 .fk-extracted-review .fk-aadhaar-review-identification :is(small, .fk-aadhaar-review-badge) { font-size: 11px; }
 .fk-extracted-review .fk-aadhaar-review-identification .fk-aadhaar-review-badge {
   align-self: center;
@@ -403,11 +425,14 @@
 }
 .fk-extracted-review .fk-aadhaar-review-identification .fk-aadhaar-review-badge svg { flex: none; }
 .fk-extracted-review .fk-aadhaar-extracted { gap: 8px; }
-.fk-extracted-review .fk-aadhaar-extracted header {
-  display: flex;
-  justify-content: space-between;
+.fk-extracted-review .fk-review-details-heading {
+  position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
 }
-.fk-extracted-review .fk-aadhaar-extracted header > div { flex: 1; }
 .fk-extracted-review .fk-aadhaar-extracted h3,
 .fk-extracted-review .fk-review-filing > legend { font-size: 14px; }
 .fk-extracted-review .fk-aadhaar-extracted p { font-size: 11px; }

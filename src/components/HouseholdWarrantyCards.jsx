@@ -59,8 +59,13 @@ export function receiptField(source, key, labelPattern) {
     || details.find((field) => labelPattern.test(field.label || "")))?.value;
 }
 
-export function householdCardTitle({ device, source, plan }) {
-  return device.productName || [device.brand, device.modelNumber].filter(Boolean).join(" ")
+export function householdCardTitle({ device, source, plan, receipt }) {
+  const summary = receipt?.purchase?.productSummary || source.purchase?.productSummary || device.productSummary;
+  const savedInvoiceTitle = (receipt?.title || source.extracted?.title || source.title)?.split(" / ").at(-1);
+  const legacySummary = (receipt || source).documentType === "Purchase Invoice" && device.productName &&
+    savedInvoiceTitle && savedInvoiceTitle.length <= 68 && / invoice$/i.test(savedInvoiceTitle) &&
+    !/purchase invoice$/i.test(savedInvoiceTitle) ? savedInvoiceTitle.replace(/ invoice$/i, "") : null;
+  return summary || legacySummary || device.productName || [device.brand, device.modelNumber].filter(Boolean).join(" ")
     || (!plan && source.documentType) || source.extracted?.title || source.title || "Warranty";
 }
 
@@ -91,7 +96,7 @@ export function WarrantyCard({ card, onOpen, onView }) {
       <span className="fk-warranty-card-icon" aria-hidden="true"><Icon size={22} /></span>
       <div className="fk-warranty-card-summary">
         <div className="fk-warranty-card-title">
-          <h3>{title}</h3>
+          <h3 title={title}>{title}</h3>
           {status && status !== "Not Available" && <span className="fk-warranty-card-status" data-status={status}>
             <ShieldCheck size={12} aria-hidden="true" /> {status}
           </span>}

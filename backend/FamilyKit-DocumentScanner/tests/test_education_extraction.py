@@ -29,7 +29,8 @@ class EducationExtractionTests(unittest.TestCase):
         self.assertNotIn("subjects", result["education"])
         result = education.extract({**payload, "totals": {"marksObtained": "750", "maximumMarks": "1000",
                                     "maximumMarksEvidence": "Maximum marks: 1,000"}})
-        self.assertEqual(education.field_values(result)["percentage"], "75%")
+        self.assertNotIn("percentage", education.field_values(result))
+        self.assertEqual(result["education"]["maximumMarks"], "1000")
         self.assertEqual(education.field_values(result)["grade"], "First Class with Distinction")
 
     def test_degree_splits_printed_branch_and_keeps_location_separate(self):
@@ -50,28 +51,19 @@ class EducationExtractionTests(unittest.TestCase):
         self.assertEqual(labels["qualification"], "Class / Qualification")
         self.assertEqual(labels["board"], "Board / University")
 
-    def test_intermediate_stream_requires_a_clear_subject_combination(self):
-        for subjects, model_group, evidence, expected, inferred in (
-            (["Mathematics IA", "Mathematics IB", "Physics", "Chemistry"], "HEC", None, "MPC", True),
-            (["Botany", "Zoology", "Physics", "Chemistry"], None, None, "BiPC", True),
-            (["History", "Economics", "Civics"], None, None, "HEC", True),
-            (["History", "Economics", "Commerce"], None, None, "HEC", True),
-            (["Maths", "Economics", "Commerce"], None, None, "MEC", True),
-            (["Biology", "Physics", "Chemistry"], None, None, "BiPC", True),
-            (["MATHEMATICS I-A", "MATHEMATICS I-B", "PHYSICS", "CHEMISTRY"], "HE", "HE passed", "MPC", True),
-            (["Maths", "Physics"], "HE", "Group: HE", None, False),
-            (["Maths", "Physics", "Chemistry"], "M.P.C.", "Group: M.P.C.", "MPC", False),
-            (["Physics", "Chemistry"], "HEC", None, None, False),
-            (["Mathematics", "Physics", "Chemistry"], "Vocational Group",
-             "Group: Vocational Group", "Vocational Group", False),
+    def test_intermediate_specialization_requires_printed_branch(self):
+        for group, evidence, expected in (
+            ("MPC", None, None),
+            ("HE", "HE passed", None),
+            ("M.P.C.", "Group: M.P.C.", "MPC"),
+            ("Vocational Group", "Group: Vocational Group", "Vocational Group"),
         ):
-            with self.subTest(subjects=subjects, model_group=model_group):
-                result = education.extract({"documentType": "Marks Memo", "streamSubjects": subjects,
+            with self.subTest(group=group):
+                result = education.extract({"documentType": "Marks Memo",
+                    "streamSubjects": ["Mathematics", "Physics", "Chemistry"],
                     "printedStreamEvidence": evidence,
-                    "fields": {"qualification": "Intermediate", "specialization": model_group}})
+                    "fields": {"qualification": "Intermediate", "specialization": group}})
                 self.assertEqual(education.field_values(result).get("specialization"), expected)
-                self.assertEqual(any(row["label"] == "Stream (inferred)" for row in result["details"]), inferred)
-                self.assertNotIn("streamSubjects", result["education"])
 
     def test_generated_titles(self):
         for kind, qualification, expected in (
@@ -118,14 +110,14 @@ class EducationExtractionTests(unittest.TestCase):
         result = education.extract({"documentType": "Marks Memo", "fields": fields,
                                     "totals": {"marksObtained": "777", "maximumMarks": "1000"}})
         self.assertEqual(list(education.field_values(result)),
-                         [key for key, _ in education.FIELDS if key in fields and key != "dateOfBirth"] + ["marksObtained"])
+                         [key for key, _ in education.FIELDS if key in fields or key == "marksObtained"])
         self.assertEqual(result["education"]["percentage"], {"source": "printed", "value": "73.50%"})
         self.assertNotIn("admissionNumber", education.field_values(result))
         for totals in ({"marksObtained": "777"}, {"marksObtained": "777", "maximumMarks": "0"},
                        {"marksObtained": "777", "maximumMarks": "700"}):
             document = education.extract({"documentType": "Marks Memo", "fields": {"cgpa": "9"},
                                           "totals": totals})
-            self.assertEqual(education.field_values(document), {"marksObtained": "777"})
+            self.assertEqual(education.field_values(document), {"marksObtained": "777", "cgpa": "9"})
             self.assertNotIn("percentage", document["education"])
 
     def test_printed_labels_and_independent_aggregate_marks(self):
@@ -186,20 +178,37 @@ class EducationExtractionTests(unittest.TestCase):
                 self.assertNotIn(key, rows)
             self.assertEqual("passingYear" in rows, kind != "TC")
 
-    def test_percentage_uses_complete_nonduplicated_printed_subject_maxima(self):
-        rows = [{"subject": f"Subject {index}", "maximumMarks": "100", "evidence": "Max: 100"}
-                for index in range(6)]
-        totals = {"marksObtained": "530", "subjectMaximums": rows, "subjectMaximumsComplete": True}
-        document = education.extract({"documentType": "Marks Memo", "totals": totals})
-        self.assertEqual(education.field_values(document)["percentage"], "88.33%")
+    def test_aggregate_marks_never_generate_a_percentage(self):
+        document = education.extract({"documentType": "Marks Memo", "totals": {
+            "marksObtained": "530", "maximumMarks": "600", "maximumMarksEvidence": "Maximum marks: 600",
+            "subjectMaximums": [{"subject": "Maths", "maximumMarks": "100", "evidence": "Max: 100"}],
+            "subjectMaximumsComplete": True,
+        }})
+        self.assertEqual(education.field_values(document), {"marksObtained": "530"})
         self.assertEqual(document["education"]["maximumMarks"], "600")
-        self.assertEqual(document["education"]["percentage"]["maximumSource"], "subjectMaximums")
-        self.assertNotIn("subjectMaximums", document["education"])
-        for rejected in ({**totals, "subjectMaximumsComplete": False},
-                         {**totals, "subjectMaximums": rows[:-1] + [rows[0]]},
-                         {**totals, "subjectMaximums": rows[:-1] + [{**rows[-1], "evidence": "Unknown"}]}):
-            document = education.extract({"documentType": "Marks Memo", "totals": rejected})
-            self.assertNotIn("percentage", education.field_values(document))
+        self.assertNotIn("percentage", document["education"])
+
+    def test_rank_and_full_identifier_follow_printed_result(self):
+        document = education.extract({"documentType": "Rank Card", "fields": {
+            "rollNumber": "00012345", "rank": "1,234", "percentage": "80.19%",
+            "dateOfBirth": "09-Jun-1987", "issueDate": "15-Mar-2013",
+        }, "fieldLabels": {"rollNumber": "Hall Ticket No.", "rank": "State Rank"}})
+        self.assertEqual(list(education.field_values(document)),
+                         ["rollNumber", "percentage", "rank", "dateOfBirth", "issueDate"])
+        self.assertEqual(education.field_values(document)["rollNumber"], "00012345")
+        self.assertEqual(education.field_values(document)["issueDate"], "2013-03-15")
+        self.assertEqual(next(row for row in document["details"] if row["fieldKey"] == "rank")["label"], "State Rank")
+
+    def test_manual_result_and_legacy_calculated_rows(self):
+        self.assertEqual(education.manual_result("80.19"), ("percentage", "80.19%"))
+        self.assertEqual(education.manual_result("8.5 cgpa"), ("cgpa", "8.5 CGPA"))
+        self.assertIsNone(education.manual_result("101%"))
+        self.assertIsNone(education.manual_result("invalid"))
+        legacy = {"documentType": "Marks Memo", "title": "Fixture memo",
+            "education": {"percentage": {"source": "calculated"}},
+            "details": [{"fieldKey": "percentage", "label": "Percentage", "value": "80%"},
+                        {"fieldKey": "specialization", "label": "Stream (inferred)", "value": "MPC"}]}
+        self.assertEqual(education.for_review(legacy)["details"], [])
 
     def test_percentage_value_is_not_its_own_label(self):
         result = education.extract({"documentType": "Marks Memo", "fields": {"percentage": "80.19%"},

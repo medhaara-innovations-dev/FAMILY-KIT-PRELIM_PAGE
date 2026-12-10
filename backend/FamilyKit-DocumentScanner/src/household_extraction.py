@@ -37,10 +37,10 @@ For invoiceTotal, use the explicitly printed total for the entire invoice. Do no
 line amounts or tax. Read sellerPhone only from the seller's business details.
 Return each distinct device line in products with productName, brand, modelNumber, serialNumber,
 quantity, purchasePrice (unit price), lineTotal, taxAmount and finalPayable (line-specific amount due).
-For a single-product invoice, also return productTitle at the top level. Summarize the extracted
-product name in a few words: brand, product type, and size or capacity when useful. Leave out
+For each product on an invoice or warranty, also return productSummary when the name is long.
+Summarize the extracted product name in a few words: brand, product type, and size or capacity when useful. Leave out
 marketing language, feature lists, model and serial numbers, and color. Use only details in
-the product description, and leave buyer names and the word Invoice out of productTitle.
+the product description, and leave buyer names and the document type out of productSummary.
 Each amount must be independently printed and tied to its purpose; never reuse a heading or copy one
 amount into multiple fields based on inference. Keep the price and quantity specific to that line. Omit the overall invoice amount
 as a product price, bank/payment details, IMEI, inferred serials and invented data. Keep device
@@ -128,22 +128,24 @@ def warranty(raw, kind):
     return with_printed_labels(raw, details) if set(details) - {"type"} else {}
 
 
-def invoice_title(invoice, products, summary):
+def short_product_name(value):
+    description = text(value)
+    if not description:
+        return None
+    description = re.sub(r"\s+invoice\s*$", "", description, flags=re.I)
+    words = description.split("(", 1)[0].split()
+    product = " ".join(words[:8])
+    while len(product) > 60 and " " in product:
+        product = product.rsplit(" ", 1)[0]
+    return product[:60].rstrip(" ,/-") or None
+
+
+def invoice_title(invoice, products):
     buyer = invoice.get("buyerName")
     product = None
     if len(products) == 1:
         line = products[0]
-        name = line.get("productName") or line.get("modelNumber")
-        description = text(summary) if line.get("productName") else None
-        if description:
-            description = re.sub(r"\s+invoice\s*$", "", description, flags=re.I)
-        description = description or name
-        if description:
-            words = description.split("(", 1)[0].split()
-            product = " ".join(words[:8])
-            while len(product) > 60 and " " in product:
-                product = product.rsplit(" ", 1)[0]
-            product = product[:60].rstrip(" ,/-")
+        product = line.get("productSummary") or short_product_name(line.get("productName") or line.get("modelNumber"))
     return " / ".join(part for part in (buyer, f"{product} Invoice" if product else "Purchase Invoice") if part)
 
 
@@ -156,6 +158,10 @@ def project(kind, payload):
         product = fields(raw, PRODUCT_FIELDS if kind == INVOICE else WARRANTY_PRODUCT_FIELDS)
         if not any(key in product for key in ("productName", "modelNumber", "serialNumber")):
             return None
+        if product.get("productName"):
+            summary = raw.get("productSummary") or (payload.get("productTitle") if len(raw_products) == 1 else None)
+            if concise := short_product_name(summary):
+                product["productSummary"] = concise
         warranties = raw.get("warranties")
         if isinstance(warranties, list):
             product["warranties"] = [item for row in warranties[:8]
@@ -168,7 +174,7 @@ def project(kind, payload):
     if kind != INVOICE and not any(product.get("warranties") for product in products):
         return None
     name = products[0].get("productName")
-    title = (invoice_title(invoice, products, payload.get("productTitle")) if kind == INVOICE
+    title = (invoice_title(invoice, products) if kind == INVOICE
              else f"{name} – {kind}" if name and len(products) == 1 else kind)
     record = {"documentType": kind, "title": title, "invoice": invoice, "products": products}
     return record if len(json.dumps(record, ensure_ascii=False).encode()) <= 100_000 else None

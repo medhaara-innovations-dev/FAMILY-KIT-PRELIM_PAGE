@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, Contact, FileText, MapPin, Pencil, UserRound, UsersRound } from "lucide-react";
 import { AadhaarNumber } from "./ScanDetails.jsx";
-import { displayExtractedField, extractedFieldRank, normalizedBirthDate } from "./extractedFieldDisplay.mjs";
+import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate, replaceReviewValue, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "./AadhaarReviewFields.css";
 
@@ -23,7 +23,7 @@ function AddressField({ label, value, onChange }) {
     value={value ?? ""} readOnly={!onChange} onChange={onChange} />;
 }
 
-export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, canRevealCasteCertificate, canRevealRationCard, editing, setEditing, pan, aadhaar, childNameOnly, education,
+export default function AadhaarReviewFields({ fields, onApply, documentId, canReveal, canRevealBankAccount, canRevealPan, canRevealVoterId, canRevealCasteCertificate, canRevealRationCard, editing, setEditing, pan, aadhaar, childNameOnly, education, manualEducationResult, onManualEducationResult,
   originalFields, extraFields = [], additionalCorrections, onApplyAdditional, notice, educationLayout = false }) {
   const [draft, setDraft] = useState(null);
   const [draftAdditional, setDraftAdditional] = useState({});
@@ -38,14 +38,16 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
     .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
-  const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields, { education: Boolean(education) })
+  const dynamicRows = !pan && !aadhaar ? reviewDocumentRows(originalFields || fields, {
+    education: Boolean(education), manualEducationResult: Boolean(onManualEducationResult),
+  })
     .sort((a, b) => education || fields.policy || incomeOrEws || ["Driving Licence", "Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate", "Bank Details", "Caste Certificate"].includes(fields.documentType) ? 0
       : extractedFieldRank(a.fieldKey, a.label) - extractedFieldRank(b.fieldKey, b.label)) : [];
   const title = shown.title || shown.documentType;
 
   return <>
     <section className="fk-aadhaar-extracted">
-      <header>
+      <header className="fk-review-details-heading">
         <div><h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
           <p>{(["Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate"].includes(fields.documentType) && !onApply) || childNameOnly
             ? "Check the saved details against the original." : "Please verify the information before saving."}</p></div>
@@ -75,8 +77,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
           </div>;
         })}
         {rows.map(([key, label, Icon]) => {
-          const iso = key === "dateOfBirth" ? normalizedBirthDate(identity[key]) : "";
-          const value = iso.length === 10 ? iso.split("-").reverse().join("/") : identity[key];
+          const value = displayExtractedField(identity[key], key, label);
           return <div className={`fk-aadhaar-review-row${key === "address" ? " fk-aadhaar-review-address" : ""}`} key={key}>
           <dt><Icon size={20} aria-hidden="true" /><span>{label}</span></dt>
           <dd>{key === "lastFourDigits"
@@ -90,10 +91,16 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
         </div>;
         })}
         {dynamicRows.map(({ path, label, fieldKey }) => {
-          const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label, fields.documentType);
+          if (fieldKey === "manualEducationResult") return <div key={fieldKey} className="fk-education-manual-result">
+            <dt><label htmlFor="fk-education-manual-result">{label}</label></dt>
+            <dd><input id="fk-education-manual-result" value={manualEducationResult} placeholder="Optional — enter manually if known"
+              maxLength={30} onChange={(event) => onManualEducationResult(event.target.value)} />
+            <small>Enter a percentage or include CGPA or SGPA after the number. Leave blank if unknown.</small></dd>
+          </div>;
+          const value = displayExtractedField(path.reduce((node, key) => node?.[key], shown), fieldKey, label);
           const birth = fields.documentType === "Birth Certificate";
           const childName = birth && fieldKey === "childName";
-          const canEdit = editing && (!childNameOnly || childName) && !(education && fieldKey === "percentage") &&
+          const canEdit = editing && (!childNameOnly || childName) && !(education && ["percentage", "cgpa", "sgpa"].includes(fieldKey)) &&
             !(birth && fieldKey === "registration number");
           const voterNumber = fields.documentType === "Voter ID" && fieldKey === "voter card number";
           const casteNumber = fields.documentType === "Caste Certificate" && fieldKey === "caste certificate number";
@@ -131,8 +138,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
                   {education && fieldKey === "percentage" && typeof value === "string"
                     ? value.replace(/\s*%$/, " percent") : value}
                   {fieldKey === "marksObtained" && education?.maximumMarks && value && ` out of ${education.maximumMarks}`}
-                  {fieldKey === "percentage" && education?.percentage?.source === "calculated" &&
-                    <p>Calculated from {education.percentage.marksObtained} out of {education.percentage.maximumMarks} marks</p>}
+                  {education?.manualResult === fieldKey && <p>Entered manually</p>}
                 </>}</dd>
           </div>;
         })}

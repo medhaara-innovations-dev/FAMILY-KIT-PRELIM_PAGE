@@ -303,7 +303,7 @@ function qualificationsFor(records, details) {
       return (field?.correctedValue ?? field?.value ?? field?.originalValue)?.trim();
     };
     const qualification = get(/\b(?:qualification|degree|credential|education\.degree)\b/i);
-    const description = [qualification, detail?.extracted?.title, item.subcategory, item.fileName].filter(Boolean).join(" ").replaceAll("_", " ");
+    const description = [qualification, detail?.extracted?.title, item.title, item.subcategory, item.fileName].filter(Boolean).join(" ").replaceAll("_", " ");
     const level = educationRanks.find(([pattern]) => pattern.test(description));
     const name = qualification || (level ? level[1] : nameOf(item));
     const provider = get(/\b(?:university|board)\b/i) || get(/\b(?:institution|school|college)\b/i);
@@ -326,15 +326,20 @@ function qualificationsFor(records, details) {
     const rollNumber = get(/\b(?:rollNumber|roll number|hall ticket|registration number)\b/i);
     const pursuing = /^(?:currently pursuing|pursuing|in progress|ongoing|currently enrolled)$/i.test(
       get(/\b(?:enrollment status|enrolment status|qualification status|education status|status)\b/i) || "");
-    const key = detail?.education && qualification ? JSON.stringify(["education", normalize(qualification)])
-      : qualification && provider && year ? JSON.stringify([qualification, provider, year, stream || ""].map(normalize)) : item.documentId;
-    const past = groups.get(key);
+    const recognizedLevel = level && !["Degree", "Postgraduate"].includes(level[1]) ? level[1] : null;
+    const qualificationName = recognizedLevel || qualification;
+    const baseKey = qualificationName ? JSON.stringify(["education", normalize(qualificationName)]) : item.documentId;
+    const compatible = (group) => !group.rollNumber || !rollNumber ||
+      normalize(group.rollNumber).replaceAll(" ", "") === normalize(rollNumber).replaceAll(" ", "");
+    const past = [...groups.values()].find((group) => group.baseKey === baseKey && compatible(group));
+    const key = groups.has(baseKey) ? item.documentId : baseKey;
     const summary = { provider, year, stream, grade, certificateName, rollNumber };
     if (past) {
       past.records.push(item);
       for (const [field, value] of Object.entries(summary)) past[field] ||= value;
       past.pursuing ||= pursuing;
-    } else groups.set(key, { key, name, rank: level?.[2] || 0, short: level?.[1] || name, ...summary, pursuing, records: [item] });
+    } else groups.set(key, { key, baseKey, name: recognizedLevel || name, rank: level?.[2] || 0,
+      short: level?.[1] || name, ...summary, pursuing, records: [item] });
   }
   return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.year || "").localeCompare(a.year || ""));
 }

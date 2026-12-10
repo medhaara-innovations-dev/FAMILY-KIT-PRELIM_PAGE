@@ -79,3 +79,5 @@
 .fk-warranty-original-actions button:last-child { color: #fff; background: #2d0b84; }
 .fk-warranty-original-actions button:disabled { opacity: .55; cursor: default; }
 .fk-warranty-original-viewer { width: min(calc(100% - 20px), 420px); max-height: 90dvh; overflow: auto; }
+.fk-vehicle-originals .fk-warranty-other { border-inline-start-color: #526f8b; }
+.fk-vehicle-originals .fk-warranty-other-title > svg:first-child { color: #526f8b; }

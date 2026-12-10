@@ -12,7 +12,7 @@ FIELDS = (
     ("registrationNumber", "Registration number"), ("manufacturer", "Manufacturer / Make"),
     ("model", "Model"), ("vehicleClass", "Vehicle class"), ("chassisNumber", "Chassis number"),
     ("powerUnit", "Engine number"), ("fuelType", "Fuel type"), ("colour", "Colour"),
-    ("registrationDate", "Date of registration"), ("manufactureDate", "Date of manufacture"),
+    ("purchaseDate", ""), ("registrationDate", "Date of registration"), ("manufactureDate", "Date of manufacture"),
     ("registrationValidity", "Registration validity"), ("hypothecationStatus", "Hypothecation status"),
     ("financierName", "Financier name"), ("hypothecationType", "Hypothecation type"),
 )
@@ -28,12 +28,26 @@ Set sameRc true only when all pages and regions confidently belong to one RC. A 
 missing identifiers can be associated using layout and issuing authority evidence. Reject conflicts.
 Return only these fields: ownerName, relative {label, name}, ownerAddress, registrationNumber,
 manufacturer, model, vehicleClass, chassisNumber, powerUnit {label, number}, fuelType, colour,
-registrationDate, manufactureDate, registrationValidity, hypothecationStatus, financierName,
-hypothecationType. Keep the printed relative caption separate from the relative's name and never
-infer a relationship. Copy the printed Engine Number or Motor Number caption into powerUnit.label.
+purchaseDate {label, date}, registrationDate {label, date}, manufactureDate, registrationValidity, hypothecationStatus, financierName,
+hypothecationType. In fields, also return fieldLabels, an object keyed by the approved semantic
+field names. For each readable field, separate its value from the actual printed caption. Identify
+fields by meaning, nearby text and layout across languages and formats. Use the exact caption,
+including bilingual text, only when it clearly labels that value. Omit fieldLabels entries when
+there is no caption. Do not copy a value, sample caption, or unrelated heading as a label.
+For relative, powerUnit, purchaseDate and registrationDate, keep the printed caption in the
+nested label property. Never infer a relationship or substitute a chassis, battery, VIN or
+registration number for an engine or motor number.
 Copy all readable characters exactly. If uncertain about zero/O, one/I or any other character,
-omit that identifier and list its key in uncertainIdentifiers. Keep registration date, manufacture
-date and registration validity separate. Preserve partial manufacture dates. Do not use fitness,
+omit that identifier and list its key in uncertainIdentifiers. Look for the explicitly printed date
+of purchase or sale of the vehicle, regardless of wording, language, placement or whether it is in
+a sentence. For purchaseDate, return the complete date and its exact printed caption when present.
+Leave label null when the date appears in prose without a caption. Omit purchaseDate when the date
+or purchase meaning is unclear. Never substitute registration, delivery, manufacture, issue,
+transfer or validity dates. For registrationDate, recognize wording or prose indicating when the
+vehicle was registered in the current owner's name. Prefer that date when the RC explicitly provides
+both an owner-specific registration date and an earlier first registration date. Otherwise use the
+printed registration date. Copy its printed caption when present. A transfer or issue date alone
+does not establish registration. Keep those dates separate. Preserve partial manufacture dates. Do not use fitness,
 insurance or PUC expiry as registration validity. Use Present, Not Present, or Unclear / Needs
 Review for hypothecation, based on explicit RC finance-section evidence. Extract the named financier
 and financing type only from that section. Do not infer loan status, amount, EMI or any other field."""
@@ -73,11 +87,18 @@ def validate_regions(payload, total):
             next(iter(identifiers["chassisNumber"].values()), None))
 
 
+def rc_date(value):
+    value = text(value)
+    if value:
+        value = re.sub(r"^(\d{1,2})\s*[-/.]\s*([A-Za-z]+)\s*[-/.]\s*(\d{4})$", r"\1 \2 \3", value)
+    return printed_date(value)
+
+
 def manufacture_date(value):
     value = text(value)
     if not value:
         return None
-    if date := printed_date(value):
+    if date := rc_date(value):
         return date
     if re.fullmatch(r"[0-9]{4}", value):
         return value
@@ -89,46 +110,65 @@ def manufacture_date(value):
     return None
 
 
+def captioned_date(field):
+    if not isinstance(field, dict):
+        return "", rc_date(field)
+    return field.get("label"), rc_date(field.get("date"))
+
+
+def printed_caption(raw, value):
+    caption = (text(raw) or "").rstrip(" :\uFF1A")
+    if (len(caption) > 80 or not any(char.isalpha() for char in caption)
+            or any(ord(char) < 32 for char in caption)
+            or caption.casefold() == value.casefold()):
+        return ""
+    return caption
+
+
 def project(fields):
+    labels = fields.get("fieldLabels")
+    labels = labels if isinstance(labels, dict) else {}
     relative = fields.get("relative")
     relative = relative if isinstance(relative, dict) else {}
-    caption = (text(relative.get("label")) or "").rstrip(" :\uFF1A")
-    if len(caption) > 80 or not any(char.isalpha() for char in caption) or any(char.isdigit() or ord(char) < 32 for char in caption):
-        caption = ""
     relative_name = text(relative.get("name"))
+    caption = printed_caption(relative.get("label"), relative_name or "")
     if caption and relative_name:
         relative_name = text(re.sub(rf"^{re.escape(caption)}\s*[:\uFF1A]\s*", "", relative_name, flags=re.I))
     unit = fields.get("powerUnit")
     unit = unit if isinstance(unit, dict) else {}
-    unit_label = (text(unit.get("label")) or "").rstrip(": ")
-    unit_caption = unit_label if re.fullmatch(r"(?:engine|motor)\s*(?:no\.?|number|#)", unit_label, re.I) else None
     status = STATUSES.get((text(fields.get("hypothecationStatus")) or "").casefold())
     special = {
-        "relative": (caption or "Relative name", relative_name),
-        "registrationNumber": ("Registration number", identifier(fields.get("registrationNumber"))),
-        "chassisNumber": ("Chassis number", identifier(fields.get("chassisNumber"))),
-        "powerUnit": (unit_caption, identifier(unit.get("number")) if unit_caption else None),
-        "registrationDate": ("Date of registration", printed_date(fields.get("registrationDate"))),
-        "manufactureDate": ("Date of manufacture", manufacture_date(fields.get("manufactureDate"))),
-        "registrationValidity": ("Registration validity", printed_date(fields.get("registrationValidity"))
+        "relative": (caption, relative_name),
+        "registrationNumber": (None, identifier(fields.get("registrationNumber"))),
+        "chassisNumber": (None, identifier(fields.get("chassisNumber"))),
+        "powerUnit": (unit.get("label"), identifier(unit.get("number"))),
+        "purchaseDate": captioned_date(fields.get("purchaseDate")),
+        "registrationDate": captioned_date(fields.get("registrationDate")),
+        "manufactureDate": (None, manufacture_date(fields.get("manufactureDate"))),
+        "registrationValidity": (None, rc_date(fields.get("registrationValidity"))
                                  or text(fields.get("registrationValidity"))),
-        "hypothecationStatus": ("Hypothecation status", status),
+        "hypothecationStatus": (None, status),
     }
     rows = []
-    for key, default_label in FIELDS:
-        label, value = special.get(key, (default_label, text(fields.get(key))))
+    for key, _ in FIELDS:
+        label, value = special.get(key, (None, text(fields.get(key))))
         if value:
+            label = printed_caption(label, value) or printed_caption(labels.get(key), value)
             rows.append({"fieldKey": key, "label": label, "value": value})
     number = special["registrationNumber"][1]
     return {"documentType": TYPE, "title": f"{number} \u2013 {TYPE}" if number else TYPE, "details": rows}
 
 
 def project_saved(extracted):
-    fields = {}
+    labels = {}
+    fields = {"fieldLabels": labels}
     for row in extracted.get("details", []):
         key, value = row.get("fieldKey"), row.get("value")
-        if key in ("relative", "powerUnit"):
+        if key in ("purchaseDate", "registrationDate"):
+            fields[key] = {"label": row.get("label"), "date": value}
+        elif key in ("relative", "powerUnit"):
             fields[key] = {"label": row.get("label"), "name" if key == "relative" else "number": value}
         else:
             fields[key] = value
+            labels[key] = row.get("label")
     return project(fields)

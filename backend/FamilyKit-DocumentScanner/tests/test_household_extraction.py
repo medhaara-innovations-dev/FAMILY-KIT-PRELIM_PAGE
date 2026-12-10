@@ -17,6 +17,8 @@ class HouseholdExtractionTests(unittest.TestCase):
         projected = household.project(household.INVOICE, payload)
         self.assertEqual(projected["title"], "Sample Buyer / Example 1.5 Ton AC Invoice")
         self.assertEqual(projected["products"][0]["productName"], full_name)
+        self.assertEqual(projected["products"][0]["productSummary"], "Example 1.5 Ton AC")
+        self.assertEqual(household.project(household.INVOICE, projected), projected)
         payload["products"].append({"productName": "Example TV"})
         self.assertEqual(household.project(household.INVOICE, payload)["title"],
                          "Sample Buyer / Purchase Invoice")
