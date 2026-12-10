@@ -26,7 +26,7 @@ FIXTURES = {"pan", "pan-replacement", "aadhaar", "passport", "passport-conflict"
             "rc", "rc-conflict", "rc-uncertain", "ration", "ration-conflict", "birth", "birth-unnamed", "birth-manual",
             "bank-passbook", "bank-statement", "bank-cheque", "caste-integrated", "caste-paper", "caste-unconfirmed",
             "income-certificate", "ews-certificate", "ambiguous-income-ews",
-            "household-invoice", "household-warranty", "household-extended",
+            "household-invoice", "household-warranty", "household-extended", "service-receipt",
             "education", "class-ten-alternate", "education-consolidated", "novel", "partial", "failed",
             "policy", "policy-replacement", "policy-error"}
 
@@ -343,6 +343,15 @@ class Provider:
                                    {"subjectName": "Physics", "marksObtained": "95", "maximumMarks": "100"}]}
             if not is_marks:
                 result.pop("totals")
+        elif kind == "service-receipt":
+            result = {"documentType": "Service Receipt", "typeKey": "Service Receipt"}
+            if "supplierPhone" in prompt:
+                result = {"confirmed": True, "fields": {
+                    key: {"value": value} for key, value in {
+                        "supplierName": "Fixture Service Centre", "serialNumber": "QATEST1234",
+                        "receiptNumber": "SR-10001", "totalAmount": "0",
+                    }.items()
+                }}
         elif kind.startswith("household-"):
             document_type = {"household-invoice": "Purchase Invoice", "household-warranty": "Manufacturer Warranty",
                              "household-extended": "Extended Warranty"}[kind]

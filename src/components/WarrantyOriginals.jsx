@@ -1,0 +1,134 @@
+﻿import { useEffect, useRef, useState } from "react";
+import { Check, ChevronRight, Circle, Download, Share2, ShieldCheck, X } from "lucide-react";
+import { downloadScan } from "../api/documentScannerApi.js";
+import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
+import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import useDocumentThumbnail from "./useDocumentThumbnail.js";
+import "./WarrantyOriginals.css";
+
+export const warrantyProductName = householdCardTitle;
+
+const originalUrl = ({ documentId }) => downloadScan(documentId);
+const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fileName || "") ? "PDF" : "IMG";
+const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
+const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
+
+function OriginalCard({ item, selected, toggle, onOpen, onCount }) {
+  const tile = useRef(null);
+  const preview = useDocumentThumbnail(item, originalUrl, tile, true);
+  const count = preview?.count || item.pageCount;
+  const name = nameOf(item);
+  useEffect(() => {
+    if (count) onCount(item.documentId, count);
+  }, [count, item.documentId, onCount]);
+  return <article className="fk-warranty-original" ref={tile}>
+    <header><strong>{name}</strong>
+      <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
+        {selected ? <Check size={17} /> : <Circle size={17} />}
+      </button>
+    </header>
+    <button type="button" className="fk-warranty-original-image" aria-label={`Open ${name}`} onClick={onOpen}>
+      {preview && <img src={preview.urls[0]} alt="" />}
+    </button>
+    <footer><span>{count ? pagesOf(count) : ""}</span><span>{formatOf(item)}</span></footer>
+  </article>;
+}
+
+export default function WarrantyOriginals({ group, others, onOpenGroup, profileLabel, onDeviceDetails }) {
+  const [selected, setSelected] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [active, setActive] = useState(null);
+  const [prepared, setPrepared] = useState(null);
+  const [error, setError] = useState("");
+  const viewer = useRef(null);
+  const documents = group.documents;
+  const chosen = documents.filter((item) => selected.includes(item.documentId));
+  const selectedRef = useRef(chosen);
+  selectedRef.current = chosen;
+  const recordCount = useRef((id, count) => setCounts((previous) =>
+    previous[id] === count ? previous : { ...previous, [id]: count }));
+
+  useEffect(() => {
+    if (active && !viewer.current.open) viewer.current.showModal();
+  }, [active]);
+
+  useEffect(() => {
+    if (!selected.length) return;
+    const controller = new AbortController();
+    Promise.all(selectedRef.current.map(async (item) => {
+      const response = await fetch(await originalUrl(item), { signal: controller.signal, cache: "no-store" });
+      if (!response.ok) throw new Error("An original could not be loaded.");
+      const blob = await response.blob();
+      return new File([blob], item.fileName || nameOf(item), { type: blob.type });
+    })).then((files) => {
+      if (!controller.signal.aborted) setPrepared({ selected, files });
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Could not load the selected originals. Try selecting them again.");
+    });
+    return () => controller.abort();
+  }, [selected]);
+
+  const files = prepared?.selected === selected ? prepared.files : null;
+  const canShare = Boolean(files && navigator.canShare?.({ files }));
+  function download() {
+    files.forEach((file) => {
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  return <section className="fk-warranty-originals" aria-label={warrantyProductName(group.card)}>
+    <div className="fk-warranty-results"><h2>Uploaded Originals</h2>
+      <span>{documents.length} {documents.length === 1 ? "document" : "documents"}</span></div>
+    {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
+    {documents.map((item) => <OriginalCard key={item.documentId} item={item} onCount={recordCount.current}
+      selected={selected.includes(item.documentId)} onOpen={() => setActive(item)}
+      toggle={() => {
+        setError("");
+        setSelected((current) => current.includes(item.documentId)
+          ? current.filter((id) => id !== item.documentId) : [...current, item.documentId]);
+      }} />)}
+    {others.length > 0 && <>
+      <div className="fk-warranty-results"><h2>Others</h2>
+        <span>{others.reduce((sum, other) => sum + other.documents.length, 0)} documents</span></div>
+      {others.map((other) => <button type="button" className="fk-warranty-original fk-warranty-other"
+        key={other.card.id} onClick={() => onOpenGroup(other.card)}>
+        <span className="fk-warranty-other-title"><ShieldCheck size={17} /> <span>
+          <strong>{warrantyProductName(other.card)}</strong>
+          {other.card.device.memberId && <small>{profileLabel(other.card.device.memberId)}</small>}
+          <small>{other.documents.length} {other.documents.length === 1 ? "original document" : "original documents"}</small>
+        </span><ChevronRight size={17} /></span>
+        {other.documents.map((item) => <span className="fk-warranty-other-file" key={item.documentId}>
+          {nameOf(item)} <small>{formatOf(item)}</small>
+        </span>)}
+      </button>)}
+    </>}
+    {chosen.length > 0 && <div className="fk-warranty-original-sheet">
+      <strong>{warrantyProductName(group.card)}</strong>
+      {chosen.map((item) => <div key={item.documentId} className="fk-warranty-other-file">
+        {nameOf(item)} <small>{counts[item.documentId] ? pagesOf(counts[item.documentId]) : ""}</small>
+      </div>)}
+      <div className="fk-warranty-original-actions">
+        <button type="button" disabled={!files} onClick={download}><Download size={16} /> Download</button>
+        <button type="button" disabled={!canShare} onClick={async () => {
+          try { await navigator.share({ files }); }
+          catch (cause) { if (cause.name !== "AbortError") setError("Could not share the selected originals."); }
+        }}><Share2 size={16} /> Share</button>
+      </div>
+      {error ? <small role="alert">{error}</small> : <small role="status">
+        {!files ? "Preparing selected originals…" : canShare ? "Sharing is subject to document permissions." : "File sharing is unavailable in this browser."}
+      </small>}
+    </div>}
+    <dialog ref={viewer} className="fk-document-dialog fk-warranty-original-viewer"
+      aria-label={active ? nameOf(active) : "Document preview"} onClose={() => setActive(null)}>
+      {active && <>
+        <button type="button" className="fk-document-close" aria-label="Close original" onClick={() => viewer.current.close()}><X size={17} /></button>
+        <SavedDocumentPreview key={active.documentId} item={active} title={nameOf(active)} profilePreview />
+      </>}
+    </dialog>
+  </section>;
+}

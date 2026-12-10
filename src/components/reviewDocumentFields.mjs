@@ -1,4 +1,5 @@
-const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "lastFourDigits", "childNameSource"]);
+const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "printedLabels", "lastFourDigits", "childNameSource"]);
+const invoiceAmounts = new Set(["invoiceTotal", "taxAmount", "purchasePrice", "lineTotal", "finalPayable"]);
 export const isIncomeOrEwsCertificate = (type) => type === "Income Certificate" || type === "EWS Certificate";
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
 const policyLabels = {
@@ -31,10 +32,17 @@ export function reviewDocumentRows(extracted) {
   }
   visit(extracted, [], []);
   if (Array.isArray(extracted?.products) && ["Purchase Invoice", "Manufacturer Warranty", "Extended Warranty"].includes(extracted.documentType)) {
-    return rows.map((row) => {
+    const invoice = extracted.documentType === "Purchase Invoice";
+    return rows.filter(({ fieldKey, path }) => !invoice || !invoiceAmounts.has(fieldKey)
+      || (path[0] === "invoice" && fieldKey === "invoiceTotal")).map((row) => {
       const [section, productIndex, group, warrantyIndex, subsection, componentIndex] = row.path;
       const caption = captionFor(row.fieldKey);
-      if (section === "invoice") return { ...row, label: caption };
+      if (section === "invoice") {
+        const label = row.fieldKey === "invoiceTotal" ? "Total Amount"
+          : row.fieldKey === "purchaseDate" ? "Purchase Date"
+            : extracted.invoice?.printedLabels?.[row.fieldKey] || caption;
+        return { ...row, label };
+      }
       if (section !== "products") return row;
       const product = extracted.products[productIndex];
       const prefixes = [];

@@ -544,6 +544,25 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(self.request(warranty_path + "/original")[0], 200)
         self.assertEqual(self.request(invoice_path + "/original")[0], 200)
 
+    def test_service_receipt_links_to_purchase_and_warranty_without_changing_purchase_price(self):
+        saved = []
+        for kind in ("household-warranty", "household-invoice", "service-receipt"):
+            path, draft = self.scan(kind)
+            status, result = self.request(path + "/review", {
+                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
+            })
+            self.assertEqual(status, 200)
+            saved.append(result)
+        asset = saved[-1]["household"]["links"][0]["assetId"]
+        _, view = self.request(f"{PREFIX}/scans?household={quote(asset)}")
+        documents = {item["documentType"]: item for item in view["documents"]}
+        self.assertEqual(set(documents), {"Purchase Invoice", "Manufacturer Warranty", "Service Receipt"})
+        self.assertEqual(documents["Purchase Invoice"]["purchase"]["purchasePrice"], "40000")
+        self.assertEqual(documents["Service Receipt"]["purchase"], {})
+        self.assertEqual(next(row["value"] for row in documents["Service Receipt"]["details"]
+                              if row["fieldKey"] == "totalAmount"), "0")
+
     def test_delete_household_device_keeps_its_saved_originals(self):
         warranty_path, warranty = self.scan("household-warranty")
         invoice_path, invoice = self.scan("household-invoice")
@@ -688,7 +707,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(certificate["title"], "B.Tech PC")
         self.assertEqual(marks["title"], "B.Tech Consolidated Marks Memo")
         self.assertEqual(marks["education"]["percentage"], {"source": "calculated", "value": "77.7%",
-                         "marksObtained": "777", "maximumMarks": "1000"})
+                         "marksObtained": "777", "maximumMarks": "1000", "maximumSource": "printed"})
         self.assertNotIn("subjects", marks["education"])
         self.assertNotIn("Excluded", json.dumps(marks))
         before = self.request(f"{PREFIX}/metrics")[1]

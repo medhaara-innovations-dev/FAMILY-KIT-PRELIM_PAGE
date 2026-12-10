@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
@@ -25,69 +26,11 @@ function openReplacement(item) {
 function CertificateTile({ item, selected, selecting, toggle, open, originalUrl }) {
   const timer = useRef();
   const tile = useRef(null);
-  const [preview, setPreview] = useState(null);
+  const preview = useDocumentThumbnail(item, originalUrl, tile);
   const origin = useRef();
   const held = useRef(false);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const id = item.documentId;
-  useEffect(() => {
-    const controller = new AbortController();
-    const urls = [];
-    let task;
-    async function load() {
-      const mime = item.mime || item.contentType;
-      if (mime && !["application/pdf", "image/jpeg", "image/png"].includes(mime)) return;
-      const result = await fetch(await originalUrl(item), { signal: controller.signal, cache: "no-store" });
-      if (!result.ok) return;
-      let blob = await result.blob();
-      let count = 1;
-      if (mime === "application/pdf" || /\.pdf$/i.test(item.fileName)) {
-        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        const worker = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
-        const data = await blob.arrayBuffer();
-        if (controller.signal.aborted) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-        task = pdfjs.getDocument({ data, isEvalSupported: false });
-        const pdf = await task.promise;
-        count = pdf.numPages;
-        const { info } = await pdf.getMetadata().catch(() => ({}));
-        const imageBundle = info?.Subject === "FamilyKit captured images" ||
-          (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
-        for (let index = 1; index <= (imageBundle ? count : 1); index += 1) {
-          if (controller.signal.aborted) return;
-          const page = await pdf.getPage(index);
-          const dimensions = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({ scale: Math.min(1, 600 / Math.max(dimensions.width, dimensions.height)) });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.ceil(viewport.width);
-          canvas.height = Math.ceil(viewport.height);
-          await page.render({ canvas, viewport }).promise;
-          const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-          page.cleanup();
-          if (!image || controller.signal.aborted) return;
-          urls.push(URL.createObjectURL(image));
-        }
-        if (!controller.signal.aborted) setPreview({ urls: [...urls], count });
-        return;
-      }
-      if (mime) blob = new Blob([blob], { type: mime });
-      if (controller.signal.aborted) return;
-      urls.push(URL.createObjectURL(blob));
-      setPreview({ urls: [...urls], count });
-    }
-    const start = () => load().catch(() => {}).finally(() => task?.destroy().catch(() => {}));
-    const observer = typeof IntersectionObserver === "function" ? new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { observer.disconnect(); start(); }
-    }) : null;
-    if (observer) observer.observe(tile.current);
-    else start();
-    return () => {
-      observer?.disconnect();
-      controller.abort();
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [id]);
   const count = preview?.count || item.pageCount;
   return <button ref={tile} type="button" className="fk-education-tile" aria-pressed={selecting ? selected : undefined}
     onPointerDown={(event) => {

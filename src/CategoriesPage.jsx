@@ -38,6 +38,7 @@ import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
+import { warrantyProductName } from "./components/WarrantyOriginals.jsx";
 import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
 import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
@@ -455,9 +456,11 @@ export default function CategoriesPage() {
       (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
-  const emptyWarranties = householdJourney && !householdAssetId && !recordId && !showingAttention &&
+  const warrantyOriginalsId = householdOpen && !householdAssetId ? params.get("originals") : null;
+  const emptyWarranties = householdJourney && !warrantyOriginalsId && !householdAssetId && !recordId && !showingAttention &&
     !documentsError && Boolean(selectedDocuments) && !selectedDocuments.some((item) =>
-      inDocumentSection(item, "Bills & Warranties") && /\bwarrant(?:y|ies)\b/i.test(item.subcategory || ""));
+      inDocumentSection(item, "Bills & Warranties"));
+  const warrantyList = householdOpen && !householdAssetId && !recordId && !showingAttention;
   const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
     selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
       (memberId === selectedFamily || linkedMemberIds?.includes(selectedFamily))))
@@ -566,10 +569,21 @@ export default function CategoriesPage() {
     }, { replace: true });
   }
 
+  function openWarrantyOriginals(card) {
+    setSearchOpen(false);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (card) next.set("originals", card.id);
+      else next.delete("originals");
+      return next;
+    }, { state: { ...state, warrantyTitle: card ? warrantyProductName(card) : undefined } });
+  }
+
   function goBack() {
     setDownloadError("");
     if (!documentsOpen) navigate("/my-family");
     else if (educationMemberId) selectEducationMember(null);
+    else if (warrantyOriginalsId) openWarrantyOriginals(null);
     else if (householdAssetId) openSection(section?.[0]);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(section?.[0]);
@@ -672,12 +686,12 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{emptyWarranties ? "Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
+            <h1>{warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (mainCategory?.displayLabel ?? mainCategory?.name ??
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
-              {!recordId && !householdAssetId && <button
+              {!warrantyOriginalsId && !recordId && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -689,7 +703,7 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {!householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
+              {!warrantyOriginalsId && !householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => setPreviewActionsId(record.documentId)}><Ellipsis size={20} aria-hidden="true" /></button> : <button
                 type="button"
@@ -745,6 +759,7 @@ export default function CategoriesPage() {
                   onClick={() => {
                     if (educationMember) { selectEducationMember(filter.id); return; }
                     if (filter.id !== selectedFamily && identityOpen && recordId) openSection(identitySection, null, selectedType);
+                    if (warrantyOriginalsId && filter.id !== selectedFamily) openWarrantyOriginals(null);
                     setSelectedFamily(filter.id);
                   }}
                   aria-pressed={
@@ -781,7 +796,7 @@ export default function CategoriesPage() {
             )}
           </section>
 
-          {!educationMember && !emptyWarranties && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!educationMember && !emptyWarranties && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{(section ? sectionDocuments : matches).length} {(section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
             </>) : "All Categories"}
@@ -793,8 +808,8 @@ export default function CategoriesPage() {
             ========================================== */}
 
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
-          aria-labelledby={emptyWarranties ? "fk-warranties-empty-title" : recordId ? undefined : "all-categories-heading"}
-          aria-label={recordId ? "Document details" : undefined}>
+          aria-labelledby={emptyWarranties ? "fk-warranties-empty-title" : recordId || warrantyList ? undefined : "all-categories-heading"}
+          aria-label={recordId ? "Document details" : warrantyList ? "Warranty results" : undefined}>
           {emptyWarranties ? (
             <div className="fk-warranties-empty">
               <img src={emptyWarrantiesArt} alt="" />
@@ -947,11 +962,12 @@ export default function CategoriesPage() {
                       } else await deleteDocument(item.documentId);
                     }} />
                 ) : householdOpen ? (
-                  <HouseholdDeviceDetails key={householdAssetId || "devices"} assetId={householdAssetId}
-                    memberId={selectedFamily} query={query}
+                  <HouseholdDeviceDetails key={householdAssetId || selectedFamily} assetId={householdAssetId}
+                    memberId={selectedFamily} selectedLabel={selectedLabel} query={query}
+                    warrantyOriginalsId={warrantyOriginalsId} onViewWarranty={openWarrantyOriginals} profileLabel={profileLabel}
                     onSelect={(id) => setParams({ section: section[0], household: "1", device: id })}
                     onDeleted={() => openSection(section[0])}
-                    records={(sectionDocuments || []).filter((item) => !item.householdLinked)}
+                    records={(selectedDocuments || []).filter((item) => !item.householdLinked && inDocumentSection(item, section[0]))}
                     renderRecord={(item) => item.scanStatus
                       ? <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />
                       : <button key={item.documentId} type="button" className="fk-cat-document-tile"

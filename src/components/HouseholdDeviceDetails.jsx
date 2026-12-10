@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Ellipsis, FileText, Trash2, X } from "lucide-react";
+import { Download, Ellipsis, Lock, Share2, Trash2, X } from "lucide-react";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { warrantyStatus } from "./householdWarrantyStatus.mjs";
+import { deviceWarrantyCards, householdCardTitle, isInvoiceOrReceipt, isWarranty, standaloneHouseholdCards, WarrantyCard } from "./HouseholdWarrantyCards.jsx";
+import WarrantyOriginals from "./WarrantyOriginals.jsx";
 import "./HouseholdDeviceDetails.css";
 
 const INVOICE = "Purchase Invoice";
@@ -15,7 +17,7 @@ function Details({ rows }) {
 
 const deviceName = (device) => device.productName || device.modelNumber || device.serialNumber;
 
-export default function HouseholdDeviceDetails({ assetId, memberId, query, onSelect, onDeleted, records, renderRecord }) {
+export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabel, query, onSelect, onDeleted, records, renderRecord, warrantyOriginalsId, onViewWarranty, profileLabel }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -25,16 +27,65 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
   const [deletingWarranty, setDeletingWarranty] = useState(null);
   const [deletingDevice, setDeletingDevice] = useState(false);
   const menu = useRef(null);
+  const cardMenu = useRef(null);
+  const [selectedCard, setSelectedCard] = useState(null);
+  const [shareFile, setShareFile] = useState(null);
+  const [menuMessage, setMenuMessage] = useState("");
+  const menuOriginal = selectedCard?.receipt || selectedCard?.source;
+
+  useEffect(() => {
+    if (!menuOriginal || !navigator.canShare || !navigator.share) return;
+    const controller = new AbortController();
+    async function prepare() {
+      const response = await fetch(await downloadScan(menuOriginal.documentId), { signal: controller.signal });
+      if (!response.ok) throw new Error("Could not prepare the original for sharing.");
+      const blob = await response.blob();
+      if (!controller.signal.aborted) {
+        const name = menuOriginal.fileName;
+        const extension = name?.split(".").pop()?.toLowerCase();
+        const knownTypes = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+        setShareFile(new File([blob], name || "original", { type: knownTypes[extension] || blob.type }));
+        setMenuMessage((message) => message === "Preparing the original?" ? "Original ready. Tap Share to choose an app." : message);
+      }
+    }
+    prepare().catch(() => {
+      if (!controller.signal.aborted) setMenuMessage("Could not prepare the original for sharing.");
+    });
+    return () => controller.abort();
+  }, [menuOriginal]);
+  const standaloneIds = JSON.stringify(records.filter((item) => item.scanStatus === "READY" && !item.sharedSource && (isWarranty(item.subcategory) || isInvoiceOrReceipt(item.subcategory || item.title)))
+    .map(({ documentId }) => documentId));
 
   useEffect(() => {
     const controller = new AbortController();
     const reload = () => setRefresh((value) => value + 1);
     window.addEventListener(DOCUMENT_SAVED, reload);
-    scannerRequest(`?household=${encodeURIComponent(assetId || "1")}`, { signal: controller.signal })
+    const { signal } = controller;
+    async function load() {
+      const listing = await scannerRequest(`?household=${encodeURIComponent(assetId || "1")}`, { signal });
+      if (assetId) return listing;
+      const devices = (listing.devices || []).filter((device) => memberId === "all-family" || device.memberId === memberId);
+      const requests = [
+        ...devices.map(({ assetId: id }) => ({ path: `?household=${encodeURIComponent(id)}`, cards: deviceWarrantyCards })),
+        ...JSON.parse(standaloneIds).map((id) => ({ path: `/${encodeURIComponent(id)}`, cards: standaloneHouseholdCards })),
+      ];
+      const cards = [];
+      let incomplete = false;
+      for (let offset = 0; offset < requests.length && !signal.aborted; offset += 4) {
+        const batch = await Promise.allSettled(requests.slice(offset, offset + 4)
+          .map(async (request) => request.cards(await scannerRequest(request.path, { signal }))));
+        for (const result of batch) {
+          if (result.status === "fulfilled") cards.push(...result.value);
+          else incomplete = true;
+        }
+      }
+      return { cards, devices, incomplete };
+    }
+    load()
       .then((data) => { if (!controller.signal.aborted) { setView(data); setError(""); } })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause.message); });
     return () => { controller.abort(); window.removeEventListener(DOCUMENT_SAVED, reload); };
-  }, [assetId, refresh]);
+  }, [assetId, memberId, standaloneIds, refresh]);
 
   function upload(device, replacement) {
     window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: {
@@ -69,7 +120,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
 
   async function removeWarranty(item) {
     if (deletingWarranty || !window.confirm(
-      `Permanently delete "${item.fileName || item.documentType}" from FamilyKit? This removes the warranty original and its links to any devices.`
+      `Permanently delete "${item.fileName || item.documentType}" from FamilyKit? This removes the original and its links to any devices.`
     )) return;
     setDeletingWarranty(item.documentId);
     setActionError("");
@@ -109,24 +160,97 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
   if (!view) return <p role="status">Loading devices…</p>;
 
   if (!assetId) {
-    const devices = (view.devices || []).filter((device) =>
-      (memberId === "all-family" || device.memberId === memberId) &&
-      [deviceName(device), device.brand, device.modelNumber].some((value) => value?.toLowerCase().includes(query)));
-    return <section className="fk-household">
-      <h2>Devices</h2>
-      {devices.length ? <div className="fk-household-grid">{devices.map((device) =>
+    const cards = (view.cards || []).filter(({ device, source, plan, receipt }) => !query ||
+      [householdCardTitle({ device, source, plan }), device.brand, device.modelNumber, source.title, plan?.provider, receipt?.invoice?.sellerName]
+        .some((value) => value?.toLowerCase().includes(query)));
+    const sourceIdsWithCards = new Set((view.cards || []).map(({ source }) => source.documentId));
+    const otherRecords = records.filter((item) => !sourceIdsWithCards.has(item.documentId) &&
+      [item.title, item.fileName].some((value) => value?.toLowerCase().includes(query)));
+    const deviceIdsWithWarranty = new Set((view.cards || []).map(({ device }) => device.assetId));
+    if (warrantyOriginalsId) {
+      const groupKey = (card) => card.device.assetId || (card.plan ? card.id.slice(0, card.id.lastIndexOf(":")) : card.id);
+      const active = (view.cards || []).find((card) => card.id === warrantyOriginalsId);
+      if (!active) return <p role="status">Document originals are unavailable for this family filter.</p>;
+      const groups = new Map();
+      for (const card of [active, ...view.cards]) {
+        const key = groupKey(card);
+        if (groups.has(key)) continue;
+        const documents = [card.source, ...(card.documents || []).filter((item) =>
+          item.documentId !== card.source.documentId && (isInvoiceOrReceipt(item.documentType) || isWarranty(item.documentType)))];
+        groups.set(key, { card, documents });
+      }
+      const key = groupKey(active);
+      return <WarrantyOriginals key={active.id} group={groups.get(key)}
+        others={[...groups].filter(([id]) => id !== key).map(([, group]) => group)}
+        onOpenGroup={onViewWarranty} profileLabel={profileLabel}
+        onDeviceDetails={active.device.assetId ? () => onSelect(active.device.assetId) : undefined} />;
+    }
+    const otherDevices = (view.devices || []).filter((device) => !deviceIdsWithWarranty.has(device.assetId) &&
+      deviceName(device)?.toLowerCase().includes(query));
+    return <section className="fk-household" aria-label="Invoice & Warranties">
+      <div className="fk-warranty-results"><h2>Results for {selectedLabel}</h2>
+        <span>{cards.length} {cards.length === 1 ? "Card" : "Cards"}</span></div>
+      {actionError && <p role="alert">{actionError}</p>}
+      {view.incomplete && <p role="alert">Some cards could not load.{" "}
+        <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button></p>}
+      {cards.length ? <div className="fk-household-grid">{cards.map((card) =>
+        <WarrantyCard key={card.id} card={card} onView={() => onViewWarranty(card)} onOpen={() => {
+          setShareFile(null);
+          setMenuMessage("");
+          setSelectedCard(card);
+          cardMenu.current?.showModal();
+        }} />)}</div> : !view.incomplete && <p>{query ? "No matching invoices, receipts, or warranties." : "No invoice, receipt, or warranty details available."}</p>}
+      {otherDevices.length > 0 && <><h2>Other devices</h2>{otherDevices.map((device) =>
         <button key={device.assetId} type="button" className="fk-cat-document-tile" onClick={() => onSelect(device.assetId)}>
-          <span className="fk-cat-document-tile-icon"><FileText size={20} aria-hidden="true" /></span>
-          <span><strong>{deviceName(device)}</strong>{device.brand && <small>{device.brand}</small>}</span>
-          <ChevronRight size={17} aria-hidden="true" />
-        </button>)}</div> : <p>{query ? "No matching devices." : "No devices added yet."}</p>}
-      {records.length > 0 && <><h2>Other documents</h2>{records.map(renderRecord)}</>}
+          {deviceName(device)}
+        </button>)}</>}
+      {otherRecords.length > 0 && <><h2>Other documents</h2>{otherRecords.map(renderRecord)}</>}
+      <dialog ref={cardMenu} className="fk-document-dialog fk-warranty-card-menu" aria-label="Warranty actions"
+        onClose={() => { setSelectedCard(null); setShareFile(null); }}>
+        <button type="button" className="fk-document-close" aria-label="Close actions" onClick={() => cardMenu.current?.close()}>
+          <X size={16} aria-hidden="true" /></button>
+        <h2>More Actions</h2>
+        <button type="button" onClick={async () => {
+            if (!navigator.canShare || !navigator.share) {
+              setMenuMessage("This browser cannot share files directly. Download the original and attach it in WhatsApp, Mail, or another app.");
+              return;
+            }
+            if (!shareFile) {
+              setMenuMessage((message) => message === "Could not prepare the original for sharing."
+                ? "Could not prepare the original for sharing." : "Preparing the original?");
+              return;
+            }
+            if (!navigator.canShare({ files: [shareFile] })) {
+              setMenuMessage("This browser cannot share this file directly. Download the original and attach it in your app.");
+              return;
+            }
+            try {
+              await navigator.share({ files: [shareFile] });
+              cardMenu.current?.close();
+            } catch (cause) {
+              if (cause.name !== "AbortError") setMenuMessage("Could not share the original.");
+            }
+          }}><Share2 size={16} aria-hidden="true" /> Share</button>
+        <button type="button" disabled={!menuOriginal} onClick={() => {
+          cardMenu.current?.close();
+          void viewOriginal(menuOriginal);
+        }}><Download size={16} aria-hidden="true" /> Download</button>
+        <button type="button" disabled><Lock size={16} aria-hidden="true" /> Manage access</button>
+        <button type="button" className="fk-household-delete-warranty" disabled={!selectedCard || Boolean(deletingWarranty)}
+          onClick={() => {
+            cardMenu.current?.close();
+            void removeWarranty(selectedCard.source);
+          }}><Trash2 size={16} aria-hidden="true" /> Remove</button>
+        {menuMessage && <p role="status">{menuMessage}</p>}
+      </dialog>
     </section>;
   }
 
   const { device, documents } = view;
   if (!device || device.assetId !== assetId) return <p role="status">Loading device…</p>;
   const invoices = documents.filter(({ documentType }) => documentType === INVOICE);
+  const serviceReceipts = documents.filter(({ documentType }) => documentType === "Service Receipt");
+  const purchaseDocuments = documents.filter(({ documentType }) => documentType !== "Service Receipt");
   const warrantyPurchase = documents.find(({ documentType, purchase }) => documentType !== INVOICE &&
     (purchase?.purchaseDate || purchase?.dealerName || purchase?.dealerAddress))?.purchase;
   const hasWarranty = documents.some(({ warranties }) => warranties.length);
@@ -144,7 +268,10 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
       <article className="fk-aadhaar-review-card fk-household-card" key={item.documentId}>
         <Details rows={[["Invoice number", item.invoice.invoiceNumber], ["Purchase date", item.invoice.purchaseDate || warrantyPurchase?.purchaseDate],
           ["Purchase price", item.purchase.purchasePrice], ["Quantity", item.purchase.quantity],
-          ["Final payable", item.purchase.finalPayable], ["Purchased from", item.invoice.sellerName || warrantyPurchase?.dealerName],
+          ["Line total", item.purchase.lineTotal], ["Line tax", item.purchase.taxAmount],
+          ["Final payable", item.purchase.finalPayable], ["Invoice total", item.invoice.invoiceTotal],
+          ["Invoice tax", item.invoice.taxAmount], ["Purchased from", item.invoice.sellerName || warrantyPurchase?.dealerName],
+          ["Seller address", item.invoice.sellerAddress], ["Seller phone", item.invoice.sellerPhone],
           ["Dealer address", warrantyPurchase && (!item.invoice.sellerName ||
             item.invoice.sellerName.trim().toLowerCase() === warrantyPurchase.dealerName?.trim().toLowerCase())
             ? warrantyPurchase.dealerAddress : undefined],
@@ -157,8 +284,8 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
       </div>}
     <h2>Documents &amp; Warranties</h2>
     {actionError && <p role="alert">{actionError}</p>}
-    {documents.length === 0 && <p>No documents linked to this device.</p>}
-    <div className="fk-household-grid">{documents.map((item) =>
+    {purchaseDocuments.length === 0 && <p>No purchase or warranty documents linked to this device.</p>}
+    <div className="fk-household-grid">{purchaseDocuments.map((item) =>
       <article className="fk-aadhaar-review-card fk-household-card" key={item.documentId}>
         <h3>{item.documentType}</h3>
         {item.documentType === INVOICE && <Details rows={[["Invoice number", item.invoice.invoiceNumber],
@@ -187,6 +314,19 @@ export default function HouseholdDeviceDetails({ assetId, memberId, query, onSel
           </>}
         </div>
       </article>)}</div>
+    {serviceReceipts.length > 0 && <>
+      <h2>Service history</h2>
+      <div className="fk-household-grid">{serviceReceipts.map((item) =>
+        <article className="fk-aadhaar-review-card fk-household-card" key={item.documentId}>
+          <h3>{item.documentType}</h3>
+          <Details rows={(item.details || []).map(({ label, value }) => [label, value])} />
+          <div className="fk-review-footer-actions">
+            <button type="button" className="fk-review-secondary" onClick={() => viewOriginal(item)}>View Original</button>
+            {manage && <button type="button" className="fk-review-secondary" disabled={unlinking}
+              onClick={() => removeLink(device, item)}>Remove Link</button>}
+          </div>
+        </article>)}</div>
+    </>}
     {!hasWarranty && documents.length > 0 && <button type="button" className="fk-review-secondary"
       onClick={() => upload(device)}>Add Warranty</button>}
     <dialog ref={menu} className="fk-document-dialog" aria-label="More actions">

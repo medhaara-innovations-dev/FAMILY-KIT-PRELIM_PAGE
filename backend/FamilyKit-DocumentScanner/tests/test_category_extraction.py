@@ -8,6 +8,34 @@ import category_extraction
 
 
 class CategoryExtractionTests(TestCase):
+    def test_service_receipt_keeps_readable_fields_and_cleans_total_caption(self):
+        payload = {"confirmed": True, "fields": {
+            "customerName": {"value": "Demo Customer", "printedLabel": "Name"},
+            "supplierName": {"value": "Demo Service Centre"},
+            "supplierPhone": {"value": "90000 00000", "printedLabel": "Cell"},
+            "customerPhone": {"value": "90000 00001"},
+            "receiptNumber": {"value": "KED 1234", "printedLabel": "Cash Receipt No"},
+            "serialNumber": {"value": ""},
+            "labourCharges": {"value": "700"},
+            "partsCharges": {"value": "486, 67, 697"},
+            "totalAmount": {"value": "₹1,958", "printedLabel": "Total Amount to be received (₹) (C+F+G+H+I)"},
+            "supplierPAN": {"value": "ABCDE1234F"},
+        }}
+        result, _, filing = category_extraction.project("Service Receipt", payload)
+        self.assertEqual(filing["subject"]["name"], "Demo Customer")
+        self.assertEqual(filing["category"], "Bills & Warranties")
+        self.assertEqual([row["fieldKey"] for row in result["details"]], [
+            "customerName", "supplierName", "supplierPhone", "receiptNumber", "labourCharges", "partsCharges", "totalAmount",
+        ])
+        self.assertEqual(result["details"][2], {
+            "fieldKey": "supplierPhone", "label": "Cell", "value": "90000 00000",
+        })
+        self.assertEqual(result["details"][-1], {
+            "fieldKey": "totalAmount", "label": "Total Amount to be received (₹)", "value": "₹1,958",
+        })
+        for other_type in ("Cash Receipt", "Purchase Invoice", "Manufacturer Warranty"):
+            self.assertIsNone(category_extraction.recognized_type(other_type))
+
     def test_specialists_dispatch_for_both_providers(self):
         code = scanner(Storage())
         for provider in ("bedrock", "gemini"):

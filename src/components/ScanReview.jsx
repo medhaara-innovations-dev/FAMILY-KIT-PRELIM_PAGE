@@ -88,7 +88,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset }) {
   const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -124,6 +124,18 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [category, setCategory] = useState("Other Documents");
   const [subcategory, setSubcategory] = useState("");
   const [selectedLinks, setLinks] = useState(null);
+  const [deviceChoice, setDeviceChoice] = useState(null);
+  const [keepSeparateWarranty, setKeepSeparateWarranty] = useState(false);
+  const serviceReceipt = fields?.documentType === "Service Receipt";
+  const singleProduct = detail?.household && Array.isArray(fields?.products) && fields.products.length === 1;
+  const linkableDocument = Boolean(memberId && (serviceReceipt || singleProduct));
+  const productDevices = linkableDocument
+    ? (detail?.household?.devices ?? []).filter((device) => device.memberId === memberId)
+    : [];
+  const requestedDevice = deviceChoice?.memberId === memberId ? deviceChoice.id : suggestedAsset?.assetId;
+  const selectedDevice = productDevices.find((device) => device.assetId === requestedDevice);
+  const productChoice = selectedDevice?.assetId || (singleProduct && requestedDevice === "new" ? "new" : "");
+  const needsWarrantyConfirmation = Boolean(selectedDevice?.warranties?.length && fields?.products?.[0]?.warranties?.length);
   const policy = Boolean(fields?.policy);
   const insuredNames = policy ? fields.coveredMembers ?? [] : [];
   const suggestedLinks = policy && profilesReady ? insuredProfileLinks(insuredNames, people, profiles) : [];
@@ -309,7 +321,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   }
 
   async function save(action) {
-    if (busy || !memberId) return;
+    if (busy || !memberId || (needsWarrantyConfirmation && !keepSeparateWarranty)) return;
     const decision = typeof action === "string" ? action : undefined;
     if (replacementTarget && (decision !== "replace" || replacement?.documentId !== replacementTarget.documentId)) return;
     setPhase("saving");
@@ -319,6 +331,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
         identityVerified, ...correctionPayload,
+        ...(productChoice && { householdDevices: [productChoice], keepSeparateWarranty }),
         ...(customFields.length && { customFields }),
         ...(decision && { duplicateAction: decision }),
         ...(decision === "replace" && replacement && {
@@ -567,6 +580,25 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </div>
 
         </fieldset>
+        {linkableDocument && (productDevices.length > 0 || singleProduct) && <fieldset className="fk-review-filing">
+          <legend>{serviceReceipt ? "Link service receipt to a product" : "Product association"}</legend>
+          <label>Product<select value={productChoice} onChange={(event) => {
+            setDeviceChoice({ memberId, id: event.target.value });
+            setKeepSeparateWarranty(false);
+          }}>
+            <option value="">Match automatically by serial number</option>
+            {singleProduct && <option value="new">Create a product record</option>}
+            {productDevices.map((device) => <option key={device.assetId} value={device.assetId}>
+              {[device.productName, device.modelNumber, device.serialNumber].filter(Boolean).join(" / ") || "Saved device"}
+            </option>)}
+          </select></label>
+          <small>Choose the product if the document has no serial number. Documents without a match stay separate.</small>
+          {needsWarrantyConfirmation && <label className="fk-scan-review-check">
+            <input type="checkbox" checked={keepSeparateWarranty}
+              onChange={(event) => setKeepSeparateWarranty(event.target.checked)} />
+            Keep this warranty alongside existing coverage.
+          </label>}
+        </fieldset>}
         {comparison && replacement && <fieldset className="fk-review-filing">
           <legend>Document ownership and replacement</legend>
           <p>Existing document owner: {ownerName || "Profile unavailable"}</p>
@@ -602,7 +634,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <div className="fk-review-footer-actions">
             <button className="fk-review-secondary" type="button" onClick={original}>
               <FileText size={20} aria-hidden="true" /> View Original</button>
-            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || editingAadhaar || missingAadhaarName || (verificationRequired && !identityVerified)} onClick={save}>
+            {!comparison && <button type="button" className="fk-document-primary" disabled={!memberId || editingAadhaar || missingAadhaarName || (verificationRequired && !identityVerified) || (needsWarrantyConfirmation && !keepSeparateWarranty)} onClick={save}>
               {aadhaarReview && <Check size={20} aria-hidden="true" />}
               {aadhaarReview ? "Save Document" : edited ? "Save changes" : "Save document"}
             </button>}
@@ -633,7 +665,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <h3>Ready to Save</h3><p>{title} will be filed under {profileName} in {documentCategoryLabel(category)}.</p>
         <label>Reminder date (optional)<input type="date" value={reminder} onChange={(event) => setReminder(event.target.value)} /></label>
         <button type="button" onClick={() => setPhase("connections")}>Back</button>
-        {!comparison && <button type="button" className="fk-document-primary" disabled={missingAadhaarName || (verificationRequired && !identityVerified)} onClick={save}>Save document</button>}
+        {!comparison && <button type="button" className="fk-document-primary" disabled={missingAadhaarName || (verificationRequired && !identityVerified) || (needsWarrantyConfirmation && !keepSeparateWarranty)} onClick={save}>Save document</button>}
       </>}
       {phase === "saving" && <p role="status">Saving your document, reviewed details and connections...</p>}
       {phase === "duplicate" && duplicate && <>

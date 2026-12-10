@@ -207,7 +207,8 @@ def public(item, details=False):
         result.update(customFields=item.get("customFields", []), customFieldsRevision=item.get("revision", ""))
     extracted = item.get("extracted") or {}
     education = education_extraction.is_structured(extracted)
-    household = extracted.get("documentType") in household_extraction.TYPES and isinstance(extracted.get("products"), list)
+    household_products = household_extraction.link_products(extracted)
+    household = isinstance(household_products, list)
     if education:
         result["title"] = extracted["title"]
     if household:
@@ -222,7 +223,7 @@ def public(item, details=False):
                      "warranties": [warranty for doc in linked_documents.get(row["documentId"], [])
                                     for warranty in doc["warranties"]],
                      "matches": [household_extraction.match(product, row["identity"])
-                                 for product in extracted["products"]]}
+                                 for product in household_products]}
                     for row in household_assets(item["userId"])
                 ]
             elif item.get("householdLinks"):
@@ -758,20 +759,22 @@ def extract_academic_document(media):
     if not extracted:
         return extracted
     fields = education_extraction.field_values(extracted)
-    missing_total = (extracted["documentType"] in {education_extraction.MARKS, "SSC Certificate"}
-                     and not fields.get("marksObtained"))
+    result_document = extracted["documentType"] in education_extraction.RESULT_TYPES
+    missing_total = result_document and not fields.get("marksObtained")
+    missing_maximum = result_document and not extracted["education"].get("maximumMarks")
+    recover_marks = missing_total or missing_maximum
     missing_stream = (extracted["documentType"] == education_extraction.MARKS
                       and education_extraction.is_intermediate(fields.get("qualification"))
                       and not fields.get("specialization"))
-    if not (missing_total or missing_stream):
+    if not (recover_marks or missing_stream):
         return extracted
     prompt = "\n\n".join(filter(None, (
-        education_extraction.MARKS_RECOVERY_PROMPT if missing_total else None,
+        education_extraction.MARKS_RECOVERY_PROMPT if recover_marks else None,
         education_extraction.STREAM_RECOVERY_PROMPT if missing_stream else None,
     )))
-    scope = "education_marks_recovery" if missing_total else "education_stream_recovery"
+    scope = "education_stream_recovery" if missing_stream and not missing_total else "education_marks_recovery"
     try:
-        recovery = read_extraction(bedrock_field_retry, media, prompt, 1024 if missing_stream else 512, scope)
+        recovery = read_extraction(bedrock_field_retry, media, prompt, 4096 if recover_marks else 1024, scope)
     except ExtractionError:
         return extracted
     def group(payload, key):
@@ -781,10 +784,15 @@ def extract_academic_document(media):
     labels = group(academic, "fieldLabels")
     recovered_labels = group(recovery, "fieldLabels")
     totals = group(academic, "totals")
-    marks = group(recovery, "totals").get("marksObtained")
+    recovered_totals = group(recovery, "totals")
+    marks = recovered_totals.get("marksObtained")
     if missing_total and education_extraction.number(marks) is not None:
         totals["marksObtained"] = marks
         labels["marksObtained"] = recovered_labels.get("marksObtained")
+    if missing_maximum:
+        for key in ("maximumMarks", "maximumMarksEvidence", "subjectMaximums", "subjectMaximumsComplete"):
+            if key in recovered_totals:
+                totals[key] = recovered_totals[key]
     raw_fields = group(academic, "fields")
     if missing_stream:
         raw_fields["specialization"] = group(recovery, "fields").get("specialization")
@@ -1480,7 +1488,7 @@ def reviewed_fields(original, edited):
     if isinstance(original, dict):
         if not isinstance(edited, dict) or set(edited) != set(original):
             raise InvalidRequest("Review fields must match the extracted document.")
-        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "aadhaarLabels", "panHolderType"} else reviewed_fields(original[field], edited[field])
+        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "printedLabels", "aadhaarLabels", "panHolderType"} else reviewed_fields(original[field], edited[field])
                 for field in original}
     if isinstance(original, list):
         if not isinstance(edited, list) or len(edited) != len(original):
@@ -1580,7 +1588,7 @@ def household_documents(user, *, device_details=False):
                 continue
             extracted = item.get("extracted") or {}
             for link in item.get("householdLinks", []):
-                product = extracted["products"][int(link["productIndex"])]
+                product = household_extraction.link_products(extracted)[int(link["productIndex"])]
                 info = {
                     "documentId": item["documentId"], "title": extracted["title"],
                     "documentType": extracted["documentType"], "warranties": product.get("warranties", []),
@@ -1589,8 +1597,11 @@ def household_documents(user, *, device_details=False):
                     info.update(fileName=item["fileName"], revision=item.get("revision"),
                                 invoice=extracted.get("invoice", {}),
                                 purchase={key: product[key] for key in (
-                                    "purchasePrice", "quantity", "finalPayable", "purchaseDate", "dealerName", "dealerAddress"
+                                    "purchasePrice", "quantity", "lineTotal", "taxAmount", "finalPayable",
+                                    "purchaseDate", "dealerName", "dealerAddress", "printedLabels"
                                 ) if key in product})
+                    if extracted["documentType"] == household_extraction.SERVICE:
+                        info["details"] = extracted.get("details", [])
                 linked.setdefault(link["assetId"], []).append(info)
         if "LastEvaluatedKey" not in page:
             return linked
@@ -1718,6 +1729,7 @@ def household_link_writes(user, member, products, choices, acknowledge):
 def automatic_household_links(user, member, incoming, products):
     extraction = incoming["extracted"]
     invoice = extraction["documentType"] == household_extraction.INVOICE
+    service = extraction["documentType"] == household_extraction.SERVICE
     assets = {}
     for asset in household_assets(user):
         serial = household_extraction.device_key("serialNumber", asset["identity"].get("serialNumber"))
@@ -1734,10 +1746,12 @@ def automatic_household_links(user, member, incoming, products):
                 continue
             prior = record.get("extracted") or {}
             kind = prior.get("documentType")
-            if kind not in household_extraction.TYPES or (kind == household_extraction.INVOICE) == invoice:
+            prior_products = household_extraction.link_products(prior)
+            if not prior_products or (not service and kind != household_extraction.SERVICE
+                                      and (kind == household_extraction.INVOICE) == invoice):
                 continue
             linked_indexes = {int(link["productIndex"]) for link in record.get("householdLinks", [])}
-            for index, product in enumerate(prior.get("products", [])):
+            for index, product in enumerate(prior_products):
                 serial = household_extraction.device_key("serialNumber", product.get("serialNumber"))
                 if serial and index not in linked_indexes:
                     counterparts.setdefault(serial, []).append((record, index, product))
@@ -1752,7 +1766,10 @@ def automatic_household_links(user, member, incoming, products):
             continue
         candidates = assets.get(serial, [])
         previous = counterparts.get(serial, [])
-        if len(candidates) > 1 or (not candidates and len(previous) != 1):
+        anchors = [entry for entry in previous
+                   if entry[0]["extracted"]["documentType"] != household_extraction.SERVICE]
+        if len(candidates) > 1 or (not candidates and (
+                len(anchors) > 1 or (not anchors and (service or not previous)))):
             continue
         identity = household_extraction.fields(product, household_extraction.IDENTITY)
         if candidates:
@@ -1762,7 +1779,7 @@ def automatic_household_links(user, member, incoming, products):
             condition = {"ConditionExpression": "revision = :before",
                          "ExpressionAttributeValues": {":before": asset["revision"]}}
         else:
-            _, _, old_product = previous[0]
+            old_product = anchors[0][2] if anchors else previous[0][2]
             if household_extraction.identity_conflict(product, old_product):
                 continue
             identity = {**household_extraction.fields(old_product, household_extraction.IDENTITY), **identity}
@@ -1774,8 +1791,10 @@ def automatic_household_links(user, member, incoming, products):
         link = {"assetId": asset["documentId"], "productIndex": str(index),
                 "name": asset["identity"].get("productName") or asset["identity"].get("modelNumber") or serial}
         links.append(link)
-        if len(previous) == 1:
-            record, offset, old_product = previous[0]
+        for record, offset, old_product in previous:
+            if (len(anchors) > 1
+                    and record["extracted"]["documentType"] != household_extraction.SERVICE):
+                continue
             if not household_extraction.identity_conflict(old_product, asset["identity"]):
                 change = updates.setdefault(record["documentId"], (record, list(record.get("householdLinks", []))))
                 change[1].append({**link, "productIndex": str(offset)})
@@ -1878,24 +1897,25 @@ def finish_duplicate_review(key, item, data, values):
         incoming["customFields"] = validate_custom_fields(data["customFields"])
     actions = [("Put", guard_write), ("Put", draft_write)]
     if action != "cancel":
-        products = (incoming.get("extracted") or {}).get("products")
-        if ("householdDevices" in data and isinstance(products, list)
-                and (incoming.get("extracted") or {}).get("documentType") in household_extraction.TYPES):
+        extracted = incoming.get("extracted") or {}
+        products = household_extraction.link_products(extracted)
+        if "householdDevices" in data and isinstance(products, list):
+            if extracted["documentType"] == household_extraction.SERVICE and (
+                    not isinstance(data["householdDevices"], list) or "new" in data["householdDevices"]):
+                raise InvalidRequest("Choose an existing device for this service receipt.")
             device_writes, incoming["householdLinks"] = household_link_writes(
                 user, member, products, data.get("householdDevices"), data.get("keepSeparateWarranty"))
             if target and ({link["assetId"] for link in target.get("householdLinks", [])}
                            - {link["assetId"] for link in incoming["householdLinks"]}):
                 raise InvalidRequest("Keep all existing device links when replacing this original.")
             actions.extend(device_writes)
-        elif (target and target.get("householdLinks") and isinstance(products, list)
-              and (incoming.get("extracted") or {}).get("documentType") in household_extraction.TYPES):
+        elif target and target.get("householdLinks") and isinstance(products, list):
             incoming["householdLinks"] = household_extraction.replacement_links(target, products)
             if incoming["householdLinks"] is None:
                 raise InvalidRequest("The replacement could not be matched to the existing linked devices.")
         elif target and target.get("householdLinks"):
             raise InvalidRequest("Review a household document before replacing this linked original.")
-        elif (not target and isinstance(products, list)
-              and incoming["extracted"].get("documentType") in household_extraction.TYPES):
+        elif not target and isinstance(products, list):
             device_writes, links = automatic_household_links(user, member, incoming, products)
             if links:
                 incoming["householdLinks"] = links
@@ -2171,6 +2191,8 @@ def save_review(key, item, data):
             reviewed = household_extraction.project(kind, edited)
             if not reviewed or len(reviewed["products"]) != len(original["products"]):
                 raise InvalidRequest("Check the document and product details before saving.")
+            if kind == household_extraction.INVOICE and edited.get("title"):
+                reviewed["title"] = edited["title"]
             values.update({":category": household_extraction.CATEGORY, ":sub": kind})
         elif education_extraction.is_structured(original):
             if data.get("additionalCorrections"):
@@ -2180,11 +2202,26 @@ def save_review(key, item, data):
             confirmed = education_extraction.field_values(original)
             if fields.get("percentage") != confirmed.get("percentage"):
                 raise InvalidRequest("Compare the percentage with the original document.")
+            metadata = dict(original["education"])
+            if fields.get("marksObtained") != confirmed.get("marksObtained"):
+                previous = metadata.get("percentage") or {}
+                maximum = education_extraction.number(metadata.get("maximumMarks") or previous.get("maximumMarks"))
+                obtained = education_extraction.number(fields.get("marksObtained"))
+                if fields.get("marksObtained") and (obtained is None or (maximum and obtained > maximum)):
+                    raise InvalidRequest("Enter valid aggregate marks obtained.")
+                if previous.get("source") == "calculated":
+                    math = education_extraction.percentage({}, fields, maximum, previous.get("maximumSource") or "printed")
+                    if math:
+                        metadata["percentage"] = math
+                        fields["percentage"] = math["value"]
+                    else:
+                        metadata.pop("percentage", None)
+                        fields.pop("percentage", None)
             if fields.get("dateOfBirth") and not driving_licence_extraction.printed_date(fields["dateOfBirth"]):
                 raise InvalidRequest("Enter a valid date of birth.")
             kind = original["documentType"]
             labels = {row["fieldKey"]: row["label"] for row in edited["details"]}
-            reviewed = education_extraction.project(kind, fields, original["education"], labels)
+            reviewed = education_extraction.project(kind, fields, metadata, labels)
             values.update({":category": education_extraction.CATEGORY, ":sub": kind})
         elif original.get("documentType") == "Bank Details":
             if data.get("additionalCorrections"):

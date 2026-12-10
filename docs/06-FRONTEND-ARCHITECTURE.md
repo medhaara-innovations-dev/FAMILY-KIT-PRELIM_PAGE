@@ -62,7 +62,15 @@ The upload and image pickers read selected files into memory before preview. The
 
 The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
 
-The main category shows an illustrated Warranties empty state when the selected family filter has no saved warranty. The Add Documents button opens the existing upload flow.
+Linked service receipts appear in a product's originals and Service history. Review offers existing products under the selected profile for manual linking. A single-product invoice or warranty can also create a product record in review. Repair charges appear separately from purchase amounts.
+
+Purchase Invoice review displays the extracted purchase date and only the explicitly printed invoice total as a monetary row. Printed captions are metadata and do not appear as extracted values.
+
+The main category shows an illustrated Warranties empty state when the selected family filter has no records in Invoice & Warranties. The Add Documents button opens the existing upload flow.
+
+Saved warranty plans, standalone invoices, and service or cash receipts use the same summary card layout. Linked invoices appear with their product. Saved warranty plans appear as summary cards in the main Warranties list. Purchase On and Price use values saved on the warranty first, with the linked invoice as a fallback. Linked invoices can also supply the retailer. View Receipt and View Warranty open the product's Uploaded Originals screen, with cropped previews, access to the full originals, and selection for download and native file sharing where supported. Standalone warranties show their own original. Service calls use the printed service phone number.
+
+The main warranty card's More Actions menu offers Share, Download and Remove. Share and Download use the receipt when linked, or the warranty original otherwise. Manage access is shown as an inactive option. Remove asks for confirmation before deleting the original that backs the warranty card.
 
 Device details offer Delete Warranty on manufacturer and extended warranty cards. After confirmation, the existing scanner delete endpoint removes that warranty original and its device links. Linked invoices and other documents remain available. Manage Linked Documents still offers Remove Link when the original should be kept.
 

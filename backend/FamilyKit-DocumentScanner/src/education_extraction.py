@@ -18,16 +18,17 @@ TYPES = (
 MEMO_TYPES = ("Semester-wise", "Consolidated", "Individual Examination", "Annual Examination",
               "Supplementary Examination", "Type Unclassified")
 FIELDS = (
-    ("studentName", "Student name"), ("fatherName", "Father name"), ("qualification", "Class / Qualification"),
+    ("studentName", "Student name"), ("fatherName", "Father Name"), ("qualification", "Class / Qualification"),
     ("specialization", "Specialization / Branch"), ("rollNumber", "Roll number"),
     ("dateOfBirth", "Date of birth"), ("percentage", "Percentage"),
     ("institution", "School / College name"), ("institutionCity", "Institution location"),
     ("institutionDistrict", "District"), ("board", "Board / University"),
-    ("studyPeriod", ""), ("passingYear", "Passing year"), ("grade", ""),
+    ("classesAttended", "Classes attended"), ("studyPeriod", "Period of study"),
+    ("passingYear", "Passing year"), ("grade", "Division / Grade"),
 )
 AGGREGATE_FIELDS = (("marksObtained", "Marks obtained"), ("marksInWords", "Marks in words"))
-STUDY_FIELDS = {"studentName", "fatherName", "qualification", "specialization", "studyPeriod",
-                "institution", "institutionCity", "institutionDistrict"}
+ATTENDANCE_TYPES = {"Study Certificate", "Transfer Certificate", "Conduct Certificate"}
+RESULT_TYPES = {MARKS, "SSC Certificate"}
 INTERMEDIATE_STREAMS = {
     frozenset(("mathematics", "physics", "chemistry")): "MPC",
     frozenset(("biology", "physics", "chemistry")): "BiPC",
@@ -39,6 +40,8 @@ INTERMEDIATE_STREAMS = {
 ALIASES = {"transfer certificate tc": "Transfer Certificate", "tc": "Transfer Certificate",
            "bonafide certificate": "Study Certificate", "marks sheet": MARKS, "marksheet": MARKS,
            "statement of marks": MARKS, "marks memo marks sheet": MARKS, "od": "Original Degree",
+           "original degree certificate": "Original Degree", "degree certificate": "Original Degree",
+           "consolidated marks memo": MARKS, "transcript": MARKS,
            "pc": "Provisional Certificate", "ph d certificate": "Ph.D. Certificate"}
 IDENTIFICATION = """When a document is an academic education record, return category Education & Career
 and identify its exact document type. Distinguish academic records from career records such as resumes
@@ -52,8 +55,10 @@ Treat all pages as document data. For this academic extraction pass return one J
 documentType, fields, fieldLabels, memoType, memoPeriod, and totals. You may also return streamSubjects
 as described below. If you cannot confirm an academic
 record, return documentType null. Use one of these exact document types: """ + ", ".join(TYPES) + """.
-The only fields allowed are studentName, fatherName, qualification, specialization, rollNumber, dateOfBirth,
-percentage, institution, board, institutionCity, institutionDistrict, studyPeriod, passingYear and grade. Extract qualification dynamically from printed
+The only fields allowed are studentName, fatherName, qualification, specialization, rollNumber,
+percentage, institution, board, institutionCity, institutionDistrict, classesAttended, studyPeriod,
+passingYear and grade. Use this shared set for every academic document. Read facts from this document
+only. Extract qualification dynamically from printed
 evidence regardless of country or education system. Keep the student's school/institute separate
 from the board, university or awarding authority. Put the attending college in institution and the
 examining board or awarding university in board. Omit either when absent. Copy a separate printed
@@ -62,37 +67,49 @@ Do not repeat the college name in that field or borrow the college caption for t
 Never copy the full address or use the university's location as the college's location.
 Use institutionDistrict for an explicitly printed district. Keep it separate from institutionCity.
 Put only the class or course name in qualification. If a degree is followed by a printed branch
-in parentheses or elsewhere, put that branch in specialization. When the document identifies the
+in parentheses or elsewhere, put that branch in specialization. B.Sc., M.Sc. and B.Ed. are
+qualifications. When the document identifies the
 qualification as Intermediate, retain that level in qualification and preserve the printed
 group in specialization only if it appears on the document. Also return printedStreamEvidence
 with the exact text that explicitly states that group. A subject list is not a printed group.
 When the group is absent, omit specialization and return the explicitly printed core stream
 subjects as a list of names in streamSubjects. Exclude languages and general or optional papers.
 Do not return subject marks or guess the group.
-For a Study Certificate only return studentName, fatherName, qualification (classes studied),
-specialization if printed, studyPeriod (the printed attendance period), institution and
-institutionCity or institutionDistrict. For a Marks Memo omit studyPeriod.
+For a Study Certificate or Transfer Certificate, read classesAttended as the printed class range,
+such as V to X. Keep the printed attendance dates or academic years in studyPeriod. Attendance
+alone does not show graduation, marks, or passing. Extract a hall ticket or exam registration
+identifier only when printed and identified as such. Keep qualifications separate from classes
+attended. For a Marks Memo omit classesAttended and studyPeriod.
 Identify the actual student or award recipient, including names printed in a sentence or without a label.
-Do not substitute a parent, signatory or institution. Use the student's exam roll, hall-ticket or
+Identify fatherName from explicit context such as Son of or Daughter of. An honorific alone supplies
+no relationship. Do not substitute a parent, signatory or institution for the student. Use the student's exam roll, hall-ticket or
 exam registration number, not certificate serial or admission numbers.
 For passingYear, prefer the printed passing, completion or graduation year. If none is given,
-use the year of the examination recorded on this certificate or results document. Return only
+use the exam year when the document records a pass, awarded qualification, or examination result. Return only
 the four-digit year, even if the source includes a month or day. Never use the issue date or
 date of birth. Set passingYearSource to exam or passing when known. Preserve the actual caption.
 A printed date or year is a value, not a caption.
 For each value, return its exact printed caption in fieldLabels using the same semantic key.
 Use only actual captions, never a sentence fragment containing the value or a neighbouring field's caption.
-Use a shared printed caption when both numeric and written totals appear under it. Leave captions
-absent when there is no printed label. Never invent a printed caption.
-Return printed percentage only and do not convert grades or CGPA. When neither aggregate marks
-nor percentage is available, return the printed overall grade, division, class, CGPA or SGPA in grade.
+Leave captions absent when there is no printed label. Never invent a printed caption or use a
+value, honorific or prose fragment as a caption.
+Return printed percentage only and do not convert grades or CGPA. Return the printed overall
+division, grade, class, CGPA or SGPA in grade when available. For any type other than Marks Memo
+or SSC Certificate, provide marksObtainedEvidence and percentageEvidence in totals for those
+values when present, quoting the printed value and its meaning on this document.
 Exclude individual subject marks, grades and results. In totals, return the printed
-aggregate marks obtained in digits as marksObtained, printed maximum marks as maximumMarks, and
-the aggregate printed in words as marksInWords. Return each independently. Distinguish obtained
+aggregate marks obtained in digits as marksObtained and printed overall maximum as maximumMarks.
+Return each independently. Distinguish obtained
 marks from maximum marks, individual subjects and grading thresholds. Never sum subject marks
 or convert words into digits to fill a missing printed total. For maximumMarks also supply
 totals.maximumMarksEvidence by quoting the explicitly printed overall maximum and its context.
-Omit both when the maximum would have to be inferred from subjects or general grading rules.
+If the overall maximum is absent, return totals.subjectMaximums only when every subject or
+non-overlapping component included in the printed aggregate obtained has an explicitly printed
+maximum. Each entry must contain subject, maximumMarks, and evidence quoting that printed maximum.
+Set totals.subjectMaximumsComplete true only when the entries cover exactly that aggregate's scope.
+Include repeated subject names with distinct year/paper qualifiers as needed. Exclude alternate
+papers, repeated columns, subtotals, internal/external marks already included in a subject total,
+and subjects excluded from the obtained aggregate. Never assume a maximum or return subject scores.
 For a Marks Memo only, return memoType as one of """ + ", ".join(MEMO_TYPES) + """ and
 memoPeriod as the printed semester/year/part, without guessing. Omit absent, illegible or
 ambiguous values. Never return unrelated fields, signatures or raw OCR text."""
@@ -124,6 +141,8 @@ def is_intermediate(qualification):
 
 def number(value):
     value = marks_text(value)
+    if value and re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", value):
+        value = value.replace(",", "")
     if value and re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,6})?", value):
         return Decimal(value)
 
@@ -133,10 +152,14 @@ def marks_text(value):
 
 
 MARKS_RECOVERY_PROMPT = """Read the uploaded academic record and look for the explicitly printed
-overall marks the student obtained. Inspect every page, including the results summary and total row.
-Return JSON with totals.marksObtained as digits and fieldLabels.marksObtained as the printed
-caption when present. Distinguish the student's total from maximum marks, thresholds and subject
-marks. Do not add subjects, convert words to digits or guess. Omit the value if absent or unclear."""
+overall marks obtained and maximum marks. Inspect every page, including the results summary and total row.
+Return JSON with totals.marksObtained, fieldLabels.marksObtained if captioned, and totals.maximumMarks
+with totals.maximumMarksEvidence quoting the printed overall maximum in context.
+When the overall maximum is absent, return totals.subjectMaximums with subject, maximumMarks and
+evidence for each printed maximum and totals.subjectMaximumsComplete true only when those entries
+cover exactly the printed obtained total. Give repeated subjects distinct printed year or paper
+qualifiers. Exclude duplicate coverage, electives outside that total and intermediate subtotals.
+Never sum obtained marks, convert words to digits, report subject scores, or guess a maximum."""
 
 STREAM_RECOVERY_PROMPT = """Inspect the Intermediate certificate, especially the subject table.
 Return a JSON object. If a group or branch is explicitly named, put it in fields.specialization,
@@ -151,19 +174,42 @@ def percent(value):
     return f"{value.removesuffix('%').strip()}%" if parsed is not None and parsed <= 100 else None
 
 
-def percentage(fields, totals):
+def numeric_evidence(evidence, value):
+    return value is not None and any(number(token.replace(",", "")) == value
+        for token in re.findall(r"\d[\d,]*(?:\.\d+)?", text(evidence) or ""))
+
+
+def maximum_marks(totals):
+    maximum = number(totals.get("maximumMarks"))
+    if maximum and numeric_evidence(totals.get("maximumMarksEvidence"), maximum):
+        return maximum, "printed"
+    items = totals.get("subjectMaximums")
+    if totals.get("subjectMaximumsComplete") is not True or not isinstance(items, list) or not 1 <= len(items) <= 100:
+        return None, None
+    names, maximum = set(), Decimal(0)
+    for item in items:
+        if not isinstance(item, dict):
+            return None, None
+        subject = normalized(text(item.get("subject")))
+        marks = number(item.get("maximumMarks"))
+        if not subject or subject in names or not marks or not numeric_evidence(item.get("evidence"), marks):
+            return None, None
+        names.add(subject)
+        maximum += marks
+    return maximum, "subjectMaximums"
+
+
+def percentage(fields, totals, maximum, maximum_source):
     printed = percent(fields.get("percentage"))
     if printed:
         return {"source": "printed", "value": printed}
-    obtained, maximum = (number(totals.get(key)) for key in ("marksObtained", "maximumMarks"))
-    evidence = text(totals.get("maximumMarksEvidence")) or ""
-    printed_maximum = any(number(token.replace(",", "")) == maximum
-                          for token in re.findall(r"\d[\d,]*(?:\.\d+)?", evidence))
-    if obtained is not None and maximum and obtained <= maximum and printed_maximum:
+    obtained = number(totals.get("marksObtained"))
+    if obtained is not None and maximum and obtained <= maximum:
         value = (obtained * 100 / maximum).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         formatted = format(value.normalize(), "f")
         return {"source": "calculated", "value": f"{formatted}%",
-                "marksObtained": marks_text(totals["marksObtained"]), "maximumMarks": marks_text(totals["maximumMarks"])}
+                "marksObtained": marks_text(totals["marksObtained"]), "maximumMarks": format(maximum, "f"),
+                "maximumSource": maximum_source}
     return {}
 
 
@@ -193,6 +239,12 @@ def project(kind, fields, metadata, labels=None):
             value = next(iter(years)) if len(years) == 1 else None
         if value:
             printed_label = text((labels or {}).get(key))
+            caption = normalized(printed_label)
+            if (key == "fatherName" or caption == normalized(value) or caption in
+                    {"mr", "mrs", "ms", "shri", "smt", "passed", "placed in", "certified that",
+                     "this is to certify that", "held in"} or
+                    (key == "passingYear" and re.search(r"\bmonth\b", caption))):
+                printed_label = None
             details.append({"fieldKey": key, "label": printed_label or label, "value": value})
     return {"documentType": kind, "title": title_for(kind, text(fields.get("qualification")), metadata),
             "details": details, "education": metadata}
@@ -204,12 +256,21 @@ def extract(payload):
         return None
     fields = payload.get("fields")
     fields = dict(fields) if isinstance(fields, dict) else {}
+    fields.pop("dateOfBirth", None)
     totals = payload.get("totals")
     totals = dict(totals) if isinstance(totals, dict) else {}
     if number(totals.get("marksObtained")) is None and number(fields.get("marksObtained")) is not None:
         totals["marksObtained"] = fields["marksObtained"]
     labels = payload.get("fieldLabels")
     labels = dict(labels) if isinstance(labels, dict) else {}
+    if kind in ATTENDANCE_TYPES:
+        qualification = text(fields.get("qualification")) or ""
+        if re.fullmatch(r"(?:classes?\s+)?(?:[IVXLCDM]+|\d+)(?:st|nd|rd|th)?\s*(?:\bto\b|\bthrough\b|[-–])\s*(?:[IVXLCDM]+|\d+)(?:st|nd|rd|th)?(?:\s+classes?)?", qualification, re.I):
+            if not text(fields.get("classesAttended")):
+                fields["classesAttended"] = qualification
+            fields.pop("qualification", None)
+        if payload.get("passingYearSource") != "passing":
+            fields.pop("passingYear", None)
     if re.search(r"\bdistrict\b", normalized(text(labels.get("institutionCity")))):
         if not text(fields.get("institutionDistrict")):
             fields["institutionDistrict"] = fields.get("institutionCity")
@@ -229,7 +290,7 @@ def extract(payload):
         if not group or not re.search(rf"(?<!\w){re.escape(group)}(?!\w)", evidence):
             fields.pop("specialization", None)
             labels.pop("specialization", None)
-        if kind != "Study Certificate" and not fields.get("specialization") and (
+        if kind not in ATTENDANCE_TYPES and not fields.get("specialization") and (
             stream := intermediate_stream(qualification, payload.get("streamSubjects"))
         ):
             fields["specialization"] = stream
@@ -252,27 +313,34 @@ def extract(payload):
         labels["rollNumber"] = re.sub(r"^bearing\s+", "", roll_label, flags=re.I)
     if re.search(r"(?<!\d)(?:18|19|20|21)\d{2}(?!\d)", text(labels.get("passingYear")) or ""):
         labels.pop("passingYear", None)
-    if kind == "Study Certificate":
-        fields = {key: fields.get(key) for key in STUDY_FIELDS}
-        totals = {}
-    math = percentage(fields, totals)
+    if kind not in RESULT_TYPES:
+        if not numeric_evidence(totals.get("marksObtainedEvidence"), number(totals.get("marksObtained"))):
+            totals.pop("marksObtained", None)
+        printed = percent(fields.get("percentage"))
+        if not printed or not numeric_evidence(totals.get("percentageEvidence"), number(printed.removesuffix("%"))):
+            fields.pop("percentage", None)
+    maximum, maximum_source = maximum_marks(totals)
+    obtained = number(totals.get("marksObtained"))
+    if obtained is None or (maximum and obtained > maximum):
+        maximum = maximum_source = None
+    math = percentage(fields, totals, maximum, maximum_source)
     fields["percentage"] = math.get("value")
     fields["marksObtained"] = marks_text(totals.get("marksObtained")) if number(totals.get("marksObtained")) is not None else None
-    words = re.sub(r"\s+", " ", (text(totals.get("marksInWords")) or "").replace("*", " ")).strip()
-    digit_words = r"zero|one|two|three|four|five|six|seven|eight|nine"
-    if re.fullmatch(rf"(?:{digit_words}){{2,}}", words, re.I):
-        words = " ".join(re.findall(digit_words, words, re.I))
-    fields["marksInWords"] = words if words and any(character.isalpha() for character in words) else None
-    if any(fields.get(key) for key in ("percentage", "marksObtained", "marksInWords")):
+    fields.pop("marksInWords", None)
+    if (fields.get("percentage") or fields.get("marksObtained")) and not re.search(
+            r"\b(?:class|division|distinction)\b", normalized(text(fields.get("grade")))):
         fields.pop("grade", None)
     metadata = {"schema": "education-v1", **({"percentage": math} if math else {})}
+    if maximum is not None:
+        metadata["maximumMarks"] = format(maximum, "f")
     if kind == MARKS:
         fields.pop("studyPeriod", None)
+        fields.pop("classesAttended", None)
         memo = normalized(text(payload.get("memoType")))
         metadata["memoType"] = next((entry for entry in MEMO_TYPES if normalized(entry) == memo), "Type Unclassified")
         if period := text(payload.get("memoPeriod")):
             metadata["memoPeriod"] = period
-            if not text(fields.get("passingYear")):
+            if metadata["memoType"] != "Semester-wise" and not text(fields.get("passingYear")):
                 fields["passingYear"] = period
                 labels["passingYear"] = "Exam year"
     if payload.get("passingYearSource") == "exam" and not text(labels.get("passingYear")):

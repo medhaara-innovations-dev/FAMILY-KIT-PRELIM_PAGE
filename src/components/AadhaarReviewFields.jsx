@@ -129,6 +129,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
               maxLength={500} value={value ?? ""} onChange={(event) =>
                 setDraft(replaceReviewValue(shown, path, event.target.value))} /> : <>
                   {value}
+                  {fieldKey === "marksObtained" && education?.maximumMarks && value && ` out of ${education.maximumMarks}`}
                   {fieldKey === "percentage" && education?.percentage?.source === "calculated" &&
                     <p>Calculated from {education.percentage.marksObtained} out of {education.percentage.maximumMarks} marks</p>}
                 </>}</dd>

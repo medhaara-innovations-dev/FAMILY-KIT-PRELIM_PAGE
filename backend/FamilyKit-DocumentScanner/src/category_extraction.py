@@ -1,4 +1,4 @@
-"""Dedicated field contracts for selected travel, property, medical and legal documents."""
+"""Dedicated field contracts for selected document types."""
 
 import re
 
@@ -20,6 +20,17 @@ SCHEMAS = {
         (("ownerName", "Owner name"), ("propertyAddress", "Property address"),
          ("assessmentNumber", "Assessment number"), ("receiptNumber", "Receipt number"),
          ("paymentDate", "Payment date"), ("taxPeriod", "Tax period"), ("amountPaid", "Amount paid"))),
+    "Service Receipt": ("Bills & Warranties",
+        "issued repair or maintenance receipt with service evidence such as labour charges, repair parts, or a complaint or service-job reference, even when headed Cash Receipt",
+        (("customerName", "Customer name"), ("supplierName", "Supplier name"),
+         ("supplierAddress", "Supplier address"), ("supplierPhone", "Supplier phone"),
+         ("receiptNumber", "Receipt number"),
+         ("receiptDate", "Receipt date"), ("complaintNumber", "Complaint number"),
+         ("productName", "Product name"), ("brand", "Brand"),
+         ("modelNumber", "Model number"), ("serialNumber", "Serial number"),
+         ("workPerformed", "Work performed"), ("partsReplaced", "Parts replaced"),
+         ("labourCharges", "Labour charges"), ("partsCharges", "Parts charges"),
+         ("taxAmount", "Tax"), ("totalAmount", "Total amount"), ("warrantyStatus", "Warranty status"))),
     "Prescription": ("Health & Records", "clinician's prescription for a named patient",
         (("patientName", "Patient name"), ("prescriber", "Prescriber"), ("facility", "Facility"),
          ("prescriptionDate", "Prescription date"), ("medications", "Medicines and instructions"))),
@@ -39,10 +50,14 @@ ALIASES = {
     **dict.fromkeys(("flight ticket", "air ticket", "train ticket", "railway ticket", "bus ticket"), "Travel Ticket"),
     "medical prescription": "Prescription",
     "laboratory report": "Lab Report",
+    "repair receipt": "Service Receipt",
 }
 IDENTIFICATION = "\nFor these types, use the exact documentType from the following list when confirmed: " + "; ".join(
     f"{kind} ({description})" for kind, (_, description, _) in SCHEMAS.items()
 ) + ". Do not use these types for quotes, templates, applications, or documents that only mention them."
+IDENTIFICATION += (" Use Service Receipt for an issued repair receipt with service evidence, "
+                   "including one headed Cash Receipt. A cash receipt heading alone is insufficient. "
+                   "Keep device purchase invoices and warranty certificates in their existing types.")
 
 SENSITIVE = re.compile(
     r"\b(?:aadhaar|aadhar|passport number|bank account|credit card|password|otp|cvv|pin code for login)\b", re.I)
@@ -66,7 +81,25 @@ def prompt(kind):
         "For results, keep each test with its own printed value, unit and reference range on one line. "
         "Copy those lines in document order. Do not interpret results or infer instructions. "
         "Keep dates and identifiers tied to their explicit purpose. Never return Aadhaar, PAN, passport "
-        "or bank identifiers, credentials, contact details, signatures or raw OCR."
+        "or bank identifiers, credentials, signatures or raw OCR. "
+        + (
+            "Read the supplier and customer blocks separately. The only permitted contact detail is "
+            "supplierPhone. Copy the phone number explicitly printed for the supplier or service centre, "
+            "even when captioned Cell, Mobile, Tel, or printed inline in the supplier address block. "
+            "Keep the number separate from the address. Never use the customer's contact number or "
+            "substitute a complaint number. Omit the phone if ownership or digits are unclear. "
+            "Preserve any printed receipt prefix that "
+            "belongs to the receipt number. Read the complaint number, model and serial independently. "
+            "For labour and parts, copy the printed charges from their own sections. When only individual "
+            "parts charges are printed, list the readable amounts in document order without summing. "
+            "Copy the explicitly printed final total with the currency when indicated, including zero or "
+            "a printed no-charge statement. Keep blank charges blank. For warrantyStatus, use an explicitly "
+            "printed coverage or no-charge statement; do not infer warranty coverage from a zero total. "
+            "Never use a subtotal "
+            "as the final total, calculate amounts, or include a worksheet formula in the total caption. "
+            "Return confirmed false for purchase invoices, warranty certificates and generic payment receipts."
+            if kind == "Service Receipt" else "Never return contact details."
+        )
     )
 
 
@@ -80,6 +113,8 @@ def project(kind, payload):
         if not isinstance(entry, dict) or not (value := text(entry.get("value"))):
             continue
         label = text(entry.get("printedLabel"))
+        if kind == "Service Receipt" and field == "totalAmount" and label:
+            label = re.sub(r"\s*\(\s*[A-Z](?:\s*\+\s*[A-Z])+\s*\)\s*$", "", label, flags=re.I).strip()
         if (SENSITIVE.search(value) or AADHAAR.search(value)
                 or re.search(r"\b[A-Z]{5}\d{4}[A-Z]\b", value, re.I)):
             continue

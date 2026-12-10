@@ -32,6 +32,18 @@ After explicit Step 4C approval, verify the branch and remote head. Stage exactl
 
 ### Scanner provider in Development
 
+On 2026-12-10, the Service Receipt extraction module was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. The code-only update replaced `category_extraction.py` in the existing package. Lambda reported Active and Successful at revision `1ffd9eed-f55e-44d7-a4b5-9e1bfb6d5d24`, with a matching package hash.
+
+The supplier-phone follow-up was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `ed1ab70d-0797-496f-bfd9-3834a8ad7902`, with a matching package hash.
+
+On 2026-12-10, a code-only update added product linking for service receipts and expanded invoice extraction, preserving the deployed printed-caption handling. AWS reported Active and Successful at revision `81a8ae17-90d0-409f-bf12-004ebee57143`, with a matching package hash. The product picker and Service history frontend require a separate release.
+
+A subsequent code-only update clarified purchase date and printed invoice total extraction. AWS reported Active and Successful at revision `29867584-149c-4806-8677-6af512e2ee71`, with a matching package hash. The change to show only Total Amount in Review Document requires a frontend release.
+
+The shorter invoice title update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `faaf22d3-0a7a-4e2b-8349-6d68f7a5d62d`, with a matching package hash.
+
+The shared education extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `6b8405d9-801d-4ee8-824d-d5fee4e349d3`, with a matching package hash. The inline “out of” maximum in Review Document requires a frontend release.
+
 The scanner defaults to Bedrock when `SCANNER_EXTRACTION_PROVIDER` is unset. For a Gemini test, package the scanner with its `src/requirements.txt` dependencies and deploy only to the verified Development scanner. In the Development Lambda configuration, set `GEMINI_MODEL_ID` to a Vertex Gemini model available in the configured `GEMINI_LOCATION`. The service-account JSON supplies the project ID unless `GEMINI_PROJECT_ID` is set. For the temporary environment-variable authentication path, enter the full service-account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` directly in AWS, within Lambda's combined environment size limit. Keep it out of source control, logs and deployment arguments.
 
 Build the dependencies for the Lambda runtime and architecture because Google authentication brings native wheels. Set `SCANNER_EXTRACTION_PROVIDER=gemini` when ready to test with synthetic documents. This selects Gemini for initial extraction, supporting calls and on-demand policy extraction. Restore `SCANNER_EXTRACTION_PROVIDER=bedrock` to use Nova again. Gemini failures surface through the existing scanner errors without retrying the document on another provider.

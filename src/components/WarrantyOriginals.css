@@ -1,0 +1,81 @@
+﻿.fk-warranty-originals { display: grid; gap: 10px; min-width: 0; }
+.fk-warranty-originals .fk-warranty-results { margin: 2px 4px; }
+.fk-warranty-originals .fk-warranty-results h2 { font-size: 14px; }
+.fk-warranty-original {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #edeaf3;
+  border-radius: 14px;
+  background: #fff;
+  color: #050011;
+  text-align: left;
+}
+.fk-warranty-original header, .fk-warranty-original footer, .fk-warranty-other-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.fk-warranty-original header button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #2d0b84;
+}
+.fk-warranty-original header button[aria-pressed="true"] { color: #fff; background: #2d0b84; }
+.fk-warranty-original-image {
+  width: 100%;
+  height: clamp(112px, 35vw, 170px);
+  padding: 0;
+  border: 1px solid #edeaf3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#edeaf3 0% 25%, #fff 0% 50%) 0 0 / 24px 24px;
+}
+.fk-warranty-original-image img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.fk-warranty-original footer, .fk-warranty-other-file { font-size: 12px; }
+.fk-warranty-original footer span:last-child, .fk-warranty-other-file small {
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #2d0b84;
+  background: #ebe6f7;
+}
+.fk-warranty-other { border-inline-start: 4px solid #2d0b84; }
+.fk-warranty-other-title { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.fk-warranty-other-title small { display: block; color: #4d485a; }
+.fk-warranty-original-sheet {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #edeaf3;
+  border-radius: 14px;
+  box-shadow: 0 -4px 16px #2d0b8415;
+}
+.fk-warranty-original-sheet > small { text-align: center; color: #4d485a; }
+.fk-warranty-original-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.fk-warranty-original-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px;
+  border: 1px solid #2d0b84;
+  border-radius: 999px;
+  color: #2d0b84;
+  background: #fff;
+}
+.fk-warranty-original-actions button:last-child { color: #fff; background: #2d0b84; }
+.fk-warranty-original-actions button:disabled { opacity: .55; cursor: default; }
+.fk-warranty-original-viewer { width: min(calc(100% - 20px), 420px); max-height: 90dvh; overflow: auto; }
