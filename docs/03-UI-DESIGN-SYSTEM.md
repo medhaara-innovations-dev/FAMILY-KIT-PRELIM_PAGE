@@ -4,6 +4,8 @@ Last verified: 2026-11-22. Approved references below come from the owner. Respon
 
 ## Verified source values
 
+Document upload alerts use the existing FamilyKit error red (`#B42318`), also used by the login and profile screens.
+
 | Surface | Values and behavior | Source |
 |---|---|---|
 | Global palette | White #FFFFFF, ink #050011, muted #4D485A, lavender #EBE6F7, border #EDEAF3, yellow #DAD05A. Primary #2D0B84, hover #3D2184, pressed #130438, focus #B294FF. | [App.css](../src/App.css) |

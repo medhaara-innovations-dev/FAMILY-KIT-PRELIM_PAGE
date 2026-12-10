@@ -123,6 +123,8 @@ During founding mode, the public status endpoint exposes displayRemainingFamilie
 
 ## Isolated document scanner
 
+The upload picker normalizes PDF downloads before preview and upload. Scanner finalization also checks staged PDFs before writing the stored original, and processing normalizes previously stored PDFs before parsing or extraction. Normalization preserves clean PDFs and can unwrap a single complete PDF from a multipart download or remove surrounding response metadata. Incomplete PDFs and multipart downloads containing multiple PDFs must be uploaded again as a complete, single PDF.
+
 The local SAM template in `backend/FamilyKit-DocumentScanner` defines a dedicated private S3 bucket, DynamoDB table, scanner Lambda and Cognito-protected HTTP API. The frontend enables `/documents/scanner` from Documents when `VITE_SCANNER_API_URL` is set to the new API output. Documents saved before scanner integration stay in their original system.
 
 | Route | Purpose |

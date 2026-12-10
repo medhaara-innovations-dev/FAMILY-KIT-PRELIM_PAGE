@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
+import { damagedDocumentAlert, damagedDocumentMessage } from "./damagedDocumentMessage.mjs";
 import "./UploadPdfPreview.css";
 
 function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
@@ -32,7 +33,7 @@ function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
     return () => { stopped = true; observer?.disconnect(); render?.cancel(); };
   }, [pdf, number, thumbnail, lazy]);
   return <><canvas ref={canvas} hidden={failed} aria-hidden="true" />
-    {failed && (thumbnail ? <FileText size={18} aria-hidden="true" /> : <p role="status">This page could not be displayed.</p>)}</>;
+    {failed && (thumbnail ? <FileText size={18} aria-hidden="true" /> : <p role="alert">{damagedDocumentMessage}</p>)}</>;
 }
 
 export default function UploadPdfPreview({ file }) {
@@ -60,9 +61,14 @@ export default function UploadPdfPreview({ file }) {
       if (!stopped) setPdf(document);
     }
     load().catch((failure) => {
-      if (!stopped) setError(failure.name === "PasswordException"
-        ? "This PDF is password-protected. Choose an unlocked copy to preview it."
-        : "Could not preview this PDF. Choose another file if needed.");
+      if (stopped) return;
+      if (failure.name === "PasswordException") {
+        setError("This PDF is password-protected. Choose an unlocked copy to preview it.");
+      } else if (failure.name === "InvalidPDFException") {
+        setError(damagedDocumentAlert(file));
+      } else {
+        setError("Could not preview this PDF. Try again or choose another file.");
+      }
     });
     return () => { stopped = true; task?.destroy().catch(() => {}); };
   }, [file]);
@@ -87,7 +93,7 @@ export default function UploadPdfPreview({ file }) {
           <PdfPage pdf={pdf} number={index + 1} thumbnail />
         </button>)}
       </div>
-    </> : <p role="status">{error || "Loading PDF preview…"}</p>}
+    </> : <p role={error ? "alert" : "status"}>{error || "Loading PDF preview…"}</p>}
     <button className="fk-document-file fk-pdf-preview-action" type="button" disabled={!pdf}
       onClick={() => { full.current.showModal(); setFullOpen(true); }}><FileText size={18} aria-hidden="true" /> Open PDF preview</button>
     <dialog className="fk-document-dialog fk-upload-pdf-full" ref={full} aria-label="Full PDF preview"

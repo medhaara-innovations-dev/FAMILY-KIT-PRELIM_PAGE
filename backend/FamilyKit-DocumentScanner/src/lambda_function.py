@@ -20,6 +20,7 @@ import document_config
 import document_duplicates
 import document_recognition
 import document_validation
+from pdf_sanitizer import sanitize_pdf_bytes
 import driving_licence_extraction
 import passport_extraction
 import voter_id_extraction
@@ -1386,6 +1387,8 @@ def scan(item):
         finally:
             body.close()
         media_format = FORMATS[item["mime"]][0]
+        if media_format == "pdf":
+            content = sanitize_pdf_bytes(content)
         validation = validate_upload(content, media_format)
         values[":validation"] = validation
         update += ", validation = :validation"
@@ -1992,6 +1995,8 @@ def additional_policy_details(key, item):
         finally:
             body.close()
         media_format, limit, _ = FORMATS[item["mime"]]
+        if media_format == "pdf":
+            content = sanitize_pdf_bytes(content)
         request = ExtractionRequest(content, media_format, policy_details.PROMPT, model, 4096,
                                     scope=policy_details.SCOPE, max_input_bytes=limit)
         run = {"runId": lease, "purpose": "additional_extraction", "scope": policy_details.SCOPE,
@@ -2321,7 +2326,23 @@ def finalize(key, data):
         if staged["ContentType"] != mime or not 1 <= staged["ContentLength"] <= max_bytes:
             raise InvalidRequest("The uploaded file has the wrong type or size.")
         content = stream.read(max_bytes + 1)
-        if len(content) > max_bytes or not content.startswith(magic):
+        if len(content) > max_bytes:
+            raise InvalidRequest("The uploaded file has the wrong type or size.")
+        if mime == "application/pdf":
+            try:
+                cleaned = sanitize_pdf_bytes(content)
+            except ValueError as exc:
+                raise InvalidRequest(str(exc)) from exc
+            if cleaned != content:
+                from pypdf.errors import PyPdfError
+
+                try:
+                    if not document_validation.page_count(cleaned, "pdf"):
+                        raise ValueError("Empty PDF")
+                except (PyPdfError, ValueError, EOFError, TypeError, OSError) as exc:
+                    raise InvalidRequest("The PDF could not be opened after removing its download wrapper.") from exc
+            content = cleaned
+        if not content.startswith(magic):
             raise InvalidRequest("The uploaded content does not match its file type.")
     finally:
         stream.close()

@@ -11,6 +11,8 @@
 .fk-document-dialog::backdrop { background: rgb(36 23 63 / 55%); }
 .fk-document-dialog h2 { font: 600 20px/1.3 Poppins, sans-serif; padding-inline-end: 20px; }
 .fk-document-dialog p { overflow-wrap: anywhere; }
+.fk-document-dialog > p[role="alert"],
+.fk-document-dialog > form p[role="alert"] { color: #b42318; }
 .fk-document-dialog form { display: grid; gap: 10px; }
 .fk-document-dialog select { width: 100%; padding: 10px; border: 1px solid #e0d3fa; border-radius: 10px; font: inherit; }
 .fk-document-close { position: absolute; top: 8px; right: 8px; border: 0; background: transparent; color: inherit; padding: 6px; cursor: pointer; }

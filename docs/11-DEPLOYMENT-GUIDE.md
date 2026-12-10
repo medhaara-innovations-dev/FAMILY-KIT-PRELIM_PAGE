@@ -32,6 +32,8 @@ After explicit Step 4C approval, verify the branch and remote head. Stage exactl
 
 ### Scanner provider in Development
 
+On 2026-12-10, a code-only update deployed PDF wrapper cleanup to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at configuration revision `db864bc8-c787-43af-a3fe-faa702894200`, with a matching package hash. Browser-side cleanup before preview requires a separate frontend release.
+
 On 2026-12-10, the Service Receipt extraction module was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. The code-only update replaced `category_extraction.py` in the existing package. Lambda reported Active and Successful at revision `1ffd9eed-f55e-44d7-a4b5-9e1bfb6d5d24`, with a matching package hash.
 
 The supplier-phone follow-up was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `ed1ab70d-0797-496f-bfd9-3834a8ad7902`, with a matching package hash.

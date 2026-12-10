@@ -37,7 +37,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read() or b"{}")
 
-    def scan(self, kind):
+    def scan(self, kind, content=None):
         status, stage = self.request(f"{PREFIX}/scans/upload", {"mime": "application/pdf"})
         self.assertEqual(status, 201)
         upload = stage["upload"]
@@ -46,7 +46,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         for key, value in upload["fields"].items():
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{kind}.pdf"\r\n'
-                     'Content-Type: application/pdf\r\n\r\n'.encode() + fixture(kind) + b"\r\n")
+                     'Content-Type: application/pdf\r\n\r\n'.encode() + (fixture(kind) if content is None else content) + b"\r\n")
         parts.append(f"--{boundary}--\r\n".encode())
         self.assertEqual(self.request(upload["url"], b"".join(parts), f"multipart/form-data; boundary={boundary}")[0], 204)
         path = f"{PREFIX}/scans/{stage['documentId']}"
@@ -60,6 +60,13 @@ class LocalScannerHttpTests(unittest.TestCase):
                 return path, details
             sleep(0.05)
         self.fail(f"Mock scan {kind} did not complete")
+
+    def test_wrapped_pdf_is_cleaned_before_scanning(self):
+        wrapped = (b"--download\r\nContent-Type: application/pdf\r\n\r\n" + fixture("pan")
+                   + b"\r\n--download\r\nContent-Type: application/json\r\n\r\n{}\r\n--download--\r\n")
+        _, draft = self.scan("pan", wrapped)
+        self.assertEqual(draft["scanStatus"], "READY")
+        self.assertEqual(draft["validation"]["pageCount"], 2)
 
     def test_upload_retry_and_save_reopen_through_http(self):
         path, draft = self.scan("pan")

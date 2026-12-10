@@ -12,9 +12,15 @@ import ScanReview from "./ScanReview.jsx";
 import DocumentPreview from "./DocumentPreview.jsx";
 import UploadPdfPreview from "./UploadPdfPreview.jsx";
 import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
+import { damagedDocumentAlert } from "./damagedDocumentMessage.mjs";
 import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+const contentErrorMessages = new Set([
+  "This PDF is incomplete or contains more than one PDF. Choose a fresh copy of a single PDF.",
+  "The PDF could not be opened after removing its download wrapper.",
+  "The uploaded content does not match its file type.",
+]);
 
 export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset }) {
   const dialog = useRef(null);
@@ -63,6 +69,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     setBusy(true);
     try {
       const contentTypes = files.map((file) => {
+        if (!file.size && /\.(pdf|jpe?g|png)$/i.test(file.name)) throw new Error(damagedDocumentAlert(file));
         const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
         if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
           throw new Error("Choose PDF, JPEG, JPG or PNG files up to 10 MB each.");
@@ -119,7 +126,8 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
         onClose();
       }
     } catch (cause) {
-      setError(cause.message);
+      const damaged = contentErrorMessages.has(cause.message);
+      setError(damaged ? damagedDocumentAlert(file) : cause.message);
     } finally {
       setBusy(false);
     }

@@ -100,7 +100,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
 
   async function add(files, fromPicker = false) {
     if (!files.length) return;
-    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
+    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
       setError("Choose JPEG or PNG images up to 10 MB each.");
       return;
     }
