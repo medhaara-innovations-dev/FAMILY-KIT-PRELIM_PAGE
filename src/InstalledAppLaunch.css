@@ -199,3 +199,102 @@
 
 .fk-pwa-pin-form { display: grid; gap: 12px; width: 100%; }
 .fk-pwa-pin-form input { width: 100%; min-height: 48px; border: 1px solid #e0d3fa; border-radius: 12px; font: inherit; text-align: center; letter-spacing: .5em; }
+
+.fk-pwa-lock {
+  align-content: start;
+  background: linear-gradient(180deg, #ebe6f7, #f6f4fa 42%);
+  color: #050011;
+}
+
+.fk-pwa-lock-content {
+  width: min(100%, 31rem);
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: 12px clamp(18px, 6vw, 40px) 32px;
+  text-align: center;
+}
+
+.fk-pwa-lock-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2d0b84;
+  font: 700 clamp(1.35rem, 6vw, 1.85rem)/1 Poppins, sans-serif;
+}
+
+.fk-pwa-lock-brand img { width: clamp(46px, 13vw, 64px); margin-right: 8px; }
+.fk-pwa-lock-brand span { color: #6c4cff; }
+
+.fk-pwa-lock h1 {
+  margin: clamp(48px, 13vw, 80px) 0 10px;
+  font: 600 clamp(1.3rem, 6vw, 1.8rem)/1.25 Poppins, sans-serif;
+}
+
+.fk-pwa-lock-description {
+  margin: 0;
+  color: #4d485a;
+  font-size: clamp(.95rem, 4vw, 1.25rem);
+}
+
+.fk-pwa-lock-form { margin: clamp(30px, 10vw, 50px) auto 0; max-width: 24rem; }
+
+.fk-pwa-lock .fk-unlock-pin-boxes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 4vw, 19px);
+  margin: 0;
+}
+
+.fk-pwa-lock .fk-unlock-pin-boxes .login-pin-box {
+  width: 100%;
+  height: clamp(58px, 18vw, 88px);
+  border: 1px solid #e0d3fa;
+  border-radius: clamp(16px, 5vw, 25px);
+  background: #fff;
+  box-shadow: 0 9px 20px #2d0b8410;
+  color: #2d0b84;
+  font: 600 clamp(1.55rem, 8vw, 2.25rem)/1 Poppins, sans-serif;
+  opacity: 1;
+}
+
+.fk-pwa-lock .fk-unlock-pin-boxes .login-pin-box:focus {
+  border-color: #2d0b84;
+  outline: 3px solid #b294ff;
+  outline-offset: 4px;
+  box-shadow: 0 6px 22px #2d0b8433;
+}
+
+.fk-pwa-lock .fk-pwa-lock-form[data-unlocked="true"] .login-pin-box {
+  border-color: #4312a5;
+  background: #4312a5;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  box-shadow: 0 9px 20px #2d0b8433;
+}
+
+.fk-pwa-lock-status { display: grid; align-items: center; min-height: 60px; color: #2d0b84; }
+.fk-pwa-lock-status p { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 12px 0; }
+.fk-pwa-lock-status [role="alert"] { color: #b42318; }
+
+.fk-pwa-lock-content > button {
+  display: block;
+  margin-inline: auto;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #2d0b84;
+  font: 500 1.13rem Poppins, sans-serif;
+  cursor: pointer;
+}
+
+.fk-pwa-lock-content > .fk-pwa-lock-switch { font-size: .8rem; color: #4d485a; }
+.fk-pwa-lock-content > button:disabled { cursor: default; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fk-pwa-lock .login-pin-box { transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
+  .fk-pwa-lock-content { animation: fk-pwa-lock-enter 220ms ease-out both; }
+}
+
+@keyframes fk-pwa-lock-enter {
+  from { opacity: 0; transform: translateY(5px); }
+}

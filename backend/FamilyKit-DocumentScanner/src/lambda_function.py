@@ -37,6 +37,7 @@ import dynamic_fields
 import gemini_discovery
 import extraction_pilot
 import extraction_trace
+import scan_usage
 from extraction_fields import observation_status
 import policy_details
 import policy_batches
@@ -1402,6 +1403,11 @@ def scan(item):
         run["sourceRevision"] = item["revision"]
     if item.get("fileSha256"):
         run["sourceFileSha256"] = item["fileSha256"]
+    usage_id = None
+    try:
+        usage_id = scan_usage.start(scans, item, run)
+    except (BotoCoreError, ClientError):
+        logger.exception("Could not start scanner usage record")
     token = extraction_trace.active_run.set(run)
     try:
         body = s3.get_object(Bucket=bucket, Key=item["objectKey"])["Body"]
@@ -1493,6 +1499,13 @@ def scan(item):
         extraction_trace.active_run.reset(token)
     values[":now"] = now()
     run.update(completedAt=values[":now"], outcome=values.get(":outcome", "failed"))
+    models = list(run.pop("usageByModel", {}).values())
+    if usage_id:
+        try:
+            scan_usage.finish(scans, usage_id, models, values[":status"])
+        except (BotoCoreError, ClientError) as exc:
+            if not isinstance(exc, ClientError) or exc.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                logger.warning("Could not finish scanner usage record (%s)", type(exc).__name__)
     values[":run"] = run
     update += ", extractionRun = :run"
     try:
@@ -2503,6 +2516,19 @@ def api(event):
     except (ValueError, TypeError, AttributeError):
         return response(401, {"message": "Sign in to use document scanning."})
     route = event["routeKey"]
+    if route in {"GET /scans/admin-usage", "DELETE /scans/admin-usage/{usageId}"}:
+        if not scan_usage.is_admin(claims):
+            return response(403, {"message": "Only FamilyKit admins can access scan usage."})
+        if route.startswith("GET"):
+            cursor = (event.get("queryStringParameters") or {}).get("cursor")
+            if cursor and not scan_usage.RECORD_ID.fullmatch(cursor):
+                return response(400, {"message": "Invalid scan usage cursor."})
+            return response(200, scan_usage.list_records(scans, cursor))
+        record_id = (event.get("pathParameters") or {}).get("usageId", "")
+        if not scan_usage.RECORD_ID.fullmatch(record_id):
+            return response(400, {"message": "Invalid scan usage record."})
+        scan_usage.delete_record(scans, record_id)
+        return response(200, {"deleted": True})
     if route == "GET /scans":
         args = {"KeyConditionExpression": Key("userId").eq(user)}
         items = []

@@ -2,6 +2,9 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: Isolated FamilyKit document scanner
 Parameters:
+  ScanUsageRatesUsd:
+    Type: String
+    Default: "{}"
   UserPoolId:
     Type: String
   UserPoolClientId:
@@ -89,6 +92,7 @@ Resources:
         Variables:
           SCAN_BUCKET: !Ref Originals
           SCANS_TABLE: !Ref Scans
+          SCAN_USAGE_RATES_USD: !Ref ScanUsageRatesUsd
           MEMBERS_TABLE: !Ref MembersTableName
           BEDROCK_MODEL_ID: !Sub "global.${FoundationModelId}"
           DOCUMENT_EXTRACTION_PILOT: !Ref DocumentExtractionPilot
@@ -142,6 +146,12 @@ Resources:
         List:
           Type: HttpApi
           Properties: { ApiId: !Ref ScannerApi, Path: /scans, Method: GET }
+        ListScanUsage:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ScannerApi, Path: /scans/admin-usage, Method: GET }
+        DeleteScanUsage:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ScannerApi, Path: "/scans/admin-usage/{usageId}", Method: DELETE }
         Upload:
           Type: HttpApi
           Properties: { ApiId: !Ref ScannerApi, Path: /scans/upload, Method: POST }

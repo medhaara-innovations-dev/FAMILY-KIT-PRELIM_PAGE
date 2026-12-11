@@ -4,7 +4,7 @@ import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import { ChevronLeft } from "lucide-react";
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthBrandLink from "./AuthBrandLink.jsx";
 
 import {
@@ -16,6 +16,7 @@ import "./LoginPage.css";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const forScanUsage = useLocation().state?.forScanUsage === true;
 
   // Form state
   const [email, setEmail] = useState("");
@@ -45,14 +46,14 @@ export default function LoginPage() {
 
     if (mobileStage === "synced") {
       const redirectTimer = window.setTimeout(() => {
-        navigate(invitationReturnPath(), { replace: true });
+        navigate(forScanUsage ? "/admin/scan-usage" : invitationReturnPath(), { replace: true });
       }, 1200);
 
       return () => window.clearTimeout(redirectTimer);
     }
 
     return undefined;
-  }, [mobileStage, navigate]);
+  }, [mobileStage, navigate, forScanUsage]);
 
   // --------------------------------------------------
   // Retrieve profile name
@@ -240,7 +241,8 @@ export default function LoginPage() {
         setProfileName(savedName);
         setMobileStage("account");
       } else {
-        navigate(invitationReturnPath());
+        if (forScanUsage) navigate("/admin/scan-usage", { replace: true });
+        else navigate(invitationReturnPath());
       }
     } catch (err) {
       console.error("Login error:", err);

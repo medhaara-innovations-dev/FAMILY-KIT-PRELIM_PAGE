@@ -311,6 +311,8 @@ export default function MyProfile() {
               {showProfileSharing && <ConnectedProfileSharing onClose={() => setShowProfileSharing(false)} />}
               <SettingsRow icon={Bell} label="Manage Notifications" />
               <SettingsRow icon={Settings} label="App Preferences" />
+              <SettingsRow icon={Shield} label="Scan Usage & Cost"
+                onClick={() => navigate("/login", { state: { forScanUsage: true } })} />
               <SettingsRow icon={CircleHelp} label="Help & Support" />
             </section>
             <button type="button" className="fk-settings-signout" onClick={handleLogout} disabled={busy}>Sign Out</button>

@@ -89,3 +89,5 @@ Restoring code alone does not restore IAM policies, Lambda environment configura
 No tracked GitHub Actions workflow was found in the assessed branch. CodePipeline, CodeBuild and CodeConnections list permissions were denied. Any independent automatic Lambda deploy, Node.js build image version, custom domains, aliases, and production config need verification.
 
 See [contributing](../CONTRIBUTING.md), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [troubleshooting](15-TROUBLESHOOTING.md).
+
+On 2026-12-11, the Scan Usage & Cost code was deployed to the Sydney `FamilyKit-DocumentScanner` Lambda. AWS reported Active and Successful at revision `b7b7f287-cb4b-4472-a680-ec69edaad5d6` with a matching ZIP hash. A synthetic non-admin Lambda invocation returned 403. The admin API routes were absent at verification. The frontend release, route registration, admin group assignment, and model rate configuration remain pending.

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from botocore.exceptions import BotoCoreError, ClientError
+from extraction_trace import record_usage
 
 
 @dataclass(frozen=True)
@@ -59,10 +60,13 @@ class ExtractionError(ValueError):
 def extract_document(client, request):
     provider = os.environ.get("SCANNER_EXTRACTION_PROVIDER", "bedrock")
     if provider == "bedrock":
-        return extract_bedrock(client, request)
-    if provider == "gemini":
-        return extract_gemini(request, timeout=client.meta.config.read_timeout)
-    return ExtractionResult(request.model, request.scope, provider="unknown", error="provider_failure")
+        result = extract_bedrock(client, request)
+    elif provider == "gemini":
+        result = extract_gemini(request, timeout=client.meta.config.read_timeout)
+    else:
+        result = ExtractionResult(request.model, request.scope, provider="unknown", error="provider_failure")
+    record_usage(result)
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -122,19 +126,24 @@ def extract_gemini(request, timeout):
             return result(error="provider_failure")
     except (GoogleAuthError, RequestException, KeyError, TypeError, ValueError):
         return result(error="provider_failure")
+    metadata = {}
     try:
         data = response.json()
-        if data.get("promptFeedback", {}).get("blockReason"):
-            return result(error="safety_rejection")
-        candidate, *_ = data["candidates"]
-        stop = candidate.get("finishReason")
         usage = data.get("usageMetadata") or {}
         token_keys = {"inputTokens": "promptTokenCount", "outputTokens": "candidatesTokenCount",
                       "totalTokens": "totalTokenCount"}
-        metadata = {"stop_reason": stop, "usage": {
+        metadata = {"usage": {
             key: usage[source] for key, source in token_keys.items()
             if type(usage.get(source)) is int and usage[source] >= 0
         }}
+        thoughts = usage.get("thoughtsTokenCount")
+        if type(thoughts) is int and thoughts > 0 and "outputTokens" in metadata["usage"]:
+            metadata["usage"]["outputTokens"] += thoughts
+        if data.get("promptFeedback", {}).get("blockReason"):
+            return result(error="safety_rejection", **metadata)
+        candidate = (data.get("candidates") or [{}])[0]
+        stop = candidate.get("finishReason")
+        metadata["stop_reason"] = stop
         if stop in {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "MODEL_ARMOR"}:
             return result(error="safety_rejection", **metadata)
         if stop != "STOP":
@@ -142,7 +151,7 @@ def extract_gemini(request, timeout):
         raw = "".join(part.get("text", "") for part in candidate["content"]["parts"] if not part.get("thought"))
         payload = json.loads(raw)
     except (KeyError, AttributeError, TypeError, ValueError):
-        return result(error="malformed_response")
+        return result(error="malformed_response", **metadata)
     if not isinstance(payload, dict) or any(not payload.get(key) for key in request.required_keys):
         return result(error="validation_failure", **metadata)
     return result(payload=payload, **metadata)

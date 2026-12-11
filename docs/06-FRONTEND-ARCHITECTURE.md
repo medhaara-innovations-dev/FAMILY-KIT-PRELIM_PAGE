@@ -4,6 +4,8 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Profile & Settings includes a Scan Usage & Cost button. It opens the existing FamilyKit sign-in screen and returns to Scan Usage & Cost after a successful sign-in. The scanner API checks Admin group membership before returning records.
+
 Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
 
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.

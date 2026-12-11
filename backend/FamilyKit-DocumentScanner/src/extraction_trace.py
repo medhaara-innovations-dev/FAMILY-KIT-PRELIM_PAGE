@@ -12,6 +12,22 @@ MAX_RETRIES = 12
 MAX_TRACKED_FIELDS = 40
 
 
+def record_usage(result):
+    run = active_run.get()
+    if run is None or result.error == "unreadable_input":
+        return
+    model = run.setdefault("usageByModel", {}).setdefault(
+        f"{result.provider}/{result.model}",
+        {"provider": result.provider, "model": result.model, "inputTokens": 0, "outputTokens": 0,
+         "missingUsage": False},
+    )
+    for key in ("inputTokens", "outputTokens"):
+        if key in result.usage:
+            model[key] += result.usage[key]
+        else:
+            model["missingUsage"] = True
+
+
 def private_value(field, value):
     if not isinstance(value, str) or not value.strip():
         return None

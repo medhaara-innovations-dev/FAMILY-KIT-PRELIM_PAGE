@@ -34,6 +34,8 @@ Sources: [tracked handlers](../backend), [AWS inventory](07-AWS-INFRASTRUCTURE.m
 
 ## Scanner field configuration observation
 
+Scan usage rows use the reserved scanner-table partition `_admin#scan-usage` and a UTC start time plus run UUID as the sort key. They store the file name, scan status, model token totals, and estimated USD model cost. The admin list queries that partition and deletion removes only the usage row.
+
 The scanner record may have optional extractionMetadata and reviewMetadata attributes when document configuration observation is enabled. They record configuration version, document type, timestamp, field validation states, available provenance, and which configured fields were corrected. They contain no extracted values. Existing partition and sort keys, original objects, and API response shapes are unchanged. No migration is required.
 
 Scanner review stores a private fileSha256 and revision. Owner-and-member guard items and closed draft receipts use the existing scanner partition and sort keys with internalKind. Guards serialize concurrent reviews. Receipts keep the replacement document ID and, until cleanup succeeds, obsolete S3 keys. Internal records are excluded from public document lists. Existing scanner documents remain readable. Exact comparisons read at most three older unfingerprinted originals per review, and separate legacy uploader records are outside this lookup.
