@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { loginWithFamilyKitPin } from "./authService.js";
 import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
@@ -7,6 +7,7 @@ import { getInstalledAccount, isInstalledFamilyKit, rememberInstalledAccount } f
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import "../InstalledAppLaunch.css";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
+import pinIntroUrl from "../assets/images/familykit-pin-intro.mp4";
 
 export default function InstalledPinGate({ children }) {
   const location = useLocation();
@@ -23,8 +24,33 @@ export default function InstalledPinGate({ children }) {
   const pin = digits.join("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [showIntro, setShowIntro] = useState(
+    () => Boolean(account) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const introVideo = useRef(null);
+
+  useEffect(() => {
+    if (!showIntro) return;
+    let active = true;
+    const showPin = () => { if (active) setShowIntro(false); };
+    const startupTimeout = window.setTimeout(showPin, 4000);
+    introVideo.current.play().then(
+      () => window.clearTimeout(startupTimeout),
+      showPin,
+    );
+    return () => {
+      active = false;
+      window.clearTimeout(startupTimeout);
+    };
+  }, [showIntro]);
 
   if (!account) return children;
+
+  if (showIntro) return <main className="fk-pwa-launch fk-pwa-pin-intro">
+    <video ref={introVideo} src={pinIntroUrl} muted playsInline disablePictureInPicture
+      aria-hidden="true" onEnded={() => setShowIntro(false)} onError={() => setShowIntro(false)} />
+    <button type="button" className="fk-pwa-secondary" onClick={() => setShowIntro(false)}>Skip intro</button>
+  </main>;
 
   async function unlock(event) {
     event.preventDefault();

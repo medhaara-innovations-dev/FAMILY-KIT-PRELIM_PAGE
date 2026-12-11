@@ -17,6 +17,26 @@
 }
 
 .fk-pwa-splash strong { font: 600 1.5rem/1.2 Poppins, sans-serif; }
+
+.fk-pwa-pin-intro {
+  position: relative;
+  background: var(--fk-pwa-purple);
+}
+
+.fk-pwa-pin-intro video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100dvh;
+  object-fit: contain;
+}
+
+.fk-pwa-pin-intro button {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
 .fk-pwa-tour, .fk-pwa-access {
   width: min(100%, 31rem);
   box-sizing: border-box;
