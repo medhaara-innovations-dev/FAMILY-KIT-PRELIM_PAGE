@@ -32,6 +32,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const [pages, setPages] = useState([]);
   const staged = useRef(null);
   const [pending, setPending] = useState(null);
+  const [pdfUpload, setPdfUpload] = useState(null);
   const [queuedOriginals, setQueuedOriginals] = useState([]);
   const [members, setMembers] = useState(null);
   const [self, setSelf] = useState(null);
@@ -41,6 +42,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const [retry, setRetry] = useState(0);
   const choosingMethod = !scan && !mode && !pending;
   const reviewingUpload = !scan && (mode === "images" || Boolean(pending));
+  const pendingPdf = pending?.contentType === "application/pdf";
+  const currentPdfUpload = pdfUpload?.source === pending?.file ? pdfUpload : null;
+  const readyFile = pendingPdf ? currentPdfUpload?.file : pending?.file;
 
   useEffect(() => {
     const element = dialog.current;
@@ -78,6 +82,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       });
       const copies = await snapshotSelectedFiles(files);
       const originals = copies.map((file, index) => ({ file, contentType: contentTypes[index] }));
+      setPdfUpload(null);
       setPending(originals[0]);
       if (originals.length > 1 || !pending) setQueuedOriginals(originals.slice(1));
     } catch (cause) {
@@ -90,6 +95,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   function reset() {
     setScan(null);
     setPending(null);
+    setPdfUpload(null);
     setPages([]);
     setMode("");
     setMember("");
@@ -151,7 +157,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId}
         replacementTarget={replacement} suggestedAsset={suggestedAsset} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
-        onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(pending?.file); }}>
+        onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(readyFile); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
             <option value="">Select a profile</option>
@@ -166,14 +172,14 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
             {pending.contentType === "application/pdf"
-              ? <UploadPdfPreview key={`${pending.file.name}:${pending.file.lastModified}:${pending.file.size}`} file={pending.file} />
+              ? <UploadPdfPreview key={`${pending.file.name}:${pending.file.lastModified}:${pending.file.size}`} file={pending.file} onUploadState={setPdfUpload} />
               : <DocumentPreview file={pending.file} contentType={pending.contentType} />}
             <input hidden ref={replacementPicker} type="file" accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={busy} onChange={selectFile} />
             <button type="button" className="fk-upload-choose-file" disabled={busy} onClick={() => {
               if (pending.contentType === "application/pdf" || queuedOriginals.length) replacementPicker.current?.click();
               else { setPending(null); setError(""); }
             }}>
-              {pending.contentType === "application/pdf" && <ArrowLeftRight size={18} aria-hidden="true" />} Choose another file
+              {pendingPdf && <ArrowLeftRight size={18} aria-hidden="true" />} {currentPdfUpload?.status === "locked" ? "Upload an unlocked copy" : "Choose another file"}
             </button>
           </> : <>
           <p className="fk-document-sheet-description">Scan a paper document or upload a file.</p>
@@ -191,7 +197,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             </button>
           </div>
           </>}
-          {pending && <button type="submit" className="fk-document-primary" disabled={(!scannerAvailable && !member) || busy}>
+          {pending && <button type="submit" className="fk-document-primary" disabled={!readyFile || (!scannerAvailable && !member) || busy}>
             {busy ? "Uploading..." : scannerAvailable ? "Extract Details" : "Confirm and save"}
           </button>}
       </form>}

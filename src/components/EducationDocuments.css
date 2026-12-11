@@ -267,7 +267,7 @@
 .fk-education-tile strong { font: 600 12px/1.4 Poppins, sans-serif; }
 .fk-education-thumbnail { width: 100%; height: 104px; object-fit: contain; background: var(--lavender); border-radius: 8px; }
 .fk-education-selected { position: absolute; inset: 8px 8px auto auto; color: var(--fk-primary); }
-.fk-education-member ul { margin: 0; padding-inline-start: 24px; }
+.fk-education-member ul { margin: 0; padding-inline-start: 1.25em; list-style: disc outside; }
 .fk-education-expanded { display: grid; grid-template-rows: 0fr; opacity: 0; }
 .fk-education-expanded[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .fk-education-expanded > ul { overflow: hidden; min-height: 0; }
@@ -362,7 +362,7 @@
   overflow: hidden;
 }
 .fk-education-thumbnail { height: clamp(7rem, 28dvh, 16rem); background: var(--line); }
-.fk-education-tile-meta, .fk-education-member li, .fk-education-related h3 {
+.fk-education-tile-meta, .fk-education-related h3 {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -409,8 +409,8 @@
   background: var(--lavender);
 }
 .fk-education-member-info small { font: 400 11px/1.4 Mulish, sans-serif; }
-.fk-education-member ul { padding-inline: 0; }
-.fk-education-member li { padding-block: 2px; overflow-wrap: anywhere; font: 400 12px/1.4 Mulish, sans-serif; }
+.fk-education-member li { display: list-item; padding-block: 2px; overflow-wrap: anywhere; font: 400 12px/1.4 Mulish, sans-serif; }
+.fk-education-member li::marker { color: var(--fk-primary); }
 .fk-education-member > button[aria-expanded] {
   display: flex;
   width: fit-content;

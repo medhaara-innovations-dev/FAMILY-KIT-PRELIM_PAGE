@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { damagedDocumentAlert, damagedDocumentMessage } from "./damagedDocumentMessage.mjs";
+import { prepareUnlockedPdf } from "./prepareUnlockedPdf.mjs";
 import "./UploadPdfPreview.css";
 
 function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
@@ -36,18 +37,23 @@ function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
     {failed && (thumbnail ? <FileText size={18} aria-hidden="true" /> : <p role="alert">{damagedDocumentMessage}</p>)}</>;
 }
 
-export default function UploadPdfPreview({ file }) {
+export default function UploadPdfPreview({ file, onUploadState }) {
   const [pdf, setPdf] = useState(null);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [fullOpen, setFullOpen] = useState(false);
+  const [passwordState, setPasswordState] = useState("");
+  const passwordInput = useRef(null);
+  const submitPassword = useRef(null);
   const full = useRef(null);
   useEffect(() => {
     let stopped = false;
     let task;
+    let protectedPdf = false;
     setPdf(null);
     setError("");
     setPage(1);
+    setPasswordState("");
     async function load() {
       const [pdfjs, worker, data] = await Promise.all([
         import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -57,21 +63,50 @@ export default function UploadPdfPreview({ file }) {
       if (stopped) return;
       pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
       task = pdfjs.getDocument({ data, isEvalSupported: false });
+      task.onPassword = (updatePassword, reason) => {
+        if (stopped) return;
+        protectedPdf = true;
+        onUploadState({ source: file, status: "locked" });
+        submitPassword.current = updatePassword;
+        setPasswordState(reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD ? "incorrect" : "required");
+      };
       const document = await task.promise;
-      if (!stopped) setPdf(document);
+      if (stopped) return;
+      submitPassword.current = null;
+      if (protectedPdf) {
+        setPasswordState("preparing");
+        const unlocked = await prepareUnlockedPdf(document, file, () => stopped);
+        if (stopped || !unlocked) return;
+        onUploadState({ source: file, status: "ready", file: unlocked });
+        setPasswordState("ready");
+      } else {
+        onUploadState({ source: file, status: "ready", file });
+      }
+      setPdf(document);
     }
     load().catch((failure) => {
       if (stopped) return;
-      if (failure.name === "PasswordException") {
-        setError("This PDF is password-protected. Choose an unlocked copy to preview it.");
+      if (failure.name === "PasswordException" || protectedPdf) {
+        setError("Could not unlock this PDF. Please upload an unlocked copy.");
       } else if (failure.name === "InvalidPDFException") {
         setError(damagedDocumentAlert(file));
       } else {
         setError("Could not preview this PDF. Try again or choose another file.");
       }
+      submitPassword.current = null;
+      setPasswordState("");
     });
-    return () => { stopped = true; task?.destroy().catch(() => {}); };
-  }, [file]);
+    return () => { stopped = true; submitPassword.current = null; task?.destroy().catch(() => {}); };
+  }, [file, onUploadState]);
+
+  function unlock() {
+    const input = passwordInput.current;
+    if (!input?.value || !submitPassword.current) return;
+    const password = input.value;
+    input.value = "";
+    setPasswordState("preparing");
+    submitPassword.current(password);
+  }
   const size = file.size >= 1024 ** 2
     ? `${(file.size / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
 
@@ -93,7 +128,16 @@ export default function UploadPdfPreview({ file }) {
           <PdfPage pdf={pdf} number={index + 1} thumbnail />
         </button>)}
       </div>
-    </> : <p role={error ? "alert" : "status"}>{error || "Loading PDF preview…"}</p>}
+    </> : passwordState === "required" || passwordState === "incorrect" ? <div className="fk-upload-pdf-password">
+      <p role="status">This document is password-protected. Enter its password to extract the details, or upload an unlocked copy.</p>
+      {passwordState === "incorrect" && <p role="alert">That password didn’t work. Please try again.</p>}
+      <label>Document password<input ref={passwordInput} type="password" autoComplete="off" onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); unlock(); }
+      }} /></label>
+      <button type="button" className="fk-document-primary" onClick={unlock}>Unlock and continue</button>
+      <small>The password stays in this browser. Extracting uploads an unlocked copy of the pages.</small>
+    </div> : <p role={error ? "alert" : "status"}>{error || (passwordState === "preparing" ? "Preparing unlocked pages…" : "Loading PDF preview…")}</p>}
+    {passwordState === "ready" && <p role="status">Unlocked. Extracting will upload an unlocked copy of the pages.</p>}
     <button className="fk-document-file fk-pdf-preview-action" type="button" disabled={!pdf}
       onClick={() => { full.current.showModal(); setFullOpen(true); }}><FileText size={18} aria-hidden="true" /> Open PDF preview</button>
     <dialog className="fk-document-dialog fk-upload-pdf-full" ref={full} aria-label="Full PDF preview"
