@@ -1,0 +1,2628 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap");
+
+.signup-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.signup-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.signup-card h1 {
+  margin: 0;
+}
+
+.signup-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  font-size: 16px;
+}
+
+.signup-card > button {
+  padding: 14px 20px;
+  cursor: pointer;
+}
+
+.signup-card > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.signup-error {
+  color: #b42318;
+  font-size: 14px;
+}
+
+.verification-note {
+  font-size: 14px;
+}
+
+.resend-button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+
+/* =====================================================
+   TABLET ONLY
+   769px - 1024px
+   ===================================================== */
+
+@media (min-width: 769px) and (max-width: 1024px) {
+
+  .signup-page {
+    min-height: 100dvh;
+    padding: 48px 40px;
+  }
+
+  .signup-card {
+    width: 100%;
+    max-width: 500px;
+    gap: 18px;
+  }
+
+  .signup-card h1 {
+    font-size: 32px;
+    line-height: 1.2;
+  }
+
+  .signup-card p {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .signup-card > label,
+  .signup-field > label {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .signup-card input {
+    min-height: 54px;
+    padding: 15px 16px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
+
+  .signup-card > button {
+    min-height: 54px;
+    padding: 15px 20px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 9px;
+  }
+
+  .signup-subtitle {
+    margin-top: -4px;
+    line-height: 1.5;
+  }
+
+  .signup-field {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .field-helper {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .gender-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .gender-option {
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    box-sizing: border-box;
+    padding: 11px 13px;
+  }
+
+  .gender-option input {
+    width: 18px;
+    min-width: 18px;
+    height: 18px;
+    min-height: 18px;
+    padding: 0;
+    margin: 0;
+  }
+
+  .gender-option span {
+    font-size: 15px;
+  }
+
+  .review-details {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .review-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px 16px;
+    box-sizing: border-box;
+  }
+
+  .review-item span {
+    font-size: 14px;
+  }
+
+  .review-item strong {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .pin-boxes {
+    display: flex;
+    gap: 14px;
+    margin: 6px 0;
+  }
+
+  .signup-card .pin-box {
+    width: 62px;
+    height: 62px;
+    min-height: 62px;
+    padding: 0;
+    text-align: center;
+    font-size: 27px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+
+  .show-pin-option {
+    width: fit-content;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .signup-card .show-pin-option input {
+    width: 17px;
+    min-width: 17px;
+    height: 17px;
+    min-height: 17px;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+
+/* =====================================================
+   MOBILE ONLY
+   768px and below
+   ===================================================== */
+
+@media (max-width: 768px) {
+
+  .signup-page {
+    min-height: 100dvh;
+    align-items: flex-start;
+    justify-content: center;
+
+    padding-top: 58px;
+    padding-right: 22px;
+    padding-bottom: 36px;
+    padding-left: 22px;
+
+    overflow-x: hidden;
+  }
+
+  .signup-card {
+    width: 100%;
+    max-width: 420px;
+    gap: 17px;
+  }
+
+  .signup-card h1 {
+    font-size: 29px;
+    line-height: 1.18;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .signup-card p {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .signup-card strong {
+    font-size: 15px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .signup-card > label,
+  .signup-field > label {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .signup-card input {
+    min-height: 52px;
+    padding: 14px 15px;
+    font-size: 16px;
+    border-radius: 10px;
+    max-width: 100%;
+  }
+
+  .signup-card > button {
+    width: 100%;
+    min-height: 52px;
+    padding: 14px 18px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 9px;
+  }
+
+  .signup-error {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .verification-note {
+    margin-top: 0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .resend-button {
+    font-size: 15px;
+  }
+
+
+  /* FAMILY DETAILS */
+
+  .family-details-card {
+    gap: 18px;
+  }
+
+  .signup-subtitle {
+    margin-top: -5px;
+    margin-bottom: 4px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .signup-field {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .signup-field input[type="text"],
+  .signup-field input[type="email"] {
+    width: 100%;
+  }
+
+  .required {
+    color: #b42318;
+  }
+
+  .optional {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .field-helper {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+
+  /* GENDER */
+
+  .gender-options {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .gender-option {
+    min-width: 0;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    padding: 10px 11px;
+    cursor: pointer;
+  }
+
+  .gender-option input {
+    width: 17px;
+    min-width: 17px;
+    height: 17px;
+    min-height: 17px;
+    padding: 0;
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+  .gender-option span {
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+
+
+  /* REVIEW DETAILS */
+
+  .review-card {
+    gap: 18px;
+  }
+
+  .review-details {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .review-item {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 13px 14px;
+  }
+
+  .review-item span {
+    font-size: 13px;
+  }
+
+  .review-item strong {
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+
+  /* CREATE / CONFIRM PIN */
+
+  .pin-card {
+    gap: 18px;
+  }
+
+  .pin-boxes {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 4px 0;
+  }
+
+  .signup-card .pin-box {
+    width: 100%;
+    max-width: 64px;
+    height: 60px;
+    min-height: 60px;
+    justify-self: start;
+    box-sizing: border-box;
+    padding: 0;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 600;
+    border-radius: 10px;
+  }
+
+  .show-pin-option {
+    width: fit-content;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+
+  .signup-card .show-pin-option input {
+    width: 17px;
+    min-width: 17px;
+    height: 17px;
+    min-height: 17px;
+    padding: 0;
+    margin: 0;
+  }
+
+
+  /* SUCCESS */
+
+  .success-card {
+    padding-top: 30px;
+    text-align: center;
+  }
+
+  .success-card h1 {
+    font-size: 28px;
+  }
+}
+
+
+/* =====================================================
+   SMALL MOBILE
+   380px and below
+   ===================================================== */
+
+@media (max-width: 380px) {
+
+  .signup-page {
+    padding-top: 46px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .signup-card {
+    gap: 15px;
+  }
+
+  .signup-card h1 {
+    font-size: 27px;
+  }
+
+  .pin-boxes {
+    gap: 9px;
+  }
+
+  .signup-card .pin-box {
+    height: 56px;
+    min-height: 56px;
+    font-size: 23px;
+  }
+
+  .gender-options {
+    grid-template-columns: 1fr;
+  }
+}
+/* Append this block to the END of your existing SignupPage.css */
+
+.signup-google-button {
+  width: 100%;
+  min-height: 50px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border: 1px solid #b8b8b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #050011;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signup-google-button:hover:not(:disabled) {
+  background: #f8f8f8;
+}
+
+.signup-google-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.signup-google-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #4285f4;
+}
+
+.signup-divider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #777777;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.signup-divider::before,
+.signup-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #dddddd;
+}
+
+.signup-divider span {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .signup-google-button {
+    min-height: 54px;
+    padding: 15px 20px;
+    border-radius: 9px;
+  }
+}
+
+@media (max-width: 768px) {
+  .signup-google-button {
+    min-height: 52px;
+    padding: 14px 16px;
+    border-radius: 9px;
+  }
+}
+/* FamilyKit desktop signup — append at the END of existing SignupPage.css.
+   Scoped to welcome step only. Existing tablet/mobile and steps 2–7 remain unchanged. */
+@media (min-width: 1025px) {
+  .signup-page.signup-page--welcome {
+    min-height: 100vh;
+    padding: 0;
+    display: block;
+    background: #F0EEF3;
+    font-family: Mulish, sans-serif;
+  }
+  .signup-welcome-layout {
+    width: 100%;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 56% 44%;
+    overflow: hidden;
+  }
+  .signup-illustration-panel {
+    min-width: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F7FFCA;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .signup-illustration-curve {
+    position: absolute;
+    z-index: -1;
+    top: -17%;
+    right: -39%;
+    width: 76%;
+    height: 134%;
+    border-radius: 50%;
+    background: #DACBFF;
+  }
+  .signup-illustration-curve::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -22px;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #C4ADFF -8.01%, #F0EEF3 19.46%);
+  }
+  .signup-illustration-content {
+    width: min(78%, 560px);
+    position: relative;
+    z-index: 1;
+    transform: translateX(-6%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .signup-family-art {
+    position: relative;
+    width: 100%;
+    margin-top: 65px;
+  }
+  .signup-family-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+  .signup-float-icon {
+    position: absolute;
+    width: 9%;
+    max-width: 45px;
+    min-width: 28px;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 12px;
+    filter: drop-shadow(0 4px 5px rgba(45,11,132,.07));
+  }
+  .signup-float-icon--health { top: 0%; left: 25%; }
+  .signup-float-icon--vector { top: -7%; left: 44%; }
+  .signup-float-icon--bills { top: 13%; left: 10%; }
+  .signup-float-icon--extra { top: 29%; left: 1%; }
+  .signup-float-icon--insurance { top: 20%; right: 1%; }
+  .signup-float-icon--file { top: -3%; right: 26%; }
+  .signup-float-icon--bell {
+    top: -5%;
+    right: 12%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #FFF5EC;
+    border: 1px solid #F6DCC8;
+  }
+  .signup-illustration-caption {
+    margin: 18px 0 0;
+    font-family: Poppins, sans-serif;
+    font-size: clamp(13px, 1.15vw, 18px);
+    font-weight: 600;
+    line-height: 1.5;
+    color: #050011;
+    text-align: center;
+  }
+  .signup-welcome-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 44px clamp(28px, 5vw, 90px);
+    background: linear-gradient(180deg, #C4ADFF -8.01%, #F0EEF3 19.46%);
+  }
+  .signup-page--welcome .signup-welcome-card {
+    width: 100%;
+    max-width: 390px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .signup-brand-mark {
+    color: #4332B9;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .signup-page--welcome .signup-welcome-card h1 {
+    margin: 0;
+    font-family: Poppins, sans-serif;
+    font-weight: 700;
+    font-size: clamp(22px, 2.05vw, 32px);
+    line-height: 1.3;
+    color: #050011;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .signup-welcome-subtitle {
+    margin: 8px 0 34px;
+    color: #4D485A;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .signup-welcome-label {
+    color: #050011;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 9px;
+  }
+  .signup-page--welcome .signup-welcome-card #signup-email {
+    display: block;
+    width: 100%;
+    min-height: 49px;
+    padding: 12px 15px;
+    border: 1.5px solid #7D59C6;
+    border-radius: 8px;
+    outline: none;
+    background: #FFF;
+    font: 14px Mulish, sans-serif;
+    color: #050011;
+  }
+  .signup-page--welcome .signup-welcome-card #signup-email:focus {
+    border-color: #2D0B84;
+    box-shadow: 0 0 0 3px rgba(45,11,132,.10);
+  }
+  .signup-page--welcome .verification-note {
+    margin: 8px 0 16px;
+    color: #6F6B78;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .signup-page--welcome .signup-error { margin-bottom: 12px; }
+  .signup-page--welcome .signup-welcome-card > .signup-primary-continue {
+    display: flex;
+    width: 100%;
+    min-width: 94px;
+    max-width: 800px;
+    padding: 16px 80px;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    align-self: stretch;
+    border: 0;
+    border-radius: 28px;
+    background: #2D0B84;
+    box-shadow: -1px 4px 12px 0 rgba(45,11,132,.10), 1px 4px 4px 0 rgba(255,255,255,.25) inset;
+    color: #FFF;
+    text-align: center;
+    font-family: Poppins, sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 16px;
+    cursor: pointer;
+  }
+  .signup-page--welcome .signup-welcome-card > .signup-primary-continue:disabled,
+  .signup-page--welcome .signup-welcome-card > .signup-google-button:disabled { opacity: .6; cursor: not-allowed; }
+  .signup-page--welcome .signup-divider {
+    margin: 19px 0;
+    color: #8A8593;
+    text-transform: none;
+    font-size: 12px;
+  }
+  .signup-page--welcome .signup-welcome-card > .signup-google-button {
+    display: flex;
+    width: 100%;
+    min-height: 49px;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border: 1px solid #D5D1DF;
+    border-radius: 28px;
+    background: #FFF;
+    color: #050011;
+    font: 500 14px Poppins, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--welcome .signup-google-icon { width: 19px; height: 19px; flex: 0 0 19px; }
+}
+
+/* =====================================================
+   DESKTOP SCREEN 1 — CORRECTED FAMILY IMAGE + ICONS
+   Uses actual class names from SignupPage.jsx.
+   ===================================================== */
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-illustration-content {
+    width: min(64%, 440px);
+    transform: translateX(-15%);
+  }
+
+  .signup-page--welcome .signup-family-art {
+    width: 100%;
+    margin-top: 42px;
+  }
+
+  .signup-page--welcome .signup-family-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .signup-page--welcome .signup-float-icon {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    min-width: 0;
+    max-width: none;
+    aspect-ratio: 1;
+    padding: 6px;
+    border: 1px solid rgba(255,255,255,.85);
+    border-radius: 9px;
+    background: #f3f7fc;
+    object-fit: contain;
+    box-shadow: 0 3px 7px rgba(45,11,132,.10), 0 1px 2px rgba(0,0,0,.05);
+    filter: none;
+    z-index: 3;
+  }
+
+  .signup-page--welcome .signup-float-icon--health { top: 0%; left: 25%; }
+  .signup-page--welcome .signup-float-icon--vector { top: -7%; left: 44%; }
+  .signup-page--welcome .signup-float-icon--bills { top: 13%; left: 10%; }
+  .signup-page--welcome .signup-float-icon--extra { top: 29%; left: 1%; }
+  .signup-page--welcome .signup-float-icon--insurance { top: 20%; right: 1%; }
+  .signup-page--welcome .signup-float-icon--file { top: -3%; right: 26%; }
+  .signup-page--welcome .signup-float-icon--bell {
+    top: -5%;
+    right: 12%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    background: #fff5ec;
+    border-color: #f6dcc8;
+  }
+  .signup-page--welcome .signup-float-icon--bell svg {
+    width: 100%;
+    height: 100%;
+  }
+  .signup-page--welcome .signup-illustration-caption {
+    margin-top: 14px;
+  }
+}
+
+/* =====================================================
+   FAMILYKIT DESKTOP — YELLOW PANEL & IMAGE ALIGNMENT
+   Applies to first signup screen only
+   ===================================================== */
+
+@media (min-width: 1025px) {
+
+  /* Extend yellow background further right */
+  .signup-page--welcome .signup-welcome-layout {
+    grid-template-columns: 56% 44%;
+  }
+
+  .signup-page--welcome .signup-illustration-panel {
+    background: #F7FFCA;
+    overflow: hidden;
+  }
+
+  /* Move lavender curve towards the right edge */
+  .signup-page--welcome .signup-illustration-curve {
+    right: -58%;
+    width: 76%;
+    height: 134%;
+  }
+
+  /* Keep the inner gradient following the curve */
+  .signup-page--welcome .signup-illustration-curve::after {
+    right: -22px;
+  }
+
+  /* Make the illustration group larger */
+  .signup-page--welcome .signup-illustration-content {
+    width: min(82%, 620px);
+    transform: translateX(-9%);
+    align-items: center;
+  }
+
+  /* Family illustration */
+  .signup-page--welcome .signup-family-art {
+    width: 100%;
+    margin-top: 55px;
+    position: relative;
+  }
+
+  .signup-page--welcome .signup-family-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  /* Floating icons — compact square appearance */
+  .signup-page--welcome .signup-float-icon {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 5px;
+    border-radius: 9px;
+    background-color: #F5F7FF;
+    box-shadow: 0 3px 9px rgba(45, 11, 132, 0.10);
+    object-fit: contain;
+    filter: none;
+    z-index: 3;
+  }
+
+  /* Position icons like the reference */
+  .signup-page--welcome .signup-float-icon--health {
+    top: 5%;
+    left: 19%;
+  }
+
+  .signup-page--welcome .signup-float-icon--vector {
+    top: -4%;
+    left: 40%;
+  }
+
+  .signup-page--welcome .signup-float-icon--bills {
+    top: 18%;
+    left: 7%;
+  }
+
+  .signup-page--welcome .signup-float-icon--extra {
+    top: 38%;
+    left: 0%;
+  }
+
+  .signup-page--welcome .signup-float-icon--insurance {
+    top: 30%;
+    right: 5%;
+  }
+
+  .signup-page--welcome .signup-float-icon--file {
+    top: 8%;
+    right: 21%;
+  }
+
+  .signup-page--welcome .signup-float-icon--bell {
+    top: 0%;
+    right: 9%;
+    background: #FFF5EC;
+    border: 1px solid #F6DCC8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .signup-page--welcome .signup-float-icon--bell svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  /* Caption beneath the family */
+  .signup-page--welcome .signup-illustration-caption {
+    margin-top: 18px;
+    text-align: center;
+    font-family: Poppins, sans-serif;
+    font-weight: 600;
+    font-size: clamp(13px, 1.15vw, 18px);
+  }
+}
+
+/* Bell between House and Document — Desktop only */
+
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-family-art .signup-float-icon--bell {
+    position: absolute;
+    top: -2%;
+    left: 55%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 5;
+  }
+}
+
+/* ================================================
+   FAMILYKIT — EVEN FLOATING ICON SPACING
+   DESKTOP ONLY
+   ================================================ */
+
+@media (min-width: 1025px) {
+
+  .signup-page--welcome .signup-family-art .signup-float-icon {
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    max-width: none;
+    transform: none;
+  }
+
+  /* Leftmost pink icon */
+  .signup-page--welcome .signup-float-icon--extra {
+    top: 37%;
+    left: 0%;
+    right: auto;
+  }
+
+  /* Yellow bills icon */
+  .signup-page--welcome .signup-float-icon--bills {
+    top: 20%;
+    left: 7%;
+    right: auto;
+  }
+
+  /* Pink heart icon */
+  .signup-page--welcome .signup-float-icon--insurance {
+    top: 9%;
+    left: 19%;
+    right: auto;
+  }
+
+  /* Purple house icon */
+  .signup-page--welcome .signup-float-icon--vector {
+    top: 2%;
+    left: 40%;
+    right: auto;
+  }
+
+  /* Orange bell icon */
+  .signup-page--welcome .signup-float-icon--bell {
+    top: 4%;
+    left: 53%;
+    right: auto;
+  }
+
+  /* Blue document icon */
+  .signup-page--welcome .signup-float-icon--file {
+    top: 13%;
+    left: 74%;
+    right: auto;
+  }
+
+  /* Turquoise health icon */
+  .signup-page--welcome .signup-float-icon--health {
+    top: 29%;
+    left: 91%;
+    right: auto;
+  }
+}
+
+/* FINAL BELL POSITION FIX — DESKTOP ONLY */
+
+@media (min-width: 1025px) {
+  .signup-page--welcome
+  .signup-family-art
+  .signup-float-icon--bell {
+    position: absolute;
+    top: 4%;
+    left: 64%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 10;
+  }
+}
+
+/* Desktop only: swap purple house and blue document positions. */
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-float-icon--vector {
+    top: 13%;
+    left: 74%;
+    right: auto;
+  }
+
+  .signup-page--welcome .signup-float-icon--file {
+    top: 2%;
+    left: 40%;
+    right: auto;
+  }
+}
+
+/* Align the curved overlay gradient with the right panel.
+   The overlay begins 17% above the viewport and is 134% tall;
+   a viewport-height gradient offset down by 17vh keeps its colors
+   aligned with the right-hand panel at every screen height. */
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-illustration-curve::after {
+    background-image: linear-gradient(180deg, #C4ADFF -8.01%, #F0EEF3 19.46%);
+    background-color: transparent;
+    background-size: 100% 100vh;
+    background-repeat: no-repeat;
+    background-position: left top 17vh;
+  }
+}
+
+/* Welcome to FamilyKit heading — Desktop only */
+
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-welcome-card h1 {
+    color: #19181A;
+    font-family: Poppins, sans-serif;
+    font-size: 32px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 40px;
+  }
+}
+
+/* Family illustration caption — Desktop only */
+
+@media (min-width: 1025px) {
+  .signup-page--welcome .signup-illustration-caption {
+    color: #000000;
+    font-family: Poppins, sans-serif;
+    font-size: 20px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: normal;
+  }
+}
+
+/* Continue button text — Desktop only */
+
+@media (min-width: 1025px) {
+  .signup-page--welcome
+  .signup-welcome-card
+  > .signup-primary-continue {
+    color: #FFFFFF;
+    text-align: center;
+    font-family: "Poppins", sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 16px;
+  }
+}
+
+
+/* =====================================================
+   SCREEN 2 — OTP (desktop matches welcome illustration)
+   ===================================================== */
+@media (min-width: 1025px) {
+  .signup-page.signup-page--otp { min-height: 100vh; padding: 0; display: block; background: #F0EEF3; font-family: Mulish, sans-serif; }
+.signup-page.signup-page--otp {
+    min-height: 100vh;
+    padding: 0;
+    display: block;
+    background: #F0EEF3;
+    font-family: Mulish, sans-serif;
+  }
+.signup-page--otp .signup-welcome-card {
+    width: 100%;
+    max-width: 390px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+.signup-page--otp .signup-welcome-card h1 {
+    margin: 0;
+    font-family: Poppins, sans-serif;
+    font-weight: 700;
+    font-size: clamp(22px, 2.05vw, 32px);
+    line-height: 1.3;
+    color: #050011;
+    text-align: center;
+    white-space: nowrap;
+  }
+.signup-page--otp .signup-welcome-card #signup-email {
+    display: block;
+    width: 100%;
+    min-height: 49px;
+    padding: 12px 15px;
+    border: 1.5px solid #7D59C6;
+    border-radius: 8px;
+    outline: none;
+    background: #FFF;
+    font: 14px Mulish, sans-serif;
+    color: #050011;
+  }
+.signup-page--otp .signup-welcome-card #signup-email:focus {
+    border-color: #2D0B84;
+    box-shadow: 0 0 0 3px rgba(45,11,132,.10);
+  }
+.signup-page--otp .verification-note {
+    margin: 8px 0 16px;
+    color: #6F6B78;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+.signup-page--otp .signup-error { margin-bottom: 12px; }
+.signup-page--otp .signup-welcome-card > .signup-primary-continue {
+    display: flex;
+    width: 100%;
+    min-width: 94px;
+    max-width: 800px;
+    padding: 16px 80px;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    align-self: stretch;
+    border: 0;
+    border-radius: 28px;
+    background: #2D0B84;
+    box-shadow: -1px 4px 12px 0 rgba(45,11,132,.10), 1px 4px 4px 0 rgba(255,255,255,.25) inset;
+    color: #FFF;
+    text-align: center;
+    font-family: Poppins, sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 500;
+    line-height: 16px;
+    cursor: pointer;
+  }
+.signup-page--otp .signup-welcome-card > .signup-primary-continue:disabled,
+  .signup-page--otp .signup-welcome-card > .signup-google-button:disabled { opacity: .6; cursor: not-allowed; }
+.signup-page--otp .signup-divider {
+    margin: 19px 0;
+    color: #8A8593;
+    text-transform: none;
+    font-size: 12px;
+  }
+.signup-page--otp .signup-welcome-card > .signup-google-button {
+    display: flex;
+    width: 100%;
+    min-height: 49px;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border: 1px solid #D5D1DF;
+    border-radius: 28px;
+    background: #FFF;
+    color: #050011;
+    font: 500 14px Poppins, sans-serif;
+    cursor: pointer;
+  }
+.signup-page--otp .signup-google-icon { width: 19px; height: 19px; flex: 0 0 19px; }
+.signup-page--otp .signup-illustration-content {
+    width: min(64%, 440px);
+    transform: translateX(-15%);
+  }
+.signup-page--otp .signup-family-art {
+    width: 100%;
+    margin-top: 42px;
+  }
+.signup-page--otp .signup-family-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+.signup-page--otp .signup-float-icon {
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    min-width: 0;
+    max-width: none;
+    aspect-ratio: 1;
+    padding: 6px;
+    border: 1px solid rgba(255,255,255,.85);
+    border-radius: 9px;
+    background: #f3f7fc;
+    object-fit: contain;
+    box-shadow: 0 3px 7px rgba(45,11,132,.10), 0 1px 2px rgba(0,0,0,.05);
+    filter: none;
+    z-index: 3;
+  }
+.signup-page--otp .signup-float-icon--health { top: 0%; left: 25%; }
+.signup-page--otp .signup-float-icon--vector { top: -7%; left: 44%; }
+.signup-page--otp .signup-float-icon--bills { top: 13%; left: 10%; }
+.signup-page--otp .signup-float-icon--extra { top: 29%; left: 1%; }
+.signup-page--otp .signup-float-icon--insurance { top: 20%; right: 1%; }
+.signup-page--otp .signup-float-icon--file { top: -3%; right: 26%; }
+.signup-page--otp .signup-float-icon--bell {
+    top: -5%;
+    right: 12%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    background: #fff5ec;
+    border-color: #f6dcc8;
+  }
+.signup-page--otp .signup-float-icon--bell svg {
+    width: 100%;
+    height: 100%;
+  }
+.signup-page--otp .signup-illustration-caption {
+    margin-top: 14px;
+  }
+/* Extend yellow background further right */
+  .signup-page--otp .signup-welcome-layout {
+    grid-template-columns: 56% 44%;
+  }
+.signup-page--otp .signup-illustration-panel {
+    background: #F7FFCA;
+    overflow: hidden;
+  }
+/* Move lavender curve towards the right edge */
+  .signup-page--otp .signup-illustration-curve {
+    right: -58%;
+    width: 76%;
+    height: 134%;
+  }
+/* Keep the inner gradient following the curve */
+  .signup-page--otp .signup-illustration-curve::after {
+    right: -22px;
+  }
+/* Make the illustration group larger */
+  .signup-page--otp .signup-illustration-content {
+    width: min(82%, 620px);
+    transform: translateX(-9%);
+    align-items: center;
+  }
+/* Family illustration */
+  .signup-page--otp .signup-family-art {
+    width: 100%;
+    margin-top: 55px;
+    position: relative;
+  }
+.signup-page--otp .signup-family-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+/* Floating icons — compact square appearance */
+  .signup-page--otp .signup-float-icon {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    max-width: none;
+    box-sizing: border-box;
+    padding: 5px;
+    border-radius: 9px;
+    background-color: #F5F7FF;
+    box-shadow: 0 3px 9px rgba(45, 11, 132, 0.10);
+    object-fit: contain;
+    filter: none;
+    z-index: 3;
+  }
+/* Position icons like the reference */
+  .signup-page--otp .signup-float-icon--health {
+    top: 5%;
+    left: 19%;
+  }
+.signup-page--otp .signup-float-icon--vector {
+    top: -4%;
+    left: 40%;
+  }
+.signup-page--otp .signup-float-icon--bills {
+    top: 18%;
+    left: 7%;
+  }
+.signup-page--otp .signup-float-icon--extra {
+    top: 38%;
+    left: 0%;
+  }
+.signup-page--otp .signup-float-icon--insurance {
+    top: 30%;
+    right: 5%;
+  }
+.signup-page--otp .signup-float-icon--file {
+    top: 8%;
+    right: 21%;
+  }
+.signup-page--otp .signup-float-icon--bell {
+    top: 0%;
+    right: 9%;
+    background: #FFF5EC;
+    border: 1px solid #F6DCC8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+.signup-page--otp .signup-float-icon--bell svg {
+    width: 19px;
+    height: 19px;
+  }
+/* Caption beneath the family */
+  .signup-page--otp .signup-illustration-caption {
+    margin-top: 18px;
+    text-align: center;
+    font-family: Poppins, sans-serif;
+    font-weight: 600;
+    font-size: clamp(13px, 1.15vw, 18px);
+  }
+.signup-page--otp .signup-family-art .signup-float-icon--bell {
+    position: absolute;
+    top: -2%;
+    left: 55%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 5;
+  }
+.signup-page--otp .signup-family-art .signup-float-icon {
+    width: 32px;
+    height: 32px;
+    min-width: 0;
+    max-width: none;
+    transform: none;
+  }
+/* Leftmost pink icon */
+  .signup-page--otp .signup-float-icon--extra {
+    top: 37%;
+    left: 0%;
+    right: auto;
+  }
+/* Yellow bills icon */
+  .signup-page--otp .signup-float-icon--bills {
+    top: 20%;
+    left: 7%;
+    right: auto;
+  }
+/* Pink heart icon */
+  .signup-page--otp .signup-float-icon--insurance {
+    top: 9%;
+    left: 19%;
+    right: auto;
+  }
+/* Purple house icon */
+  .signup-page--otp .signup-float-icon--vector {
+    top: 2%;
+    left: 40%;
+    right: auto;
+  }
+/* Orange bell icon */
+  .signup-page--otp .signup-float-icon--bell {
+    top: 4%;
+    left: 53%;
+    right: auto;
+  }
+/* Blue document icon */
+  .signup-page--otp .signup-float-icon--file {
+    top: 13%;
+    left: 74%;
+    right: auto;
+  }
+/* Turquoise health icon */
+  .signup-page--otp .signup-float-icon--health {
+    top: 29%;
+    left: 91%;
+    right: auto;
+  }
+.signup-page--otp
+  .signup-family-art
+  .signup-float-icon--bell {
+    position: absolute;
+    top: 4%;
+    left: 64%;
+    right: auto;
+    transform: translateX(-50%);
+    z-index: 10;
+  }
+.signup-page--otp .signup-float-icon--vector {
+    top: 13%;
+    left: 74%;
+    right: auto;
+  }
+.signup-page--otp .signup-float-icon--file {
+    top: 2%;
+    left: 40%;
+    right: auto;
+  }
+.signup-page--otp .signup-illustration-curve::after {
+    background-image: linear-gradient(180deg, #C4ADFF -8.01%, #F0EEF3 19.46%);
+    background-color: transparent;
+    background-size: 100% 100vh;
+    background-repeat: no-repeat;
+    background-position: left top 17vh;
+  }
+.signup-page--otp .signup-illustration-caption {
+    color: #000000;
+    font-family: Poppins, sans-serif;
+    font-size: 20px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: normal;
+  }
+  .signup-page--otp .signup-otp-card { width: 100%; max-width: 390px; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .signup-page--otp .signup-otp-card h1 { margin: 0; color: #19181A; text-align: center; font: 600 25px/1.35 Poppins, sans-serif; white-space: nowrap; }
+  .signup-page--otp .signup-otp-subtitle { margin: 10px 0 30px; color: #77717F; text-align: center; font: 400 12px/1.5 Mulish, sans-serif; }
+  .signup-page--otp .signup-otp-subtitle strong { font-weight: 600; color: #4D485A; }
+  .signup-page--otp .signup-otp-label { text-align: center; color: #19181A; font: 600 13px/20px Poppins, sans-serif; margin-bottom: 12px; }
+  .signup-page--otp .signup-otp-boxes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+  .signup-page--otp .signup-otp-digit { width: 100%; min-width: 0; height: 48px; padding: 0; box-sizing: border-box; border: 1px solid #D8D3E0; border-radius: 9px; background: #FFF; text-align: center; font: 600 20px Poppins, sans-serif; color: #2D0B84; outline: none; }
+  .signup-page--otp .signup-otp-digit:focus { border: 2px solid #2D0B84; box-shadow: 0 0 0 2px rgba(45,11,132,.08); }
+  .signup-page--otp .signup-otp-hint { margin: 13px 0 0; color: #9B9B9D; text-align: center; font: 400 12px/1.5 Mulish, sans-serif; }
+  .signup-page--otp .signup-otp-resend { margin: 12px 0 20px; color: #77717F; text-align: center; font: 400 12px/1.5 Mulish, sans-serif; }
+  .signup-page--otp .signup-otp-resend .resend-button { color: #2D0B84; font: 600 12px Mulish, sans-serif; text-decoration: none; }
+  .signup-page--otp .signup-otp-verify { width: 100%; min-height: 49px; border: 0; border-radius: 28px; background: #2D0B84; color: white; font: 500 14px/16px Poppins, sans-serif; box-shadow: -1px 4px 12px rgba(45,11,132,.10), 1px 4px 4px rgba(255,255,255,.25) inset; cursor: pointer; }
+  .signup-page--otp .signup-otp-verify:disabled { opacity: .6; cursor: not-allowed; }
+}
+/* Screen 2 responsive layout: existing welcome styles are desktop-only. */
+@media (max-width: 1024px) {
+  .signup-page--otp .signup-welcome-layout { display: block; width: 100%; }
+  .signup-page--otp .signup-illustration-panel { display: none; }
+  .signup-page--otp .signup-welcome-panel { width: 100%; }
+  .signup-page--otp .signup-otp-card { width: 100%; max-width: 420px; margin: 0 auto; gap: 0; }
+  .signup-page--otp .signup-otp-card h1 { font: 600 clamp(21px, 5vw, 27px)/1.3 Poppins, sans-serif; text-align: center; }
+  .signup-page--otp .signup-otp-subtitle { text-align: center; font-size: 13px; margin: 12px 0 26px; overflow-wrap: anywhere; }
+  .signup-page--otp .signup-otp-label { text-align: center; font: 600 14px Poppins, sans-serif; margin-bottom: 12px; }
+  .signup-page--otp .signup-otp-boxes { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
+  .signup-page--otp .signup-card .signup-otp-digit { box-sizing: border-box; width: 100%; min-width: 0; height: 48px; min-height: 48px; padding: 0; border: 1px solid #D8D3E0; border-radius: 8px; text-align: center; font: 600 20px Poppins,sans-serif; background: #fff; }
+  .signup-page--otp .signup-card .signup-otp-digit:focus { border: 2px solid #2D0B84; outline: none; }
+  .signup-page--otp .signup-otp-hint, .signup-page--otp .signup-otp-resend { text-align: center; font-size: 12px; color: #77717F; }
+  .signup-page--otp .signup-otp-hint { margin: 12px 0 0; }
+  .signup-page--otp .signup-otp-resend { margin: 12px 0 20px; }
+  .signup-page--otp .signup-otp-resend .resend-button { color: #2D0B84; font-weight: 600; text-decoration: none; }
+  .signup-page--otp .signup-otp-verify { width: 100%; min-height: 50px; border: 0; border-radius: 28px; background: #2D0B84; color: #fff; font: 500 14px/16px Poppins,sans-serif; }
+}
+
+
+/* Screen 3 reuses Screen 2's exact illustration, curve, icon positions,
+   split ratio and background via signup-page--otp on the root element.
+   Only the right-side form has screen-specific styling. */
+@media (min-width: 1025px) {
+  .signup-page--family-details .family-details-card {
+    width: 100%; max-width: 390px; gap: 0; align-items: stretch;
+  }
+  .signup-page--family-details .family-details-card h1 {
+    color: #19181A; font: 600 27px/1.3 Poppins, sans-serif;
+    text-align: left; white-space: nowrap;
+  }
+  .signup-page--family-details .signup-subtitle {
+    margin: 10px 0 25px; color: #77717F;
+    font: 400 13px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-field {
+    display: flex; flex-direction: column; gap: 7px; margin-bottom: 18px;
+  }
+  .signup-page--family-details .signup-field > label,
+  .signup-page--family-details .signup-gender-fieldset legend {
+    color: #19181A; font: 600 13px/20px Poppins, sans-serif;
+  }
+  .signup-page--family-details .signup-field input {
+    width: 100%; height: 49px; min-height: 0;
+    padding: 12px 15px; box-sizing: border-box;
+    border: 1px solid #D8D3E0; border-radius: 15px;
+    background: #FFF; color: #19181A;
+    font: 400 13px Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-field input:focus {
+    outline: none; border-color: #2D0B84;
+    box-shadow: 0 0 0 3px rgba(45,11,132,.08);
+  }
+  .signup-page--family-details .field-helper {
+    color: #9B9B9D; font: 400 11px/1.4 Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-gender-fieldset {
+    border: 0; padding: 0; margin: 0 0 22px; min-width: 0;
+  }
+  .signup-page--family-details .signup-gender-fieldset legend { margin-bottom: 12px; }
+  .signup-page--family-details .optional {
+    color: #9B9B9D; font: 400 11px Mulish, sans-serif;
+  }
+  .signup-page--family-details .gender-options {
+    display: flex; flex-wrap: wrap; gap: 10px;
+  }
+  .signup-page--family-details .gender-option {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 35px; padding: 7px 12px;
+    box-sizing: border-box; border: 1px solid #D8D3E0;
+    border-radius: 22px; background: #FFF; cursor: pointer;
+    font: 400 12px Mulish, sans-serif; color: #4D485A;
+  }
+  .signup-page--family-details .gender-option.selected {
+    border-color: #2D0B84; background: #EBE6F7; color: #2D0B84;
+  }
+  .signup-page--family-details .gender-option input[type="radio"] {
+    appearance: none; width: 14px; height: 14px; min-width: 14px;
+    min-height: 14px; padding: 0; margin: 0;
+    border: 1px solid #BBB3C9; border-radius: 50%;
+    background: #FFF; flex: 0 0 14px;
+  }
+  .signup-page--family-details .gender-option input[type="radio"]:checked {
+    border: 4px solid #2D0B84;
+  }
+  .signup-page--family-details .signup-error { margin-bottom: 12px; }
+  .signup-page--family-details .signup-family-continue {
+    width: 100%; min-height: 49px; padding: 14px 20px;
+    border: 0; border-radius: 28px;
+    background: #2D0B84; color: #FFF;
+    font: 500 14px/16px Poppins, sans-serif;
+    box-shadow: -1px 4px 12px rgba(45,11,132,.10),
+      1px 4px 4px rgba(255,255,255,.25) inset;
+    cursor: pointer;
+  }
+  .signup-page--family-details .signup-family-continue:disabled {
+    opacity: .6; cursor: not-allowed;
+  }
+}
+
+/* Tablet/mobile: keep the existing single-column signup layout. */
+@media (max-width: 1024px) {
+  .signup-page--family-details .signup-welcome-layout { display: block; width: 100%; }
+  .signup-page--family-details .signup-illustration-panel { display: none; }
+  .signup-page--family-details .signup-welcome-panel {
+    display: flex; width: 100%; align-items: flex-start;
+    justify-content: center; background: transparent;
+  }
+  .signup-page--family-details .family-details-card { width: 100%; max-width: 440px; }
+  .signup-page--family-details .signup-gender-fieldset {
+    min-width: 0; border: 0; margin: 0; padding: 0;
+  }
+  .signup-page--family-details .signup-gender-fieldset legend {
+    font-size: 15px; font-weight: 600; margin-bottom: 10px;
+  }
+  .signup-page--family-details .signup-family-continue {
+    width: 100%; min-height: 52px; border: 0;
+    border-radius: 28px; background: #2D0B84; color: #FFF;
+    font: 500 14px/16px Poppins, sans-serif; cursor: pointer;
+  }
+  .signup-page--family-details .gender-option { border-radius: 22px; }
+}
+
+/* Screen 4 — review: same desktop artwork/layout as OTP and family details */
+@media (min-width: 1025px) {
+  .signup-page--review .signup-review-card { width: 100%; max-width: 390px; gap: 0; }
+  .signup-page--review .signup-review-card h1 {
+    margin: 0; font: 600 27px/1.3 Poppins, sans-serif;
+    color: #19181A; overflow-wrap: anywhere;
+  }
+  .signup-page--review .signup-review-subtitle {
+    margin: 10px 0 18px; font: 400 13px/1.5 Mulish, sans-serif; color: #77717F;
+  }
+  .signup-page--review .signup-review-description {
+    margin: 0 0 16px; font: 500 13px/1.5 Mulish, sans-serif; color: #4D485A;
+  }
+  .signup-page--review .signup-review-field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 15px; }
+  .signup-page--review .signup-review-field label { font: 600 13px/20px Poppins, sans-serif; color: #19181A; }
+  .signup-page--review .signup-review-field input {
+    box-sizing: border-box; width: 100%; height: 49px; min-height: 0;
+    padding: 12px 15px; border: 1px solid #D8D3E0; border-radius: 15px;
+    background: #FFF; color: #19181A; font: 400 13px Mulish, sans-serif;
+  }
+  .signup-page--review .signup-review-actions { display: flex; gap: 14px; margin-top: 8px; }
+  .signup-page--review .signup-review-actions button {
+    flex: 1; min-height: 45px; padding: 12px 20px; border-radius: 28px;
+    font: 500 14px/16px Poppins, sans-serif; cursor: pointer;
+  }
+  .signup-page--review .signup-review-edit { border: 1px solid #2D0B84; background: #FFF; color: #2D0B84; }
+  .signup-page--review .signup-review-save {
+    border: 1px solid #2D0B84; background: #2D0B84; color: #FFF;
+    box-shadow: -1px 4px 12px rgba(45,11,132,.10), 1px 4px 4px rgba(255,255,255,.25) inset;
+  }
+}
+@media (max-width: 1024px) {
+  .signup-page--review .signup-welcome-layout { display: block; width: 100%; }
+  .signup-page--review .signup-illustration-panel { display: none; }
+  .signup-page--review .signup-welcome-panel { display: flex; justify-content: center; background: transparent; width: 100%; }
+  .signup-page--review .signup-review-card { width: 100%; max-width: 440px; gap: 14px; }
+  .signup-page--review .signup-review-card h1 { font-family: Poppins, sans-serif; overflow-wrap: anywhere; }
+  .signup-page--review .signup-review-field { display: flex; flex-direction: column; gap: 7px; }
+  .signup-page--review .signup-review-field input { border: 1px solid #D8D3E0; border-radius: 12px; background: #FFF; }
+  .signup-page--review .signup-review-actions { display: flex; gap: 12px; }
+  .signup-page--review .signup-review-actions button { flex: 1; border-radius: 28px; min-height: 48px; cursor: pointer; }
+  .signup-page--review .signup-review-edit { border: 1px solid #2D0B84; color: #2D0B84; background: #FFF; }
+  .signup-page--review .signup-review-save { border: 1px solid #2D0B84; color: #FFF; background: #2D0B84; }
+}
+
+
+/* Screens 5 & 6 — PIN setup. Reuse OTP's exact desktop split/artwork. */
+@media (min-width: 1025px) {
+  .signup-page--pin-step .signup-pin-card {
+    width: 100%; max-width: 390px; gap: 0; align-items: stretch;
+  }
+  .signup-page--pin-step .signup-pin-card h1 {
+    margin: 0; color: #19181A; font: 600 27px/1.3 Poppins, sans-serif;
+    text-align: left;
+  }
+  .signup-page--pin-step .signup-pin-subtitle {
+    margin: 10px 0 26px; color: #77717F;
+    font: 400 13px/1.5 Mulish, sans-serif;
+  }
+}
+.signup-page--pin-step .signup-pin-card { font-family: Mulish, sans-serif; }
+.signup-page--pin-step .signup-pin-header {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin-bottom: 12px;
+}
+.signup-page--pin-step .signup-pin-header > label:first-child {
+  color: #19181A; font: 600 13px/20px Poppins, sans-serif;
+}
+.signup-page--pin-step .signup-pin-toggle {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  color: #2D0B84; font: 600 12px/20px Mulish, sans-serif;
+  white-space: nowrap;
+}
+.signup-page--pin-step .signup-pin-toggle input {
+  position: absolute; width: 1px; height: 1px; opacity: 0;
+}
+.signup-page--pin-step .signup-pin-toggle span { font-size: 17px; }
+.signup-page--pin-step .signup-pin-toggle:focus-within {
+  outline: 2px solid #2D0B84; outline-offset: 3px; border-radius: 3px;
+}
+.signup-page--pin-step .signup-pin-digits {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+}
+.signup-page--pin-step .signup-pin-card .signup-pin-digit {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 55px;
+  min-height: 55px; padding: 0; text-align: center;
+  border: 1px solid #E6E1EE; border-radius: 12px;
+  background: #FFF; color: #19181A;
+  font: 600 23px Poppins, sans-serif;
+  -webkit-text-security: none;
+}
+.signup-page--pin-step .signup-pin-card .signup-pin-digit:focus {
+  outline: none; border-color: #2D0B84;
+  box-shadow: 0 0 0 3px rgba(45,11,132,.10);
+}
+.signup-page--pin-step .signup-pin-hint {
+  margin: 10px 0 20px; color: #9B9B9D;
+  font: 400 12px/1.5 Mulish, sans-serif;
+}
+.signup-page--pin-step .signup-pin-continue {
+  width: 100%; min-height: 49px; padding: 14px 20px;
+  border: 0; border-radius: 28px; background: #2D0B84; color: #FFF;
+  font: 500 14px/16px Poppins, sans-serif;
+  box-shadow: -1px 4px 12px rgba(45,11,132,.10),
+    1px 4px 4px rgba(255,255,255,.25) inset;
+  cursor: pointer;
+}
+.signup-page--pin-step .signup-pin-continue:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 1024px) {
+  .signup-page--pin-step .signup-welcome-layout { display: block; width: 100%; }
+  .signup-page--pin-step .signup-illustration-panel { display: none; }
+  .signup-page--pin-step .signup-welcome-panel {
+    width: 100%; display: flex; justify-content: center; background: transparent;
+  }
+  .signup-page--pin-step .signup-pin-card { width: 100%; max-width: 420px; gap: 0; }
+  .signup-page--pin-step .signup-pin-card h1 {
+    font: 600 clamp(23px, 5vw, 29px)/1.3 Poppins, sans-serif;
+    text-align: center;
+  }
+  .signup-page--pin-step .signup-pin-subtitle {
+    margin: 12px 0 28px; text-align: center; color: #77717F;
+    font: 400 14px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--pin-step .signup-pin-card .signup-pin-digit { height: 56px; min-height: 56px; }
+}
+
+
+/* Mobile-only header: never render on desktop or tablet. */
+.signup-page--welcome .signup-mobile-topbar {
+  display: none;
+}
+
+/* ==============================================================
+   MOBILE SIGNUP SCREEN 1 — Figma reference
+   Scoped to welcome step and <=768px. Desktop and other steps intact.
+   ============================================================== */
+@media (max-width: 768px) {
+  .signup-page.signup-page--welcome {
+    display: block;
+    min-height: 100dvh;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    background: linear-gradient(180deg, #D8C7FF 0px, #F0ECF7 145px, #FFFFFF 365px);
+    font-family: Mulish, sans-serif;
+    overflow-x: hidden;
+  }
+  .signup-page--welcome .signup-welcome-layout {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+  }
+  .signup-page--welcome .signup-illustration-panel { display: none; }
+  .signup-page--welcome .signup-welcome-panel {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding: 0 24px 42px;
+    background: transparent;
+  }
+  .signup-page--welcome .signup-mobile-topbar {
+    height: 118px;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 43px;
+    box-sizing: border-box;
+  }
+  .signup-page--welcome .signup-mobile-back {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.52);
+    color: #766A91;
+    cursor: pointer;
+  }
+  .signup-page--welcome .signup-mobile-brand {
+    color: #2D0B84;
+    font: 600 13px/20px Poppins, sans-serif;
+  }
+  .signup-page--welcome .signup-welcome-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    gap: 0;
+  }
+  .signup-page--welcome .signup-brand-mark { display: none; }
+  .signup-page--welcome .signup-welcome-card h1 {
+    margin: 0;
+    color: #19181A;
+    text-align: left;
+    font: 600 28px/1.2 Poppins, sans-serif;
+    letter-spacing: -.55px;
+  }
+  .signup-page--welcome .signup-welcome-subtitle {
+    margin: 12px 0 34px;
+    text-align: left;
+    color: #817D8A;
+    font: 400 13px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--welcome .signup-welcome-label {
+    margin: 0 0 9px;
+    color: #19181A;
+    font: 600 13px/18px Poppins, sans-serif;
+  }
+  .signup-page--welcome .signup-welcome-card #signup-email {
+    width: 100%;
+    height: 51px;
+    min-height: 51px;
+    box-sizing: border-box;
+    padding: 0 15px;
+    border: 1.5px solid #9B7DE4;
+    border-radius: 10px;
+    outline: none;
+    background: transparent;
+    color: #19181A;
+    font: 400 14px Mulish, sans-serif;
+    box-shadow: 0 0 0 2px rgba(155,125,228,.10);
+  }
+  .signup-page--welcome .signup-welcome-card #signup-email:focus {
+    border-color: #7D59C6;
+  }
+  .signup-page--welcome .signup-welcome-card #signup-email::placeholder { color: #A6A0AE; }
+  .signup-page--welcome .verification-note {
+    margin: 9px 0 0;
+    color: #96909F;
+    font: 400 12px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--welcome .signup-error { margin: 9px 0 0; }
+  .signup-page--welcome .signup-welcome-card > .signup-primary-continue {
+    width: 100%;
+    min-height: 43px;
+    margin-top: 16px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 24px;
+    background: #2D0B84;
+    color: white;
+    font: 500 13px/18px Poppins, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--welcome .signup-divider {
+    margin: 18px 0;
+    gap: 12px;
+    color: #9B96A4;
+    font: 400 12px/16px Mulish, sans-serif;
+  }
+  .signup-page--welcome .signup-divider::before,
+  .signup-page--welcome .signup-divider::after { background: #D8D3DF; }
+  .signup-page--welcome .signup-welcome-card > .signup-google-button {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border: 1px solid #D3CEDB;
+    border-radius: 28px;
+    background: rgba(255,255,255,.68);
+    color: #19181A;
+    font: 500 13px/18px Poppins, sans-serif;
+  }
+  .signup-page--welcome .signup-google-icon { width: 18px; height: 18px; flex: 0 0 18px; }
+}
+
+
+/* Mobile OTP screen only. No desktop, tablet, or other-step overrides. */
+.signup-page--otp-entry .signup-mobile-topbar { display: none; }
+
+@media (max-width: 768px) {
+  .signup-page.signup-page--otp-entry {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 0;
+    margin: 0;
+    background: linear-gradient(180deg, #D8C7FF 0px, #F0ECF7 145px, #FFFFFF 365px);
+    font-family: Mulish, sans-serif;
+    overflow-x: hidden;
+  }
+  .signup-page--otp-entry .signup-welcome-layout { display: block; width: 100%; min-height: 100dvh; }
+  .signup-page--otp-entry .signup-illustration-panel { display: none; }
+  .signup-page--otp-entry .signup-welcome-panel {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    padding: 0 24px 42px;
+    background: transparent;
+  }
+  .signup-page--otp-entry .signup-mobile-topbar {
+    height: 118px;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 43px;
+    box-sizing: border-box;
+  }
+  .signup-page--otp-entry .signup-mobile-back {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.52);
+    color: #766A91;
+    cursor: pointer;
+  }
+  .signup-page--otp-entry .signup-mobile-brand { color: #2D0B84; font: 600 13px/20px Poppins, sans-serif; }
+  .signup-page--otp-entry .signup-otp-card { width: 100%; max-width: 420px; margin: 0 auto; gap: 0; align-items: stretch; }
+  .signup-page--otp-entry .signup-otp-card h1 {
+    margin: 0;
+    color: #19181A;
+    text-align: left;
+    white-space: normal;
+    max-width: 240px;
+    font: 600 27px/1.16 Poppins, sans-serif;
+  }
+  .signup-page--otp-entry .signup-otp-subtitle {
+    margin: 13px 0 25px;
+    color: #827C8B;
+    text-align: left;
+    font: 400 12px/1.6 Mulish, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .signup-page--otp-entry .signup-otp-subtitle strong { color: #6B6574; font: inherit; font-weight: 600; }
+  .signup-page--otp-entry .signup-otp-label {
+    margin: 0 0 9px;
+    color: #19181A;
+    text-align: left;
+    font: 600 12px/18px Poppins, sans-serif;
+  }
+  .signup-page--otp-entry .signup-otp-boxes {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+    width: 100%;
+  }
+  .signup-page--otp-entry .signup-card .signup-otp-digit {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    border: 1px solid #D8D3E0;
+    border-radius: 9px;
+    background: rgba(255,255,255,.76);
+    color: #2D0B84;
+    text-align: center;
+    font: 600 19px Poppins, sans-serif;
+  }
+  .signup-page--otp-entry .signup-card .signup-otp-digit:focus {
+    border: 2px solid #7D59C6;
+    outline: none;
+    box-shadow: 0 0 0 1px rgba(125,89,198,.12);
+  }
+  .signup-page--otp-entry .signup-otp-hint {
+    margin: 12px 0 0;
+    color: #9993A0;
+    text-align: left;
+    font: 400 11px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--otp-entry .signup-otp-resend {
+    margin: 21px 0 18px;
+    color: #918B9B;
+    text-align: left;
+    font: 400 12px/18px Mulish, sans-serif;
+  }
+  .signup-page--otp-entry .signup-otp-resend .resend-button {
+    color: #2D0B84;
+    font: 600 12px/18px Mulish, sans-serif;
+    text-decoration: none;
+  }
+  .signup-page--otp-entry .signup-otp-verify {
+    width: 100%;
+    min-height: 43px;
+    border: 0;
+    border-radius: 24px;
+    background: #A49ABC;
+    color: #FFF;
+    font: 500 13px/18px Poppins, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--otp-entry .signup-otp-verify:not(:disabled):active { background: #2D0B84; }
+}
+
+/* Mobile OTP: Verify becomes purple only when all six digits are entered. */
+@media (max-width: 768px) {
+  .signup-page--otp-entry .signup-otp-verify:disabled {
+    background: #A49ABC;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  .signup-page--otp-entry .signup-otp-verify:not(:disabled) {
+    background: #2D0B84;
+    opacity: 1;
+    cursor: pointer;
+  }
+}
+
+
+/* Screen 3 mobile-only additions; desktop master is unchanged. */
+.signup-mobile-family-topbar,
+.signup-mobile-family-emblem,
+.signup-mobile-family-footer { display: none; }
+
+@media (max-width: 768px) {
+  .signup-page.signup-page--family-details {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 0;
+    margin: 0;
+    overflow-x: hidden;
+    background: linear-gradient(180deg, #D8C7FF 0px, #F0ECF7 145px, #FFFFFF 365px);
+    font-family: Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-welcome-layout { min-height: 100dvh; }
+  .signup-page--family-details .signup-welcome-panel {
+    display: block;
+    box-sizing: border-box;
+    min-height: 100dvh;
+    width: 100%;
+    padding: 0 24px 35px;
+    background: transparent;
+  }
+  .signup-page--family-details .signup-mobile-family-topbar {
+    position: relative;
+    display: flex;
+    height: 106px;
+    box-sizing: border-box;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 42px;
+  }
+  .signup-page--family-details .signup-mobile-family-back {
+    position: absolute;
+    top: 35px;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.5);
+    color: #766A91;
+    font: 26px/1 Mulish, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--family-details .signup-mobile-family-title {
+    color: #2D0B84;
+    font: 600 13px/20px Poppins, sans-serif;
+  }
+  .signup-page--family-details .family-details-card {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    gap: 0;
+    align-items: stretch;
+  }
+  .signup-page--family-details .signup-mobile-family-emblem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 66px;
+    height: 66px;
+    margin: 0 0 20px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.46);
+    color: #4D485A;
+  }
+  .signup-page--family-details .family-details-card h1 {
+    margin: 0;
+    color: #19181A;
+    font: 600 25px/1.25 Poppins, sans-serif;
+    text-align: left;
+  }
+  .signup-page--family-details .signup-subtitle {
+    margin: 12px 0 22px;
+    color: #827C8B;
+    font: 400 12px/1.6 Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0 0 21px;
+  }
+  .signup-page--family-details .signup-field > label,
+  .signup-page--family-details .signup-gender-fieldset legend {
+    margin: 0 0 9px;
+    color: #19181A;
+    font: 600 12px/18px Poppins, sans-serif;
+  }
+  .signup-page--family-details .signup-card .signup-field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 12px 15px;
+    border: 1px solid #D8D3E0;
+    border-radius: 12px;
+    background: rgba(255,255,255,.8);
+    color: #19181A;
+    font: 400 13px Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-field input:focus {
+    outline: none;
+    border-color: #7D59C6;
+    box-shadow: 0 0 0 2px rgba(125,89,198,.12);
+  }
+  .signup-page--family-details .field-helper {
+    margin-top: 8px;
+    color: #9B96A4;
+    font: 400 11px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--family-details .signup-gender-fieldset {
+    min-width: 0;
+    margin: 0 0 17px;
+    padding: 0;
+    border: 0;
+  }
+  .signup-page--family-details .signup-gender-fieldset legend { margin-bottom: 10px; }
+  .signup-page--family-details .optional { color: #9993A0; font: 400 11px Mulish, sans-serif; }
+  .signup-page--family-details .gender-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  .signup-page--family-details .gender-option {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: 34px;
+    padding: 7px 10px;
+    gap: 6px;
+    box-sizing: border-box;
+    border: 1px solid #D8D3E0;
+    border-radius: 22px;
+    background: rgba(255,255,255,.75);
+    color: #4D485A;
+    font: 400 11px Mulish, sans-serif;
+  }
+  .signup-page--family-details .gender-option span { font-size: 11px; white-space: nowrap; }
+  .signup-page--family-details .gender-option input[type="radio"] {
+    appearance: none;
+    flex: 0 0 13px;
+    width: 13px;
+    min-width: 13px;
+    height: 13px;
+    min-height: 13px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid #BDB4CC;
+    border-radius: 50%;
+    background: #FFF;
+  }
+  .signup-page--family-details .gender-option input[type="radio"]:checked { border: 4px solid #2D0B84; }
+  .signup-page--family-details .gender-option.selected { border-color: #7D59C6; background: #EBE6F7; }
+  .signup-page--family-details .signup-family-continue {
+    width: 100%;
+    min-height: 45px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 28px;
+    background: #2D0B84;
+    color: #FFF;
+    font: 500 13px/18px Poppins, sans-serif;
+    opacity: 1;
+    cursor: pointer;
+  }
+  .signup-page--family-details .signup-family-continue:disabled {
+    background: #A49ABC;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+  .signup-page--family-details .signup-mobile-family-footer {
+    display: block;
+    margin: 31px 0 0;
+    color: #9B96A4;
+    text-align: center;
+    font: 400 11px/1.5 Mulish, sans-serif;
+  }
+}
+
+
+/* Screen 4 — mobile review only. Desktop/tablet master stays untouched. */
+.signup-mobile-review-topbar,
+.signup-mobile-review-emblem { display: none; }
+
+@media (max-width: 768px) {
+  .signup-page.signup-page--review {
+    display: block;
+    width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+    background: linear-gradient(180deg, #D8C7FF 0px, #F0ECF7 145px, #FFFFFF 365px);
+    font-family: Mulish, sans-serif;
+  }
+  .signup-page--review .signup-welcome-layout { display: block; min-height: 100dvh; }
+  .signup-page--review .signup-illustration-panel { display: none; }
+  .signup-page--review .signup-welcome-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 0 24px 34px;
+    box-sizing: border-box;
+    background: transparent;
+  }
+  .signup-page--review .signup-mobile-review-topbar {
+    position: relative;
+    display: flex;
+    flex: 0 0 106px;
+    align-items: flex-start;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-top: 42px;
+  }
+  .signup-page--review .signup-mobile-review-back {
+    position: absolute;
+    top: 35px;
+    left: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.5);
+    color: #766A91;
+    font: 26px/1 Mulish, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--review .signup-mobile-review-title {
+    color: #2D0B84;
+    font: 600 13px/20px Poppins, sans-serif;
+  }
+  .signup-page--review .signup-review-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    gap: 0;
+  }
+  .signup-page--review .signup-mobile-review-emblem {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 66px;
+    height: 66px;
+    margin: 0 0 20px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.46);
+    color: #4D485A;
+  }
+  .signup-page--review .signup-review-card h1 {
+    margin: 0;
+    color: #19181A;
+    font: 600 25px/1.25 Poppins, sans-serif;
+    text-align: left;
+    overflow-wrap: break-word;
+  }
+  .signup-page--review .signup-review-subtitle {
+    margin: 12px 0 7px;
+    color: #827C8B;
+    font: 400 12px/1.6 Mulish, sans-serif;
+  }
+  .signup-page--review .signup-review-description {
+    margin: 0 0 18px;
+    color: #827C8B;
+    font: 400 12px/1.5 Mulish, sans-serif;
+  }
+  .signup-page--review .signup-review-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 0 0 19px;
+  }
+  .signup-page--review .signup-review-field label {
+    color: #19181A;
+    font: 600 12px/18px Poppins, sans-serif;
+  }
+  .signup-page--review .signup-card .signup-review-field input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 12px 15px;
+    border: 1px solid #D8D3E0;
+    border-radius: 12px;
+    background: rgba(255,255,255,.8);
+    color: #4D485A;
+    font: 400 13px Mulish, sans-serif;
+  }
+  .signup-page--review .signup-review-actions {
+    display: flex;
+    gap: 18px;
+    width: 100%;
+    margin-top: auto;
+    margin-bottom: clamp(38px, 13dvh, 115px);
+    justify-content: center;
+    align-items: center;
+  }
+  .signup-page--review .signup-review-actions button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 28px;
+    font: 500 13px/18px Poppins, sans-serif;
+    cursor: pointer;
+  }
+  .signup-page--review .signup-review-actions .signup-review-edit {
+    flex: 0 0 31%;
+    border: 1px solid #7D59C6;
+    background: #FFF;
+    color: #2D0B84;
+  }
+  .signup-page--review .signup-review-actions .signup-review-save {
+    flex: 1 1 auto;
+    border: 1px solid #2D0B84;
+    background: #2D0B84;
+    color: #FFF;
+    box-shadow: -1px 4px 12px rgba(45,11,132,.10), 1px 4px 4px rgba(255,255,255,.25) inset;
+  }
+}
+
+
+/* Mobile PIN screens 5 and 6 ONLY. Desktop/tablet styles are untouched. */
+.signup-mobile-pin-topbar,
+.signup-mobile-pin-emblem,
+.signup-mobile-pin-footer { display: none; }
+@media (max-width: 768px) {
+  .signup-page.signup-page--mobile-pin {
+    display: block;
+    min-height: 100dvh;
+    padding: 0;
+    background: linear-gradient(180deg, #DCCAFF 0%, #EEEAF4 38%, #F2F0F3 61%, #FFF 61%);
+    font-family: Mulish, sans-serif;
+  }
+  .signup-page--mobile-pin .signup-welcome-layout { display: block; min-height: 100dvh; overflow: visible; }
+  .signup-page--mobile-pin .signup-illustration-panel { display: none; }
+  .signup-page--mobile-pin .signup-welcome-panel {
+    display: flex; flex-direction: column; align-items: stretch;
+    width: 100%; min-height: 100dvh; box-sizing: border-box;
+    padding: 0 24px 24px; background: transparent;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-topbar {
+    position: relative; display: flex; flex: 0 0 106px;
+    justify-content: center; align-items: flex-start;
+    box-sizing: border-box; padding-top: 43px;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-back {
+    position: absolute; left: 0; top: 34px; width: 32px; height: 32px;
+    display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: rgba(255,255,255,.5);
+    color: #766A91; cursor: pointer;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-title { color: #2D0B84; font: 600 13px/20px Poppins,sans-serif; }
+  .signup-page--mobile-pin .signup-mobile-pin-progress {
+    position: absolute; right: 0; top: 44px; color: #827C8B; font: 400 12px/20px Mulish,sans-serif;
+  }
+  .signup-page--mobile-pin .signup-pin-card {
+    display: flex; flex-direction: column; align-items: stretch; gap: 0;
+    width: 100%; max-width: 420px; margin: 0 auto; flex: 1;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-emblem {
+    display: flex; align-items: center; justify-content: center;
+    width: 64px; height: 64px; margin: 0 0 19px;
+    border-radius: 50%; background: rgba(255,255,255,.45); color: #2D0B84;
+  }
+  .signup-page--mobile-pin .signup-pin-card h1 {
+    margin: 0; text-align: left; color: #19181A;
+    font: 600 27px/1.25 Poppins,sans-serif;
+  }
+  .signup-page--mobile-pin .signup-pin-subtitle {
+    margin: 10px 0 29px; text-align: left; color: #827C8B;
+    font: 400 13px/1.5 Mulish,sans-serif;
+  }
+  .signup-page--mobile-pin .signup-pin-header { margin-bottom: 14px; }
+  .signup-page--mobile-pin .signup-pin-digits { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; }
+  .signup-page--mobile-pin .signup-pin-card .signup-pin-digit {
+    width: 100%; min-width: 0; height: 58px; min-height: 58px;
+    padding: 0; border: 1px solid #EDEAF3; border-radius: 13px;
+    background: rgba(255,255,255,.9); text-align: center; font: 600 24px Poppins,sans-serif;
+  }
+  .signup-page--mobile-pin .signup-pin-card .signup-pin-digit:focus {
+    border-color: #6B48C2; outline: none; box-shadow: 0 2px 0 #6B48C2;
+  }
+  .signup-page--mobile-pin .signup-pin-hint { margin: 9px 0 12px; font: 400 12px/1.5 Mulish,sans-serif; color: #827C8B; }
+  .signup-page--mobile-pin .signup-mobile-pin-footer {
+    display: block; margin-top: auto; padding: 18px 0 66px;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-keypad {
+    display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-key {
+    display: flex; align-items: center; justify-content: center;
+    height: 52px; padding: 0; border: 0; border-radius: 12px;
+    background: #F5F0FC; color: #32108D;
+    font: 600 23px/1 Poppins,sans-serif; cursor: pointer;
+  }
+  .signup-page--mobile-pin .signup-mobile-pin-key:nth-child(10),
+  .signup-page--mobile-pin .signup-mobile-pin-key:nth-child(12) { font-size: 12px; }
+  .signup-page--mobile-pin .signup-mobile-pin-key:active { background: #E0D4F8; }
+  .signup-page--mobile-pin .signup-pin-continue {
+    position: relative; margin-top: -57px; width: calc(100% - 20px);
+    align-self: center; min-height: 47px; padding: 12px;
+    border-radius: 28px; background: #2D0B84; color: white;
+    font: 500 14px/18px Poppins,sans-serif;
+  }
+  .signup-page--mobile-pin .signup-error { margin: 0 0 12px; }
+}
+@media (max-width: 380px) {
+  .signup-page--mobile-pin .signup-welcome-panel { padding-left: 18px; padding-right: 18px; }
+  .signup-page--mobile-pin .signup-mobile-pin-key { height: 46px; }
+  .signup-page--mobile-pin .signup-pin-card .signup-pin-digit { height: 51px; min-height: 51px; }
+}
+
+/* Mobile registration-success screen only. No desktop/signup-step changes. */
+@media (max-width: 768px) {
+  .signup-page.signup-page--registration-success {
+    min-height: 100dvh;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 40px 24px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--Color-Green-100, #E5FFE7);
+  }
+
+  .signup-page--registration-success .success-card {
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    text-align: center;
+    background: transparent;
+  }
+
+  .signup-page--registration-success .signup-success-check {
+    width: 116px;
+    height: 116px;
+    margin: 0 0 26px;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    animation: signup-success-pop 650ms cubic-bezier(.2, 1.45, .35, 1) both;
+  }
+
+  .signup-page--registration-success .signup-success-check svg {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    overflow: visible;
+  }
+
+  .signup-page--registration-success .signup-success-check__ring {
+    fill: #0DBA25;
+  }
+
+  .signup-page--registration-success .signup-success-check__fill {
+    fill: #85D994;
+  }
+
+  .signup-page--registration-success .signup-success-check__tick {
+    fill: none;
+    stroke: #FDFCFF;
+    stroke-width: 10;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 85;
+    stroke-dashoffset: 85;
+    animation: signup-success-draw 500ms ease-out 400ms forwards;
+  }
+
+  .signup-page--registration-success .success-card h1 {
+    width: 100%;
+    margin: 0;
+    font: 700 clamp(25px, 6.4vw, 34px)/1.25 Poppins, sans-serif;
+    color: #050011;
+    text-align: center;
+  }
+
+  .signup-page--registration-success .success-card p {
+    margin: 22px 0 32px;
+    font: 400 16px/1.5 Mulish, sans-serif;
+    color: #050011;
+    text-align: center;
+  }
+
+  .signup-page--registration-success .success-card > button {
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-radius: 28px;
+    background: #2D0B84;
+    color: #FFFFFF;
+    font: 500 16px/1.3 Poppins, sans-serif;
+    cursor: pointer;
+  }
+}
+
+@keyframes signup-success-pop {
+  0% { opacity: 0; transform: scale(.45); }
+  65% { opacity: 1; transform: scale(1.09); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes signup-success-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signup-page--registration-success .signup-success-check,
+  .signup-page--registration-success .signup-success-check__tick {
+    animation: none;
+  }
+  .signup-page--registration-success .signup-success-check__tick {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* PIN visibility eye — consistent size on Create and Confirm PIN screens */
+.signup-page--pin-step .signup-pin-toggle .signup-pin-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  line-height: 1;
+}
+.signup-page--pin-step .signup-pin-toggle .signup-pin-eye svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.signup-login-text {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.signup-login-text a {
+  color: #2d0b84;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Fit the welcome title to the signup card at each existing layout width. */
+.signup-page--welcome .signup-welcome-card {
+  container-type: inline-size;
+}
+.signup-page--welcome .signup-welcome-card h1 {
+  font-size: min(32px, 6cqi);
+  white-space: nowrap;
+}

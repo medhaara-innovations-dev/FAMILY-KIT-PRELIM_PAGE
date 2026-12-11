@@ -1,0 +1,169 @@
+.fk-scan-progress {
+  display: grid;
+  gap: 16px;
+  padding: 12px 0;
+  text-align: center;
+  color: #24173f;
+}
+.fk-scan-progress h3, .fk-scan-progress p { margin: 0; }
+.fk-scan-progress ol, .fk-scan-progress ul { list-style: none; margin: 0; }
+.fk-scan-progress-steps { display: flex; justify-content: space-around; padding: 0; font-size: 12px; }
+.fk-scan-progress-steps li { display: grid; justify-items: center; gap: 5px; }
+.fk-scan-progress-steps span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #edeaf3;
+}
+.fk-scan-progress-steps li:first-child span, .fk-scan-progress-steps [aria-current] span {
+  background: #2d0b84;
+  color: #fff;
+}
+.fk-scan-progress-tasks {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f4effb;
+  text-align: start;
+}
+.fk-scan-progress-tasks li { display: flex; align-items: center; gap: 10px; }
+.fk-scan-progress-tasks small { display: block; }
+.fk-scan-task-dot { width: 18px; height: 18px; border: 2px solid #7953d2; border-radius: 50%; }
+
+.fk-document-dialog:has(.fk-scan-progress--live) > h2 {
+  text-align: center;
+  padding-inline: var(--fk-space-3, 16px);
+}
+
+.fk-scan-progress--live {
+  gap: var(--fk-space-2, 12px);
+  padding-block: var(--fk-space-1, 8px) 0;
+  color: var(--ink);
+}
+
+.fk-scan-progress--live .fk-scan-progress-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  isolation: isolate;
+}
+
+.fk-scan-progress--live .fk-scan-progress-steps::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 15px 16.67% auto;
+  height: 2px;
+  background: linear-gradient(to right, var(--fk-primary) 50%, var(--lavender) 50%);
+}
+
+.fk-scan-progress--live .fk-scan-progress-steps span {
+  width: 32px;
+  height: 32px;
+  background: var(--lavender);
+}
+
+.fk-scan-progress--live .fk-scan-progress-steps li:first-child span { background: var(--fk-primary); }
+.fk-scan-progress--live .fk-scan-progress-steps [aria-current] span {
+  background: var(--fk-primary);
+  outline: 2px solid var(--fk-focus);
+  outline-offset: 2px;
+}
+
+.fk-scan-progress-reading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  justify-self: center;
+  gap: var(--fk-space-1, 8px);
+  width: min(100%, clamp(150px, 47vw, 204px));
+  aspect-ratio: 1;
+  margin-top: var(--fk-space-1, 8px);
+  background: radial-gradient(ellipse, var(--lavender), transparent 72%);
+}
+
+.fk-scan-progress-symbol {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fk-primary);
+  box-shadow: 0 0 0 var(--fk-space-1, 8px) color-mix(in srgb, var(--lavender) 55%, transparent);
+}
+
+.fk-scan-progress-symbol[data-scanning]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  background: linear-gradient(to bottom, transparent 66%, var(--lavender) 97%,
+    var(--fk-focus) 98%, var(--fk-primary) 100%);
+  filter: drop-shadow(0 0 4px var(--fk-focus));
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fk-scan-progress-symbol[data-scanning]::after {
+    animation: fk-scan-laser 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes fk-scan-laser {
+  from { transform: translateY(-96%); }
+  to { transform: translateY(-4%); }
+}
+
+.fk-scan-progress-reading h3 { font: 600 14px/1.25 Poppins, sans-serif; }
+.fk-scan-progress--live > div[aria-live] { font-size: 12px; color: var(--muted); }
+
+.fk-scan-progress--live .fk-scan-progress-tasks {
+  gap: 0;
+  padding: var(--fk-space-1, 8px) var(--fk-space-2, 12px);
+  background: var(--hero);
+}
+
+.fk-scan-progress--live .fk-scan-progress-tasks li {
+  padding-block: var(--fk-space-1, 8px);
+  font-size: 13px;
+}
+
+.fk-scan-progress--live .fk-scan-progress-tasks li + li { border-block-start: 1px solid var(--line); }
+.fk-scan-progress--live .fk-scan-progress-tasks li > :first-child { flex: none; color: var(--fk-primary); }
+.fk-scan-progress--live .fk-scan-task-dot { border-color: var(--muted); }
+.fk-scan-progress--live [data-scanning] .fk-scan-task-dot { border-color: var(--fk-primary); border-inline-start-color: var(--fk-focus); }
+.fk-scan-progress--live .fk-scan-task-waiting { color: var(--muted); }
+
+.fk-scan-task-complete {
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin-inline-start: auto;
+  width: 22px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--lemon-lime, var(--yellow));
+  color: var(--purple-dark);
+}
+
+.fk-scan-progress-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fk-space-1, 8px);
+  padding: var(--fk-space-1, 8px);
+  border-radius: 12px;
+  background: var(--hero);
+  color: var(--fk-primary);
+  font-size: 12px;
+}
+
+.fk-scan-progress-info svg { flex: none; }

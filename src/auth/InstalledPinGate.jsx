@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { CircleCheck } from "lucide-react";
+import { loginWithFamilyKitPin } from "./authService.js";
+import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
+  saveSessionTokens } from "./sessionManager.js";
+import { getInstalledAccount, isInstalledFamilyKit, rememberInstalledAccount } from "./installedAccount.js";
+import { invitationReturnPath } from "../api/familyConnectionsApi.js";
+import "../InstalledAppLaunch.css";
+import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
+import pinIntroUrl from "../assets/images/familykit-pin-intro.mp4";
+import familyKitLogo from "../assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+
+export default function InstalledPinGate({ children }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [account, setAccount] = useState(() => {
+    if (!isInstalledFamilyKit()) return null;
+    if (["/login", "/signup", "/forgot-pin", "/invite"].includes(location.pathname) ||
+        new URLSearchParams(location.search).get("invite") === "1") return null;
+    const access = getStoredAccessToken();
+    if (getStoredSessionSubject() && (getStoredRefreshToken() || !isAccessTokenExpired(access, 0))) return null;
+    return getInstalledAccount();
+  });
+  const [digits, setDigits] = useState(emptyPin);
+  const pin = digits.join("");
+  const [busy, setBusy] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [error, setError] = useState("");
+  const [showIntro, setShowIntro] = useState(
+    () => Boolean(account) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const introVideo = useRef(null);
+  const unlockPending = useRef(false);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
+    const timer = window.setTimeout(() => {
+      setAccount(null);
+      navigate(invitationReturnPath(), { replace: true });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [navigate, unlocked]);
+
+  useEffect(() => {
+    if (!showIntro) return;
+    let active = true;
+    const showPin = () => { if (active) setShowIntro(false); };
+    const startupTimeout = window.setTimeout(showPin, 4000);
+    introVideo.current.play().then(
+      () => window.clearTimeout(startupTimeout),
+      showPin,
+    );
+    return () => {
+      active = false;
+      window.clearTimeout(startupTimeout);
+    };
+  }, [showIntro]);
+
+  if (!account) return children;
+
+  if (showIntro) return <main className="fk-pwa-launch fk-pwa-pin-intro">
+    <video ref={introVideo} src={pinIntroUrl} muted playsInline disablePictureInPicture
+      aria-hidden="true" onEnded={() => setShowIntro(false)} onError={() => setShowIntro(false)} />
+    <button type="button" className="fk-pwa-secondary" onClick={() => setShowIntro(false)}>Skip intro</button>
+  </main>;
+
+  async function unlock(value) {
+    if (unlockPending.current || !/^[0-9]{4}$/.test(value)) return;
+    unlockPending.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const tokens = await loginWithFamilyKitPin(account.email, value);
+      if (getAccessTokenSubject(tokens.accessToken) !== account.subject) {
+        throw new Error("Sign in again to confirm your account.");
+      }
+      clearFamilyKitSession();
+      saveSessionTokens(tokens);
+      rememberInstalledAccount(account.email, account.subject);
+      setUnlocked(true);
+    } catch (failure) {
+      setError(failure.message || "Unable to unlock FamilyKit. Try again.");
+      setDigits(emptyPin());
+      setFailedAttempts((count) => count + 1);
+      setBusy(false);
+      unlockPending.current = false;
+    }
+  }
+
+  function useAnotherAccount() {
+    clearFamilyKitSession();
+    setAccount(null);
+    navigate("/login", { replace: true });
+  }
+
+  return <main className="fk-pwa-launch fk-pwa-lock">
+    <section className="fk-pwa-lock-content">
+      <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
+      <h1 id="fk-pwa-pin-label">Enter your PIN to unlock</h1>
+      <p className="fk-pwa-lock-description">Welcome back. Enter your 4-digit app PIN.</p>
+      <form className="fk-pwa-lock-form" data-unlocked={unlocked} onSubmit={(event) => {
+        event.preventDefault();
+        unlock(pin);
+      }}>
+        <UnlockPinBoxes key={failedAttempts} id="fk-pwa-pin-label" digits={digits} disabled={busy}
+          onChange={(next) => {
+            setDigits(next);
+            setError("");
+            unlock(next.join(""));
+          }} />
+        <div className="fk-pwa-lock-status">
+          {error && <p role="alert">{error}</p>}
+          {busy && <p role="status">{unlocked
+            ? <><CircleCheck aria-hidden="true" size={20} /> Unlocked. Welcome back</>
+            : "Checking your PIN…"}</p>}
+        </div>
+      </form>
+      <button type="button" onClick={() => {
+        setAccount(null);
+        navigate("/forgot-pin", { replace: true });
+      }} disabled={busy}>Forgot PIN?</button>
+      <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
+        Use another account
+      </button>
+    </section>
+  </main>;
+}

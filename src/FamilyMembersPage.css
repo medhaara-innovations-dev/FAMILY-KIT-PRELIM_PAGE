@@ -1,0 +1,602 @@
+
+/* FamilyKit — My Family Page */
+/* Scoped styles: does not affect the landing page */
+
+.fk-family-page {
+  --fk-purple: #2D0B84;
+  --fk-purple-dark: #130438;
+  --fk-lavender: #EBE6F7;
+  --fk-text: #050011;
+  --fk-muted: #4D485A;
+  --fk-border: #EDEAF3;
+
+  min-height: 100vh;
+  background: #faf9ff;
+  color: var(--fk-text);
+  font-family: "Mulish", sans-serif;
+  padding-bottom: 100px;
+}
+
+.fk-family-page *,
+.fk-family-page *::before,
+.fk-family-page *::after {
+  box-sizing: border-box;
+}
+
+.fk-family-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  background: #fff;
+  border-bottom: 1px solid var(--fk-border);
+}
+
+.fk-family-header h1 {
+  margin: 0;
+  font-family: "Poppins", sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--fk-purple);
+}
+
+.fk-family-icon-button {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fk-lavender);
+  color: var(--fk-purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fk-family-main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px 20px;
+}
+
+.fk-family-summary {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.fk-family-summary-icon {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--fk-lavender);
+  color: var(--fk-purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fk-family-summary h2 {
+  font-family: "Poppins", sans-serif;
+  font-size: 30px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--fk-purple-dark);
+}
+
+.fk-family-summary p {
+  font-size: 16px;
+  color: var(--fk-muted);
+  margin: 0;
+}
+
+.fk-family-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--fk-muted);
+}
+
+.fk-family-state button {
+  margin-top: 16px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fk-purple);
+  color: #fff;
+  cursor: pointer;
+}
+
+.fk-family-empty {
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: center;
+  background: #fff;
+  padding: 28px 24px 36px;
+  border-radius: 22px;
+  border: 1px solid var(--fk-border);
+}
+
+.fk-family-empty h3 {
+  font-family: "Poppins", sans-serif;
+  font-size: 23px;
+  color: var(--fk-purple-dark);
+  margin: 0 0 12px;
+}
+
+.fk-family-empty > p {
+  color: var(--fk-muted);
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 0 0 24px;
+}
+
+.fk-family-primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  padding: 15px 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fk-purple);
+  color: #fff;
+  font-family: "Poppins", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fk-family-list-section {
+  background: #fff;
+  border: 1px solid var(--fk-border);
+  border-radius: 20px;
+  padding: 24px;
+}
+
+.fk-family-list-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.fk-family-list-heading h3 {
+  margin: 0;
+  font-family: "Poppins", sans-serif;
+  font-size: 22px;
+  color: var(--fk-purple-dark);
+}
+
+.fk-family-add-small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: var(--fk-lavender);
+  color: var(--fk-purple);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fk-family-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fk-family-member-card {
+  border: 1px solid var(--fk-border);
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.fk-family-member-details {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--fk-text);
+  cursor: pointer;
+}
+
+.fk-family-avatar {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--fk-lavender);
+  color: var(--fk-purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.fk-family-member-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.fk-family-member-info strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.fk-family-member-info small {
+  font-size: 14px;
+  color: var(--fk-muted);
+}
+
+.fk-family-contact-actions {
+  display: flex;
+  gap: 12px;
+  padding: 0 16px 14px 82px;
+}
+
+.fk-family-contact-actions button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: var(--fk-lavender);
+  color: var(--fk-purple);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .fk-family-header {
+    padding: 14px 16px;
+  }
+
+  .fk-family-header h1 {
+    font-size: 21px;
+  }
+
+  .fk-family-main {
+    padding: 12px 16px;
+  }
+
+  .fk-family-summary h2 {
+    font-size: 25px;
+  }
+
+  .fk-family-empty {
+    padding: 20px 16px 28px;
+  }
+
+  .fk-family-empty h3 {
+    font-size: 20px;
+  }
+
+  .fk-family-list-section {
+    padding: 16px;
+  }
+
+  .fk-family-list-heading h3 {
+    font-size: 19px;
+  }
+
+  .fk-family-member-details {
+    padding: 13px;
+    gap: 11px;
+  }
+
+  .fk-family-avatar {
+    width: 46px;
+    height: 46px;
+    font-size: 20px;
+  }
+
+  .fk-family-contact-actions {
+    padding-left: 70px;
+  }
+}
+
+
+/* =====================================================
+   MY FAMILY — REFERENCE LAYOUT UPDATE (UI ONLY)
+   ===================================================== */
+.fk-family-page {
+  background: linear-gradient(180deg, #e8e0fc 0%, #f4f1fa 42%, #f8f7fb 100%);
+  padding-bottom: 115px;
+}
+.fk-family-header {
+  background: transparent;
+  border-bottom: 0;
+  padding: 44px 24px 28px;
+  gap: 14px;
+}
+.fk-family-header-left, .fk-family-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fk-family-header h1 {
+  color: #211b2c;
+  font-size: 25px;
+  font-weight: 700;
+}
+.fk-family-icon-button {
+  background: rgba(255,255,255,.72);
+  color: #30253c;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  box-shadow: 0 2px 9px rgba(45,11,132,.06);
+}
+.fk-family-back { border: 1px solid #fff; background: transparent; }
+.fk-family-header-add { background: #2d0b84; color: white; }
+.fk-family-actions-dialog {
+  width: min(calc(100% - 32px), 400px);
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid #edeaf3;
+  border-radius: 16px;
+  background: #fff;
+  color: #050011;
+  font-family: "Mulish", sans-serif;
+}
+.fk-family-actions-dialog::backdrop { background: #13043880; }
+.fk-family-actions-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.fk-family-actions-dialog h2 { margin: 0; font: 600 18px/24px "Poppins", sans-serif; }
+.fk-family-actions-dialog header button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: #ebe6f7; color: #2d0b84; }
+.fk-family-action-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin-top: 8px; padding: 12px; border: 1px solid #edeaf3; border-radius: 12px; background: #fff; color: #2d0b84; text-align: start; }
+.fk-family-action-choice svg { flex-shrink: 0; }
+.fk-family-action-choice strong, .fk-family-action-choice small { display: block; }
+.fk-family-action-choice small, .fk-family-actions-dialog p { color: #4d485a; font-size: 14px; }
+.fk-family-main { max-width: 560px; padding: 18px 20px 30px; }
+.fk-family-summary { margin-bottom: 16px; }
+.fk-family-summary h2 { font-size: 23px; color: #211b2c; margin-bottom: 6px; }
+.fk-family-summary p { font-size: 16px; color: #777181; }
+.fk-family-view-switch {
+  display: flex;
+  width: max-content;
+  gap: 3px;
+  margin: 0 auto 16px;
+  padding: 4px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #f6f2ff;
+  box-shadow: 0 4px 12px rgba(45, 11, 132, .09);
+}
+.fk-family-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #2d0b84;
+  font: 600 13px/1 Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-family-view-switch button[aria-pressed="true"] { background: #2d0b84; color: #fff; }
+.fk-family-view-switch button:focus-visible { outline: 2px solid #2d0b84; outline-offset: 2px; }
+.fk-family-list-section { background: transparent; border: 0; padding: 0; }
+.fk-family-list-heading { margin: 0 0 13px; }
+.fk-family-list-heading h3 { font-size: 19px; color: #211442; }
+.fk-family-view-all { background: none; border: 0; color: #351083; font-size: 13px; cursor: pointer; }
+.fk-family-list { gap: 10px; }
+.fk-family-member-card {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 22px;
+  min-height: 74px;
+  padding: 7px 12px;
+  box-shadow: none;
+}
+.fk-family-member-details { flex: 1; min-width: 0; padding: 4px; gap: 12px; }
+.fk-family-avatar {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  background: #f7f5fd;
+  color: #a99cbf;
+  border: 1px solid #f1edf7;
+  overflow: hidden;
+}
+.fk-family-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.fk-family-member-info strong { color: #24173f; font-size: 15px; }
+.fk-family-member-info small { font-size: 12px; color: #777080; }
+.fk-family-member-trailing { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+.fk-family-contact-actions { display: flex; gap: 7px; padding: 0; }
+.fk-family-contact-actions button {
+  display: grid; place-items: center; padding: 0;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #f4f0ff; color: #351083;
+}
+.fk-family-contact-actions button.fk-family-whatsapp { background: transparent; }
+.fk-family-contact-actions .fk-family-whatsapp > svg { width: 100%; height: 100%; }
+.fk-family-chevron-button { border: 0; background: transparent; color: #211b2c; display: grid; place-items: center; padding: 3px; }
+.fk-family-chevron { margin-left: auto; color: #211b2c; }
+@media (max-width: 600px) {
+  .fk-family-header { padding: 28px 16px 18px; }
+  .fk-family-header h1 { font-size: 22px; }
+  .fk-family-header-left, .fk-family-header-right { gap: 9px; }
+  .fk-family-icon-button { width: 38px; height: 38px; flex-basis: 38px; }
+  .fk-family-main { padding: 12px 16px 25px; }
+  .fk-family-summary h2 { font-size: 22px; }
+  .fk-family-member-card { padding: 7px 9px; }
+  .fk-family-member-details { gap: 9px; }
+  .fk-family-avatar { width: 48px; height: 48px; flex-basis: 48px; }
+}
+
+
+/* ==========================================================
+   MY FAMILY: FIXED HEADER (screen-specific, no global CSS)
+   ========================================================== */
+.fk-family-page .fk-family-header {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  width: 100%;
+  max-width: 560px;
+  min-height: 92px;
+  border-bottom: 0;
+}
+
+/* Content starts below the fixed header; no overlapping. */
+.fk-family-page .fk-family-main {
+  padding-top: 110px;
+}
+
+/* Back arrow: simple arrow inside a small white circle. */
+.fk-family-page .fk-family-header .fk-family-back {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: #fff;
+  color: #2d0b84;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(45, 11, 132, 0.06);
+}
+.fk-family-page .fk-family-header .fk-family-back svg {
+  width: 19px;
+  height: 19px;
+}
+
+@media (max-width: 600px) {
+  .fk-family-page .fk-family-header {
+    min-height: 86px;
+  }
+  .fk-family-page .fk-family-main {
+    padding-top: 101px;
+  }
+}
+
+/* Bottom navigation: Home Dashboard master */
+.fk-family-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  width: 100%;
+  min-height: 79px;
+  padding: 9px 9px max(9px, env(safe-area-inset-bottom));
+  background: #fff;
+  border: 1.5px solid #7953d2;
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+
+  box-shadow: 0 -3px 15px rgba(56, 26, 108, 0.08);
+}
+
+.fk-family-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: #aaa4b4;
+  padding: 3px 0;
+}
+
+.fk-family-nav-item > span:last-child {
+  font-family: "Poppins", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.fk-family-nav-item.active {
+  color: #351083;
+  font-weight: 600;
+}
+
+.fk-family-nav-icon {
+  width: 31px;
+  height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fk-family-nav-item.active .fk-family-nav-icon {
+  background: #351083;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.fk-family-bottom-add {
+  width: 49px;
+  height: 49px;
+  border: none;
+  border-radius: 50%;
+  background: #351083;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  box-shadow: 0 4px 9px rgba(53, 16, 131, 0.25);
+}
+
+.fk-family-bottom-nav button { font-family: "Mulish", Arial, sans-serif; cursor: pointer; }
+.fk-family-bottom-nav button:disabled { cursor: default; }
+.fk-family-nav-icon { border-radius: 50%; transition: background-color 220ms ease, color 220ms ease, transform 220ms ease; }
+.fk-family-nav-item { transition: color 220ms ease; }
+.fk-family-nav-item.active .fk-family-nav-icon { transform: scale(1.05); }
+.fk-family-bottom-add { transition: transform 180ms ease, box-shadow 180ms ease; }
+.fk-family-bottom-add:active { transform: scale(0.96); }
+@media (min-width: 768px) {
+  .fk-family-bottom-nav { max-width: 560px; left: 50%; right: auto; transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fk-family-nav-icon, .fk-family-nav-item, .fk-family-bottom-add { transition: none; }
+}
+
+.fk-family-invitation-page { padding: 24px; }
+.fk-family-invitation-controls,
+.fk-family-invitation-controls form,
+.fk-family-invitation-controls label {
+  display: grid;
+  gap: 8px;
+}
+.fk-family-invitation-controls input,
+.fk-family-invitation-controls select,
+.fk-family-invitation-controls button {
+  min-height: 40px;
+  width: 100%;
+  font: inherit;
+}
+.fk-family-member-info .fk-family-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fk-family-member-info .fk-family-status--connected { color: #147637; }
+.fk-family-member-info .fk-family-status--pending { color: #954700; }

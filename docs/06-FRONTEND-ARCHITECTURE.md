@@ -1,0 +1,119 @@
+# Frontend architecture
+
+Last verified: 2026-11-22.
+
+## Layout and responsibilities
+
+Profile & Settings includes a Scan Usage & Cost button. It opens the existing FamilyKit sign-in screen and returns to Scan Usage & Cost after a successful sign-in. The scanner API checks Admin group membership before returning records.
+
+Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
+
+For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
+
+Document review preselects a unique full-name profile match when there is no conflicting birth date or explicit profile selection. Users can choose another profile. Education review titles pair the candidate's name with the certificate caption and use one designation for SSC records.
+
+The optional manual percentage or grade-point input appears when aggregate marks are available and the document has no extracted percentage, CGPA, or SGPA.
+
+Education certificate displays share one abbreviation formatter across document lists, previews, and review. Original filenames and stored titles remain available to the underlying document flows.
+
+| Location | Role |
+|---|---|
+| [index.html](../index.html), [src/main.jsx](../src/main.jsx) | SPA mount, React Strict Mode, BrowserRouter and route declarations |
+| [src/App.jsx](../src/App.jsx), [src/App.css](../src/App.css) | Public landing, interactions and responsive compositions |
+| [src/auth](../src/auth) | Signup, login, forgot PIN, Cognito client calls and session refresh |
+| [src/api](../src/api) | Family Members, Profile Pictures, Diary, Notes, Important Contacts wrappers |
+| [src/components](../src/components) | ProfileAvatar, PageTransition and shared glass-header styling |
+| [src/assets/images](../src/assets/images) | Illustrations, logos, category art and mockups |
+| [src](../src) feature pages and styles | Screen state, navigation, forms and CSS |
+
+## Routes
+
+The public landing at `/` is implemented in `App.jsx` and `App.css`. The original draft remains available in development at `/?preview=landing-nav` for comparison. Navigation links jump to sections on the current page. The Early Access form validates locally and does not submit or store contact details. Footer items without confirmed destinations are placeholders.
+
+| Route group | Primary components |
+|---|---|
+| `/`, `/signup`, `/login`, `/forgot-pin` | App and respective auth pages |
+| `/my-family`, `/my-profile` | MyFamilyPage dashboard and MyProfile |
+| `/family`, `/family/add`, `/family/:memberId` | FamilyMembersPage, AddFamilyMemberPage, FamilyMemberProfile |
+| `/categories`, `/events`, `/important-contacts` | CategoriesPage, EventsCalendarPage, ImportantContactsPage |
+| `/diary`, `/diary/new`, `/diary/:entryId`, `/diary/:entryId/edit` | DiaryPage and DiaryEditorPage |
+| `/notes`, `/notes/new`, `/notes/details`, `/notes/:noteId`, `/notes/:noteId/edit` | NotesPage, NotesEditorPage, NotesDetailsPage, NotesViewPage |
+| `/search`, `/search/voice`, `/smart-suggestions`, `/notifications` | SearchPage, VoiceSearchPage, SmartSuggestionsPage, NotificationsPage |
+
+## Responsive layouts and PWA
+
+The public landing offers to install FamilyKit when a secure browser signals that installation is available. Safari on iPhone and iPad shows Add to Home Screen instructions. The offer is hidden in standalone mode and stays dismissed for the current tab session.
+
+Shared app motion in `src/responsive.css` adds short screen, card, and dialog entrances, desktop hover lifts, and mobile press and navigation feedback. The rules follow the device’s reduced-motion setting. The public landing manages its own animations.
+
+The Categories member filter uses the shared ProfileAvatar component to show the same profile photos as My Family. The All Family option has no avatar. Shared dependent profiles appear in Categories and Documents with their relationship labels. Documents includes the read-only files permitted by the dependent sharing grant.
+
+Family Member Profile and the read-only self profile use the same compact card, actions and Connected Documents controls at every viewport width. Wider viewports increase card width, spacing and action sizes. A family member’s email and address are available under Profile actions on all devices.
+
+Total Documents counts the distinct records available through the opened profile's Connected Documents. Owned records shared onward count once, and a shared profile counts only the originals granted to the viewer.
+
+The dashboard uses a single column on narrow displays and two columns on wider displays. From 1200 px, signed-in pages with primary navigation use a full-height left panel. The dashboard uses a main column for reminders, events and family profiles, with Quick Actions and Smart Suggestions in an adjacent column. Categories uses horizontal cards at that breakpoint. Signed-in screens with primary navigation use the shared FamilyBottomNav component. The desktop sidebar places Add above the links and highlights the active section. Narrower widths use the same five-item bottom navigation. Categories, the family directory and supported lists use wider grids from 768 px. Responsive overrides are in `src/responsive.css`.
+
+The local Vite configuration generates a release-specific service worker from `src/service-worker.js` for production builds. The manifest at `public/manifest.webmanifest` sets standalone display, app icons, and startup colors. The worker precaches built JavaScript, CSS, and an offline screen. Navigation fetches from the network and displays that screen if the request fails. API responses, credentials, documents, and member records are outside its cache. Registration requires HTTPS or loopback. Use the production preview to check worker behavior locally.
+
+The [package manifest](../package.json) defines Vite dev, build and preview scripts. The [lockfile](../package-lock.json) records React 19.3.1, Vite 8.3.5 and React Router 7.18.5. Cognito configuration lives in [authService.js](../src/auth/authService.js) and application base URLs live in API modules. The reviewed setup hardcodes environment endpoints in client source. Dev/production separation needs verification.
+
+Page-level session checks coordinate with [sessionManager.js](../src/auth/sessionManager.js). Domain wrappers send protected requests through the session path and use module-specific error handling. See [auth and security](10-AUTHENTICATION-SECURITY.md), [API contracts](08-API-CONTRACTS.md), and [design system](03-UI-DESIGN-SYSTEM.md).
+
+Home groups incomplete Events records by the device's local calendar date. Need Attention shows items starting today or tomorrow. Coming Up previews the next three items starting after tomorrow and links to Events for the full list. Renewals, expiries and other important dates appear when saved as Events. Home shows the first-document banner and upload suggestion after the authenticated Documents API confirms there are zero saved documents. The central add action opens the same upload dialog. A successful profile assignment refreshes Home and Connected Documents.
+
+Categories displays the saved document count for the selected family filter. The Documents tile opens `/documents`, which preserves that selection and shows category totals, searchable records and document details. Files display their assigned family profile. Uploads without category metadata appear under Other Documents. The document list refreshes after an upload completes.
+
+Both My Family's Add menu and the managed member's profile actions open the same invitation form. The profile entry point prefills the relationship. Both check the same invitation slot and let the inviter copy or share the generated link.
+
+Launching the installed PWA at the root opens its first-run splash and three onboarding slides. Skip and Get Started record completion on the device and open the account entry screen. Later standalone launches open Home when a session is available, or the account entry screen when signed out. The public landing and invitation entry remain available in their existing routes.
+
+CategoriesPage uses the same family-filtered records for Identity & Personal type lists and record counts. It reuses SavedDocumentPreview for typed scan records and keeps untyped records available in Other Documents.
+
+Identity & Personal document cards use the saved preview renderer for inline paging and a full-screen vertical view of the original pages. Card actions continue to use the existing download, sharing, replacement, profile, and access flows.
+
+The upload and image pickers read selected files into memory before preview. The review screen and upload use the same snapshot so Chrome does not need to reopen the device file when submitting the upload. Empty or malformed PDFs and images the browser cannot decode show an upload alert asking for a fresh original. A password-protected PDF can be opened in the browser with its password or replaced with an unlocked copy. The password is passed to the local PDF reader and cleared from the input on submission. Extraction uploads an unlocked, image-based copy under the normal document storage rules. The password is excluded from API requests, storage, and application logs.
+
+The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
+
+Product cards display a single-line heading and prefer the scanner's concise product summary. The original product description stays in the extracted details.
+
+Linked service receipts appear in a product's originals and Service history. Review offers existing products under the selected profile for manual linking. A single-product invoice or warranty can also create a product record in review. Repair charges appear separately from purchase amounts.
+
+Purchase Invoice review displays the extracted purchase date and only the explicitly printed invoice total as a monetary row. Printed captions are metadata and do not appear as extracted values.
+
+The main category shows an illustrated Warranties empty state when the selected family filter has no records in Invoice & Warranties. The Add Documents button opens the existing upload flow.
+
+The main Medical Records category shows an illustrated Health empty state when the selected family filter has no health documents. Add Health Record opens the document chooser with scanning and file upload options.
+
+The main Property category shows an illustrated empty state when the selected family filter has no property documents. Add Property Record opens the document chooser. Saved property documents use cards with available property identifiers, area, sale price, registration and printed owners. View Records opens the document, and More Actions uses the existing file and access permissions.
+
+With documents present, Health groups them by family member. Cards use saved profile measurements and show explicit allergies and existing conditions from reviewed, owned records. View Records opens a member originals screen with full-width image and first-page PDF previews, other member groups, and a download and share sheet for selected originals. More Actions uses the existing record and access checks.
+
+Saved warranty plans, standalone invoices, and service or cash receipts use the same summary card layout. Linked invoices appear with their product. Saved warranty plans appear as summary cards in the main Warranties list. Purchase On and Price use values saved on the warranty first, with the linked invoice as a fallback. Linked invoices can also supply the retailer. View Receipt and View Warranty open the product's Uploaded Originals screen, with cropped previews, access to the full originals, and selection for download and native file sharing where supported. Standalone warranties show their own original. Service calls use the printed service phone number.
+
+The main warranty card's More Actions menu offers Share, Download and Remove. Share and Download use the receipt when linked, or the warranty original otherwise. Manage access is shown as an inactive option. Remove asks for confirmation before deleting the original that backs the warranty card.
+
+Device details offer Delete Warranty on manufacturer and extended warranty cards. After confirmation, the existing scanner delete endpoint removes that warranty original and its device links. Linked invoices and other documents remain available. Manage Linked Documents still offers Remove Link when the original should be kept.
+
+The device card's More Actions menu also offers Delete Device. It returns to the device list and leaves the unlinked originals in Documents.
+
+The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
+
+Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
+
+Review displays complete numeric dates as day-month-year. Month-only dates display as month-year, and year-only fields retain their original precision.
+
+Aadhaar review displays full birth dates as DD/MM/YYYY and year-only values as YYYY.
+
+In Education Documents, member summary rows display compact certificate captions and omit a title prefix that matches the member named in the card header. The rows omit file-type badges and keep saved titles available in the document viewer. More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
+
+The main Vehicles category shows an illustrated empty state when the selected family filter has no vehicle documents. Its Add Document button opens the existing upload flow.
+
+Saved vehicle registrations in the main Vehicles category show a summary card using the extracted make, model, class, plate, chassis, registration date, engine number, fuel and owner when available. Registration validity drives the status badge. View Records opens Uploaded Originals for that vehicle. The gallery groups documents with the same saved registration number under the same family profile and keeps other vehicles separate. Tapping a preview opens the existing original viewer.
+
+The Vehicles overflow menu opens in place and supports native file sharing, original download and confirmed removal of the selected file. From the vehicle gallery header, these actions apply to the registration original. Manage access remains an inactive option.
+
+The main Education journey groups originals for each family member by qualification. Equivalent labels such as M.Tech and Master of Technology share one milestone when their available exam identifiers agree. Qualification cards put the branch above the completion year and show the hall ticket and result side by side. The document footer links to the grouped originals, using shorter captions where the candidate name already appears on the card. Marks / Grade shows a saved percentage when available, then aggregate marks, then the saved grade or grade-point result.
+
+Insurance policy review preselects related links for uniquely matching insured names in the current account. Review Connections can override these selections before save. The policy is filed once and appears in the linked profiles' Connected Documents. The saved screen offers to add the extracted advisor to Important Contacts and checks the current account for an existing normalized mobile number before creating a contact.

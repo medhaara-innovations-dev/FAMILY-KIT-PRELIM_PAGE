@@ -1,0 +1,36 @@
+.fk-scan-usage {
+  min-height: 100dvh;
+  padding: clamp(16px, 4vw, 40px);
+  background: #faf9fc;
+  color: #19181a;
+}
+
+.fk-scan-usage a { color: #2d0b84; }
+.fk-scan-usage [role="alert"] { color: #b42318; }
+
+.fk-scan-usage-table {
+  overflow-x: auto;
+  margin-block: 20px;
+  border: 1px solid #edeaf3;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.fk-scan-usage table { width: 100%; border-collapse: collapse; }
+.fk-scan-usage thead { background: #ebe6f7; }
+.fk-scan-usage th, .fk-scan-usage td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #edeaf3;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.fk-scan-usage button {
+  padding: 8px 16px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #fff;
+  color: #2d0b84;
+  cursor: pointer;
+}
+.fk-scan-usage td button { color: #b42318; }
+.fk-scan-usage button:disabled { opacity: .55; cursor: default; }

@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, FileText, Image, ScanLine, X } from "lucide-react";
+import { getFamilyKitProfile } from "../auth/authService.js";
+import { getValidAccessToken } from "../auth/sessionManager.js";
+import { getFamilyMembers } from "../api/familyMembersApi.js";
+import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
+import { DOCUMENT_SAVED, saveDocument, uploadDocument } from "../api/documentsApi.js";
+import { completeScan, scannerAvailable, scanFileMime, stageScan } from "../api/documentScannerApi.js";
+import CapturePages from "./CapturePages.jsx";
+import SmartDocumentScanner from "./SmartDocumentScanner.jsx";
+import ScanReview from "./ScanReview.jsx";
+import DocumentPreview from "./DocumentPreview.jsx";
+import UploadPdfPreview from "./UploadPdfPreview.jsx";
+import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
+import { damagedDocumentAlert } from "./damagedDocumentMessage.mjs";
+import "./DocumentUploadDialog.css";
+
+const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+const contentErrorMessages = new Set([
+  "This PDF is incomplete or contains more than one PDF. Choose a fresh copy of a single PDF.",
+  "The PDF could not be opened after removing its download wrapper.",
+  "The uploaded content does not match its file type.",
+]);
+
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset }) {
+  const dialog = useRef(null);
+  const replacementPicker = useRef(null);
+  const closeScanReview = useRef(null);
+  const [scan, setScan] = useState(initialScan);
+  const [mode, setMode] = useState("");
+  const [cameraTitle, setCameraTitle] = useState("Scan document");
+  const [pages, setPages] = useState([]);
+  const staged = useRef(null);
+  const [pending, setPending] = useState(null);
+  const [pdfUpload, setPdfUpload] = useState(null);
+  const [queuedOriginals, setQueuedOriginals] = useState([]);
+  const [members, setMembers] = useState(null);
+  const [self, setSelf] = useState(null);
+  const [member, setMember] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const choosingMethod = !scan && !mode && !pending;
+  const reviewingUpload = !scan && (mode === "images" || Boolean(pending));
+  const pendingPdf = pending?.contentType === "application/pdf";
+  const currentPdfUpload = pdfUpload?.source === pending?.file ? pdfUpload : null;
+  const readyFile = pendingPdf ? currentPdfUpload?.file : pending?.file;
+
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getFamilyMembers(controller.signal).then((profiles) => {
+      if (!controller.signal.aborted) setMembers(profiles);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Could not load family profiles.");
+    });
+    if (scannerAvailable) getValidAccessToken().then((token) => getFamilyKitProfile(token)).then((profile) => {
+      if (!controller.signal.aborted) setSelf(profile);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [retry]);
+
+  async function selectFile(event) {
+    const files = Array.from(event.target.files);
+    event.target.value = "";
+    if (!files.length || (!scannerAvailable && !member) || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const contentTypes = files.map((file) => {
+        if (!file.size && /\.(pdf|jpe?g|png)$/i.test(file.name)) throw new Error(damagedDocumentAlert(file));
+        const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
+        if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
+          throw new Error("Choose PDF, JPEG, JPG or PNG files up to 10 MB each.");
+        }
+        return contentType;
+      });
+      const copies = await snapshotSelectedFiles(files);
+      const originals = copies.map((file, index) => ({ file, contentType: contentTypes[index] }));
+      setPdfUpload(null);
+      setPending(originals[0]);
+      if (originals.length > 1 || !pending) setQueuedOriginals(originals.slice(1));
+    } catch (cause) {
+      setError(cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    setScan(null);
+    setPending(null);
+    setPdfUpload(null);
+    setPages([]);
+    setMode("");
+    setMember("");
+    setError("");
+    setQueuedOriginals([]);
+    staged.current = null;
+  }
+
+  function nextOriginal() {
+    const [next, ...remaining] = queuedOriginals;
+    reset();
+    setPending(next);
+    setQueuedOriginals(remaining);
+  }
+
+  async function save(file) {
+    if (!file || (!scannerAvailable && !member) || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
+      if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
+        throw new Error("Choose a PDF, JPEG, JPG or PNG up to 10 MB.");
+      }
+      const id = (staged.current?.file === file ? staged.current.id : null) ?? await (scannerAvailable ? stageScan(file, contentType, true) : uploadDocument(file, contentType));
+      staged.current = { file, id };
+      if (scannerAvailable) {
+        const draft = await completeScan(id, file.name, contentType, member, true);
+        if (!draft.reviewPending) throw new Error("The document review service needs an update before this flow can be used.");
+        setScan(draft);
+      } else {
+        await saveDocument(id, file.name, member);
+        window.dispatchEvent(new Event(DOCUMENT_SAVED));
+        onClose();
+      }
+    } catch (cause) {
+      const damaged = contentErrorMessages.has(cause.message);
+      setError(damaged ? damagedDocumentAlert(file) : cause.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function requestClose() {
+    if (busy) return;
+    if (scan?.reviewPending) closeScanReview.current?.();
+    else onClose();
+  }
+
+  return (
+    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload
+      ? `fk-document-dialog fk-upload-review${mode === "images" ? " fk-image-upload-review" : ""}` : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
+      onCancel={(event) => { event.preventDefault(); requestClose(); }}>
+      <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={requestClose}>
+        <span><X size={14} aria-hidden="true" /></span>
+      </button>
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
+      {replacement && <p>Replacing {replacement.fileName}</p>}
+      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId}
+        replacementTarget={replacement} suggestedAsset={suggestedAsset} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+        closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
+        onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(readyFile); }}>
+          {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
+          <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
+            <option value="">Select a profile</option>
+            <option value={SELF_PROFILE_ID}>Me</option>
+            {members?.map((profile) => <option key={profile.memberId} value={profile.memberId}>{profile.name}</option>)}
+          </select></>}
+          {!members && (!scannerAvailable || Boolean(pending)) && (error ? <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Retry loading profiles</button>
+            : <p role="status">Loading family profiles...</p>)}
+          {mode === "camera" ? <SmartDocumentScanner setTitle={setCameraTitle} onBack={() => { setMode(""); setError(""); }}
+            onExtract={save} disabled={busy || (!scannerAvailable && !member)} scannerAvailable={scannerAvailable} /> : mode ? <>
+            <CapturePages pages={pages} setPages={setPages} camera={false} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
+            <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
+          </> : pending ? <>
+            {pending.contentType === "application/pdf"
+              ? <UploadPdfPreview key={`${pending.file.name}:${pending.file.lastModified}:${pending.file.size}`} file={pending.file} onUploadState={setPdfUpload} />
+              : <DocumentPreview file={pending.file} contentType={pending.contentType} />}
+            <input hidden ref={replacementPicker} type="file" accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={busy} onChange={selectFile} />
+            <button type="button" className="fk-upload-choose-file" disabled={busy} onClick={() => {
+              if (pending.contentType === "application/pdf" || queuedOriginals.length) replacementPicker.current?.click();
+              else { setPending(null); setError(""); }
+            }}>
+              {pendingPdf && <ArrowLeftRight size={18} aria-hidden="true" />} {currentPdfUpload?.status === "locked" ? "Upload an unlocked copy" : "Choose another file"}
+            </button>
+          </> : <>
+          <p className="fk-document-sheet-description">Scan a paper document or upload a file.</p>
+          <button type="button" className="fk-document-primary fk-document-scan" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("camera")}>
+            <ScanLine size={20} aria-hidden="true" /> Scan Document
+          </button>
+          <div className="fk-document-divider" aria-hidden="true">Or</div>
+          <p className="fk-document-device-label">Upload from your device</p>
+          <div className="fk-document-options" role="group" aria-label="Upload from your device">
+            <label className="fk-document-file"><span className="fk-document-tile-icon"><FileText size={18} aria-hidden="true" /></span> {scannerAvailable && !replacement ? "Upload files" : "Upload PDF"}
+              <input type="file" multiple={scannerAvailable && !replacement} accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
+            </label>
+            <button type="button" className="fk-document-file" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("images")}>
+              <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Images
+            </button>
+          </div>
+          </>}
+          {pending && <button type="submit" className="fk-document-primary" disabled={!readyFile || (!scannerAvailable && !member) || busy}>
+            {busy ? "Uploading..." : scannerAvailable ? "Extract Details" : "Confirm and save"}
+          </button>}
+      </form>}
+      {error && <p role="alert">{error}</p>}
+    </dialog>
+  );
+}

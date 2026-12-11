@@ -1,0 +1,93 @@
+# Deployment guide
+
+Last verified: 2026-11-22.
+
+## Verified frontend deployment
+
+The [GitHub repo](https://github.com/medhaara-innovations-dev/FAMILY-KIT-PRELIM_PAGE) has `DEV_BRANCH`, `main` and `PROD_BRANCH`. Amplify app `d1l6et3gtffr4z` in Sydney tracks `DEV_BRANCH` with automatic builds enabled. The checkout and remote development head matched at `da84351`, which had a successful Amplify job.
+
+Amplify runs `npm ci`, then `npm run build`, and publishes `dist/`. The SPA rewrite serves `/index.html` for client routes. Automatic branch creation is off. Diff-based frontend deployment is disabled at app and branch level. The branch has no build-spec override. The observed frontend origin is `https://dev-branch.d1l6et3gtffr4z.amplifyapp.com`.
+
+For an approved frontend release, review the diff, run the [frontend checks](12-TESTING-CHECKLIST.md), confirm the intended branch and push authorization, then inspect the Amplify job for the intended commit. Run approved smoke checks against the deployed site. Coordinate rollback through an explicitly approved known-good revision. The intended production promotion and rollback flow needs verification.
+
+## Environment and testing
+
+| Dimension | Current state |
+|---|---|
+| GitHub deployment branch | `DEV_BRANCH` |
+| Amplify branch stage | `PRODUCTION` |
+| Application lifecycle | Active development |
+| Hosted environment | The current Amplify site serves the connected branch at the origin above. |
+| Dedicated testing environment | Needs verification. The GitHub branch and Amplify stage labels establish no separation of Cognito, APIs or data. |
+
+Define an owner-approved testing strategy in Step 6 covering environment isolation, synthetic accounts and data, access, and cleanup. See the [testing checklist](12-TESTING-CHECKLIST.md).
+
+## Documentation-only synchronization
+
+A normal Markdown-only push to `DEV_BRANCH` can trigger a build and frontend deployment. AWS Amplify supports skipping a commit's automatic build by appending `[skip-cd]` to its message. This applies to the connected Git workflow. App-specific behavior has not been exercised, and the marker governs automatic builds for that commit. [AWS Amplify build settings](https://docs.aws.amazon.com/amplify/latest/userguide/edit-build-settings.html)
+
+After explicit Step 4C approval, verify the branch and remote head. Stage exactly the four root Markdown files and the 15 numbered guides, then validate the staged diff. Create the commit `docs: add FamilyKit architecture and maintenance guides [skip-cd]`. Recheck the remote head and confirm push authorization before a normal push to `origin/DEV_BRANCH`. Verify the GitHub commit and check Amplify for an unexpected job. Keep `backend/README.md` as a linked reference outside the commit.
+
+## Documented Lambda procedure
+
+On 2026-12-11, Gmail delivery diagnostics were deployed to `familykit-pin-service` in `ap-southeast-2`. AWS reported Active and Successful at revision `42e29123-97ca-4b1b-811f-7980d1680533`, with a matching package hash. The diagnostic logs the failed Google request stage and HTTP status.
+
+### Scanner provider in Development
+
+On 2026-12-11, long-policy PDF batch scanning was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `611283ae-dc2a-4ef0-afd5-79bbb203ee7a`, with a matching package hash. Review messages for unverified page ranges and conflicts require a frontend release.
+
+On 2026-12-11, specialization evidence matching and focused branch rereads were deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `40b9b3ae-d3b4-4192-9375-8d213495576d`, with a matching package hash.
+
+On 2026-12-11, the passport Sex or Gender extraction update was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `0f7c1e5f-f143-4526-a134-0e24d13cf373`, with a matching package hash.
+
+On 2026-12-11, the shared academic route, marks memo aliases, printed specialization instructions, and manual result validation were deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `3adea03a-194e-43f4-b2f0-aceaf2954c07`, with a matching package hash. Manual percentage field visibility requires a separate frontend release.
+
+On 2026-12-11, the education certificate title update was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `5a2ac5a7-3011-44e2-a9a5-bf749ea1eb6e`, with a matching package hash. Direct display of a unique profile match requires a separate frontend release.
+
+On 2026-12-10, a code-only update deployed PDF wrapper cleanup to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at configuration revision `db864bc8-c787-43af-a3fe-faa702894200`, with a matching package hash. Browser-side cleanup before preview requires a separate frontend release.
+
+On 2026-12-10, the Service Receipt extraction module was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. The code-only update replaced `category_extraction.py` in the existing package. Lambda reported Active and Successful at revision `1ffd9eed-f55e-44d7-a4b5-9e1bfb6d5d24`, with a matching package hash.
+
+The supplier-phone follow-up was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `ed1ab70d-0797-496f-bfd9-3834a8ad7902`, with a matching package hash.
+
+On 2026-12-10, a code-only update added product linking for service receipts and expanded invoice extraction, preserving the deployed printed-caption handling. AWS reported Active and Successful at revision `81a8ae17-90d0-409f-bf12-004ebee57143`, with a matching package hash. The product picker and Service history frontend require a separate release.
+
+A subsequent code-only update clarified purchase date and printed invoice total extraction. AWS reported Active and Successful at revision `29867584-149c-4806-8677-6af512e2ee71`, with a matching package hash. The change to show only Total Amount in Review Document requires a frontend release.
+
+The shorter invoice title update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `faaf22d3-0a7a-4e2b-8349-6d68f7a5d62d`, with a matching package hash.
+
+The shared education extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `6b8405d9-801d-4ee8-824d-d5fee4e349d3`, with a matching package hash. The inline “out of” maximum in Review Document requires a frontend release.
+
+The Intermediate stream validation fix was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `cafa55c6-6d0a-436b-aa04-da431a52afa8`, with a matching package hash.
+
+The AI product-summary extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `09476629-72ee-4f8b-9f37-685f664b37ea`, with a matching package hash. Displaying the summary in one-line product cards requires a frontend release.
+
+The optional RC purchase-date extractor was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `b4cd95a9-60bd-49f8-b7a4-dc38e862bd5f`, with a matching package hash.
+
+The RC owner-registration date update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `41ef53c3-99e8-4291-a0a4-1d487a52ba8e`, with a matching package hash.
+
+The RC printed-caption extraction update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `0e0c4b22-8283-4f38-8160-d99ecf7bc85f`, with a matching package hash.
+
+The RC printed-month date parser fix was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `1182b375-01cd-4245-932a-2583ba8cd105`, with a matching package hash.
+
+The education printed-results update was deployed to the same Lambda on 2026-12-10. AWS reported Active and Successful at revision `f01c8f67-0899-4914-ba20-3881b669c42b`, with a matching package hash. The review field order and manual Percentage / CGPA input require the corresponding frontend release.
+
+The scanner defaults to Bedrock when `SCANNER_EXTRACTION_PROVIDER` is unset. For a Gemini test, package the scanner with its `src/requirements.txt` dependencies and deploy only to the verified Development scanner. In the Development Lambda configuration, set `GEMINI_MODEL_ID` to a Vertex Gemini model available in the configured `GEMINI_LOCATION`. The service-account JSON supplies the project ID unless `GEMINI_PROJECT_ID` is set. For the temporary environment-variable authentication path, enter the full service-account JSON into `GOOGLE_SERVICE_ACCOUNT_JSON` directly in AWS, within Lambda's combined environment size limit. Keep it out of source control, logs and deployment arguments.
+
+Build the dependencies for the Lambda runtime and architecture because Google authentication brings native wheels. Set `SCANNER_EXTRACTION_PROVIDER=gemini` when ready to test with synthetic documents. This selects Gemini for initial extraction, supporting calls and on-demand policy extraction. Restore `SCANNER_EXTRACTION_PROVIDER=bedrock` to use Nova again. Gemini failures surface through the existing scanner errors without retrying the document on another provider.
+
+For new Gemini scans, initial field discovery and document grouping use Gemini-specific prompts. The scan stores the safe candidate snapshot alongside the review fields. Aadhaar and PAN retain their existing identity review layouts and masking. Generic discovery records use the document review flow and do not populate the specialist record shapes used by features such as Education Journey or household asset linking. On-demand policy extraction remains a separate workflow.
+
+The [backend README](../backend/README.md) describes a separate ZIP workflow. Before any approved code-only release, verify account, Region, function, current revision and rollback package. Review the matching directory and [API contract](08-API-CONTRACTS.md), then package only its `lambda_function.py` at the ZIP root. Release to the specified function only with explicit deployment approval. Verify code revision, runtime and an approved synthetic smoke case. Step 5C closed [source reconciliation](07-AWS-INFRASTRUCTURE.md#lambda-source-reconciliation) for the PIN and Family Members handlers. Step 5E is unnecessary for this closure, subject to final owner closure approval. Future remediation releases require their own review, verification and deployment approval.
+
+### Current rollback limits
+
+Both HTTP APIs and the PIN Cognito triggers target unqualified `$LATEST`. No numbered versions or aliases were verified for either inspected function. Alias-based rollback is therefore unavailable for these targets. The privately preserved Step 5A deployment ZIPs passed checksum verification and can serve as code rollback inputs after renewed verification and authorization.
+
+Restoring code alone does not restore IAM policies, Lambda environment configuration, Cognito, API Gateway, DynamoDB data, S3 objects or other intervening resource changes. Step 7 should consider standardized versioning, packaging, configuration management, deployment verification and tested rollback procedures.
+
+No tracked GitHub Actions workflow was found in the assessed branch. CodePipeline, CodeBuild and CodeConnections list permissions were denied. Any independent automatic Lambda deploy, Node.js build image version, custom domains, aliases, and production config need verification.
+
+See [contributing](../CONTRIBUTING.md), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [troubleshooting](15-TROUBLESHOOTING.md).
+
+On 2026-12-11, the Scan Usage & Cost code was deployed to the Sydney `FamilyKit-DocumentScanner` Lambda. AWS reported Active and Successful at revision `b7b7f287-cb4b-4472-a680-ec69edaad5d6` with a matching ZIP hash. A synthetic non-admin Lambda invocation returned 403. The admin API routes were absent at verification. The frontend release, route registration, admin group assignment, and model rate configuration remain pending.
