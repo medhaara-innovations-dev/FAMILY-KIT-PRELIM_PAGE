@@ -119,20 +119,25 @@
   align-items: baseline;
 }
 .fk-education-qualification-heading small { color: var(--muted); }
-.fk-education-qualification-card {
+.fk-cat-document-group.fk-education-qualification-card {
+  --qualification-inset: clamp(14px, 7.5cqi, 28px);
+  container-type: inline-size;
   gap: 0;
   padding: 0;
+  border-radius: 18px;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--fk-primary) 8%, transparent);
   overflow: hidden;
 }
 .fk-education-qualification-card > header {
-  padding: var(--fk-space-2, 12px);
-  border-radius: 12px;
+  gap: 6px;
+  padding: 12px var(--qualification-inset);
+  border-radius: 0 0 18px 18px;
   background: color-mix(in srgb, var(--fk-scan-edge) 8%, var(--bg));
 }
 .fk-education-qualification-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 32px;
+  flex: 0 0 clamp(32px, 11.5cqi, 44px);
   aspect-ratio: 1;
   border-radius: 8px;
   background: var(--fk-scan-edge);
@@ -146,12 +151,24 @@
   color: var(--fk-primary);
   font: 600 16px/1.4 Poppins, sans-serif;
 }
-.fk-education-qualification-name h3 svg { margin-inline-start: 4px; color: var(--fk-scan-edge); }
+.fk-education-completed {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: 4px;
+  border-radius: 50%;
+  background: var(--fk-scan-edge);
+  vertical-align: 1px;
+}
+.fk-education-qualification-card .fk-education-completed svg { color: var(--bg); }
 .fk-education-qualification-card small { display: block; }
-.fk-education-qualification-card header button {
+.fk-education-qualification-card header .fk-education-stream { font-size: 13px; }
+.fk-education-qualification-card > header button {
   display: grid;
   place-items: center;
-  flex: 0 0 32px;
+  flex: 0 0 28px;
+  width: 28px;
   min-height: 36px;
   padding: 0;
   border: 0;
@@ -159,21 +176,41 @@
   background: transparent;
   color: var(--ink);
 }
+.fk-education-qualification-card > header button svg { color: inherit; }
+.fk-education-qualification-card > header .fk-education-qualification-share {
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--fk-primary) 10%, transparent) 78%, transparent 80%);
+}
 .fk-education-qualification-card > dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: var(--fk-space-2, 12px);
+  padding: 12px var(--qualification-inset) 8px;
 }
+.fk-education-qualification-card > dl dt { font-size: 12px; }
+.fk-education-qualification-card > dl dd { font-size: 14px; }
 .fk-education-qualification-wide { grid-column: 1 / -1; }
 .fk-education-qualification-card > footer {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--fk-space-1, 8px);
-  margin-inline: var(--fk-space-2, 12px);
-  padding-block: var(--fk-space-1, 8px);
+  margin-inline: max(10px, calc(var(--qualification-inset) - 4px));
+  padding: 8px 4px 14px;
   border-top: 1px solid var(--line);
 }
-.fk-education-qualification-card > footer button { white-space: nowrap; }
+.fk-education-qualification-card > footer .fk-doc-outline {
+  width: auto;
+  min-height: 36px;
+  padding: 5px clamp(8px, 3cqi, 14px);
+  border: 1px solid var(--fk-primary);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fk-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fk-education-qualification-card > footer button svg { color: inherit; }
+.fk-education-qualification-card > footer > .fk-cat-document-tile-icon { width: clamp(32px, 13cqi, 48px); height: auto; aspect-ratio: 1; }
+.fk-education-qualification-card > footer strong { font-size: 13px; }
+.fk-education-qualification-card > footer small { color: var(--muted); font-size: 11px; }
 .fk-education-qualification-card > footer > span:nth-child(2) {
   min-width: 0;
   overflow-wrap: anywhere;

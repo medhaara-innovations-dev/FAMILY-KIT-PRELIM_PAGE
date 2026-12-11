@@ -1,3 +1,4 @@
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useState } from "react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
@@ -30,7 +31,9 @@ export default function ScannedDocumentCard({ item, profileName, inlineDetails =
   return <>
     <article className="fk-cat-document-group fk-cat-scan-card" key={item.documentId}>
       <div>
-        <h4>{inlineDetails ? item.title || item.subcategory || item.fileName : item.fileName}</h4>
+        <h4>{inlineDetails ? (item.education || ["Education & Career", "Education & Work"].includes(item.category)
+          ? compactEducationTitle(item.title || item.subcategory) || item.fileName
+          : item.title || item.subcategory || item.fileName) : item.fileName}</h4>
         <p>{profileName && `${profileName} · `}{statusLabels[item.scanStatus] || item.scanStatus}</p>
       </div>
       <div className="fk-scanner-actions">

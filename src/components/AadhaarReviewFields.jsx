@@ -1,3 +1,4 @@
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useState } from "react";
 import { CalendarDays, Contact, FileText, MapPin, Pencil, UserRound, UsersRound } from "lucide-react";
 import { AadhaarNumber } from "./ScanDetails.jsx";
@@ -160,11 +161,11 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
       </dl>
     </section>
     <div className="fk-aadhaar-review-card fk-aadhaar-metadata">
-      <div><span>Document type</span><strong>{fields.documentType}</strong></div>
+      <div><span>Document type</span><strong>{education ? compactEducationTitle(fields.documentType) : fields.documentType}</strong></div>
       <div><span>Title</span>{editing && !education && !childNameOnly && !incomeOrEws && !["Birth Certificate", "Caste Certificate"].includes(fields.documentType) && Object.hasOwn(shown, "title")
         ? <textarea aria-label="Document title" rows={title?.length > 35 ? 2 : 1} maxLength={500} value={shown.title ?? ""}
           onChange={(event) => setDraft({ ...shown, title: event.target.value })} />
-        : <strong>{title}</strong>}</div>
+        : <strong>{education ? compactEducationTitle(title) : title}</strong>}</div>
     </div>
     {editing && <div className="fk-aadhaar-review-columns">
       <button className="fk-review-secondary" type="button" onClick={() => setEditing(false)}>Cancel</button>

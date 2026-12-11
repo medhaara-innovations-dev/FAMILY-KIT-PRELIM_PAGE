@@ -1,3 +1,4 @@
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useEffect, useState } from "react";
 import { Check, Eye, EyeOff, FileText } from "lucide-react";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
@@ -134,7 +135,7 @@ export default function ScanDetails({ document, onClose }) {
       <h2 className="fk-aadhaar-review-title">Review Document</h2>
       <div className="fk-review-original fk-aadhaar-review-identification">
         <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
-        <span><strong>{(document.education && data.title) || data.documentType}</strong><small>Original document available</small></span>
+        <span><strong>{document.education ? compactEducationTitle(data.title || data.documentType) : data.documentType}</strong><small>Original document available</small></span>
         <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Identified</span>
       </div>
       <AadhaarReviewFields fields={data} pan={pan} canRevealPan={document.canRevealPan} canRevealVoterId={document.canRevealVoterId}

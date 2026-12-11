@@ -8,6 +8,8 @@ Document review preselects a unique full-name profile match when there is no con
 
 The optional manual percentage or grade-point input appears when aggregate marks are available and the document has no extracted percentage, CGPA, or SGPA.
 
+Education certificate displays share one abbreviation formatter across document lists, previews, and review. Original filenames and stored titles remain available to the underlying document flows.
+
 | Location | Role |
 |---|---|
 | [index.html](../index.html), [src/main.jsx](../src/main.jsx) | SPA mount, React Strict Mode, BrowserRouter and route declarations |
@@ -90,7 +92,7 @@ Review displays complete numeric dates as day-month-year. Month-only dates displ
 
 Aadhaar review displays full birth dates as DD/MM/YYYY and year-only values as YYYY.
 
-In Education Documents, More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
+In Education Documents, member summary rows display compact qualification titles where a supported degree phrase can be abbreviated. The rows omit file-type badges and keep saved titles available in the document viewer. More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
 
 The main Vehicles category shows an illustrated empty state when the selected family filter has no vehicle documents. Its Add Document button opens the existing upload flow.
 
@@ -98,6 +100,6 @@ Saved vehicle registrations in the main Vehicles category show a summary card us
 
 The Vehicles overflow menu opens in place and supports native file sharing, original download and confirmed removal of the selected file. From the vehicle gallery header, these actions apply to the registration original. Manage access remains an inactive option.
 
-The main Education journey groups originals for each family member by qualification. Equivalent labels such as M.Tech and Master of Technology share one milestone when their available exam identifiers agree. All original documents remain accessible.
+The main Education journey groups originals for each family member by qualification. Equivalent labels such as M.Tech and Master of Technology share one milestone when their available exam identifiers agree. Qualification cards put the branch above the completion year and show the hall ticket and result side by side. The document footer links to the grouped originals, using shorter captions where the candidate name already appears on the card. Marks / Grade shows a saved percentage when available, then aggregate marks, then the saved grade or grade-point result.
 
 Insurance policy review preselects related links for uniquely matching insured names in the current account. Review Connections can override these selections before save. The policy is filed once and appears in the linked profiles' Connected Documents. The saved screen offers to add the extracted advisor to Important Contacts and checks the current account for an existing normalized mobile number before creating a contact.

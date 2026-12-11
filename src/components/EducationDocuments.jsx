@@ -6,10 +6,14 @@ import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import "./EducationDocuments.css";
 
 const keyOf = (item) => item.documentId;
-const nameOf = (item) => item.title || item.subcategory || item.fileName;
+const nameOf = (item) => {
+  const title = item.title || item.subcategory || item.fileName;
+  return isCareer(item) || title === item.fileName ? title : compactEducationTitle(title);
+};
 
 const isCareer = (item) => /\b(resume|r?sum?|cv|curriculum vitae|offer letter|appointment letter|employment|experience letter|career)\b/i
   .test([item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " "));
@@ -314,7 +318,9 @@ function qualificationsFor(records, details) {
     const years = new Set(completion?.match(/(?<!\d)(?:18|19|20|21)\d{2}(?!\d)/g));
     const year = years.size === 1 ? [...years][0] : undefined;
     const stream = get(/\b(?:speciali[sz]ation|stream|discipline|major)\b/i);
-    const grade = get(/\b(?:grade|gpa|percentage|cgpa|class awarded|aggregate marks|marks obtained)\b/i);
+    const percentage = get(/\b(?:percentage|percent)\b|%/i);
+    const marks = get(/\b(?:marksObtained|aggregate marks|marks (?:obtained|secured)|total marks)\b/i);
+    const grade = get(/\b(?:grade|gpa|cgpa|sgpa|division|class awarded)\b/i);
     const certificateNameField = fields.find(({ fieldKey, semanticId, label, value, correctedValue, originalValue }) =>
       (correctedValue || value || originalValue) && (
         [fieldKey, semanticId].some((key) => /^(?:studentName|person\.name)$/i.test(key ?? "")) ||
@@ -333,7 +339,7 @@ function qualificationsFor(records, details) {
       normalize(group.rollNumber).replaceAll(" ", "") === normalize(rollNumber).replaceAll(" ", "");
     const past = [...groups.values()].find((group) => group.baseKey === baseKey && compatible(group));
     const key = groups.has(baseKey) ? item.documentId : baseKey;
-    const summary = { provider, year, stream, grade, certificateName, rollNumber };
+    const summary = { provider, year, stream, percentage, marks, grade, certificateName, rollNumber };
     if (past) {
       past.records.push(item);
       for (const [field, value] of Object.entries(summary)) past[field] ||= value;
@@ -417,16 +423,22 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
         <small>{qualifications.length} {qualifications.length === 1 ? "qualification" : "qualifications"}</small>
       </header>
       {loading && <p role="status">Loading qualification details…</p>}
-      {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, year, grade,
+      {!qualifications.length ? empty : qualifications.map(({ key, name, stream, provider, year, percentage, marks, grade,
         certificateName, rollNumber, pursuing, records: originals }) => {
         const ids = originals.map(keyOf);
+        const result = percentage || marks || grade;
+        const documentNames = originals.map((original) => {
+          const title = nameOf(original);
+          const prefix = certificateName && `${certificateName} – `;
+          return prefix && title?.toLowerCase().startsWith(prefix.toLowerCase()) ? title.slice(prefix.length) : title;
+        });
         return <article key={key} className="fk-cat-document-group fk-education-qualification fk-education-qualification-card">
           <header>
             <span className="fk-education-qualification-icon"><GraduationCap size={20} strokeWidth={1.5} aria-hidden="true" /></span>
             <span className="fk-education-qualification-name"><h3>{name}
-              {year && !pursuing && <Check size={14} aria-label="Completed" />}</h3>
-              {year && <small>{year}</small>}
-              {stream && <small>{stream}</small>}
+              {year && !pursuing && <span className="fk-education-completed" role="img" aria-label="Completed"><Check size={10} aria-hidden="true" /></span>}</h3>
+              {stream && <small className="fk-education-stream">{stream}</small>}
+              {year && !pursuing && <small>Completed {year}</small>}
               {pursuing && <small>Currently pursuing</small>}
             </span>
             <button type="button" aria-label={`More actions for ${name}`} aria-haspopup="dialog"
@@ -435,16 +447,16 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
                 qualificationActions.current?.showModal();
               }}><MoreVertical size={16} /></button>
             {typeof navigator.share === "function" && originals.every((item) => !item.sharedSource) &&
-              <button type="button" aria-label={`Share documents for ${name}`}
+              <button type="button" className="fk-education-qualification-share" aria-label={`Share documents for ${name}`}
                 onClick={() => setGallery({ ids, selection: ids })}><Share2 size={16} /></button>}
           </header>
-          <dl>{[["Name on Certificate", certificateName, true], ["Hall Ticket / Reg. No.", rollNumber, !grade],
-            ["Marks / Grade", grade, !rollNumber], ["University / Board", provider, true]].filter(([, value]) => value)
+          <dl>{[["Name on Certificate", certificateName, true], ["Hall Ticket / Reg. No.", rollNumber, !result],
+            ["Marks / Grade", result, !rollNumber], ["University / Board", provider, true]].filter(([, value]) => value)
             .map(([label, value, full]) => <div key={label} className={full ? "fk-education-qualification-wide" : undefined}>
               <dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <footer>
             <span className="fk-cat-document-tile-icon"><FileText size={18} aria-hidden="true" /></span>
-            <span><strong>Education Document</strong><small>{originals.map(nameOf).join(", ")}</small>
+            <span><strong>Education Document</strong><small>{documentNames.join(", ")}</small>
               <small>{ids.length} {ids.length === 1 ? "document" : "documents"}</small></span>
             <button type="button" className="fk-doc-outline" aria-label={`View documents for ${name}`}
               onClick={() => setGallery({ ids })}>View <Eye size={14} aria-hidden="true" /></button>
@@ -536,7 +548,7 @@ function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete 
           const items = group(person.id, career);
           const key = `${person.id}:${career}`;
           const names = (list) => list.map((item) => <li key={keyOf(item)}>
-            <span>{nameOf(item)}</span>{formatOf(item) && <small className="fk-education-format">{formatOf(item)}</small>}
+            <span>{nameOf(item)}</span>
           </li>);
           return <section key={key} className="fk-cat-document-group fk-education-member">
             <button type="button" className="fk-cat-document-tile" onClick={() => setGallery({ member: person.id, career })}>

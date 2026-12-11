@@ -1,3 +1,4 @@
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useEffect, useImperativeHandle, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
@@ -377,7 +378,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       window.dispatchEvent(new Event(DOCUMENT_SAVED));
       if (reminder) {
         try {
-          await saveEvent({ title, startDate: reminder, endDate: reminder,
+          await saveEvent({ title: rawTitle, startDate: reminder, endDate: reminder,
             allDay: true, recurrence: "none", kind: "reminder", category: category === "Insurance" ? "Insurance" : "Personal",
             reminderTime: "09:00", familyEvent: false });
           setReminderSaved(true);
@@ -404,7 +405,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const rcNeedsVerification = fields?.documentType === "RC Book" && detail?.extractionOutcome === "partial";
   const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
-  const title = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
+  const rawTitle = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
+  const title = detail?.education && fields?.title ? compactEducationTitle(rawTitle) : rawTitle;
   const relatedPeople = people.filter(({ filingRole, role }) =>
     filingRole === "related" && (!policy || role === "Insured member"));
   const knownPeople = new Set([...primaryPeople, ...relatedPeople].map(({ name }) => name.trim().toLowerCase()));
@@ -469,7 +471,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
             <span className="fk-review-summary-copy"><strong>{fields?.documentType === "SSC Certificate" && detail?.education
-              ? fields.title?.split(" – ").at(-1) || fields.documentType : fields?.documentType || "Document"}</strong><small>Original document available</small></span>
+              ? compactEducationTitle(fields.title?.split(" – ").at(-1) || fields.documentType) : fields?.documentType || "Document"}</strong><small>Original document available</small></span>
             <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
@@ -636,7 +638,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <legend>Document ownership and replacement</legend>
           <p>Existing document owner: {ownerName || "Profile unavailable"}</p>
           <p>Currently selected family member: {memberId ? profileName : "No profile selected"}</p>
-          <p>Saved document: {comparison.extracted?.title || comparison.fileName}</p>
+          <p>Saved document: {(comparison.education && compactEducationTitle(comparison.extracted?.title)) || comparison.extracted?.title || comparison.fileName}</p>
           <p>New document: {title}</p>
           <IdentityComparison previous={comparison.extracted} incoming={fields} />
           {conflict && <p role="alert">Ownership conflict. This document belongs to another family member. Replacing it cannot transfer ownership.</p>}

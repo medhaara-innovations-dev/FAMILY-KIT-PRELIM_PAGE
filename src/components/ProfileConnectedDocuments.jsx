@@ -1,3 +1,4 @@
+import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, ChevronDown, ChevronLeft, EllipsisVertical, Eye, EyeOff, FileText, IdCard, Landmark, ShieldCheck } from "lucide-react";
@@ -15,7 +16,11 @@ const categories = ["Identity & Personal", "Education & Career", "Finance & Tax"
 const NO_GRANTS = [];
 const profileShortcuts = [["Documents", IdCard], ["Education", BookOpen], ["Finance", Landmark], ["Insurance", ShieldCheck]];
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
-const documentTitle = (item) => item.identitySummary?.documentType || item.subcategory || item.fileName;
+const documentTitle = (item) => {
+  const caption = item.identitySummary?.documentType || item.subcategory;
+  return (item.education || ["Education & Career", "Education & Work"].includes(item.category)
+    ? compactEducationTitle(caption) : caption) || item.fileName;
+};
 const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
 const accessFor = (grants, item) => grants.filter((grant) =>
   ["view", "edit"].includes(grant.profileAccess) && (grant.documentAccess === "future" ||
