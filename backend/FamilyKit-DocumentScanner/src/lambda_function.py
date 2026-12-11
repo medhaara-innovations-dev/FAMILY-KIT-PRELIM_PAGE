@@ -760,6 +760,26 @@ def extract_academic_document(media):
     if not extracted:
         return extracted
     fields = education_extraction.field_values(extracted)
+    if (fields.get("qualification") and not fields.get("specialization")
+            and extracted["documentType"] in {education_extraction.MARKS, "Provisional Certificate", "Original Degree"}):
+        try:
+            branch = read_extraction(bedrock_field_retry, media, education_extraction.BRANCH_RECOVERY_PROMPT,
+                                     512, "education_branch_recovery")
+        except ExtractionError:
+            pass  # Keep the first pass available for review.
+        else:
+            candidate = education_extraction.text(branch.get("specialization"))
+            evidence = branch.get("printedStreamEvidence")
+            validate_branch = (education_extraction.printed_intermediate_stream
+                               if education_extraction.is_intermediate(fields["qualification"])
+                               else education_extraction.printed_degree_branch)
+            if accepted := validate_branch(candidate, evidence):
+                labels = academic.get("fieldLabels")
+                academic = {**academic, "fields": {**academic["fields"], "specialization": accepted},
+                            "fieldLabels": {**(labels if isinstance(labels, dict) else {}),
+                                            "specialization": branch.get("label")},
+                            "printedStreamEvidence": evidence}
+                extracted = education_extraction.extract(academic)
     result_document = extracted["documentType"] in {education_extraction.MARKS, "SSC Certificate"}
     missing_total = result_document and not fields.get("marksObtained")
     missing_maximum = result_document and not extracted["education"].get("maximumMarks")

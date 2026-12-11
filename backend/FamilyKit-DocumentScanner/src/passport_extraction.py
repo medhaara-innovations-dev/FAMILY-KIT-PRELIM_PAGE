@@ -15,6 +15,7 @@ FIELDS = (
     ("motherName", "Mother's full name"),
     ("spouseName", "Spouse name"),
     ("nationality", "Nationality"),
+    ("gender", "Gender"),
 )
 DATE_FIELDS = {"dateOfBirth", "issueDate", "expiryDate"}
 
@@ -35,7 +36,7 @@ matching names across pages. Reject ambiguous regions and mixed or unrelated doc
 
 EXTRACT_PROMPT = GROUPING_PROMPT + """
 Also return a fields object containing only: holderName, dateOfBirth, passportNumber,
-issueDate, expiryDate, address, fatherName, motherName, spouseName and nationality. Locate these by meaning
+issueDate, expiryDate, address, fatherName, motherName, spouseName, nationality and gender. Locate these by meaning
 and layout on the biodata and continuation pages, regardless of wording, language or position.
 Combine printed given names followed by surname when separate, and use the full name as written
 when a single field is printed. A mononym is a valid holderName. In a separate labels object keyed
@@ -44,9 +45,10 @@ the same order using a slash. Omit labels that are absent. Return dates as YYYY-
 of issue, expiry and birth distinct. Use only the current passport number. Copy the holder address
 and the full names explicitly listed for the father and mother. Never infer parentage from other
 relatives. Return spouseName only when the passport explicitly identifies a spouse and prints
-their name. Copy the printed nationality.
+their name. Copy the printed nationality. For gender, read the explicit Sex or Gender field on
+the biodata page and copy its printed designation. Never infer it from a name, title or photo.
 Omit unreadable or absent fields. The MRZ may corroborate values but never return it as a field.
-Do not return gender, file number, old passport number, signature, or photograph."""
+Do not return file number, old passport number, signature, or photograph."""
 
 
 def normalize(field, value):
@@ -58,6 +60,8 @@ def normalize(field, value):
     if field == "passportNumber":
         value = re.sub(r"\s+", "", value).upper()
         return value if re.fullmatch(r"[A-Z0-9]{5,12}", value) and any(c.isdigit() for c in value) else None
+    if field == "gender":
+        return value if value.casefold() in {"m", "f", "x", "t", "male", "female", "transgender", "unspecified", "non-binary", "nonbinary"} else None
     if field in DATE_FIELDS:
         if match := re.fullmatch(r"(\d{2})[/.\-](\d{2})[/.\-](\d{4})", value):
             day, month, year = match.groups()
@@ -119,7 +123,7 @@ def project(fields, labels=None):
 
 def saved_fields(extracted):
     captions = {label.casefold(): key for key, label in FIELDS}
-    captions.update({"given name(s)": "givenNames", "surname": "surname", "expiry date": "expiryDate",
+    captions.update({"given name(s)": "givenNames", "surname": "surname", "expiry date": "expiryDate", "sex": "gender",
                      "father's name": "fatherName", "mother's name": "motherName"})
     keys = set(captions.values())
     fields, labels = {}, {}

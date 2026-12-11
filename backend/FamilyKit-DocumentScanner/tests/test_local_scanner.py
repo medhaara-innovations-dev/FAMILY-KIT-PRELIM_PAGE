@@ -697,6 +697,18 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertIn({"fieldKey": "marksObtained", "label": "Grand Total", "value": "943"}, extracted["details"])
         self.assertEqual(code["education_extraction"].field_values(extracted)["grade"], "A")
 
+    def test_education_recovers_printed_degree_branch(self):
+        code = scanner(Storage())
+        first = {"documentType": "Marks Memo", "fields": {
+            "qualification": "Bachelor of Technology", "specialization": "EEE"}}
+        recovered = {"specialization": "E.E.E.", "printedStreamEvidence": "Branch: E.E.E.", "label": "Branch"}
+        with patch.dict(code, {"read_extraction": lambda *args: {
+            "education_extraction": first, "education_branch_recovery": recovered,
+            "education_marks_recovery": {},
+        }[args[-1]]}):
+            result = code["extract_academic_document"]({})
+        self.assertIn({"fieldKey": "specialization", "label": "Branch", "value": "E.E.E."}, result["details"])
+
     def test_gemini_education_routes_to_shared_extractor(self):
         code = scanner(Storage())
         extract_document = code["extract_document"]

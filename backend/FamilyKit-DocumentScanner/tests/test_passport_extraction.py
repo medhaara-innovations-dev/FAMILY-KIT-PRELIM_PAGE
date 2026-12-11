@@ -30,6 +30,11 @@ class PassportExtractionTests(unittest.TestCase):
                                 "expiryDate": "2030-02-30", "issueDate": "2020-02-25"})
         self.assertEqual([row["fieldKey"] for row in extracted["details"]], ["holderName", "issueDate"])
 
+    def test_printed_sex_preserves_caption_and_value(self):
+        extracted, _ = project({"gender": "F"}, {"gender": "Sex"})
+        self.assertEqual(extracted["details"], [{"fieldKey": "gender", "label": "Sex", "value": "F"}])
+        self.assertEqual(project(*saved_fields(extracted))[0], extracted)
+
     def test_single_region_combined_image_and_separate_pages(self):
         front = {"page": 1, "side": "biodata", "number": "TEST0123"}
         back = {"page": 1, "side": "continuation", "number": None}

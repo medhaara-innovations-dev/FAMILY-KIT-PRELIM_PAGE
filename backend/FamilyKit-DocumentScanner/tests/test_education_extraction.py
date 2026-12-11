@@ -65,6 +65,21 @@ class EducationExtractionTests(unittest.TestCase):
                     "fields": {"qualification": "Intermediate", "specialization": group}})
                 self.assertEqual(education.field_values(result).get("specialization"), expected)
 
+    def test_degree_branch_matches_printed_variants(self):
+        for value, evidence, expected in (
+            ("Electrical and Electronics Engineering", "Electrical & Electronics Engineering", True),
+            ("Electrical and Electronics Engineering", "Branch: E.E.E.", True),
+            ("EEE", "Electrical & Electronics Engineering", True),
+            ("E.E.E.", "EEE", True),
+            ("CSE", "Computer Science and Engineering", True),
+            ("EEE", "Mechanical Engineering", False),
+            ("EEE", None, False),
+        ):
+            with self.subTest(value=value, evidence=evidence):
+                result = education.extract({"documentType": "Marks Memo", "printedStreamEvidence": evidence,
+                    "fields": {"qualification": "Bachelor of Technology", "specialization": value}})
+                self.assertEqual(education.field_values(result).get("specialization"), value if expected else None)
+
     def test_generated_titles(self):
         for kind, qualification, expected in (
             ("TC", "10th", "10th TC"),

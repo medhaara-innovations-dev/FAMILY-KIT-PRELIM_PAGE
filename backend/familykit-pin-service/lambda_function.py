@@ -6,6 +6,7 @@ import hashlib
 import secrets
 from uuid import uuid4
 import base64
+import urllib.error
 import urllib.parse
 import urllib.request
 from email.message import EmailMessage
@@ -967,6 +968,15 @@ def handle_resolve_login_api(event):
 # GMAIL API: CONSOLE-ONLY SENDING TEST
 # =========================================================
 
+def read_gmail_response(request, stage):
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        print(f"Gmail delivery failed: stage={stage} status={error.code}")
+        raise
+
+
 def send_gmail(to_address, subject, message_body):
     """Send text email through the Gmail account authorized in Secrets Manager."""
     secret_response = boto3.client("secretsmanager").get_secret_value(
@@ -983,8 +993,7 @@ def send_gmail(to_address, subject, message_body):
         "https://oauth2.googleapis.com/token", data=token_body,
         headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST"
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
-        access_token = json.load(response)["access_token"]
+    access_token = read_gmail_response(request, "oauth_token")["access_token"]
     message = EmailMessage()
     message["From"] = "familykit2026@gmail.com"
     message["To"] = to_address
@@ -997,8 +1006,7 @@ def send_gmail(to_address, subject, message_body):
         headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
-        return json.load(response)
+    return read_gmail_response(request, "send_message")
 
 
 def test_gmail_sender():
