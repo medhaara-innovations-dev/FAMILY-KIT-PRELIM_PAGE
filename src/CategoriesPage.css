@@ -941,11 +941,11 @@
   flex: 0 0 auto;
 }
 
-.fk-cat-page:is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicle-records) {
+.fk-cat-page:is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicle-records, .fk-cat-page--health) {
   background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
 }
 
-:is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicles-empty) .fk-cat-content {
+:is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicles-empty, .fk-cat-page--health-empty) .fk-cat-content {
   justify-content: safe center;
   padding-bottom: 34px;
 }
@@ -997,6 +997,8 @@
 .fk-warranties-empty button:focus-visible { outline: 2px solid var(--cat-purple); outline-offset: 3px; }
 .fk-vehicles-empty img { width: min(52%, 185px); height: auto; aspect-ratio: 4 / 3; margin-block-end: 0; }
 .fk-vehicles-empty button { width: min(100%, 238px); }
+.fk-health-empty img { width: min(50%, 174px); height: auto; aspect-ratio: 1.15; margin-block-end: 0; }
+.fk-health-empty button { width: min(100%, 248px); }
 
 @media (max-width: 1199px) {
   .fk-cat-page--documents .fk-cat-content {

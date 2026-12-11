@@ -34,6 +34,8 @@ On 2026-12-11, Gmail delivery diagnostics were deployed to `familykit-pin-servic
 
 ### Scanner provider in Development
 
+On 2026-12-11, long-policy PDF batch scanning was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `611283ae-dc2a-4ef0-afd5-79bbb203ee7a`, with a matching package hash. Review messages for unverified page ranges and conflicts require a frontend release.
+
 On 2026-12-11, specialization evidence matching and focused branch rereads were deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `40b9b3ae-d3b4-4192-9375-8d213495576d`, with a matching package hash.
 
 On 2026-12-11, the passport Sex or Gender extraction update was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `0f7c1e5f-f143-4526-a134-0e24d13cf373`, with a matching package hash.

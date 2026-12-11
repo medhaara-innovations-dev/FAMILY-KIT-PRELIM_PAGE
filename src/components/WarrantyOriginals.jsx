@@ -14,18 +14,18 @@ const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fil
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
 const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
 
-function OriginalCard({ item, name, selected, toggle, onOpen, onCount }) {
+function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl }) {
   const tile = useRef(null);
-  const preview = useDocumentThumbnail(item, originalUrl, tile, true);
+  const preview = useDocumentThumbnail(item, getOriginalUrl, tile, true);
   const count = preview?.count || item.pageCount;
   useEffect(() => {
     if (count) onCount(item.documentId, count);
   }, [count, item.documentId, onCount]);
   return <article className="fk-warranty-original" ref={tile}>
     <header><strong>{name}</strong>
-      <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
+      {!item.sharedSource && !item.reviewPending && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
         {selected ? <Check size={17} /> : <Circle size={17} />}
-      </button>
+      </button>}
     </header>
     <button type="button" className="fk-warranty-original-image" aria-label={`Open ${name}`} onClick={onOpen}>
       {preview && <img src={preview.urls[0]} alt="" />}
@@ -35,7 +35,8 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount }) {
 }
 
 export default function WarrantyOriginals({ group, others, onOpenGroup, profileLabel, onDeviceDetails,
-  documentName = nameOf, groupName = warrantyProductName, GroupIcon = ShieldCheck, variant = "" }) {
+  documentName = nameOf, groupName = warrantyProductName, GroupIcon = ShieldCheck, variant = "",
+  getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity }) {
   const [selected, setSelected] = useState([]);
   const [counts, setCounts] = useState({});
   const [active, setActive] = useState(null);
@@ -58,7 +59,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
     if (!selected.length) return;
     const controller = new AbortController();
     Promise.all(selectedRef.current.map(async (item) => {
-      const response = await fetch(await originalUrl(item), { signal: controller.signal, cache: "no-store" });
+      const response = await fetch(await getOriginalUrl(item), { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("An original could not be loaded.");
       const blob = await response.blob();
       return originalShareFile(blob, item, documentName(item));
@@ -68,7 +69,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       if (!controller.signal.aborted) setError("Could not load the selected originals. Try selecting them again.");
     });
     return () => controller.abort();
-  }, [selected, documentName]);
+  }, [selected, documentName, getOriginalUrl]);
 
   const files = prepared?.selected === selected ? prepared.files : null;
   async function share() {
@@ -104,7 +105,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
     <div className="fk-warranty-results"><h2>Uploaded Originals</h2>
       <span>{documents.length} {documents.length === 1 ? "document" : "documents"}</span></div>
     {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
-    {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current}
+    {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current} getOriginalUrl={getOriginalUrl}
       selected={selected.includes(item.documentId)} onOpen={() => setActive(item)}
       toggle={() => {
         setError("");
@@ -120,11 +121,12 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
         <span className="fk-warranty-other-title"><GroupIcon size={17} /> <span>
           <strong>{groupName(other.card)}</strong>
           {other.card.device.memberId && <small>{profileLabel(other.card.device.memberId)}</small>}
-          <small>{other.documents.length} {other.documents.length === 1 ? "original document" : "original documents"}</small>
+          <small>{otherGroupLabel || `${other.documents.length} ${other.documents.length === 1 ? "original document" : "original documents"}`}</small>
         </span><ChevronRight size={17} /></span>
-        {other.documents.map((item) => <span className="fk-warranty-other-file" key={item.documentId}>
+        {other.documents.slice(0, otherDocumentLimit).map((item) => <span className="fk-warranty-other-file" key={item.documentId}>
           {documentName(item)} <small>{formatOf(item)}</small>
         </span>)}
+        {other.documents.length > otherDocumentLimit && <small className="fk-originals-more">+{other.documents.length - otherDocumentLimit} More</small>}
       </button>)}
     </>}
     {chosen.length > 0 && <div className="fk-warranty-original-sheet">
@@ -145,7 +147,8 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       aria-label={active ? documentName(active) : "Document preview"} onClose={() => setActive(null)}>
       {active && <>
         <button type="button" className="fk-document-close" aria-label="Close original" onClick={() => viewer.current.close()}><X size={17} /></button>
-        <SavedDocumentPreview key={active.documentId} item={active} title={documentName(active)} profilePreview />
+        <SavedDocumentPreview key={active.documentId} item={active} title={documentName(active)} profilePreview
+          originalUrl={() => getOriginalUrl(active)} allowShare={!active.sharedSource} />
       </>}
     </dialog>
   </section>;

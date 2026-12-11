@@ -39,6 +39,7 @@ import extraction_pilot
 import extraction_trace
 from extraction_fields import observation_status
 import policy_details
+import policy_batches
 from extraction_provider import ExtractionError, ExtractionRequest, extract_document
 
 logger = logging.getLogger(__name__)
@@ -240,6 +241,11 @@ def public(item, details=False):
         validation = dict(item["validation"])
         if "pageCount" in validation:
             validation["pageCount"] = int(validation["pageCount"])
+        if "unverifiedPageRanges" in validation:
+            validation["unverifiedPageRanges"] = [[int(page) for page in bounds] for bounds in validation["unverifiedPageRanges"]]
+            validation["policyFieldPages"] = {field: int(page) for field, page in validation["policyFieldPages"].items()}
+            validation["policyConflicts"] = [{**conflict, "page": int(conflict["page"]) if conflict["page"] is not None else None}
+                                             for conflict in validation["policyConflicts"]]
         result["validation"] = validation
     if result["scanStatus"] in ("QUEUED", "SCANNING"):
         elapsed = datetime.now(timezone.utc) - datetime.fromisoformat(item.get("startedAt", item["createdAt"]))
@@ -1404,16 +1410,33 @@ def scan(item):
         finally:
             body.close()
         media_format = FORMATS[item["mime"]][0]
+        batch_scan = None
         if media_format == "pdf":
             content = sanitize_pdf_bytes(content)
-        validation = validate_upload(content, media_format)
+            total = document_validation.page_count(content, media_format)
+            if policy_batches.BATCH_PAGES < total <= policy_batches.MAX_PAGES:
+                def read_batch(data, prompt):
+                    media = {"document": {"format": "pdf", "name": "Policy pages", "source": {"bytes": data}}}
+                    return read_extraction(bedrock_field_retry, media, prompt, 4096, "insurance_policy_batch")
+
+                batch_scan = policy_batches.long_policy(content, total, read_batch, project_policy)
+        validation = batch_scan[0] if batch_scan else validate_upload(content, media_format)
         values[":validation"] = validation
         update += ", validation = :validation"
         if validation["verdict"] != "single_document":
             values.update({":status": "VALIDATION_BLOCKED", ":pending": True})
             update += ", reviewPending = :pending"
             raise UploadValidationBlocked()
-        extracted, aadhaar_number, filing = extract(content, item["mime"], run)
+        if batch_scan:
+            extracted, terms = batch_scan[1]
+            aadhaar_number = None
+            kind = extracted["documentType"]
+            filing = {"category": "Insurance", "subcategory": kind,
+                      "subject": {"name": extracted["policy"]["policyholder"], "dateOfBirth": None},
+                      "people": policy_filing_people({}, extracted["coveredMembers"]), "additionalFields": terms,
+                      "extractionHasUnreadableFields": bool(validation["unverifiedPageRanges"] or validation["policyConflicts"])}
+        else:
+            extracted, aadhaar_number, filing = extract(content, item["mime"], run)
         extras = filing.pop("additionalFields", [])
         snapshot = filing.pop("candidateSnapshot", None)
         if classification := filing.pop("classification", None):
@@ -1967,6 +1990,10 @@ def additional_policy_details(key, item):
             or item.get("scanStatus") != "READY"
             or not policy_details.details_supported(item.get("extracted") or {})):
         return response(404, {"message": "Additional policy details are unavailable."})
+    if "unverifiedPageRanges" in (item.get("validation") or {}):
+        fields = [{**row, "page": int(row["page"])} for row in item.get("additionalFields", [])
+                  if row["id"].startswith("batch-policy-") and row.get("page") is not None]
+        return response(200, {"additionalFields": fields})
     identity = policy_details.cache_key(item, model, document_config.CONFIG_VERSION)
     cache = item.get("policyDetailsCache") or {}
     if cache.get("identity") == identity:

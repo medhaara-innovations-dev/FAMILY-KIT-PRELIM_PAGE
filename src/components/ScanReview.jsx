@@ -403,7 +403,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const extraFields = detail?.additionalFields ?? [];
   const hasDetails = hasExtractedValues(fields) || extraFields.length > 0;
   const rcNeedsVerification = fields?.documentType === "RC Book" && detail?.extractionOutcome === "partial";
-  const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification;
+  const unverifiedPolicyPages = detail?.validation?.unverifiedPageRanges || [];
+  const policyConflicts = detail?.validation?.policyConflicts || [];
+  const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification || unverifiedPolicyPages.length > 0 || policyConflicts.length > 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const rawTitle = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
   const title = detail?.education && fields?.title ? compactEducationTitle(rawTitle) : rawTitle;
@@ -510,6 +512,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               </div>}
               {detail?.candidateDiagnostics?.truncatedCount > 0 && <p role="status">Some extracted fields exceeded the document review limits.</p>}
               {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
+              {unverifiedPolicyPages.length > 0 && <p role="status">These pages still need review: {unverifiedPolicyPages.map(([first, last]) =>
+                first === last ? first : `${first}–${last}`).join(", ")}. Open the original to check them before saving.</p>}
+              {policyConflicts.length > 0 && <p role="status">Some policy values differ across pages. Check the original before saving.
+                {policyConflicts.some(({ page }) => page) && ` Conflicts were found on pages ${[...new Set(policyConflicts.map(({ page }) => page).filter(Boolean))].join(", ")}.`}</p>}
             </>} />
           </div>
         {(!aadhaarReview || editingAadhaar) && <CustomDocumentFields fields={customFields}

@@ -76,6 +76,10 @@ Purchase Invoice review displays the extracted purchase date and only the explic
 
 The main category shows an illustrated Warranties empty state when the selected family filter has no records in Invoice & Warranties. The Add Documents button opens the existing upload flow.
 
+The main Medical Records category shows an illustrated Health empty state when the selected family filter has no health documents. Add Health Record opens the document chooser with scanning and file upload options.
+
+With documents present, Health groups them by family member. Cards use saved profile measurements and show explicit allergies and existing conditions from reviewed, owned records. View Records opens a member originals screen with full-width image and first-page PDF previews, other member groups, and a download and share sheet for selected originals. More Actions uses the existing record and access checks.
+
 Saved warranty plans, standalone invoices, and service or cash receipts use the same summary card layout. Linked invoices appear with their product. Saved warranty plans appear as summary cards in the main Warranties list. Purchase On and Price use values saved on the warranty first, with the linked invoice as a fallback. Linked invoices can also supply the retailer. View Receipt and View Warranty open the product's Uploaded Originals screen, with cropped previews, access to the full originals, and selection for download and native file sharing where supported. Standalone warranties show their own original. Service calls use the printed service phone number.
 
 The main warranty card's More Actions menu offers Share, Download and Remove. Share and Download use the receipt when linked, or the warranty original otherwise. Manage access is shown as an inactive option. Remove asks for confirmation before deleting the original that backs the warranty card.
