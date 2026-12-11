@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { damagedDocumentAlert, damagedDocumentMessage } from "./damagedDocumentMessage.mjs";
-import { prepareUnlockedPdf } from "./prepareUnlockedPdf.mjs";
+import { prepareUnlockedPdf, UnlockedPdfTooLarge } from "./prepareUnlockedPdf.mjs";
 import "./UploadPdfPreview.css";
 
 function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
@@ -50,6 +50,7 @@ export default function UploadPdfPreview({ file, onUploadState }) {
     let stopped = false;
     let task;
     let protectedPdf = false;
+    let opened = false;
     setPdf(null);
     setError("");
     setPage(1);
@@ -72,6 +73,8 @@ export default function UploadPdfPreview({ file, onUploadState }) {
       };
       const document = await task.promise;
       if (stopped) return;
+      opened = true;
+      setPdf(document);
       submitPassword.current = null;
       if (protectedPdf) {
         setPasswordState("preparing");
@@ -82,11 +85,14 @@ export default function UploadPdfPreview({ file, onUploadState }) {
       } else {
         onUploadState({ source: file, status: "ready", file });
       }
-      setPdf(document);
     }
     load().catch((failure) => {
       if (stopped) return;
-      if (failure.name === "PasswordException" || protectedPdf) {
+      if (opened && protectedPdf) {
+        setError(failure instanceof UnlockedPdfTooLarge
+          ? "The password worked, but the unlocked copy is still over the 10 MiB upload limit. Upload a smaller unlocked copy."
+          : "The password worked, but FamilyKit couldn’t prepare the pages for upload. Please upload an unlocked copy.");
+      } else if (failure.name === "PasswordException" || protectedPdf) {
         setError("Could not unlock this PDF. Please upload an unlocked copy.");
       } else if (failure.name === "InvalidPDFException") {
         setError(damagedDocumentAlert(file));
@@ -137,6 +143,8 @@ export default function UploadPdfPreview({ file, onUploadState }) {
       <button type="button" className="fk-document-primary" onClick={unlock}>Unlock and continue</button>
       <small>The password stays in this browser. Extracting uploads an unlocked copy of the pages.</small>
     </div> : <p role={error ? "alert" : "status"}>{error || (passwordState === "preparing" ? "Preparing unlocked pages…" : "Loading PDF preview…")}</p>}
+    {pdf && error && <p role="alert">{error}</p>}
+    {pdf && passwordState === "preparing" && <p role="status">Password accepted. Preparing an unlocked copy for upload…</p>}
     {passwordState === "ready" && <p role="status">Unlocked. Extracting will upload an unlocked copy of the pages.</p>}
     <button className="fk-document-file fk-pdf-preview-action" type="button" disabled={!pdf}
       onClick={() => { full.current.showModal(); setFullOpen(true); }}><FileText size={18} aria-hidden="true" /> Open PDF preview</button>

@@ -4,6 +4,8 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
+
 Document review preselects a unique full-name profile match when there is no conflicting birth date or explicit profile selection. Users can choose another profile. Education review titles pair the candidate's name with the certificate caption and use one designation for SSC records.
 
 The optional manual percentage or grade-point input appears when aggregate marks are available and the document has no extracted percentage, CGPA, or SGPA.
@@ -77,6 +79,8 @@ Purchase Invoice review displays the extracted purchase date and only the explic
 The main category shows an illustrated Warranties empty state when the selected family filter has no records in Invoice & Warranties. The Add Documents button opens the existing upload flow.
 
 The main Medical Records category shows an illustrated Health empty state when the selected family filter has no health documents. Add Health Record opens the document chooser with scanning and file upload options.
+
+The main Property category shows an illustrated empty state when the selected family filter has no property documents. Add Property Record opens the document chooser. Saved property documents use cards with available property identifiers, area, sale price, registration and printed owners. View Records opens the document, and More Actions uses the existing file and access permissions.
 
 With documents present, Health groups them by family member. Cards use saved profile measurements and show explicit allergies and existing conditions from reviewed, owned records. View Records opens a member originals screen with full-width image and first-page PDF previews, other member groups, and a download and share sheet for selected originals. More Actions uses the existing record and access checks.
 

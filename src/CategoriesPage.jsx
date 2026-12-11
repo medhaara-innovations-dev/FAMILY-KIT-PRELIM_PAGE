@@ -45,6 +45,7 @@ import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import VehicleRecordCard, { isVehicleRegistration } from "./components/VehicleRecordCard.jsx";
 import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
 import HealthRecordCards, { groupHealthRecords } from "./components/HealthRecordCards.jsx";
+import PropertyRecordCard from "./components/PropertyRecordCard.jsx";
 import VehicleOriginals, { isPucDocument } from "./components/VehicleOriginals.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
@@ -65,6 +66,7 @@ import emptyDocumentsArt from "./assets/images/first-document-folder.svg";
 import emptyWarrantiesArt from "./assets/images/warranties-empty.png";
 import emptyVehiclesArt from "./assets/images/vehicles-empty.png";
 import emptyHealthArt from "./assets/images/medical-records-empty.png";
+import emptyPropertyArt from "./assets/images/property-empty.png";
 import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
 
 // ==========================================
@@ -282,10 +284,11 @@ export default function CategoriesPage() {
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
   const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
   const healthMain = mainCategory?.name === "Health & Reports";
+  const propertyMain = mainCategory?.name === "Property";
   const healthMemberId = healthMain ? params.get("healthMember") : null;
   const healthOriginalsOpen = healthMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
-  const loadSelfProfile = showEducationSelfName || healthMain;
+  const loadSelfProfile = showEducationSelfName || healthMain || propertyMain;
   const [selfProfile, setSelfProfile] = useState(null);
   useEffect(() => {
     if (!loadSelfProfile) return;
@@ -521,6 +524,8 @@ export default function CategoriesPage() {
     !documentsError && sectionDocuments?.length === 0;
   const emptyHealth = healthMain && !healthOriginalsOpen && !query && !recordId && !showingAttention &&
     !documentsError && sectionDocuments?.length === 0;
+  const emptyProperty = propertyMain && !query && !recordId && !showingAttention &&
+    !documentsError && sectionDocuments?.length === 0;
   const healthGroups = healthOriginalsOpen ? [...groupHealthRecords(sectionDocuments || [])].map(([id, originals]) => ({
     card: { id: id || "", title: id === SELF_PROFILE_ID ? selfProfile?.yourName || state?.healthTitle || "Me"
       : familyFilters.find((profile) => profile.id === id)?.name || (id === healthMemberId ? state?.healthTitle : null) || "Family member",
@@ -528,7 +533,7 @@ export default function CategoriesPage() {
   })) : [];
   const healthGroup = healthGroups.find(({ card }) => card.id === healthMemberId);
   const healthCardCount = healthMain && sectionDocuments ? new Set(sectionDocuments.map(({ memberId }) => memberId)).size : 0;
-  const emptyCategoryTitle = emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
+  const emptyCategoryTitle = emptyProperty ? "fk-property-empty-title" : emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
   const identityRecords = selectedDocuments?.filter((document) => inDocumentSection(document, identitySection)) || [];
   const typeProfileIds = selectedType ? new Set([...(documents || []), ...sharedDocuments]
@@ -726,7 +731,7 @@ export default function CategoriesPage() {
   };
 
   return (
-    <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}`}>
+    <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}`}>
       <div className="fk-cat-container">
         <div className="fk-cat-top fk-glass-header">
 
@@ -867,7 +872,7 @@ export default function CategoriesPage() {
           {!healthOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {healthMain
-                ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain
+                ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
                 ? sectionDocuments.length === 1 ? "Card" : "Cards"
                 : (section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
             </>) : "All Categories"}
@@ -881,7 +886,16 @@ export default function CategoriesPage() {
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
           aria-labelledby={emptyCategoryTitle || (recordId || healthOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
           aria-label={recordId ? "Document details" : healthOriginalsOpen ? "Medical originals" : vehicleId ? "Vehicle originals" : warrantyList ? "Warranty results" : undefined}>
-          {emptyHealth ? (
+          {emptyProperty ? (
+            <div className="fk-warranties-empty fk-property-empty">
+              <img src={emptyPropertyArt} alt="" />
+              <h2 id={emptyCategoryTitle}>No properties yet</h2>
+              <p>Add your properties to keep ownership, documents and key details in one place.</p>
+              <button type="button" onClick={openUpload}>
+                <span><Plus size={14} aria-hidden="true" /></span> Add Property Record
+              </button>
+            </div>
+          ) : emptyHealth ? (
             <div className="fk-warranties-empty fk-health-empty">
               <img src={emptyHealthArt} alt="" />
               <h2 id={emptyCategoryTitle}>No health records yet</h2>
@@ -946,7 +960,7 @@ export default function CategoriesPage() {
                     canManage={canManageDocument} onProfile={openDocumentProfile}
                     onRemoved={() => openSection(identitySection, null, selectedType)} />
                   : record.scanStatus ? <SavedDocumentPreview key={record.documentId} item={record}
-                    title={healthMain ? record.title || record.subcategory || record.fileName
+                    title={healthMain || propertyMain ? record.title || record.subcategory || record.fileName
                       : vehiclesMain ? record.subcategory || "Vehicle registration" : selectedType || identityType(record)}
                     profileLabel={profileLabel(record.memberId)}
                     actionsOpen={previewActionsId === record.documentId} onActionsClose={() => setPreviewActionsId(null)}
@@ -955,7 +969,7 @@ export default function CategoriesPage() {
                       window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
                     } : openUpload}
                     onManage={canManageDocument(record) ? () => openDocumentProfile(record, true) : undefined}
-                    onDeleted={() => openSection(healthMain || vehiclesMain || (financeOpen && selectedType === "Bank Accounts") ? section[0] : identitySection, null, selectedType)} />
+                    onDeleted={() => openSection(healthMain || propertyMain || vehiclesMain || (financeOpen && selectedType === "Bank Accounts") ? section[0] : identitySection, null, selectedType)} />
                   : record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>
@@ -1092,6 +1106,9 @@ export default function CategoriesPage() {
                   <span className="fk-cat-document-tile-icon"><Coins size={20} aria-hidden="true" /></span>
                   <span><strong>Bank Accounts</strong></span><ChevronRight size={17} aria-hidden="true" />
                 </button>}{sectionDocuments.filter((item) => mainCategory || !financeOpen || identityType(item) !== "Bank Accounts").map((document) => {
+                  if (propertyMain) return <PropertyRecordCard key={document.documentId} item={document}
+                    profiles={familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
+                    onView={() => openSection(section[0], document.documentId)} onActions={() => setVehicleActionItem(document)} />;
                   if (vehiclesMain && document.scanStatus === "READY" && !document.sharedSource && isVehicleRegistration(document)) {
                     return <VehicleRecordCard key={document.documentId} item={document}
                       profile={familyFilters.find(({ id }) => id === document.memberId)}
@@ -1193,6 +1210,8 @@ export default function CategoriesPage() {
         onManage={(item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined}
         onClose={() => setHealthActionRecords(null)} onRemoved={() => setHealthActionRecords(null)} />}
       {vehicleActionItem && <VehicleRecordActions key={vehicleActionItem.documentId} item={vehicleActionItem}
+        documentLabel={propertyMain ? "Property record" : undefined}
+        onManage={propertyMain ? (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined : undefined}
         onClose={() => setVehicleActionItem(null)} onRemoved={(id) => {
           if (id === vehicleId || id === recordId) openSection(section?.[0]);
         }} />}

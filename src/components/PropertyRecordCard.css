@@ -1,0 +1,8 @@
+.fk-property-card { padding: 11px 12px 9px; }
+.fk-property-card > header { grid-template-columns: auto minmax(0, 1fr); }
+.fk-property-card-line { display: flex; align-items: flex-start; gap: 4px; min-width: 0; font-size: 11px; }
+.fk-property-card-line svg { flex: none; color: #2d0b84; }
+.fk-property-card .fk-property-card-facts { grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 4px 0; }
+.fk-property-card-facts > div { align-items: flex-start; padding-inline: 4px; }
+.fk-property-card-owners { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.fk-property-card .fk-vehicle-card-view { background: transparent; color: #2d0b84; border: 1px solid #2d0b84; box-shadow: none; }

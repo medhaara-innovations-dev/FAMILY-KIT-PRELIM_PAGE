@@ -1,14 +1,15 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import { Download, Lock, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
-import { DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { deleteDocument, DOCUMENT_SAVED, downloadDocument } from "../api/documentsApi.js";
 import { originalShareFile } from "./originalShareFile.mjs";
 import "./VehicleRecordCard.css";
 
-export default function VehicleRecordActions({ item: initialItem, records, onClose, onRemoved, onManage, onProfile }) {
+export default function VehicleRecordActions({ item: initialItem, records, onClose, onRemoved, onManage, onProfile, documentLabel = "Vehicle registration" }) {
   const dialog = useRef(null);
   const [selectedId, setSelectedId] = useState("");
   const item = initialItem || records?.find(({ documentId }) => documentId === selectedId);
+  const originalUrl = item?.scanStatus ? downloadScan : downloadDocument;
   const [original, setOriginal] = useState(null);
   const [shareLoadFailed, setShareLoadFailed] = useState(false);
   const [waitingToShare, setWaitingToShare] = useState(false);
@@ -24,15 +25,15 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
     if (!nativeShare || !item || onProfile) return;
     const request = new AbortController();
     async function prepare() {
-      const response = await fetch(await downloadScan(item.documentId), { signal: request.signal, cache: "no-store" });
+      const response = await fetch(await originalUrl(item.documentId), { signal: request.signal, cache: "no-store" });
       if (!response.ok) throw new Error("Could not load the original.");
       const blob = await response.blob();
       if (request.signal.aborted) return;
-      setOriginal({ documentId: item.documentId, file: originalShareFile(blob, item, records ? "Health record" : "Vehicle registration") });
+      setOriginal({ documentId: item.documentId, file: originalShareFile(blob, item, records ? "Health record" : documentLabel) });
     }
     prepare().catch(() => { if (!request.signal.aborted) setShareLoadFailed(true); });
     return () => request.abort();
-  }, [item, nativeShare, records, onProfile]);
+  }, [item, nativeShare, records, onProfile, originalUrl, documentLabel]);
 
   const shareFile = original?.documentId === item?.documentId ? original?.file : null;
 
@@ -62,10 +63,10 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
     setMessage("");
     try {
       if (action === "download") {
-        window.location.assign(await downloadScan(item.documentId));
+        window.location.assign(await originalUrl(item.documentId));
         dialog.current?.close();
       } else {
-        await deleteScan(item.documentId);
+        await (item.scanStatus ? deleteScan : deleteDocument)(item.documentId);
         dialog.current?.close();
         window.dispatchEvent(new Event(DOCUMENT_SAVED));
         onRemoved(item.documentId);

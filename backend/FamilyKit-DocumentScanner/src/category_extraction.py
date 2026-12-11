@@ -12,6 +12,11 @@ HEALTH_FIELDS = (
     ("bloodGroup", "Blood group"), ("allergies", "Allergies and reactions"),
     ("healthConditions", "Existing health conditions"),
 )
+PROPERTY_FIELDS = (
+    ("propertyName", "Property name"), ("propertyType", "Property type"),
+    ("propertyId", "Property ID"), ("propertyArea", "Property area"),
+    ("khataNumber", "Khata number"),
+)
 
 SCHEMAS = {
     "Travel Ticket": ("Vehicles", "issued air, rail or bus ticket, including a confirmed e-ticket",
@@ -21,11 +26,11 @@ SCHEMAS = {
     "Sale Deed": ("Property & Home", "executed deed transferring ownership of real property",
         (("buyerName", "Buyer name"), ("sellerName", "Seller name"), ("propertyAddress", "Property address"),
          ("registrationNumber", "Registration number"), ("executionDate", "Execution date"),
-         ("registrationDate", "Registration date"))),
+         ("registrationDate", "Registration date"), ("salePrice", "Sale price")) + PROPERTY_FIELDS),
     "Property Tax Receipt": ("Property & Home", "receipt recording a property tax payment",
         (("ownerName", "Owner name"), ("propertyAddress", "Property address"),
          ("assessmentNumber", "Assessment number"), ("receiptNumber", "Receipt number"),
-         ("paymentDate", "Payment date"), ("taxPeriod", "Tax period"), ("amountPaid", "Amount paid"))),
+         ("paymentDate", "Payment date"), ("taxPeriod", "Tax period"), ("amountPaid", "Amount paid")) + PROPERTY_FIELDS),
     "Service Receipt": ("Bills & Warranties",
         "issued repair or maintenance receipt with service evidence such as labour charges, repair parts, or a complaint or service-job reference, even when headed Cash Receipt",
         (("customerName", "Customer name"), ("supplierName", "Supplier name"),
@@ -98,6 +103,10 @@ def prompt(kind):
         "Copy those lines in document order. Do not interpret results or infer instructions. "
         "Keep dates and identifiers tied to their explicit purpose. Never return Aadhaar, PAN, passport "
         "or bank identifiers, credentials, signatures or raw OCR. "
+        + ("Keep the printed property ID, tax assessment number, Khata number and registration number distinct. "
+           "Copy the area with its printed unit. Use only the explicitly stated sale consideration for salePrice. "
+           "Do not substitute assessed value, tax, fees or a receipt payment for the sale price. "
+           if category == "Property & Home" else "")
         + ("Only copy measurements, allergies, reactions and existing conditions explicitly attributed to this patient. "
            "Keep measurement units as printed. Omit negative or uncertain allergy and condition entries. "
            "Never infer a diagnosis or allergy from medicines, procedures, symptoms or lab flags. "

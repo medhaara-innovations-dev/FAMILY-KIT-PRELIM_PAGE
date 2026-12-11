@@ -123,6 +123,8 @@ During founding mode, the public status endpoint exposes displayRemainingFamilie
 
 ## Isolated document scanner
 
+Property sale deeds and tax receipts can capture the printed property name, type, property ID, area with unit, and Khata number. Sale deeds also capture an explicit sale consideration. A tax receipt's amount paid remains a separate field and is not used as the card price.
+
 Confirmed long insurance policies (13–144 PDF pages) can use a batched extraction path. The first 12 pages must establish the policy and its number. The remaining batches are read independently with one retry, and only verified batches contribute facts. The original is retained. The validation response includes absolute source pages for corroborated fields, conflicting field references, and unverified page ranges when present. A partial batch scan needs review. Other documents continue through the standard extraction path.
 
 Medical extraction uses the existing scanner contract for prescriptions, lab reports, discharge summaries, and other medical reports. These types allow printed patient measurements, blood group, allergies and reactions, and existing conditions. Prescription medicine and lab result lines stay in source order. Discharge summaries include printed admission and discharge dates, diagnoses, procedures, discharge instructions, and follow-up. These records do not update profile measurements.
