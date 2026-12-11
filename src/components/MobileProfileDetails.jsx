@@ -66,7 +66,7 @@ function SocialProfileAction({ field, label, Icon, value }) {
   );
 }
 
-export function MobileProfileActions({ mobile, profile = {}, canShare = true }) {
+export function MobileProfileActions({ mobile, profile = {}, canShare = true, documentTotal }) {
   const whatsappUrl = getWhatsAppUrl(mobile);
   const [shareStatus, setShareStatus] = useState("");
 
@@ -87,9 +87,9 @@ export function MobileProfileActions({ mobile, profile = {}, canShare = true }) 
 
   return (
     <div className="fk-mobile-profile-actions">
-      <div className="fk-profile-document-count" aria-label="Total documents unavailable">
+      <div className="fk-profile-document-count" aria-label={documentTotal == null ? "Total documents unavailable" : `Total documents: ${documentTotal}`}>
         <small>Total Documents</small>
-        <strong aria-hidden="true">–</strong>
+        <strong aria-hidden="true">{documentTotal ?? "–"}</strong>
       </div>
       <div className="fk-profile-social-actions" aria-label="Social actions">
         <SocialProfileAction field="instagramUrl" label="Instagram" Icon={InstagramLogo} value={profile.instagramUrl} />

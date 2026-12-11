@@ -81,3 +81,8 @@
 .fk-warranty-original-viewer { width: min(calc(100% - 20px), 420px); max-height: 90dvh; overflow: auto; }
 .fk-vehicle-originals .fk-warranty-other { border-inline-start-color: #526f8b; }
 .fk-vehicle-originals .fk-warranty-other-title > svg:first-child { color: #526f8b; }
+.fk-insurance-originals { padding-inline: 4px; }
+.fk-insurance-originals .fk-warranty-original-image { height: auto; aspect-ratio: 2.3; touch-action: pan-y; }
+.fk-insurance-originals .fk-warranty-original-image img { aspect-ratio: inherit; user-select: none; }
+.fk-insurance-originals .fk-warranty-other { border-inline-start-color: #2d0b84; }
+.fk-insurance-originals .fk-warranty-other-title > svg:first-child { color: #2d0b84; }

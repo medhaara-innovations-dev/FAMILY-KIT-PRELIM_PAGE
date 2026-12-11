@@ -122,7 +122,8 @@ export default function SharedDependentProfile() {
               <div className="fk-profile-relation-row"><p>{member.relationship}</p></div>
             </div>
             <MobileProfileDetails member={member} />
-            <MobileProfileActions member={member} mobile={member.mobile} canShare={false} />
+            <MobileProfileActions profile={member} mobile={member.mobile} canShare={false}
+              documentTotal={Array.isArray(data.documents) ? new Set(data.documents.map(({ id }) => id)).size : null} />
           </div>
         </section>
         {form && <form onSubmit={save} className="fk-profile-card fk-family-invitation-controls">

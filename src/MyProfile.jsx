@@ -59,6 +59,7 @@ export default function MyProfile() {
   const readOnly = fromFamily || state?.readOnly === true;
   const fileInputRef = useRef(null);
   const [profile, setProfile] = useState({});
+  const [documentCount, setDocumentCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [photoToCrop, setPhotoToCrop] = useState(null);
@@ -272,7 +273,7 @@ export default function MyProfile() {
             </div>
           </div>
           {!loading && <MobileProfileDetails member={profile} />}
-          {!loading && <MobileProfileActions mobile={profile.mobile} profile={profile} canShare={false} />}
+          {!loading && <MobileProfileActions mobile={profile.mobile} profile={profile} canShare={false} documentTotal={documentCount?.total} />}
         </section> : !profileForm && (
           <>
             <section className="fk-settings-card">
@@ -393,7 +394,7 @@ export default function MyProfile() {
             </div>
           </form>
         )}
-        {readOnly && <ProfileConnectedDocuments profileLayout />}
+        {readOnly && <ProfileConnectedDocuments profileLayout onDocumentTotal={setDocumentCount} />}
       </main>
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>

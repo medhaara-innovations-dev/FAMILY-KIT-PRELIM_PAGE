@@ -4,7 +4,7 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { ScanDetails, statusLabels } from "../DocumentScannerPage.jsx";
 
-export default function ScannedDocumentCard({ item, profileName, inlineDetails = false }) {
+export default function ScannedDocumentCard({ item, profileName, inlineDetails = false, onViewRecords }) {
   const [details, setDetails] = useState(null);
   const [loadingView, setLoadingView] = useState(false);
   const [viewError, setViewError] = useState("");
@@ -37,6 +37,7 @@ export default function ScannedDocumentCard({ item, profileName, inlineDetails =
         <p>{profileName && `${profileName} · `}{statusLabels[item.scanStatus] || item.scanStatus}</p>
       </div>
       <div className="fk-scanner-actions">
+        {onViewRecords && <button type="button" onClick={onViewRecords}>View Records</button>}
         {item.scanStatus === "READY" && <button type="button" disabled={loadingView}
           aria-expanded={inlineDetails ? Boolean(details) : undefined}
           onClick={() => inlineDetails && details ? setDetails(null) : view(item.documentId)}>

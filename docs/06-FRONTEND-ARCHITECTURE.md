@@ -4,6 +4,8 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
+
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
 
 Document review preselects a unique full-name profile match when there is no conflicting birth date or explicit profile selection. Users can choose another profile. Education review titles pair the candidate's name with the certificate caption and use one designation for SSC records.
@@ -45,6 +47,8 @@ Shared app motion in `src/responsive.css` adds short screen, card, and dialog en
 The Categories member filter uses the shared ProfileAvatar component to show the same profile photos as My Family. The All Family option has no avatar. Shared dependent profiles appear in Categories and Documents with their relationship labels. Documents includes the read-only files permitted by the dependent sharing grant.
 
 Family Member Profile and the read-only self profile use the same compact card, actions and Connected Documents controls at every viewport width. Wider viewports increase card width, spacing and action sizes. A family member’s email and address are available under Profile actions on all devices.
+
+Total Documents counts the distinct records available through the opened profile's Connected Documents. Owned records shared onward count once, and a shared profile counts only the originals granted to the viewer.
 
 The dashboard uses a single column on narrow displays and two columns on wider displays. From 1200 px, signed-in pages with primary navigation use a full-height left panel. The dashboard uses a main column for reminders, events and family profiles, with Quick Actions and Smart Suggestions in an adjacent column. Categories uses horizontal cards at that breakpoint. Signed-in screens with primary navigation use the shared FamilyBottomNav component. The desktop sidebar places Add above the links and highlights the active section. Narrower widths use the same five-item bottom navigation. Categories, the family directory and supported lists use wider grids from 768 px. Responsive overrides are in `src/responsive.css`.
 

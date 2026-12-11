@@ -111,6 +111,7 @@ export default function FamilyMemberProfile() {
 
 
   const [member, setMember] = useState(null);
+  const [documentCount, setDocumentCount] = useState(null);
 
   const [form, setForm] = useState({});
 
@@ -703,7 +704,8 @@ export default function FamilyMemberProfile() {
             </div>
             {!editing && <>
               <MobileProfileDetails member={member} />
-              <MobileProfileActions key={memberId} mobile={member.mobile} profile={member} canShare={!isConnectedProfile} />
+              <MobileProfileActions key={memberId} mobile={member.mobile} profile={member} canShare={!isConnectedProfile}
+                documentTotal={documentCount?.memberId === memberId ? documentCount.total : null} />
             </>}
             </div>
 
@@ -789,7 +791,7 @@ export default function FamilyMemberProfile() {
 
           ) : (
             <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member?.name}
-              accessEnabled={memberId !== CONNECTED_PROFILE_ID} manageEnabled={!isConnectedProfile} />
+              accessEnabled={memberId !== CONNECTED_PROFILE_ID} manageEnabled={!isConnectedProfile} onDocumentTotal={setDocumentCount} />
           )}
 
         </main>

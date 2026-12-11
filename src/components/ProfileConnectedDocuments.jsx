@@ -171,7 +171,7 @@ function DocumentThumbnail({ item, obscured, sharedMemberId }) {
 }
 
 export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, memberName = "Me",
-  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = true }) {
+  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = true, onDocumentTotal }) {
   const readOnly = Array.isArray(sharedRecords);
   const { documents, error } = useDocuments(accessEnabled && !readOnly, true, true);
   const [tab, setTab] = useState(readOnly ? "shared" : "mine");
@@ -198,6 +198,11 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const shared = readOnly
     ? sharedRecords.map((item) => ({ ...item, documentId: item.id }))
     : owned.filter((item) => accessFor(grants, item).length > 0);
+  const documentTotal = readOnly || (accessEnabled && documents)
+    ? new Set([...records, ...shared].map(({ documentId }) => documentId)).size : null;
+  useEffect(() => {
+    onDocumentTotal?.({ memberId, total: documentTotal });
+  }, [memberId, documentTotal, onDocumentTotal]);
   const activeId = params.get("profile-document");
   const active = (readOnly ? shared : records).find((item) => item.documentId === activeId);
   const visible = tab === "shared" ? shared : records;

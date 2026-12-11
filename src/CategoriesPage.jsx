@@ -285,6 +285,8 @@ export default function CategoriesPage() {
   const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
   const healthMain = mainCategory?.name === "Health & Reports";
   const propertyMain = mainCategory?.name === "Property";
+  const insuranceSection = section?.[0] === "Insurance";
+  const insuranceOriginalId = insuranceSection ? params.get("policy") : null;
   const healthMemberId = healthMain ? params.get("healthMember") : null;
   const healthOriginalsOpen = healthMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
@@ -532,6 +534,10 @@ export default function CategoriesPage() {
     device: { memberId: id } }, documents: originals,
   })) : [];
   const healthGroup = healthGroups.find(({ card }) => card.id === healthMemberId);
+  const insuranceGroups = insuranceOriginalId ? (sectionDocuments || []).map((item) => ({
+    card: { id: item.documentId, title: healthDocumentName(item), device: { memberId: item.memberId } }, documents: [item],
+  })) : [];
+  const insuranceGroup = insuranceGroups.find(({ card }) => card.id === insuranceOriginalId);
   const healthCardCount = healthMain && sectionDocuments ? new Set(sectionDocuments.map(({ memberId }) => memberId)).size : 0;
   const emptyCategoryTitle = emptyProperty ? "fk-property-empty-title" : emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
@@ -634,6 +640,7 @@ export default function CategoriesPage() {
     if (!documentsOpen) navigate("/my-family");
     else if (educationMemberId) selectEducationMember(null);
     else if (warrantyOriginalsId) openWarrantyOriginals(null);
+    else if (insuranceOriginalId) openInsuranceOriginals(null);
     else if (healthOriginalsOpen) openHealthOriginals(null);
     else if (vehicleId) openVehicleOriginals(recordId && { id: vehicleId, title: state?.vehicleTitle });
     else if (householdAssetId) openSection(section?.[0]);
@@ -642,6 +649,18 @@ export default function CategoriesPage() {
     else if (educationJourney || householdJourney || mainCategory) navigate("/categories", { state: { selectedFamily } });
     else if (section) openSection();
     else navigate("/categories", { state: { selectedFamily } });
+  }
+
+  function openInsuranceOriginals(id) {
+    setSearchOpen(false);
+    setSearchText("");
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("record");
+      if (id) next.set("policy", id);
+      else next.delete("policy");
+      return next;
+    });
   }
 
   function openHealthOriginals(id, title) {
@@ -749,12 +768,12 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
+            <h1>{insuranceOriginalId ? insuranceGroup?.card.title || "Insurance Records" : vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (healthOriginalsOpen ? healthGroup?.card.title || state?.healthTitle || "Health Records" : healthMain ? "Health" : mainCategory?.displayLabel ?? mainCategory?.name ??
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
-              {!healthOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
+              {!insuranceOriginalId && !healthOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -766,7 +785,13 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {healthOriginalsOpen ? <button type="button" className="fk-cat-search-btn" aria-label="More health record actions" aria-haspopup="dialog"
+              {insuranceOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More insurance record actions" aria-haspopup="dialog"
+                disabled={!insuranceGroup} onClick={() => {
+                  const item = insuranceGroup.documents[0];
+                  if (item.sharedSource) openDocumentProfile(item);
+                  else setVehicleActionItem(item);
+                }}><Ellipsis size={20} aria-hidden="true" /></button>
+                : healthOriginalsOpen ? <button type="button" className="fk-cat-search-btn" aria-label="More health record actions" aria-haspopup="dialog"
                 disabled={!healthGroup} onClick={() => setHealthActionRecords(healthGroup.documents)}><Ellipsis size={20} aria-hidden="true" /></button>
                 : vehicleId && !recordId ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More actions for registration certificate" aria-haspopup="dialog"
@@ -831,6 +856,7 @@ export default function CategoriesPage() {
                     if (educationMember) { selectEducationMember(filter.id); return; }
                     if (filter.id !== selectedFamily && identityOpen && recordId) openSection(identitySection, null, selectedType);
                     if (warrantyOriginalsId && filter.id !== selectedFamily) openWarrantyOriginals(null);
+                    if (insuranceOriginalId && filter.id !== selectedFamily) openInsuranceOriginals(null);
                     if (vehicleId && filter.id !== selectedFamily) openVehicleOriginals(null);
                     if (healthOriginalsOpen && filter.id !== selectedFamily) openHealthOriginals(null);
                     setSelectedFamily(filter.id);
@@ -869,7 +895,7 @@ export default function CategoriesPage() {
             )}
           </section>
 
-          {!healthOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!insuranceOriginalId && !healthOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {healthMain
                 ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
@@ -884,8 +910,8 @@ export default function CategoriesPage() {
             ========================================== */}
 
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
-          aria-labelledby={emptyCategoryTitle || (recordId || healthOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
-          aria-label={recordId ? "Document details" : healthOriginalsOpen ? "Medical originals" : vehicleId ? "Vehicle originals" : warrantyList ? "Warranty results" : undefined}>
+          aria-labelledby={emptyCategoryTitle || (insuranceOriginalId || recordId || healthOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
+          aria-label={insuranceOriginalId ? "Insurance originals" : recordId ? "Document details" : healthOriginalsOpen ? "Medical originals" : vehicleId ? "Vehicle originals" : warrantyList ? "Warranty results" : undefined}>
           {emptyProperty ? (
             <div className="fk-warranties-empty fk-property-empty">
               <img src={emptyPropertyArt} alt="" />
@@ -945,7 +971,12 @@ export default function CategoriesPage() {
                         : <ScannedDocumentCard item={item} profileName={profileLabel(item.memberId)} />}
                     </div>)}
                   </section>
-                ) : healthOriginalsOpen ? (healthGroup ? <WarrantyOriginals key={healthMemberId}
+                ) : insuranceOriginalId ? (insuranceGroup ? <WarrantyOriginals key={insuranceOriginalId}
+                  group={insuranceGroup} others={insuranceGroups.filter((group) => group !== insuranceGroup)}
+                  onOpenGroup={({ id }) => openInsuranceOriginals(id)} profileLabel={profileLabel}
+                  documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl}
+                  GroupIcon={HandHeart} variant="fk-insurance-originals" otherGroupLabel="Insurance Records" longPress />
+                  : <p role="status">This insurance record is unavailable.</p>) : healthOriginalsOpen ? (healthGroup ? <WarrantyOriginals key={healthMemberId}
                   group={healthGroup} others={healthGroups.filter((group) => group !== healthGroup)}
                   onOpenGroup={({ id, title }) => openHealthOriginals(id, title)} profileLabel={profileLabel}
                   documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl}
@@ -1117,11 +1148,12 @@ export default function CategoriesPage() {
                   }
                   if (document.scanStatus && !identityOpen) {
                     return <ScannedDocumentCard key={document.documentId} item={document}
+                      onViewRecords={insuranceSection && !document.reviewPending ? () => openInsuranceOriginals(document.documentId) : undefined}
                       profileName={profileLabel(document.memberId)} inlineDetails={Boolean(mainCategory)} />;
                   }
                   const Icon = section[1];
                   return <button className="fk-cat-document-tile" type="button" key={document.documentId}
-                    onClick={() => openSection(section[0], document.documentId, selectedType)}>
+                    onClick={() => insuranceSection ? openInsuranceOriginals(document.documentId) : openSection(section[0], document.documentId, selectedType)}>
                     <span className="fk-cat-document-tile-icon"><Icon size={20} aria-hidden="true" /></span>
                     <span><strong>{document.fileName}</strong><small>{profileLabel(document.memberId)}</small></span>
                     <ChevronRight size={17} aria-hidden="true" />
@@ -1211,9 +1243,11 @@ export default function CategoriesPage() {
         onClose={() => setHealthActionRecords(null)} onRemoved={() => setHealthActionRecords(null)} />}
       {vehicleActionItem && <VehicleRecordActions key={vehicleActionItem.documentId} item={vehicleActionItem}
         documentLabel={propertyMain ? "Property record" : undefined}
-        onManage={propertyMain ? (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined : undefined}
+        onProfile={insuranceOriginalId ? () => openDocumentProfile(vehicleActionItem) : undefined}
+        onManage={propertyMain || insuranceOriginalId ? (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined : undefined}
         onClose={() => setVehicleActionItem(null)} onRemoved={(id) => {
-          if (id === vehicleId || id === recordId) openSection(section?.[0]);
+          if (id === insuranceOriginalId) openInsuranceOriginals(null);
+          else if (id === vehicleId || id === recordId) openSection(section?.[0]);
         }} />}
 
       {/* ==========================================

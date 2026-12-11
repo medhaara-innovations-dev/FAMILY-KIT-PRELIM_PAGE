@@ -14,21 +14,48 @@ const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fil
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
 const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
 
-function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl }) {
+function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl, longPress }) {
   const tile = useRef(null);
+  const press = useRef(null);
+  const held = useRef(false);
   const preview = useDocumentThumbnail(item, getOriginalUrl, tile, true);
   const count = preview?.count || item.pageCount;
   useEffect(() => {
     if (count) onCount(item.documentId, count);
   }, [count, item.documentId, onCount]);
-  return <article className="fk-warranty-original" ref={tile}>
+  const selectable = !item.sharedSource && !item.reviewPending;
+  function stopPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  }
+  useEffect(() => stopPress, []);
+  return <article className="fk-warranty-original" ref={tile}
+    onPointerDown={longPress && selectable ? (event) => {
+      stopPress();
+      held.current = false;
+      if (event.button !== 0 || event.target.closest("header button")) return;
+      const { clientX, clientY } = event;
+      press.current = { clientX, clientY, timer: window.setTimeout(() => {
+        held.current = true;
+        press.current = null;
+        toggle();
+      }, 500) };
+    } : undefined}
+    onPointerMove={(event) => {
+      if (press.current && Math.hypot(event.clientX - press.current.clientX, event.clientY - press.current.clientY) > 8) stopPress();
+    }}
+    onPointerUp={stopPress} onPointerCancel={stopPress} onPointerLeave={stopPress}
+    onContextMenu={longPress && selectable ? (event) => event.preventDefault() : undefined}>
     <header><strong>{name}</strong>
       {!item.sharedSource && !item.reviewPending && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
         {selected ? <Check size={17} /> : <Circle size={17} />}
       </button>}
     </header>
-    <button type="button" className="fk-warranty-original-image" aria-label={`Open ${name}`} onClick={onOpen}>
-      {preview && <img src={preview.urls[0]} alt="" />}
+    <button type="button" className="fk-warranty-original-image" aria-label={`Open ${name}`} onClick={(event) => {
+      if (!held.current || event.detail === 0) onOpen();
+      held.current = false;
+    }}>
+      {preview && <img src={preview.urls[0]} alt="" draggable="false" />}
     </button>
     <footer><span>{count ? pagesOf(count) : ""}</span><span>{formatOf(item)}</span></footer>
   </article>;
@@ -36,7 +63,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
 
 export default function WarrantyOriginals({ group, others, onOpenGroup, profileLabel, onDeviceDetails,
   documentName = nameOf, groupName = warrantyProductName, GroupIcon = ShieldCheck, variant = "",
-  getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity }) {
+  getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity, longPress = false }) {
   const [selected, setSelected] = useState([]);
   const [counts, setCounts] = useState({});
   const [active, setActive] = useState(null);
@@ -106,7 +133,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       <span>{documents.length} {documents.length === 1 ? "document" : "documents"}</span></div>
     {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
     {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current} getOriginalUrl={getOriginalUrl}
-      selected={selected.includes(item.documentId)} onOpen={() => setActive(item)}
+      selected={selected.includes(item.documentId)} onOpen={() => setActive(item)} longPress={longPress}
       toggle={() => {
         setError("");
         setWaitingToShare(false);

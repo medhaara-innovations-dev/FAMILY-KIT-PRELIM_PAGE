@@ -944,6 +944,7 @@
 .fk-cat-page:is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicle-records, .fk-cat-page--health, .fk-cat-page--property) {
   background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
 }
+.fk-cat-page:has(.fk-insurance-originals) { background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px); }
 
 :is(.fk-cat-page--warranties-empty, .fk-cat-page--vehicles-empty, .fk-cat-page--health-empty, .fk-cat-page--property-empty) .fk-cat-content {
   justify-content: safe center;
