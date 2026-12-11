@@ -36,7 +36,18 @@ function suggestedCategory(type = "") {
   return "Other Documents";
 }
 
-function reviewDefaults(extracted) {
+function reviewDefaults(extracted, education) {
+  if (education && extracted) {
+    const student = extracted.details?.find(({ fieldKey }) => fieldKey === "studentName")?.value?.trim();
+    const qualification = extracted.details?.find(({ fieldKey }) => fieldKey === "qualification")?.value?.trim();
+    const title = extracted.title?.trim() || extracted.documentType || "Document";
+    const prefix = student ? `${student} – ` : "";
+    const caption = extracted.documentType === "SSC Certificate"
+      ? /^\s*(?:SSC(?: Certificate)?|Secondary School Certificate|10th(?: Class)?|Class 10)\s*$/i.test(qualification || "")
+        ? qualification : extracted.documentType
+      : title.startsWith(prefix) ? title.slice(prefix.length) : title;
+    return { ...extracted, title: `${prefix}${caption}`.slice(0, 500) };
+  }
   if (extracted?.aadhaar?.fullName && (!extracted.title?.trim() || extracted.title === extracted.documentType)) {
     return { ...extracted, title: `${extracted.aadhaar.fullName} – ${extracted.documentType}` };
   }
@@ -117,7 +128,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const primaryPeople = birth ? (child ? [child] : [])
     : people.filter(({ filingRole }) => filingRole === "primary" || filingRole === "joint");
   if (!birth && !primaryPeople.length && filing?.subject?.name) primaryPeople.push(filing.subject);
-  const memberId = profiles.some((profile) => profile.memberId === selectedMember) ? selectedMember : "";
+  const exactMatches = profilesReady && primaryPeople.length === 1 && !choosingAadhaarProfile && !selectedMember
+    ? profileNameCandidates(primaryPeople[0], profiles).filter(({ birthDateConflict, displayName }) =>
+      !birthDateConflict && sameNameSpelling(primaryPeople[0].name, displayName)) : [];
+  const matchedProfile = exactMatches.length === 1 ? exactMatches[0] : null;
+  const memberId = profiles.some((profile) => profile.memberId === selectedMember)
+    ? selectedMember : matchedProfile?.profile.memberId || "";
   const primarySuggestions = memberId ? [] : primaryPeople.map((person) => ({
     person, matches: profileNameCandidates(person, profiles).filter(({ profile }) =>
       !rejected.some((entry) => entry.person === person && entry.id === profile.memberId)),
@@ -215,7 +231,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       setBusy(false);
     }
   }
-  const profileName = profiles.find((profile) => profile.memberId === memberId)?.name || "the selected profile";
+  const selectedProfile = profiles.find((profile) => profile.memberId === memberId);
+  const profileName = selectedProfile?.matchName || selectedProfile?.name || "the selected profile";
 
   async function loadDetails() {
     if (busy) return;
@@ -224,7 +241,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     try {
       const record = await scannerRequest(`/${encodeURIComponent(scan.documentId)}`);
       setDetail(record);
-      setFields(reviewDefaults(record.extracted));
+      setFields(reviewDefaults(record.extracted, record.education));
       setAdditionalCorrections({});
       const category = record.filingSuggestion?.category;
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
@@ -451,7 +468,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <div className="fk-review-document-content">
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
-            <span className="fk-review-summary-copy"><strong>{(detail?.education && fields?.title) || fields?.documentType || "Document"}</strong><small>Original document available</small></span>
+            <span className="fk-review-summary-copy"><strong>{fields?.documentType === "SSC Certificate" && detail?.education
+              ? fields.title?.split(" – ").at(-1) || fields.documentType : fields?.documentType || "Document"}</strong><small>Original document available</small></span>
             <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
@@ -495,6 +513,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         {(!aadhaarReview || editingAadhaar) && <CustomDocumentFields fields={customFields}
           onChange={detail?.customFields ? setCustomFields : undefined} disabled={busy} />}
         <fieldset className="fk-review-filing"><legend>Record belongs to</legend>
+        {matchedProfile && <div className="fk-aadhaar-profile-suggestion">
+          <UserRound size={20} aria-hidden="true" />
+          <div><strong>{matchedProfile.displayName}</strong></div>
+          <button type="button" className="fk-review-secondary" disabled={busy}
+            onClick={() => setChoosingAadhaarProfile(true)}>Choose another</button>
+        </div>}
         {suggestedProfile && <><div className="fk-aadhaar-profile-suggestion">
           <UserRound size={20} aria-hidden="true" />
           <div><strong>{suggestedProfile.matches[0].displayName}</strong>
@@ -567,7 +591,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </div>
           </div>
         ))}
-        {!suggestedProfile && <label>Family profile<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
+        {!suggestedProfile && !matchedProfile && <label>Family profile<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
           <option value="">Choose a family profile</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>}

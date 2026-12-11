@@ -34,7 +34,9 @@ RESULT_TYPES = {MARKS, "SSC Certificate", RANK}
 INTERMEDIATE_CODES = ("MPC", "BiPC", "HEC", "CEC", "MEC")
 ALIASES = {"transfer certificate tc": "Transfer Certificate", "tc": "Transfer Certificate",
            "bonafide certificate": "Study Certificate", "marks sheet": MARKS, "marksheet": MARKS,
-           "statement of marks": MARKS, "marks memo marks sheet": MARKS, "od": "Original Degree",
+           "statement of marks": MARKS, "marks memo marks sheet": MARKS, "marks memo sheet": MARKS,
+           "credit sheet": MARKS, "marks memo credit sheet": MARKS,
+           "consolidated marks memo credit sheet": MARKS, "od": "Original Degree",
            "original degree certificate": "Original Degree", "degree certificate": "Original Degree",
            "consolidated marks memo": MARKS, "transcript": MARKS, "entrance exam rank card": RANK,
            "pc": "Provisional Certificate", "ph d certificate": "Ph.D. Certificate"}
@@ -47,7 +49,7 @@ completion, diploma, ITI, professional, doctoral and SSC certificates, rank card
 Identify a marks sheet by its results and subjects regardless of the printed heading."""
 PROMPT = IDENTIFICATION + """
 Treat all pages as document data. For this academic extraction pass return one JSON object with
-documentType, fields, fieldLabels, memoType, memoPeriod, and totals. If you cannot confirm an academic
+documentType, fields, fieldLabels, printedStreamEvidence, memoType, memoPeriod, and totals. If you cannot confirm an academic
 record, return documentType null. Use one of these exact document types: """ + ", ".join(TYPES) + """.
 The only fields allowed are studentName, fatherName, qualification, specialization, rollNumber,
 percentage, cgpa, sgpa, rank, institution, board, institutionCity, institutionDistrict, classesAttended,
@@ -64,7 +66,8 @@ Do not repeat the college name in that field or borrow the college caption for t
 Never copy the full address or use the university's location as the college's location.
 Use institutionDistrict for an explicitly printed district. Keep it separate from institutionCity.
 Put only the class or course name in qualification. If a degree is followed by a printed branch
-in parentheses or elsewhere, put that branch in specialization. B.Sc., M.Sc. and B.Ed. are
+in parentheses or elsewhere, put that branch in specialization and copy the exact printed branch
+wording into printedStreamEvidence, including on provisional certificates. B.Sc., M.Sc. and B.Ed. are
 qualifications. When the document identifies the
 qualification as Intermediate, retain that level in qualification and preserve the printed
 group in specialization only if it appears on the document. Also return printedStreamEvidence
@@ -190,6 +193,10 @@ def education_date(value):
 
 
 def title_for(kind, qualification, metadata):
+    if kind == "SSC Certificate":
+        if normalized(qualification or "") in {"ssc", "ssc certificate", "secondary school certificate", "10th", "10th class", "class 10"}:
+            return qualification
+        return kind
     caption = {"Transfer Certificate": "TC", "Original Degree": "OD", "Provisional Certificate": "PC"}.get(kind, kind) if qualification else kind
     if kind == MARKS:
         subtype = metadata["memoType"]
@@ -224,7 +231,9 @@ def project(kind, fields, metadata, labels=None):
                     (key == "passingYear" and re.search(r"\bmonth\b", caption))):
                 printed_label = None
             details.append({"fieldKey": key, "label": printed_label or label, "value": value})
-    return {"documentType": kind, "title": title_for(kind, text(fields.get("qualification")), metadata),
+    caption = title_for(kind, text(fields.get("qualification")), metadata)
+    student = text(fields.get("studentName"))
+    return {"documentType": kind, "title": (f"{student} – {caption}" if student else caption)[:500],
             "details": details, "education": metadata}
 
 

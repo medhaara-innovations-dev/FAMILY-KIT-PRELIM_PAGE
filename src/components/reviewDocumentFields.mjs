@@ -43,7 +43,7 @@ export function reviewDocumentRows(extracted, { education = false, manualEducati
   visit(extracted, [], []);
   if (education) {
     const fields = new Map(rows.map((row) => [row.fieldKey, row]));
-    if (manualEducationResult && !["percentage", "cgpa", "sgpa"].some((key) => fields.has(key))) {
+    if (manualEducationResult && fields.has("marksObtained") && !["percentage", "cgpa", "sgpa"].some((key) => fields.has(key))) {
       fields.set("manualEducationResult", { fieldKey: "manualEducationResult", label: "Percentage / CGPA", path: [] });
     }
     return educationOrder.flatMap((key) => fields.has(key) ? [fields.get(key)] : []);

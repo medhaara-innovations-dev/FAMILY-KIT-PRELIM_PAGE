@@ -4,6 +4,10 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Document review preselects a unique full-name profile match when there is no conflicting birth date or explicit profile selection. Users can choose another profile. Education review titles pair the candidate's name with the certificate caption and use one designation for SSC records.
+
+The optional manual percentage or grade-point input appears when aggregate marks are available and the document has no extracted percentage, CGPA, or SGPA.
+
 | Location | Role |
 |---|---|
 | [index.html](../index.html), [src/main.jsx](../src/main.jsx) | SPA mount, React Strict Mode, BrowserRouter and route declarations |

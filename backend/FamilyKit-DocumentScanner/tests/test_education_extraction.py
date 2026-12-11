@@ -72,7 +72,10 @@ class EducationExtractionTests(unittest.TestCase):
             ("Transfer Certificate", "B.Tech", "B.Tech TC"),
             ("Bonafide Certificate", "4th Class", "4th Class Study Certificate"),
             ("Study Certificate", "B.Tech", "B.Tech Study Certificate"),
-            ("SSC Certificate", "SSC", "SSC Certificate"),
+            ("SSC Certificate", "SSC", "SSC"),
+            ("SSC Certificate", "SECONDARY SCHOOL CERTIFICATE", "SECONDARY SCHOOL CERTIFICATE"),
+            ("PC", "M.Tech", "M.Tech PC"),
+            ("OD", "M.Tech", "M.Tech OD"),
             ("OD", "Degree", "Degree OD"),
             ("PC", "B.Tech", "B.Tech PC"),
             ("Course Completion Certificate", "New fictional course", "New fictional course Course Completion Certificate"),
@@ -83,11 +86,14 @@ class EducationExtractionTests(unittest.TestCase):
             ("Ph.D. Certificate", None, "Ph.D. Certificate"),
         ):
             with self.subTest(kind=kind, qualification=qualification):
-                document = education.extract({"documentType": kind, "fields": {"qualification": qualification}})
-                self.assertEqual(document["title"], expected)
+                document = education.extract({"documentType": kind, "fields": {
+                    "studentName": "Fixture Learner", "qualification": qualification}})
+                self.assertEqual(document["title"], f"Fixture Learner – {expected}")
                 self.assertEqual(education.field_values(document).get("qualification"), qualification)
 
     def test_memo_subtypes_and_period(self):
+        for heading in ("Marks Memo / Sheet", "Consolidated Marks Memo / Credit Sheet"):
+            self.assertEqual(education.recognized_type(heading), "Marks Memo")
         for subtype, period, caption in (
             ("Semester-wise", "1-1", "1-1 Marks Memo"),
             ("Consolidated", None, "Consolidated Marks Memo"),

@@ -789,6 +789,19 @@ def extract_academic_document(media):
     return education_extraction.extract({**academic, "totals": totals, "fieldLabels": labels})
 
 
+def route_academic_document(media, category, *document_types):
+    identified = any(education_extraction.recognized_type(kind) or
+                     (kind or "").casefold() == "education certificate" for kind in document_types)
+    if not identified and category != education_extraction.CATEGORY:
+        return None
+    if extracted := extract_academic_document(media):
+        return extracted, None, education_extraction.filing_suggestion(extracted)
+    if identified:
+        raise UploadValidationBlocked("uncertain")
+    # The broad category also includes non-academic career documents.
+    return None
+
+
 def extract_household_document(media, document_type):
     payload = read_extraction(bedrock_field_retry, media, household_extraction.PROMPT,
                               8192, "household_document_extraction")
@@ -901,13 +914,10 @@ def extract(content, mime, run=None):
                 return extracted, None, {"category": "Insurance", "subcategory": kind,
                     "subject": {"name": extracted["policy"]["policyholder"], "dateOfBirth": None},
                     "people": policy_filing_people(insurance, extracted["coveredMembers"])}
-        if (education_extraction.recognized_type(discovered_type)
-                or discovered_type.casefold() == "education certificate"):
-            modality = "document" if media_format == "pdf" else "image"
-            media = {modality: {"format": media_format, "source": {"bytes": content}}}
-            if extracted := extract_academic_document(media):
-                return extracted, None, education_extraction.filing_suggestion(extracted)
-            raise UploadValidationBlocked("uncertain")
+        modality = "document" if media_format == "pdf" else "image"
+        media = {modality: {"format": media_format, "source": {"bytes": content}}}
+        if academic := route_academic_document(media, safe_text(payload.get("category")), discovered_type):
+            return academic
         if discovered_type.casefold() == ration_card_extraction.TYPE.casefold() or identity_type(discovered_type) == ration_card_extraction.TYPE:
             modality = "document" if media_format == "pdf" else "image"
             return extract_ration_card(
@@ -1035,27 +1045,14 @@ def extract(content, mime, run=None):
         "bank details", "bank passbook", "bank statement", "cancelled cheque", "canceled check"
     ):
         return extract_bank_details(media)
-    education_hint = education_extraction.recognized_type(type_key) or education_extraction.recognized_type(document_type)
-    education_identified = type_key == "Education Certificate" or document_type.casefold() == "education certificate"
     household_types = {kind for kind in household_extraction.TYPES
                        if kind.casefold() in {(type_key or "").casefold(), document_type.casefold()}}
     if household_types:
         if len(household_types) != 1:
             raise UploadValidationBlocked("uncertain")
         return extract_household_document(media, next(iter(household_types)))
-    broad_category = safe_text(value.get("category"))
-    if (education_identified or broad_category == education_extraction.CATEGORY
-            or (not broad_category and (education_hint or type_key == "Education Certificate"))):
-        if extracted := extract_academic_document(media):
-            return extracted, None, education_extraction.filing_suggestion(extracted)
-        if education_hint or education_identified:
-            raise UploadValidationBlocked("uncertain")
-    if pilot_enabled and type_key == "Education Certificate":
-        proposed_type = document_recognition.text(document_recognition.proposal(value).get("type"))
-        if proposed_type and dynamic_fields.key(proposed_type) not in {
-            "certificate", "education certificate", "ssc certificate", "ssc",
-        }:
-            type_key = None
+    if academic := route_academic_document(media, safe_text(value.get("category")), type_key, document_type):
+        return academic
     category, allowed_fields = DOCUMENT_TYPES.get(type_key, (safe_text(value.get("category")), ()))
     category = category if category in DOCUMENT_CATEGORIES else "Other Documents"
     is_policy = category == "Insurance" and (type_key in DOCUMENT_TYPES or bool(re.search(r"insurance|policy", document_type, re.I)))
@@ -2198,6 +2195,8 @@ def save_review(key, item, data):
                 metadata.pop("percentage", None)
             if "manualEducationResult" in data:
                 result = education_extraction.manual_result(data["manualEducationResult"])
+                if not confirmed.get("marksObtained"):
+                    raise InvalidRequest("Enter a manual result only when aggregate marks are available on the document.")
                 if not result or any(confirmed.get(key) for key in education_extraction.RESULT_FIELDS):
                     raise InvalidRequest("Enter a percentage from 0 to 100, or a value followed by CGPA or SGPA.")
                 result_field, result_value = result

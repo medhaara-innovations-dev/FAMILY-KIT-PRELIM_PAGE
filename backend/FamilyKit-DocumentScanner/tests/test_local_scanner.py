@@ -699,23 +699,25 @@ class LocalScannerHttpTests(unittest.TestCase):
 
     def test_gemini_education_routes_to_shared_extractor(self):
         code = scanner(Storage())
-        discovery = SimpleNamespace(require_payload=lambda: {"documentType": "Statement of Marks"})
         extract_document = code["extract_document"]
-        with patch.dict(code, {"extract_document": lambda client, request: (
-            extract_document(client, request) if request.scope == "education_extraction" else discovery
-        )}), patch.object(code["extraction_trace"], "record_result"):
-            extracted, _, filing = code["extract"](
-                fixture("education-consolidated"), "application/pdf", {"provider": "gemini"},
-            )
-        self.assertEqual(extracted["documentType"], "Marks Memo")
-        self.assertEqual(filing["category"], "Education & Career")
-        self.assertNotIn("subjects", extracted["education"])
+        for payload in ({"documentType": "Marks Memo / Sheet"},
+                        {"documentType": "Academic Results Record", "category": "Education & Career"}):
+            discovery = SimpleNamespace(require_payload=lambda: payload)
+            with self.subTest(payload=payload), patch.dict(code, {"extract_document": lambda client, request: (
+                extract_document(client, request) if request.scope == "education_extraction" else discovery
+            )}), patch.object(code["extraction_trace"], "record_result"):
+                extracted, _, filing = code["extract"](
+                    fixture("education-consolidated"), "application/pdf", {"provider": "gemini"},
+                )
+                self.assertEqual(extracted["documentType"], "Marks Memo")
+                self.assertEqual(filing["category"], "Education & Career")
+                self.assertNotIn("subjects", extracted["education"])
 
     def test_education_marks_save_reopen_and_distinct_originals(self):
         certificate_path, certificate = self.scan("education")
         marks_path, marks = self.scan("education-consolidated")
-        self.assertEqual(certificate["title"], "B.Tech PC")
-        self.assertEqual(marks["title"], "B.Tech Consolidated Marks Memo")
+        self.assertEqual(certificate["title"], "Fixture Learner – B.Tech PC")
+        self.assertEqual(marks["title"], "Fixture Learner – B.Tech Consolidated Marks Memo")
         self.assertNotIn("percentage", marks["education"])
         self.assertEqual(marks["education"]["maximumMarks"], "1000")
         self.assertNotIn("subjects", marks["education"])

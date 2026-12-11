@@ -32,6 +32,10 @@ After explicit Step 4C approval, verify the branch and remote head. Stage exactl
 
 ### Scanner provider in Development
 
+On 2026-12-11, the shared academic route, marks memo aliases, printed specialization instructions, and manual result validation were deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `3adea03a-194e-43f4-b2f0-aceaf2954c07`, with a matching package hash. Manual percentage field visibility requires a separate frontend release.
+
+On 2026-12-11, the education certificate title update was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at revision `5a2ac5a7-3011-44e2-a9a5-bf749ea1eb6e`, with a matching package hash. Direct display of a unique profile match requires a separate frontend release.
+
 On 2026-12-10, a code-only update deployed PDF wrapper cleanup to `FamilyKit-DocumentScanner` in `ap-southeast-2`. AWS reported Active and Successful at configuration revision `db864bc8-c787-43af-a3fe-faa702894200`, with a matching package hash. Browser-side cleanup before preview requires a separate frontend release.
 
 On 2026-12-10, the Service Receipt extraction module was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2`. The code-only update replaced `category_extraction.py` in the existing package. Lambda reported Active and Successful at revision `1ffd9eed-f55e-44d7-a4b5-9e1bfb6d5d24`, with a matching package hash.
