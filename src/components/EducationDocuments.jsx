@@ -7,6 +7,7 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
 import { compactEducationTitle } from "./compactEducationTitle.mjs";
+import { sameNameSpelling } from "./documentNameMatching.mjs";
 import "./EducationDocuments.css";
 
 const keyOf = (item) => item.documentId;
@@ -14,6 +15,12 @@ const nameOf = (item) => {
   const title = item.title || item.subcategory || item.fileName;
   return isCareer(item) || title === item.fileName ? title : compactEducationTitle(title);
 };
+
+function certificateCaption(item, memberName) {
+  const title = nameOf(item);
+  const parts = title?.match(/^(.+?)(?:\s*[–—]\s*|\s+-\s+)(\S.*)$/u);
+  return parts && sameNameSpelling(parts[1], memberName) ? parts[2] : title;
+}
 
 const isCareer = (item) => /\b(resume|r?sum?|cv|curriculum vitae|offer letter|appointment letter|employment|experience letter|career)\b/i
   .test([item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " "));
@@ -427,11 +434,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
         certificateName, rollNumber, pursuing, records: originals }) => {
         const ids = originals.map(keyOf);
         const result = percentage || marks || grade;
-        const documentNames = originals.map((original) => {
-          const title = nameOf(original);
-          const prefix = certificateName && `${certificateName} – `;
-          return prefix && title?.toLowerCase().startsWith(prefix.toLowerCase()) ? title.slice(prefix.length) : title;
-        });
+        const documentNames = originals.map((original) => certificateCaption(original, certificateName));
         return <article key={key} className="fk-cat-document-group fk-education-qualification fk-education-qualification-card">
           <header>
             <span className="fk-education-qualification-icon"><GraduationCap size={20} strokeWidth={1.5} aria-hidden="true" /></span>
@@ -548,7 +551,7 @@ function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete 
           const items = group(person.id, career);
           const key = `${person.id}:${career}`;
           const names = (list) => list.map((item) => <li key={keyOf(item)}>
-            <span>{nameOf(item)}</span>
+            <span>{career ? nameOf(item) : certificateCaption(item, person.name)}</span>
           </li>);
           return <section key={key} className="fk-cat-document-group fk-education-member">
             <button type="button" className="fk-cat-document-tile" onClick={() => setGallery({ member: person.id, career })}>

@@ -92,7 +92,7 @@ Review displays complete numeric dates as day-month-year. Month-only dates displ
 
 Aadhaar review displays full birth dates as DD/MM/YYYY and year-only values as YYYY.
 
-In Education Documents, member summary rows display compact qualification titles where a supported degree phrase can be abbreviated. The rows omit file-type badges and keep saved titles available in the document viewer. More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
+In Education Documents, member summary rows display compact certificate captions and omit a title prefix that matches the member named in the card header. The rows omit file-type badges and keep saved titles available in the document viewer. More Actions lets users choose a certificate to remove when multiple documents are shown and no single target is selected. Removal uses the existing confirmation and delete flow. Shared copies are excluded from the chooser.
 
 The main Vehicles category shows an illustrated empty state when the selected family filter has no vehicle documents. Its Add Document button opens the existing upload flow.
 
