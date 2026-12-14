@@ -35,14 +35,15 @@ export default function InstalledPinGate({ children }) {
   const unlockPending = useRef(false);
 
   useEffect(() => {
-    if (!unlocked) return;
+    if (!account || !unlocked) return;
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
     const timer = window.setTimeout(() => {
+      setUnlocked(false);
       setAccount(null);
       navigate(invitationReturnPath(), { replace: true });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [navigate, unlocked]);
+  }, [account, navigate, unlocked]);
 
   useEffect(() => {
     if (!showIntro) return;
