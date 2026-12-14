@@ -90,4 +90,4 @@ No tracked GitHub Actions workflow was found in the assessed branch. CodePipelin
 
 See [contributing](../CONTRIBUTING.md), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [troubleshooting](15-TROUBLESHOOTING.md).
 
-On 2026-12-11, the Scan Usage & Cost code was deployed to the Sydney `FamilyKit-DocumentScanner` Lambda. AWS reported Active and Successful at revision `b7b7f287-cb4b-4472-a680-ec69edaad5d6` with a matching ZIP hash. A synthetic non-admin Lambda invocation returned 403. The admin API routes were absent at verification. The frontend release, route registration, admin group assignment, and model rate configuration remain pending.
+On 2026-12-14, the Scan Usage & Cost feature was removed. The Sydney `FamilyKit-DocumentScanner` Lambda was restored to the package immediately before that feature. AWS verified it as Active and Successful at revision `2fa833ce-bf03-486c-a0cb-54d9ce779989`. The admin API routes were absent.

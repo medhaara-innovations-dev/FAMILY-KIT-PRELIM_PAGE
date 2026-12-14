@@ -20,7 +20,6 @@ import MyProfile from "./MyProfile.jsx";
 import CategoriesPage from "./CategoriesPage.jsx";
 import NomineesPage from "./NomineesPage.jsx";
 import DocumentScannerPage from "./DocumentScannerPage.jsx";
-import ScanUsagePage from "./ScanUsagePage.jsx";
 import EventsCalendarPage from "./EventsCalendarPage.jsx";
 import DiaryPage from "./DiaryPage.jsx";
 import DiaryEditorPage from "./DiaryEditorPage.jsx";
@@ -82,7 +81,6 @@ createRoot(document.getElementById("root")).render(
         <Route path="/nominees" element={<NomineesPage />} />
         <Route path="/documents" element={<CategoriesPage />} />
         <Route path="/documents/scanner" element={<DocumentScannerPage />} />
-        <Route path="/admin/scan-usage" element={<ScanUsagePage />} />
         <Route path="/events" element={<EventsCalendarPage />} />
         <Route path="/diary" element={<DiaryPage />} />
         <Route path="/diary/new" element={<DiaryEditorPage />} />
