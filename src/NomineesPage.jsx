@@ -122,6 +122,25 @@ function NomineeDocument({ record, profileLabel, onDeleted }) {
   return <SavedDocumentPreview item={item} title={record.title} profileLabel={profileLabel} onDeleted={onDeleted} />;
 }
 
+function nomineeSharePercentage(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const match = /^(\d{1,3}(?:\.\d+)?)\s*(?:%|percent|per cent)?$/i.exec(text);
+  return match && Number(match[1]) <= 100 ? `${match[1]}%` : null;
+}
+
+const indianWholeAmount = new Intl.NumberFormat("en-IN");
+const rupeeMarker = /₹|\b(?:rs\.?|inr|rupees?)\b/i;
+
+function displayNomineeSumInsured(value, caption) {
+  if (!rupeeMarker.test(caption || "")) return value;
+  const amount = String(value).replace(/₹|\b(?:rs|inr|rupees?)\b\.?/gi, "").trim()
+    .replace(/\s*\/-$/, "").trim();
+  if (!/^\d[\d,]*(?:\.0+)?$/.test(amount)) return value;
+  const whole = Number(amount.replaceAll(",", ""));
+  return Number.isSafeInteger(whole) ? `${indianWholeAmount.format(whole)}/-` : value;
+}
+
 function NomineeRecord({ record, onView, onActions }) {
   const [detail, setDetail] = useState(null);
   useEffect(() => {
@@ -133,11 +152,12 @@ function NomineeRecord({ record, onView, onActions }) {
   }, [record.documentId]);
 
   const policy = detail?.extracted?.policy;
+  const sumInsuredCaption = detail?.extracted?.policyCaptions?.sumInsured;
   const people = detail?.extracted?.nominees;
   const matching = Array.isArray(people) ? people.filter(({ name }) => record.nomineeNames.has(nomineeNameKey(name))) : [];
-  const shares = [...new Set(matching.map(({ share }) => share).filter(Boolean))];
+  const shares = [...new Set(matching.map(({ share }) => nomineeSharePercentage(share)).filter(Boolean))];
   const share = shares.length === 1 ? shares[0] : null;
-  const shareCaptions = [...new Set(matching.filter((person) => person.share === share)
+  const shareCaptions = [...new Set(matching.filter((person) => nomineeSharePercentage(person.share) === share)
     .map(({ shareCaption }) => shareCaption).filter(Boolean))];
   const item = { ...detail, documentId: record.documentId, fileName: detail?.fileName || record.title, scanStatus: "READY" };
   return <article className="fk-nominee-card fk-nominee-record">
@@ -146,14 +166,17 @@ function NomineeRecord({ record, onView, onActions }) {
       <div>
         <h3>{record.title}</h3>
         <span className="fk-nominee-relation">{policy?.coverageType || "Insurance Policy"}</span>
-        {record.relationship && <p><small>Relationship on policy</small>{record.relationship}</p>}
-        {policy?.policyNumber && <p><small>Policy No.</small>{policy.policyNumber}</p>}
       </div>
     </div>
-    {(share || policy?.sumInsured) && <div className="fk-nominee-record-facts">
-      {share && <div>{shareCaptions.length === 1 && <small>{shareCaptions[0]}</small>}{share}</div>}
-      {policy?.sumInsured && <div>{detail.extracted.policyCaptions?.sumInsured &&
-        <small>{detail.extracted.policyCaptions.sumInsured}</small>}{policy.sumInsured}</div>}
+    {(record.relationship || policy?.policyNumber) && <div className="fk-nominee-record-facts">
+      {policy?.policyNumber && <div><small>{detail.extracted.policyCaptions?.policyNumber || "Policy No."}</small>
+        <span>{policy.policyNumber}</span></div>}
+      {record.relationship && <div><small>Relationship on policy</small><span>{record.relationship}</span></div>}
+    </div>}
+    {(share || policy?.sumInsured) && <div className="fk-nominee-record-facts fk-nominee-record-amounts">
+      {share && <div>{shareCaptions.length === 1 && <small>{shareCaptions[0]}</small>}<strong>{share}</strong></div>}
+      {policy?.sumInsured && <div>{sumInsuredCaption && <small>{sumInsuredCaption}</small>}
+        <strong>{displayNomineeSumInsured(policy.sumInsured, sumInsuredCaption)}</strong></div>}
     </div>}
     <div className="fk-nominee-record-actions">
       <button type="button" onClick={() => onView(record.documentId)}>View Record <Eye size={15} aria-hidden="true" /></button>
@@ -306,9 +329,6 @@ export default function NomineesPage() {
                 <span className="fk-nominee-info">
                   <strong>{selected.displayName}</strong>
                   <NomineeRelationship relationship={selected.relationship} relationshipFromPolicy={selected.relationshipFromPolicy} />
-                  <span className="fk-nominee-count"><UserRoundCheck size={12} aria-hidden="true" />
-                    Nominated in {selected.policies.length} {selected.policies.length === 1 ? "Record" : "Records"}
-                  </span>
                 </span>
                 {selected.profile && <button type="button" className="fk-nominee-chevron" aria-label="Open family profile"
                   onClick={() => navigate(selected.profile.memberId === SELF_PROFILE_ID ? "/my-profile"
@@ -317,7 +337,13 @@ export default function NomineesPage() {
                   <ChevronRight size={17} aria-hidden="true" />
                 </button>}
               </div>
-              <div className="fk-nominee-total"><FileText size={20} aria-hidden="true" /><span>Total Records<strong>{selected.policies.length}</strong></span></div>
+              <div className="fk-nominee-total">
+                <FileText size={20} aria-hidden="true" />
+                <span>Total Records<strong>{selected.policies.length}</strong></span>
+                <dl className="fk-nominee-category-counts">
+                  <div><dt>Insurance</dt><dd>{selected.policies.length}</dd></div>
+                </dl>
+              </div>
             </article>
             <h2>Nominee Details</h2>
             <div className="fk-nominee-records">

@@ -8,9 +8,11 @@ Nominees shows an illustrated empty state after a successful load with no record
 
 Nominees family filter chips reuse the Documents profile photo component and avatar styling.
 
+Nominee Profile shows one total and a breakdown of its available record categories. The current nominee API supplies Insurance records.
+
 Populated Nominees views resolve unique full-name matches automatically, ignoring common leading honorifics, case, punctuation, spacing, and name order. Groups matched to the same family profile use its name, photo and relationship and count each linked document once. Unmatched or ambiguous nominees show the recorded name. Selecting a card opens Nominee Profile with its linked insurance policies. View Record opens the saved original using the shared document preview.
 
-Nominee policy cards show the saved share and sum insured when available. They use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
+Nominee policy cards show the saved percentage and sum insured per policy when available. A saved numeric share such as 100 is displayed as 100%. Cards use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
 
 Nominee matching includes connected and shared family profiles shown in My Family. A connected profile replaces its linked managed entry during matching so the two entries do not make the same person appear ambiguous.
 

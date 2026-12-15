@@ -1103,9 +1103,26 @@
 }
 .fk-nominee-total svg, .fk-nominee-record-icon { color: #2d0b84; }
 .fk-nominee-total strong { display: block; font-size: 19px; line-height: 1.15; }
-.fk-nominee-records { display: grid; gap: 8px; margin-inline: 7px; }
-.fk-nominee-record { padding: 10px 12px; }
-.fk-nominee-record-head { display: flex; align-items: flex-start; gap: 10px; }
+.fk-nominee-category-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+  margin: 0 0 0 auto;
+}
+.fk-nominee-category-counts > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ebe6f7;
+  color: #2d0b84;
+}
+.fk-nominee-category-counts dd { margin: 0; font-weight: 800; }
+.fk-nominee-records { display: grid; gap: 10px; margin-inline: 7px; }
+.fk-nominee-record { display: grid; gap: 9px; padding: 12px; }
+.fk-nominee-record-head { display: flex; align-items: center; gap: 10px; }
 .fk-nominee-record-head > div { min-width: 0; overflow-wrap: anywhere; }
 .fk-nominee-record-icon {
   flex: 0 0 42px;
@@ -1115,13 +1132,13 @@
   border-radius: 7px;
   background: #ebe6f7;
 }
-.fk-nominee-record h3 { margin: 0 0 2px; font: 500 12px/1.25 Poppins, sans-serif; }
-.fk-nominee-record p { margin: 5px 0 0; font-size: 12px; }
-.fk-nominee-record small, .fk-nominee-record dt { display: block; font-size: 9px; color: #635e6b; }
-.fk-nominee-record-facts { display: flex; gap: 14px; margin: 6px 0 0; }
-.fk-nominee-record-facts > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.fk-nominee-record-facts dd { margin: 0; font-size: 11px; }
-.fk-nominee-record-actions { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.fk-nominee-record h3 { margin: 0 0 3px; font: 500 13px/1.35 Poppins, sans-serif; }
+.fk-nominee-record small { display: block; font-size: 10px; color: #635e6b; }
+.fk-nominee-record-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); gap: 8px 12px; }
+.fk-nominee-record-facts > div { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.fk-nominee-record-amounts { padding: 7px 9px; border-radius: 8px; background: #ebe6f7; }
+.fk-nominee-record-amounts strong { color: #2d0b84; font-size: 13px; }
+.fk-nominee-record-actions { display: flex; align-items: center; gap: 8px; }
 .fk-nominee-record-actions button, button.fk-nominee-chevron {
   border: 0;
   color: #2d0b84;
