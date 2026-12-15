@@ -42,6 +42,7 @@ import WarrantyOriginals, { warrantyProductName } from "./components/WarrantyOri
 import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
 import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
+import InsurancePolicyCard from "./components/InsurancePolicyCard.jsx";
 import VehicleRecordCard, { isVehicleRegistration } from "./components/VehicleRecordCard.jsx";
 import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
 import HealthRecordCards, { groupHealthRecords } from "./components/HealthRecordCards.jsx";
@@ -286,6 +287,7 @@ export default function CategoriesPage() {
   const healthMain = mainCategory?.name === "Health & Reports";
   const propertyMain = mainCategory?.name === "Property";
   const insuranceSection = section?.[0] === "Insurance";
+  const insuranceMain = insuranceSection && mainCategory?.name === "Insurance";
   const insuranceOriginalId = insuranceSection ? params.get("policy") : null;
   const healthMemberId = healthMain ? params.get("healthMember") : null;
   const healthOriginalsOpen = healthMemberId !== null;
@@ -1140,6 +1142,12 @@ export default function CategoriesPage() {
                   if (propertyMain) return <PropertyRecordCard key={document.documentId} item={document}
                     profiles={familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                     onView={() => openSection(section[0], document.documentId)} onActions={() => setVehicleActionItem(document)} />;
+                  if (insuranceMain && document.scanStatus === "READY" && !document.reviewPending && !document.sharedSource) {
+                    return <InsurancePolicyCard key={document.documentId} item={document}
+                      profileName={familyFilters.find(({ id }) => id === document.memberId)?.name}
+                      onViewRecords={() => openInsuranceOriginals(document.documentId)}
+                      onViewDetails={() => openSection(section[0], document.documentId, selectedType)} />;
+                  }
                   if (vehiclesMain && document.scanStatus === "READY" && !document.sharedSource && isVehicleRegistration(document)) {
                     return <VehicleRecordCard key={document.documentId} item={document}
                       profile={familyFilters.find(({ id }) => id === document.memberId)}

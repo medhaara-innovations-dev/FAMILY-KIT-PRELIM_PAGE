@@ -238,7 +238,11 @@ export default function NomineesPage() {
   const empty = !error && nominees?.length === 0;
   const filters = [{ memberId: "all-family", label: "All Family" }, { memberId: SELF_PROFILE_ID, label: "Self(Me)" },
     ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID)
-      .map(({ memberId, name, relationship }) => ({ memberId, label: relationship || name }))];
+      .map(({ memberId, name, relationship }) => ({
+        memberId,
+        label: relationship || name,
+        photoUrl: connectedMember?.linkedMemberId === memberId ? connectedMember.photoUrl || null : undefined,
+      }))];
   const populated = Boolean(nominees?.length);
   const selectedLabel = filters.find(({ memberId }) => memberId === family)?.label || "All Family";
   const nomineeId = params.get("nominee");
@@ -279,11 +283,15 @@ export default function NomineesPage() {
         {!nomineeId && <section className="fk-cat-filter-section" aria-label="View records of">
           <p className="fk-cat-filter-label">View Records of</p>
           <div className="fk-cat-filter-scroll">
-            {filters.map(({ memberId, label }) => <button key={memberId} type="button"
+            {filters.map(({ memberId, label, photoUrl }) => <button key={memberId} type="button"
               className={`fk-cat-filter${family === memberId ? " fk-cat-filter-active" : ""}`}
               aria-pressed={family === memberId} onClick={() => setFamily(memberId)}>
-              {memberId !== "all-family" && <span className="fk-cat-filter-avatar" aria-hidden="true" />}
-              {label}
+              {memberId !== "all-family" && <span className="fk-cat-radio" aria-hidden="true">
+                <ProfileAvatar memberId={memberId} connectedPhotoUrl={photoUrl} className="fk-cat-filter-avatar">
+                  {photoUrl === undefined ? <span /> : null}
+                </ProfileAvatar>
+              </span>}
+              <span>{label}</span>
             </button>)}
           </div>
         </section>}

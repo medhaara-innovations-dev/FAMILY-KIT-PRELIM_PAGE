@@ -1,0 +1,83 @@
+.fk-insurance-policy {
+  width: min(100%, 420px);
+  min-height: min(255px, 68vw);
+  margin-inline: auto;
+  padding: 12px;
+  border: 1px solid #b294ff;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #ebe6f7, #fff 38%);
+  box-shadow: 0 4px 13px #2d0b8415;
+  color: #050011;
+  font-family: Mulish, sans-serif;
+}
+.fk-insurance-policy-head { display: flex; align-items: flex-start; gap: 8px; }
+.fk-insurance-policy-head > div { flex: 1; min-width: 0; }
+.fk-insurance-policy-head h3, .fk-insurance-policy-details h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 600 13px/1.25 Poppins, sans-serif;
+}
+.fk-insurance-policy-head p { margin: 2px 0 0; font-size: 11px; overflow-wrap: anywhere; }
+.fk-insurance-policy-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: #ebe6f7;
+  color: #2d0b84;
+}
+.fk-insurance-status { padding: 3px 7px; border-radius: 999px; background: #ebe6f7; color: #2d0b84; font-size: 10px; }
+.fk-insurance-status[data-status="Expired"] { color: #b42318; }
+.fk-insurance-policy-summary, .fk-insurance-policy-dates { display: grid; gap: 6px 10px; margin: 8px 0; }
+.fk-insurance-policy-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fk-insurance-policy-dates { grid-template-columns: repeat(auto-fit, minmax(75px, 1fr)); }
+.fk-insurance-policy-summary > div { min-width: 0; padding-top: 5px; border-top: 1px solid #edeaf3; }
+.fk-insurance-policy dt { font-size: 10px; color: #4d485a; overflow-wrap: anywhere; }
+.fk-insurance-policy dd { margin: 1px 0 0; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+.fk-insurance-policy dd small { font-size: 10px; font-weight: 500; }
+.fk-insurance-policy-number { display: flex; align-items: center; gap: 4px; }
+.fk-insurance-policy-number span { min-width: 0; }
+.fk-insurance-policy-number button, .fk-insurance-policy-toggle, .fk-insurance-policy-details button {
+  background: transparent; border: 0; color: #2d0b84; cursor: pointer;
+}
+.fk-insurance-policy-number button { display: grid; place-items: center; min-width: 24px; min-height: 24px; padding: 0; }
+.fk-insurance-policy-due {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #ebe6f7;
+  color: #2d0b84;
+  font-size: 11px;
+}
+.fk-insurance-policy-due strong { margin-inline-start: auto; text-align: end; }
+.fk-insurance-policy-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms ease; }
+.fk-insurance-policy-expand[data-expanded="true"] { grid-template-rows: 1fr; }
+.fk-insurance-policy-expand > div { min-height: 0; overflow: hidden; }
+.fk-insurance-policy-details { margin-top: 8px; padding: 9px; border: 1px solid #edeaf3; border-radius: 10px; }
+.fk-insurance-policy-details ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 6px 0; padding: 0; }
+.fk-insurance-policy-details li { padding: 3px 7px; border-radius: 999px; background: #ebe6f7; font-size: 11px; }
+.fk-insurance-policy-details > :is(a, button) {
+  display: flex; align-items: center; gap: 5px; width: 100%; padding: 7px 0;
+  border-top: 1px solid #edeaf3; color: #2d0b84; font-size: 12px; text-decoration: none;
+}
+.fk-insurance-policy-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+.fk-insurance-policy-actions > * {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px;
+  padding: 3px; border: 1px solid #2d0b84; border-radius: 999px; background: #fff;
+  color: #2d0b84; font: 500 11px/1.2 Poppins, sans-serif; text-decoration: none; cursor: pointer;
+}
+.fk-insurance-policy-actions .fk-insurance-pay { background: #2d0b84; color: #fff; }
+.fk-insurance-policy-actions button:disabled { opacity: .55; cursor: default; }
+.fk-insurance-policy-toggle {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; min-height: 30px; margin-top: 3px; font: 600 11px/1.2 Poppins, sans-serif;
+}
+.fk-insurance-policy-toggle svg { transition: transform 260ms ease; }
+.fk-insurance-policy-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.fk-insurance-loading { font-size: 11px; color: #4d485a; }
+@media (prefers-reduced-motion: reduce) {
+  .fk-insurance-policy-expand, .fk-insurance-policy-toggle svg { transition: none; }
+}

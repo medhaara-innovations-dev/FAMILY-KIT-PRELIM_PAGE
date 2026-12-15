@@ -6,6 +6,8 @@ Last verified: 2026-11-22.
 
 Nominees shows an illustrated empty state after a successful load with no records for the selected family filter. The header plus and Add Document button both open the shared document upload dialog.
 
+Nominees family filter chips reuse the Documents profile photo component and avatar styling.
+
 Populated Nominees views resolve unique full-name matches automatically, ignoring common leading honorifics, case, punctuation, spacing, and name order. Groups matched to the same family profile use its name, photo and relationship and count each linked document once. Unmatched or ambiguous nominees show the recorded name. Selecting a card opens Nominee Profile with its linked insurance policies. View Record opens the saved original using the shared document preview.
 
 Nominee policy cards show the saved share and sum insured when available. They use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
@@ -17,6 +19,8 @@ An initial can match the first letter of a full name word when the names still s
 Nominees without a matched family relationship can show the relationship saved on their policies. The summary shows a policy relationship when the available values agree. Each linked record shows its own printed relationship when present.
 
 Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
+
+The Insurance main category uses compact expandable policy cards for saved structured scans. Pay Premium opens a known official insurer portal during the 30 calendar days before an explicit due date through the due date, using India time. Inferred renewal references and single-premium policies do not activate payment. The payment link does not submit a payment or share policy fields.
 
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
 
