@@ -38,7 +38,9 @@ with documentType, title, policy, coveredMembers, insuredPeople, nominees, advis
 Return Health Insurance Policy or Life Insurance Policy when the coverage establishes that type,
 otherwise Insurance Policy. Return documentType null when the file is not a policy.
 In policy return policyholder (the proposer or policyholder, never another insured member),
-insurer, planName, policyNumber, inceptionDate, startDate, expiryDate, premium and paymentFrequency.
+insurer, planName, policyNumber, inceptionDate, startDate, expiryDate, premium, paymentFrequency and sumInsured.
+Identify sumInsured by meaning as the explicitly printed insured coverage amount. Preserve the
+printed amount and currency. Keep premium, benefit sublimits and unrelated amounts separate.
 Inception is the original policy inception, start is the current coverage start, and expiry is the
 current coverage end. Use ISO dates for these dates. If both inception and start refer to the same
 date, return only the applicable printed field. Use the exact premium amount and currency; read
@@ -46,8 +48,10 @@ annual, half-yearly, quarterly, monthly or another mode only when expressly stat
 frequency. Do not infer payment frequency from policy duration. Return coveredMembers as a list
 of insured names. In insuredPeople return name and ISO dateOfBirth only when the birth date is
 explicitly associated with that insured member in the policy. In nominees return a list of
-objects with name, dateOfBirth and relationship,
-using the same person's printed information. In advisorContact return name and mobile only when
+objects with name, dateOfBirth, relationship, share and shareCaption, using the same person's
+printed information and table position. Return the nominee's printed allocation as a string and
+the exact caption of its label or column as shareCaption when available. Omit an unprinted share,
+including for a sole nominee. In advisorContact return name and mobile only when
 linked to an advisor, agent or intermediary. Exclude insurer support contacts from the summary.
 Use policyCaptions for exact printed captions keyed by the policy or advisor field. Omit missing,
 unreadable or uncertain facts. Do not extract detailed policy terms in this pass."""

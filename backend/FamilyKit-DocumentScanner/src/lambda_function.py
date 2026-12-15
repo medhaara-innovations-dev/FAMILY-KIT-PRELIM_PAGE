@@ -104,7 +104,11 @@ inceptionDate, startDate, expiryDate, renewalDate, sumInsured, premium, paymentF
 Keep original policy inception and current coverage start distinct. Use only an explicitly printed
 payment frequency. A policy term does not establish the payment frequency.
 coveredMembers is an array of names. advisorContact has name and mobile, only for an explicitly
-identified advisor or agent. nominees is an array of objects with name, dateOfBirth, relationship and share.
+identified advisor or agent. Identify sumInsured by the meaning of the explicitly printed coverage
+amount and retain its original caption in policyCaptions. Keep premiums and benefit sublimits separate.
+Nominees is an array of objects with name, dateOfBirth, relationship, share and shareCaption. Read the
+printed allocation from the same nominee's entry and retain the exact printed caption or column heading.
+Omit an unprinted allocation, including for a sole nominee. Preserve the displayed amount or share as text.
 Read the advisor or intermediary name and mobile by role and layout. Exclude insurer helplines
 and unrelated numbers. Keep renewalDate separate from expiryDate and startDate. Return a renewal
 date only if explicitly printed as such. Return policyCaptions with the exact printed captions
@@ -735,9 +739,13 @@ def project_policy(value, document_type):
         "coveredMembers": list(dict.fromkeys(name for item in members[:20] if (name := safe_text(item))))
         if isinstance(members, list) else [],
         "nominees": [row for item in nominees[:20] if isinstance(item, dict)
-                     and (row := named_fields(item, ("name", "dateOfBirth", "relationship", "share")))["name"]]
+                     and (row := named_fields(item, ("name", "dateOfBirth", "relationship", "share", "shareCaption")))["name"]]
         if isinstance(nominees, list) else [],
     }
+    for nominee in extracted["nominees"]:
+        caption = nominee.pop("shareCaption")
+        if nominee["share"] and caption and len(caption) <= 80 and caption.isprintable() and caption != nominee["share"]:
+            nominee["shareCaption"] = caption
     if labels := {key: caption for key, caption in captions.items()
                   if caption and len(caption) <= 80 and caption.isprintable()
                   and (policy.get(key) or advisor.get(key)) != caption}:
@@ -1517,7 +1525,7 @@ def reviewed_fields(original, edited):
     if isinstance(original, dict):
         if not isinstance(edited, dict) or set(edited) != set(original):
             raise InvalidRequest("Review fields must match the extracted document.")
-        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "printedLabels", "aadhaarLabels", "panHolderType"} else reviewed_fields(original[field], edited[field])
+        return {field: original[field] if field in {"lastFourDigits", "label", "fieldKey", "policyCaptions", "shareCaption", "printedLabels", "aadhaarLabels", "panHolderType"} else reviewed_fields(original[field], edited[field])
                 for field in original}
     if isinstance(original, list):
         if not isinstance(edited, list) or len(edited) != len(original):

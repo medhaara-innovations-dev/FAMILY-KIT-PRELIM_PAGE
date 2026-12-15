@@ -91,3 +91,5 @@ No tracked GitHub Actions workflow was found in the assessed branch. CodePipelin
 See [contributing](../CONTRIBUTING.md), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [troubleshooting](15-TROUBLESHOOTING.md).
 
 On 2026-12-14, the Scan Usage & Cost feature was removed. The Sydney `FamilyKit-DocumentScanner` Lambda was restored to the package immediately before that feature. AWS verified it as Active and Successful at revision `2fa833ce-bf03-486c-a0cb-54d9ce779989`. The admin API routes were absent.
+
+On 2026-12-15, the nominee allocation and insured coverage extraction update was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision d8526d41-d6fa-4eeb-9dc4-989539839901. Nominee Profile display requires a separate frontend release.

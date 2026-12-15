@@ -1,23 +1,121 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { DOCUMENT_SAVED } from "./api/documentsApi.js";
-import { listPolicyNominees } from "./api/documentScannerApi.js";
+import { ChevronLeft, ChevronRight, Ellipsis, Eye, FileText, Plus, Search, UserRoundCheck } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
+import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
+import { getFamilyMembers } from "./api/familyMembersApi.js";
+import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
+import ProfileAvatar from "./components/ProfileAvatar.jsx";
+import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
+import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
+import { getFamilyKitProfile } from "./auth/authService.js";
+import { getValidAccessToken } from "./auth/sessionManager.js";
+import emptyArt from "./assets/images/nominees-empty.png";
 import "./CategoriesPage.css";
+
+const normalizeName = (name) => (name || "").normalize("NFKC").toLowerCase()
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim();
+
+function NomineeDocument({ record, profileLabel, onDeleted }) {
+  const [item, setItem] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    scannerRequest(`/${encodeURIComponent(record.documentId)}`, { signal: controller.signal })
+      .then((result) => { if (!controller.signal.aborted) setItem(result); })
+      .catch(() => { if (!controller.signal.aborted) setError("Could not open this record."); });
+    return () => controller.abort();
+  }, [record.documentId]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!item) return <p role="status">Loading document…</p>;
+  return <SavedDocumentPreview item={item} title={record.title} profileLabel={profileLabel} onDeleted={onDeleted} />;
+}
+
+function NomineeRecord({ record, nomineeName, onView, onActions }) {
+  const [detail, setDetail] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    scannerRequest(`/${encodeURIComponent(record.documentId)}`, { signal: controller.signal })
+      .then((result) => { if (!controller.signal.aborted) setDetail(result); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [record.documentId]);
+
+  const policy = detail?.extracted?.policy;
+  const people = detail?.extracted?.nominees;
+  const matching = Array.isArray(people) ? people.filter(({ name }) => normalizeName(name) === normalizeName(nomineeName)) : [];
+  const shares = [...new Set(matching.map(({ share }) => share).filter(Boolean))];
+  const share = shares.length === 1 ? shares[0] : null;
+  const shareCaptions = [...new Set(matching.filter((person) => person.share === share)
+    .map(({ shareCaption }) => shareCaption).filter(Boolean))];
+  const item = { ...detail, documentId: record.documentId, fileName: detail?.fileName || record.title, scanStatus: "READY" };
+  return <article className="fk-nominee-card fk-nominee-record">
+    <div className="fk-nominee-record-head">
+      <span className="fk-nominee-record-icon"><FileText size={18} aria-hidden="true" /></span>
+      <div>
+        <h3>{record.title}</h3>
+        <span className="fk-nominee-relation">{policy?.coverageType || "Insurance Policy"}</span>
+        {policy?.policyNumber && <p><small>Policy No.</small>{policy.policyNumber}</p>}
+      </div>
+    </div>
+    {(share || policy?.sumInsured) && <div className="fk-nominee-record-facts">
+      {share && <div>{shareCaptions.length === 1 && <small>{shareCaptions[0]}</small>}{share}</div>}
+      {policy?.sumInsured && <div>{detail.extracted.policyCaptions?.sumInsured &&
+        <small>{detail.extracted.policyCaptions.sumInsured}</small>}{policy.sumInsured}</div>}
+    </div>}
+    <div className="fk-nominee-record-actions">
+      <button type="button" onClick={() => onView(record.documentId)}>View Record <Eye size={15} aria-hidden="true" /></button>
+      <button type="button" aria-label={`More actions for ${record.title}`} aria-haspopup="dialog"
+        onClick={() => onActions(item)}><Ellipsis size={19} /></button>
+    </div>
+  </article>;
+}
 
 export default function NomineesPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [actionItem, setActionItem] = useState(null);
   const [nominees, setNominees] = useState(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [members, setMembers] = useState([]);
+  const [selfName, setSelfName] = useState("");
+  const [family, setFamily] = useState("all-family");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    getFamilyMembers(controller.signal).then((records) => { if (active) setMembers(records); }).catch(() => {});
+    getValidAccessToken().then(getFamilyKitProfile).then((profile) => {
+      if (active) setSelfName(profile.yourName || "");
+    }).catch(() => {});
+    return () => { active = false; controller.abort(); };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    listPolicyNominees(controller.signal).then((records) => {
-      if (!controller.signal.aborted) setNominees(records);
+    setNominees(null);
+    const scoped = family !== "all-family" && scannerAvailable;
+    Promise.all([
+      listPolicyNominees(controller.signal),
+      scoped ? scannerRequest("", { signal: controller.signal }) : null,
+    ]).then(([records, scans]) => {
+      if (controller.signal.aborted) return;
+      if (!scans) {
+        setNominees(records);
+        return;
+      }
+      const ids = new Set(scans.documents.filter(({ memberId }) => (memberId || SELF_PROFILE_ID) === family)
+        .map(({ documentId }) => documentId));
+      setNominees(records.map((group) => ({
+        ...group, policies: group.policies.filter(({ documentId }) => ids.has(documentId)),
+      })).filter(({ policies }) => policies.length));
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.message);
     });
@@ -27,45 +125,147 @@ export default function NomineesPage() {
       controller.abort();
       window.removeEventListener(DOCUMENT_SAVED, reload);
     };
-  }, [refresh]);
+  }, [family, refresh]);
 
-  return <main className="fk-cat-page fk-cat-page--documents">
+  const query = search.trim().toLowerCase();
+  const profiles = [{ memberId: SELF_PROFILE_ID, name: selfName, relationship: "Me" },
+    ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID)];
+  const cards = nominees?.map((group) => {
+    const nameKey = normalizeName(group.name);
+    const matches = nameKey ? profiles.filter(({ name }) => normalizeName(name) === nameKey) : [];
+    const profile = matches.length === 1 ? matches[0] : null;
+    return { ...group, displayName: profile?.name || group.name, profile };
+  });
+  const visible = cards?.filter(({ displayName, name, profile, policies }) => !query ||
+    [displayName, name, profile?.relationship].some((value) => value?.toLowerCase().includes(query))
+    || policies.some(({ title, insurer }) => [title, insurer].some((value) => value?.toLowerCase().includes(query))));
+  const empty = !error && nominees?.length === 0;
+  const filters = [{ memberId: "all-family", label: "All Family" }, { memberId: SELF_PROFILE_ID, label: "Self(Me)" },
+    ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID)
+      .map(({ memberId, name, relationship }) => ({ memberId, label: relationship || name }))];
+  const populated = Boolean(nominees?.length);
+  const selectedLabel = filters.find(({ memberId }) => memberId === family)?.label || "All Family";
+  const nomineeId = params.get("nominee");
+  const nomineeName = state?.nomineeName;
+  const selected = cards?.find(({ name, policies }) => (!nomineeName || normalizeName(name) === nomineeName)
+    && policies.some(({ documentId }) => documentId === nomineeId));
+  const record = selected?.policies.find(({ documentId }) => documentId === params.get("record"));
+  const openNominee = ({ name, policies }) => {
+    setSearchOpen(false);
+    setSearch("");
+    setParams({ nominee: policies[0].documentId }, { state: { ...state, nomineeName: normalizeName(name) } });
+  };
+  const openRecord = (id) => setParams({ nominee: nomineeId, ...(id && { record: id }) }, { state });
+
+  return <main className={`fk-cat-page fk-cat-page--documents fk-cat-page--nominees${empty ? " fk-cat-page--nominees-empty" : ""}${populated ? " fk-cat-page--nominees-filled" : ""}`}>
     <div className="fk-cat-container">
       <div className="fk-cat-top fk-glass-header">
         <header className="fk-cat-header">
-          <button type="button" className="fk-cat-back" aria-label="Back to Categories"
-            onClick={() => navigate("/categories", { state: { selectedFamily: state?.selectedFamily } })}>
+          <button type="button" className="fk-cat-back" aria-label={record ? "Back to nominee profile" : nomineeId ? "Back to nominees" : "Back to Categories"}
+            onClick={() => {
+              if (record) openRecord(null);
+              else if (nomineeId) { setParams({}); setSearch(""); setSearchOpen(false); }
+              else navigate("/categories", { state: { selectedFamily: state?.selectedFamily } });
+            }}>
             <ChevronLeft size={19} />
           </button>
-          <h1>Nominees</h1>
+          <h1>{record ? "Document" : nomineeId ? "Nominee Profile" : populated ? "Nominee" : "Nominees"}</h1>
+          <div className="fk-cat-header-actions">
+            {!record && <button type="button" className="fk-cat-search-btn" aria-label={selected ? "Search nominee records" : "Search nominees"} aria-expanded={searchOpen}
+              onClick={() => { setSearchOpen(!searchOpen); setSearch(""); }}><Search size={17} /></button>}
+            {!populated && !nomineeId && <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20} /></button>}
+          </div>
         </header>
+        {searchOpen && !record && <div className="fk-cat-search-panel"><Search size={17} aria-hidden="true" />
+          <input type="search" aria-label={selected ? "Search nominee records" : "Search nominees"} placeholder={selected ? "Search records..." : "Search nominees..."} value={search}
+            onChange={(event) => setSearch(event.target.value)} autoFocus />
+        </div>}
+        {!nomineeId && <section className="fk-cat-filter-section" aria-label="View records of">
+          <p className="fk-cat-filter-label">View Records of</p>
+          <div className="fk-cat-filter-scroll">
+            {filters.map(({ memberId, label }) => <button key={memberId} type="button"
+              className={`fk-cat-filter${family === memberId ? " fk-cat-filter-active" : ""}`}
+              aria-pressed={family === memberId} onClick={() => setFamily(memberId)}>
+              {memberId !== "all-family" && <span className="fk-cat-filter-avatar" aria-hidden="true" />}
+              {label}
+            </button>)}
+          </div>
+        </section>}
       </div>
       <section className="fk-cat-content" aria-label="Policy nominees">
-        <div className="fk-cat-document-groups">
+        {record ? <NomineeDocument key={record.documentId} record={record}
+          profileLabel={selected.displayName} onDeleted={() => openRecord(null)} />
+          : selected ? <div className="fk-nominee-profile">
+            <article className="fk-nominee-card">
+              <div className="fk-nominee-summary">
+                <ProfileAvatar className="fk-nominee-avatar" memberId={selected.profile?.memberId} />
+                <span className="fk-nominee-info">
+                  <strong>{selected.displayName}</strong>
+                  {selected.profile?.relationship && <span className="fk-nominee-relation">{selected.profile.relationship}</span>}
+                  <span className="fk-nominee-count"><UserRoundCheck size={12} aria-hidden="true" />
+                    Nominated in {selected.policies.length} {selected.policies.length === 1 ? "Record" : "Records"}
+                  </span>
+                </span>
+                {selected.profile && <button type="button" className="fk-nominee-chevron" aria-label="Open family profile"
+                  onClick={() => navigate(selected.profile.memberId === SELF_PROFILE_ID ? "/my-profile"
+                    : `/family/${encodeURIComponent(selected.profile.memberId)}`, { state: { readOnly: true } })}>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button>}
+              </div>
+              <div className="fk-nominee-total"><FileText size={20} aria-hidden="true" /><span>Total Records<strong>{selected.policies.length}</strong></span></div>
+            </article>
+            <h2>Nominee Details</h2>
+            <div className="fk-nominee-records">
+              {selected.policies.filter(({ title, insurer }) => !query || [title, insurer].some((value) => value?.toLowerCase().includes(query)))
+                .map((policy) => <NomineeRecord key={policy.documentId} record={policy} nomineeName={selected.name}
+                  onView={openRecord} onActions={setActionItem} />)}
+            </div>
+          </div> : nomineeId && nominees && !error ? <p role="status">This nominee profile is unavailable.</p>
+          : empty ? <div className="fk-warranties-empty fk-nominees-empty">
+          <img src={emptyArt} alt="" />
+          <h2>No Bank records added yet</h2>
+          <p>Add your nominees to keep your important details secure.</p>
+          <button type="button" onClick={openUpload}>
+            <span><Plus size={14} aria-hidden="true" /></span> Add Document
+          </button>
+        </div> : <div className="fk-cat-document-groups">
           {error ? <div className="fk-cat-document-group" role="alert"><p>{error}</p>
             <button type="button" onClick={() => setRefresh((current) => current + 1)}>Retry</button>
           </div> : nominees === null ? <p role="status">Loading nominees…</p>
-            : nominees.length === 0 ? <p>No nominees were found on saved insurance policies.</p>
-              : nominees.map(({ name, policies }, index) => <article key={`${name}:${index}`} className="fk-cat-document-group">
-                <h3>{name}</h3>
-                <p>{policies.length} {policies.length === 1 ? "policy" : "policies"}</p>
-                <div className="fk-cat-document-groups">
-                  {policies.map(({ documentId, title, insurer, relationship }) => <button type="button"
-                    key={documentId} onClick={() => navigate({ pathname: "/documents",
-                      search: new URLSearchParams({ section: "Insurance", record: documentId }).toString() })}>
-                    <FileText size={19} aria-hidden="true" />
-                    <span><strong>{title}</strong>
-                      {(insurer || relationship) && <small style={{ display: "block" }}>
-                        {[insurer, relationship].filter(Boolean).join(" · ")}
-                      </small>}
-                    </span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>)}
+            : visible.length === 0 ? <p>No matching nominees.</p>
+              : <>
+                <div className="fk-nominee-results">
+                  <span>Results for {selectedLabel}</span>
+                  <span>{visible.length} {visible.length === 1 ? "Card" : "Cards"}</span>
                 </div>
-              </article>)}
-        </div>
+                {visible.map(({ name, displayName, profile, policies }, index) => <article key={`${name}:${index}`} className="fk-nominee-card">
+                  <button type="button" className="fk-nominee-summary" onClick={() => openNominee({ name, policies })}>
+                    <ProfileAvatar className="fk-nominee-avatar" memberId={profile?.memberId} />
+                    <span className="fk-nominee-info">
+                      <strong>{displayName}</strong>
+                      {profile?.relationship && <span className="fk-nominee-relation">{profile.relationship}</span>}
+                      <span className="fk-nominee-count"><UserRoundCheck size={12} aria-hidden="true" />
+                        Nominated in {policies.length} {policies.length === 1 ? "Record" : "Records"}
+                      </span>
+                    </span>
+                    <span className="fk-nominee-chevron"><ChevronRight size={17} aria-hidden="true" /></span>
+                  </button>
+                </article>)}
+              </>}
+        </div>}
       </section>
     </div>
-    <FamilyBottomNav active="category" />
+    {actionItem && <VehicleRecordActions item={actionItem} documentLabel="Nominee record" onClose={() => setActionItem(null)}
+      onRemoved={(id) => {
+        const remaining = selected?.policies.filter(({ documentId }) => documentId !== id);
+        if (id === nomineeId) {
+          if (remaining?.length) openNominee({ name: selected.name, policies: remaining });
+          else setParams({});
+        }
+      }}
+      onManage={(item) => item.memberId && item.memberId !== SELF_PROFILE_ID
+        ? () => navigate(`/family/${encodeURIComponent(item.memberId)}`, { state: { manageDocumentAccess: true } })
+        : undefined} />}
+    <FamilyBottomNav active="category" hideNavigation={populated || Boolean(nomineeId)} />
   </main>;
 }
