@@ -17,6 +17,38 @@ import "./CategoriesPage.css";
 const normalizeName = (name) => (name || "").normalize("NFKC").toLowerCase()
   .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim();
 
+const honorifics = new Set(["mr", "mrs", "ms", "miss", "mx", "dr", "shri", "sri", "smt", "kumari"]);
+
+function nomineeNameKey(name) {
+  const parts = normalizeName(name).split(" ").filter(Boolean);
+  while (honorifics.has(parts[0])) parts.shift();
+  return parts.sort().join(" ");
+}
+
+function buildNomineeCards(groups, profiles) {
+  const cards = new Map();
+  const profilesByName = new Map();
+  for (const profile of profiles) {
+    const key = nomineeNameKey(profile.name);
+    if (key) profilesByName.set(key, [...(profilesByName.get(key) || []), profile]);
+  }
+  groups.forEach((group, index) => {
+    const matches = profilesByName.get(nomineeNameKey(group.name));
+    const profile = matches?.length === 1 ? matches[0] : null;
+    const id = profile ? `profile:${profile.memberId}` : `group:${index}`;
+    const card = cards.get(id) || {
+      name: group.name, displayName: profile?.name || group.name, profile,
+      names: new Set(), records: new Map(),
+    };
+    card.names.add(nomineeNameKey(group.name));
+    for (const policy of group.policies) {
+      if (!card.records.has(policy.documentId)) card.records.set(policy.documentId, policy);
+    }
+    cards.set(id, card);
+  });
+  return [...cards.values()].map(({ records, ...card }) => ({ ...card, policies: [...records.values()] }));
+}
+
 function NomineeDocument({ record, profileLabel, onDeleted }) {
   const [item, setItem] = useState(null);
   const [error, setError] = useState("");
@@ -44,7 +76,7 @@ function NomineeRecord({ record, nomineeName, onView, onActions }) {
 
   const policy = detail?.extracted?.policy;
   const people = detail?.extracted?.nominees;
-  const matching = Array.isArray(people) ? people.filter(({ name }) => normalizeName(name) === normalizeName(nomineeName)) : [];
+  const matching = Array.isArray(people) ? people.filter(({ name }) => nomineeNameKey(name) === nomineeNameKey(nomineeName)) : [];
   const shares = [...new Set(matching.map(({ share }) => share).filter(Boolean))];
   const share = shares.length === 1 ? shares[0] : null;
   const shareCaptions = [...new Set(matching.filter((person) => person.share === share)
@@ -130,12 +162,7 @@ export default function NomineesPage() {
   const query = search.trim().toLowerCase();
   const profiles = [{ memberId: SELF_PROFILE_ID, name: selfName, relationship: "Me" },
     ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID)];
-  const cards = nominees?.map((group) => {
-    const nameKey = normalizeName(group.name);
-    const matches = nameKey ? profiles.filter(({ name }) => normalizeName(name) === nameKey) : [];
-    const profile = matches.length === 1 ? matches[0] : null;
-    return { ...group, displayName: profile?.name || group.name, profile };
-  });
+  const cards = nominees && buildNomineeCards(nominees, profiles);
   const visible = cards?.filter(({ displayName, name, profile, policies }) => !query ||
     [displayName, name, profile?.relationship].some((value) => value?.toLowerCase().includes(query))
     || policies.some(({ title, insurer }) => [title, insurer].some((value) => value?.toLowerCase().includes(query))));
@@ -146,14 +173,14 @@ export default function NomineesPage() {
   const populated = Boolean(nominees?.length);
   const selectedLabel = filters.find(({ memberId }) => memberId === family)?.label || "All Family";
   const nomineeId = params.get("nominee");
-  const nomineeName = state?.nomineeName;
-  const selected = cards?.find(({ name, policies }) => (!nomineeName || normalizeName(name) === nomineeName)
+  const nomineeName = nomineeNameKey(state?.nomineeName);
+  const selected = cards?.find(({ names, policies }) => (!nomineeName || names.has(nomineeName))
     && policies.some(({ documentId }) => documentId === nomineeId));
   const record = selected?.policies.find(({ documentId }) => documentId === params.get("record"));
   const openNominee = ({ name, policies }) => {
     setSearchOpen(false);
     setSearch("");
-    setParams({ nominee: policies[0].documentId }, { state: { ...state, nomineeName: normalizeName(name) } });
+    setParams({ nominee: policies[0].documentId }, { state: { ...state, nomineeName: nomineeNameKey(name) } });
   };
   const openRecord = (id) => setParams({ nominee: nomineeId, ...(id && { record: id }) }, { state });
 

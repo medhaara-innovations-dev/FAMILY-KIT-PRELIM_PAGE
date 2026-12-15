@@ -6,7 +6,7 @@ Last verified: 2026-11-22.
 
 Nominees shows an illustrated empty state after a successful load with no records for the selected family filter. The header plus and Add Document button both open the shared document upload dialog.
 
-Populated Nominees views show one card per nominee group and the count of linked records. A unique normalized full-name match supplies the family profile name, photo and relationship. Unmatched or ambiguous nominees show the recorded name. Selecting a card opens Nominee Profile with its linked insurance policies. View Record opens the saved original using the shared document preview.
+Populated Nominees views resolve unique full-name matches automatically, ignoring common leading honorifics, case, punctuation, spacing, and name order. Groups matched to the same family profile use its name, photo and relationship and count each linked document once. Unmatched or ambiguous nominees show the recorded name. Selecting a card opens Nominee Profile with its linked insurance policies. View Record opens the saved original using the shared document preview.
 
 Nominee policy cards show the saved share and sum insured when available. They use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
 
