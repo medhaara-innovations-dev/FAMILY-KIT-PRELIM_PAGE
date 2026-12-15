@@ -118,6 +118,12 @@ The device card's More Actions menu also offers Delete Device. It returns to the
 
 The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
 
+Bills & Renewals offers All, Power, Internet, Recharge, and Subscriptions filters and an illustrated No Results state. Add Bill opens the shared document upload dialog. The history icon opens Payment History, with manually marked bills grouped by paid month. Receipt viewing remains unavailable without a provider-issued receipt. Mark as paid records a user-entered status on an owned scanned bill through the existing revision-checked custom-fields API. It does not initiate or verify a payment.
+
+View Bill opens a bill detail screen with provider, saved amounts, account reference and due status. View original opens the stored document. Remind Later pre-fills the existing Events editor. Pay Now opens Payment Method with UPI preselected. Users can copy the bill reference and pay through their chosen app or biller's official checkout. Direct checkout requires an integrated bill-payment provider.
+
+Local development offers labeled previews of the payment verification and confirmation screens. These previews do not change the bill or simulate an automatic payment result. Production does not expose preview controls.
+
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
 
 Review displays complete numeric dates as day-month-year. Month-only dates display as month-year, and year-only fields retain their original precision.

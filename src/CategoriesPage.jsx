@@ -17,6 +17,7 @@ import {
   Search,
   Plus,
   CalendarDays,
+  History,
   Landmark,
   ReceiptText,
   BookMarked,
@@ -43,6 +44,9 @@ import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
 import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import InsurancePolicyCard from "./components/InsurancePolicyCard.jsx";
+import BillRecordCard from "./components/BillRecordCard.jsx";
+import BillDetails from "./components/BillDetails.jsx";
+import BillPaymentHistory from "./components/BillPaymentHistory.jsx";
 import VehicleRecordCard, { isVehicleRegistration } from "./components/VehicleRecordCard.jsx";
 import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
 import HealthRecordCards, { groupHealthRecords } from "./components/HealthRecordCards.jsx";
@@ -68,6 +72,7 @@ import emptyWarrantiesArt from "./assets/images/warranties-empty.png";
 import emptyVehiclesArt from "./assets/images/vehicles-empty.png";
 import emptyHealthArt from "./assets/images/medical-records-empty.png";
 import emptyPropertyArt from "./assets/images/property-empty.png";
+import emptyBillsArt from "./assets/images/bills-renewals-empty.png";
 import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
 
 // ==========================================
@@ -286,6 +291,14 @@ export default function CategoriesPage() {
   const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
   const healthMain = mainCategory?.name === "Health & Reports";
   const propertyMain = mainCategory?.name === "Property";
+  const billsMain = mainCategory?.name === "Bills & Renewals";
+  const billTypes = [
+    ["All", null], ["Power", /\b(?:power|electricity|electric|energy)\b/i],
+    ["Internet", /\b(?:internet|broadband|wi[ -]?fi|fiber|fibre)\b/i],
+    ["Recharge", /\b(?:recharge|top[ -]?up|prepaid)\b/i],
+    ["Subscriptions", /\bsubscriptions?\b/i],
+  ];
+  const billType = billTypes.find(([name]) => name === params.get("billType")) || billTypes[0];
   const insuranceSection = section?.[0] === "Insurance";
   const insuranceMain = insuranceSection && mainCategory?.name === "Insurance";
   const insuranceOriginalId = insuranceSection ? params.get("policy") : null;
@@ -318,6 +331,11 @@ export default function CategoriesPage() {
   const requestedType = identityOpen || (financeOpen && params.get("type") === "Bank Accounts") ? params.get("type") : null;
   const selectedType = identityTypes.includes(requestedType) ? requestedType : null;
   const recordId = documentsOpen ? params.get("record") : null;
+  const billPaymentOpen = Boolean(billsMain && recordId && params.get("payment") === "1");
+  const billHistoryOpen = billsMain && !recordId && params.get("billHistory") === "1";
+  const previewPhase = params.get("paymentPreview");
+  const billPaymentPreview = import.meta.env.DEV && billPaymentOpen && ["processing", "confirmed"].includes(previewPhase)
+    ? previewPhase : null;
   const showRecordDetails = params.get("view") === "1";
   const { documents, error: documentsError } = useDocuments(true, true, documentsOpen);
   const showingAttention = documentsOpen && params.get("attention") === "1";
@@ -518,10 +536,12 @@ export default function CategoriesPage() {
   }
   const query = searchText.trim().toLowerCase();
   const matches = selectedDocuments?.filter(({ fileName, title }) =>
-    [fileName, title].some((value) => value?.toLowerCase().includes(query)));
+    billHistoryOpen || [fileName, title].some((value) => value?.toLowerCase().includes(query)));
   const identityOverview = identityOpen && !selectedType;
   const sectionDocuments = matches?.filter((document) => inDocumentSection(document, section?.[0]) &&
-    (!selectedType || identityType(document) === selectedType));
+    (!selectedType || identityType(document) === selectedType) &&
+    (!billsMain || recordId || !billType[1] || billType[1].test([document.subcategory, document.title, document.fileName]
+      .filter(Boolean).join(" ").replace(/_/g, " "))));
   const vehiclesMain = mainCategory?.name === "Vehicles";
   const vehicleId = vehiclesMain ? params.get("vehicle") : null;
   const emptyVehicles = vehiclesMain && !vehicleId && !query && !recordId && !showingAttention &&
@@ -530,6 +550,7 @@ export default function CategoriesPage() {
     !documentsError && sectionDocuments?.length === 0;
   const emptyProperty = propertyMain && !query && !recordId && !showingAttention &&
     !documentsError && sectionDocuments?.length === 0;
+  const emptyBills = billsMain && !billHistoryOpen && !recordId && !showingAttention && !documentsError && sectionDocuments?.length === 0;
   const healthGroups = healthOriginalsOpen ? [...groupHealthRecords(sectionDocuments || [])].map(([id, originals]) => ({
     card: { id: id || "", title: id === SELF_PROFILE_ID ? selfProfile?.yourName || state?.healthTitle || "Me"
       : familyFilters.find((profile) => profile.id === id)?.name || (id === healthMemberId ? state?.healthTitle : null) || "Family member",
@@ -541,7 +562,7 @@ export default function CategoriesPage() {
   })) : [];
   const insuranceGroup = insuranceGroups.find(({ card }) => card.id === insuranceOriginalId);
   const healthCardCount = healthMain && sectionDocuments ? new Set(sectionDocuments.map(({ memberId }) => memberId)).size : 0;
-  const emptyCategoryTitle = emptyProperty ? "fk-property-empty-title" : emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
+  const emptyCategoryTitle = emptyBills ? "fk-bills-empty-title" : emptyProperty ? "fk-property-empty-title" : emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
   const identityRecords = selectedDocuments?.filter((document) => inDocumentSection(document, identitySection)) || [];
   const typeProfileIds = selectedType ? new Set([...(documents || []), ...sharedDocuments]
@@ -599,6 +620,7 @@ export default function CategoriesPage() {
     const next = {};
     if (name) next.section = name;
     if (mainCategory && name === section?.[0]) next.category = "1";
+    if (billsMain && name === section?.[0] && billType[0] !== "All") next.billType = billType[0];
     if (householdJourney && name === "Bills & Warranties") next.household = "1";
     if (id) next.record = id;
     if (type) next.type = type;
@@ -640,6 +662,21 @@ export default function CategoriesPage() {
   function goBack() {
     setDownloadError("");
     if (!documentsOpen) navigate("/my-family");
+    else if (billHistoryOpen) {
+      setSearchOpen(false);
+      setSearchText("");
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.delete("billHistory");
+        return next;
+      }, { replace: true, state });
+    }
+    else if (billPaymentOpen) setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (billPaymentPreview) next.delete("paymentPreview");
+      else next.delete("payment");
+      return next;
+    }, { replace: true, state });
     else if (educationMemberId) selectEducationMember(null);
     else if (warrantyOriginalsId) openWarrantyOriginals(null);
     else if (insuranceOriginalId) openInsuranceOriginals(null);
@@ -752,7 +789,7 @@ export default function CategoriesPage() {
   };
 
   return (
-    <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}`}>
+    <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}${billsMain ? " fk-cat-page--bills" : ""}${emptyBills ? " fk-cat-page--bills-empty" : ""}`}>
       <div className="fk-cat-container">
         <div className="fk-cat-top fk-glass-header">
 
@@ -770,7 +807,8 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{insuranceOriginalId ? insuranceGroup?.card.title || "Insurance Records" : vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
+            <h1>{billHistoryOpen ? "Payment History" : billPaymentPreview === "confirmed" ? "Payment Successful" : billPaymentOpen ? "Payment Method" : billsMain && recordId ? (/\b(?:electricity|power)\b/i.test([record?.subcategory, record?.title, record?.fileName].join(" ")) ? "Electricity Bill" : record?.subcategory || "Bill Details")
+              : insuranceOriginalId ? insuranceGroup?.card.title || "Insurance Records" : vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (healthOriginalsOpen ? healthGroup?.card.title || state?.healthTitle || "Health Records" : healthMain ? "Health" : mainCategory?.displayLabel ?? mainCategory?.name ??
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
@@ -787,7 +825,17 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {insuranceOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More insurance record actions" aria-haspopup="dialog"
+              {billHistoryOpen ? null : billsMain && !recordId ? <button type="button" className="fk-cat-search-btn" aria-label="Payment history"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setSearchText("");
+                  setParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.set("billHistory", "1");
+                    return next;
+                  }, { state });
+                }}><History size={17} aria-hidden="true" /></button>
+                : insuranceOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More insurance record actions" aria-haspopup="dialog"
                 disabled={!insuranceGroup} onClick={() => {
                   const item = insuranceGroup.documents[0];
                   if (item.sharedSource) openDocumentProfile(item);
@@ -800,7 +848,7 @@ export default function CategoriesPage() {
                 disabled={!sectionDocuments?.some((item) => item.documentId === vehicleId && !item.sharedSource)}
                 onClick={() => setVehicleActionItem(sectionDocuments.find((item) => item.documentId === vehicleId && !item.sharedSource))}>
                 <Ellipsis size={20} aria-hidden="true" /></button>
-                : !warrantyOriginalsId && !householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
+                : !(billsMain && recordId) && !warrantyOriginalsId && !householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => vehiclesMain && !record.sharedSource ? setVehicleActionItem(record) : setPreviewActionsId(record.documentId)}>
                 <Ellipsis size={20} aria-hidden="true" /></button> : <button
@@ -839,7 +887,19 @@ export default function CategoriesPage() {
               FAMILY FILTERS
               ========================================== */}
 
-          <section className="fk-cat-filter-section">
+          {billsMain ? !recordId && <section className="fk-cat-filter-section" aria-label="Bill subcategories">
+            <p className="fk-cat-filter-label">Sub Categories</p>
+            <div className="fk-cat-filter-scroll">
+              {billTypes.map(([name]) => <button key={name} type="button"
+                className={`fk-cat-filter${billType[0] === name ? " fk-cat-filter-active" : ""}`}
+                aria-pressed={billType[0] === name} onClick={() => setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  if (name === "All") next.delete("billType");
+                  else next.set("billType", name);
+                  return next;
+                }, { replace: true, state })}>{name}</button>)}
+            </div>
+          </section> : <section className="fk-cat-filter-section">
             <p className="fk-cat-filter-label">
               View Records of
             </p>
@@ -895,11 +955,12 @@ export default function CategoriesPage() {
                 <button type="button" onClick={() => setFamilyRetry((n) => n + 1)}>Retry</button>
               </p>
             )}
-          </section>
+          </section>}
 
-          {!insuranceOriginalId && !healthOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!billHistoryOpen && !insuranceOriginalId && !healthOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for ${selectedLabel}`}
-              {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {healthMain
+              {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {billsMain
+                ? sectionDocuments.length === 1 ? "Bill" : "Bills" : healthMain
                 ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
                 ? sectionDocuments.length === 1 ? "Card" : "Cards"
                 : (section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
@@ -912,9 +973,19 @@ export default function CategoriesPage() {
             ========================================== */}
 
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
-          aria-labelledby={emptyCategoryTitle || (insuranceOriginalId || recordId || healthOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
+          aria-labelledby={emptyCategoryTitle || (billHistoryOpen || insuranceOriginalId || recordId || healthOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
           aria-label={insuranceOriginalId ? "Insurance originals" : recordId ? "Document details" : healthOriginalsOpen ? "Medical originals" : vehicleId ? "Vehicle originals" : warrantyList ? "Warranty results" : undefined}>
-          {emptyProperty ? (
+          {billHistoryOpen ? (documentsError ? <p role="alert">{documentsError}</p>
+            : sectionDocuments ? <BillPaymentHistory records={sectionDocuments} search={searchText} />
+              : <p role="status">Loading bills…</p>) : emptyBills ? (
+            <div className="fk-warranties-empty fk-bills-empty">
+              <img src={emptyBillsArt} alt="" />
+              <h2 id={emptyCategoryTitle}>No Results</h2>
+              <button type="button" onClick={openUpload}>
+                <span><Plus size={14} aria-hidden="true" /></span> Add Bill
+              </button>
+            </div>
+          ) : emptyProperty ? (
             <div className="fk-warranties-empty fk-property-empty">
               <img src={emptyPropertyArt} alt="" />
               <h2 id={emptyCategoryTitle}>No properties yet</h2>
@@ -988,7 +1059,31 @@ export default function CategoriesPage() {
                     records={selectedDocuments.filter((item) => item.scanStatus === "READY" && !item.sharedSource &&
                       (inDocumentSection(item, section[0]) || isPucDocument(item)))} />
                 ) : recordId ? (record ? (
-                  identityOpen ? <IdentityDocumentList key={record.documentId} records={[record]} profiles={familyFilters}
+                  billsMain ? <BillDetails key={record.documentId} item={record} profileLabel={profileLabel(record.memberId)}
+                    onPaymentDone={() => {
+                      setSearchOpen(false);
+                      setSearchText("");
+                      setParams((current) => {
+                        const next = new URLSearchParams(current);
+                        for (const key of ["record", "payment", "paymentPreview"]) next.delete(key);
+                        next.set("billHistory", "1");
+                        return next;
+                      }, { replace: true, state });
+                    }}
+                    paymentPreview={billPaymentPreview} onPaymentPreview={(phase) => setParams((current) => {
+                      const next = new URLSearchParams(current);
+                      if (phase) next.set("paymentPreview", phase);
+                      else next.delete("paymentPreview");
+                      return next;
+                    }, { replace: true, state })}
+                    paymentOpen={billPaymentOpen} onPay={() => setParams((current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("payment", "1");
+                      return next;
+                    }, { state })}
+                    onOpenOriginal={() => record.sharedSource ? openSharedDocument(record.sharedSource) : openDocument(record.documentId)}
+                    onDeleted={() => openSection(section[0])} />
+                  : identityOpen ? <IdentityDocumentList key={record.documentId} records={[record]} profiles={familyFilters}
                     documentType={selectedType || identityType(record) || record.fileName} cardPreview
                     canManage={canManageDocument} onProfile={openDocumentProfile}
                     onRemoved={() => openSection(identitySection, null, selectedType)} />
@@ -1139,6 +1234,10 @@ export default function CategoriesPage() {
                   <span className="fk-cat-document-tile-icon"><Coins size={20} aria-hidden="true" /></span>
                   <span><strong>Bank Accounts</strong></span><ChevronRight size={17} aria-hidden="true" />
                 </button>}{sectionDocuments.filter((item) => mainCategory || !financeOpen || identityType(item) !== "Bank Accounts").map((document) => {
+                  if (billsMain && (!document.scanStatus || document.scanStatus === "READY") && !document.reviewPending) {
+                    return <BillRecordCard key={document.documentId} item={document} profileName={profileLabel(document.memberId)}
+                      onView={() => openSection(section[0], document.documentId)} />;
+                  }
                   if (propertyMain) return <PropertyRecordCard key={document.documentId} item={document}
                     profiles={familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                     onView={() => openSection(section[0], document.documentId)} onActions={() => setVehicleActionItem(document)} />;
@@ -1244,7 +1343,7 @@ export default function CategoriesPage() {
           BOTTOM NAVIGATION
           ========================================== */}
 
-      <FamilyBottomNav active="category" />
+      <FamilyBottomNav active="category" hideNavigation={Boolean(billsMain && recordId)} />
       {healthActionRecords && <VehicleRecordActions records={healthActionRecords.filter((item) => item.scanStatus === "READY" && !item.reviewPending && !item.sharedSource)}
         onProfile={healthOriginalsOpen ? () => openDocumentProfile(healthActionRecords[0]) : undefined}
         onManage={(item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined}

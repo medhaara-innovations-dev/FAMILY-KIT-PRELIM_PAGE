@@ -1003,6 +1003,21 @@
 .fk-property-empty img { width: min(49%, 174px); height: auto; aspect-ratio: 1.4; margin-block-end: 0; }
 .fk-property-empty button { width: min(100%, 238px); }
 
+.fk-cat-page--bills {
+  background: linear-gradient(#eee7fa, #e3dbf6 100px, #f0eef3 155px);
+}
+
+.fk-cat-page--bills-empty .fk-cat-content {
+  justify-content: safe center;
+  padding-bottom: 34px;
+}
+
+.fk-cat-page--bills .fk-cat-filter { min-width: 66px; justify-content: center; }
+.fk-bills-empty { gap: 8px; }
+.fk-bills-empty img { width: min(100%, 205px); height: auto; margin-block: -18px -23px; }
+.fk-bills-empty h2 { color: #635e6b; font: 400 11px/1.3 Mulish, sans-serif; }
+.fk-bills-empty button { width: min(100%, 230px); min-height: 37px; }
+
 .fk-cat-page--nominees-empty {
   background: linear-gradient(#eee7fa, #e3dbf6 64px, #f0eef3 132px);
 }
