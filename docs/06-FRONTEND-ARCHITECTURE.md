@@ -22,7 +22,9 @@ Nominees without a matched family relationship can show the relationship saved o
 
 Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
 
-The Insurance main category uses compact expandable policy cards for saved structured scans. Pay Premium opens a known official insurer portal during the 30 calendar days before an explicit due date through the due date, using India time. Inferred renewal references and single-premium policies do not activate payment. The payment link does not submit a payment or share policy fields.
+The Insurance main category uses compact expandable policy cards for saved structured scans. Pay Premium opens a known official insurer portal within 30 calendar days of the displayed due date through the due date, using India time. Single-premium policies do not activate payment. The payment link does not submit a payment or share policy fields.
+
+Insurance cards show the coverage type in the header and the plan name in expanded details. The due-date row prefers a saved next premium due date. Health policies can use the renewal or expiry date. Recurring life policies can use the next occurrence of the commencement date according to the saved premium frequency.
 
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
 

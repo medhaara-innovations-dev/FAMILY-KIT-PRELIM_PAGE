@@ -81,7 +81,7 @@ export function reviewDocumentRows(extracted, { education = false, manualEducati
   }
   if (extracted?.policy) {
     const headline = ({ fieldKey }) => ["policyholder", "insurer", "planName"].includes(fieldKey);
-    const policies = [...Object.keys(policyLabels), "sumInsured"].flatMap((key) => rows.filter(({ path }) =>
+    const policies = [...Object.keys(policyLabels), "sumInsured", "nextPremiumDueDate"].flatMap((key) => rows.filter(({ path }) =>
       path[0] === "policy" && path[1] === key).map((row) =>
       ({ ...row, label: extracted.policyCaptions?.[key] || policyLabels[key] || captionFor(key) })));
     const related = (group) => rows.filter(({ path }) => path[0] === group);

@@ -38,7 +38,11 @@ with documentType, title, policy, coveredMembers, insuredPeople, nominees, advis
 Return Health Insurance Policy or Life Insurance Policy when the coverage establishes that type,
 otherwise Insurance Policy. Return documentType null when the file is not a policy.
 In policy return policyholder (the proposer or policyholder, never another insured member),
-insurer, planName, policyNumber, inceptionDate, startDate, expiryDate, premium, paymentFrequency and sumInsured.
+insurer, planName, coverageType, policyNumber, inceptionDate, startDate, expiryDate, renewalDate,
+nextPremiumDueDate, premium, paymentFrequency and sumInsured. Keep the product or plan name
+separate from the coverage type (for example, term insurance or health insurance).
+Return nextPremiumDueDate only when the next premium payment date is explicitly printed. Use ISO format
+and keep this date separate from the renewal, start and expiry dates.
 Identify sumInsured by meaning as the explicitly printed insured coverage amount. Preserve the
 printed amount and currency. Keep premium, benefit sublimits and unrelated amounts separate.
 Inception is the original policy inception, start is the current coverage start, and expiry is the
@@ -87,6 +91,12 @@ def nominee_groups(items):
                 "insurer": text(policy.get("insurer"), 120),
                 "relationship": relationship if browser_safe("Relationship", relationship) else None,
             }
+            share = text(nominee.get("share"), 80)
+            if share and browser_safe("Nominee allocation", share):
+                association["share"] = share
+                caption = text(nominee.get("shareCaption"), 80)
+                if caption and browser_safe("Allocation caption", caption, heading=True):
+                    association["shareCaption"] = caption
             by_name.setdefault(key, []).append((name, date, association))
 
     groups = []

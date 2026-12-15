@@ -123,10 +123,11 @@ function NomineeDocument({ record, profileLabel, onDeleted }) {
 }
 
 function nomineeSharePercentage(value) {
-  const text = String(value ?? "").trim();
+  const text = String(value ?? "").normalize("NFKC").trim();
   if (!text) return null;
-  const match = /^(\d{1,3}(?:\.\d+)?)\s*(?:%|percent|per cent)?$/i.exec(text);
-  return match && Number(match[1]) <= 100 ? `${match[1]}%` : null;
+  const match = /^(\d{1,3}(?:[.,]\d+)?|\.\d+)\s*(?:(?:%|percent|per cent)(?:\s+of\s+(?:the\s+)?(?:claim|benefit|proceeds))?)?$/i.exec(text);
+  const number = match ? Number(match[1].replace(",", ".")) : NaN;
+  return number >= 0 && number <= 100 ? `${number}%` : null;
 }
 
 const indianWholeAmount = new Intl.NumberFormat("en-IN");
@@ -141,7 +142,7 @@ function displayNomineeSumInsured(value, caption) {
   return Number.isSafeInteger(whole) ? `${indianWholeAmount.format(whole)}/-` : value;
 }
 
-function NomineeRecord({ record, onView, onActions }) {
+function NomineeRecord({ record, summaryRelationship, onView, onActions }) {
   const [detail, setDetail] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -156,10 +157,13 @@ function NomineeRecord({ record, onView, onActions }) {
   const people = detail?.extracted?.nominees;
   const matching = Array.isArray(people) ? people.filter(({ name }) => record.nomineeNames.has(nomineeNameKey(name))) : [];
   const shares = [...new Set(matching.map(({ share }) => nomineeSharePercentage(share)).filter(Boolean))];
-  const share = shares.length === 1 ? shares[0] : null;
+  const share = nomineeSharePercentage(record.share) || (shares.length === 1 ? shares[0] : null);
   const shareCaptions = [...new Set(matching.filter((person) => nomineeSharePercentage(person.share) === share)
     .map(({ shareCaption }) => shareCaption).filter(Boolean))];
   const item = { ...detail, documentId: record.documentId, fileName: detail?.fileName || record.title, scanStatus: "READY" };
+  const shareCaption = record.shareCaption || (shareCaptions.length === 1 ? shareCaptions[0] : null);
+  const relationship = record.relationship?.trim();
+  const showRelationship = relationship && relationship.toLowerCase() !== summaryRelationship?.trim().toLowerCase();
   return <article className="fk-nominee-card fk-nominee-record">
     <div className="fk-nominee-record-head">
       <span className="fk-nominee-record-icon"><FileText size={18} aria-hidden="true" /></span>
@@ -168,13 +172,13 @@ function NomineeRecord({ record, onView, onActions }) {
         <span className="fk-nominee-relation">{policy?.coverageType || "Insurance Policy"}</span>
       </div>
     </div>
-    {(record.relationship || policy?.policyNumber) && <div className="fk-nominee-record-facts">
+    {(showRelationship || policy?.policyNumber) && <div className="fk-nominee-record-facts">
       {policy?.policyNumber && <div><small>{detail.extracted.policyCaptions?.policyNumber || "Policy No."}</small>
         <span>{policy.policyNumber}</span></div>}
-      {record.relationship && <div><small>Relationship on policy</small><span>{record.relationship}</span></div>}
+      {showRelationship && <div><small>Relationship on policy</small><span>{relationship}</span></div>}
     </div>}
     {(share || policy?.sumInsured) && <div className="fk-nominee-record-facts fk-nominee-record-amounts">
-      {share && <div>{shareCaptions.length === 1 && <small>{shareCaptions[0]}</small>}<strong>{share}</strong></div>}
+      {share && <div>{shareCaption && <small>{shareCaption}</small>}<strong>{share}</strong></div>}
       {policy?.sumInsured && <div>{sumInsuredCaption && <small>{sumInsuredCaption}</small>}
         <strong>{displayNomineeSumInsured(policy.sumInsured, sumInsuredCaption)}</strong></div>}
     </div>}
@@ -348,7 +352,7 @@ export default function NomineesPage() {
             <h2>Nominee Details</h2>
             <div className="fk-nominee-records">
               {selected.policies.filter(({ title, insurer }) => !query || [title, insurer].some((value) => value?.toLowerCase().includes(query)))
-                .map((policy) => <NomineeRecord key={policy.documentId} record={policy}
+                .map((policy) => <NomineeRecord key={policy.documentId} record={policy} summaryRelationship={selected.relationship}
                   onView={openRecord} onActions={setActionItem} />)}
             </div>
           </div> : nomineeId && nominees && !error ? <p role="status">This nominee profile is unavailable.</p>

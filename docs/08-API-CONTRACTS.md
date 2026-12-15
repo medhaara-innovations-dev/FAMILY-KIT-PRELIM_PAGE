@@ -263,6 +263,8 @@ Insurance policy bonds use structured review fields for the policyholder or prop
 
 `GET /scans?nominees=1` groups nominees from the signed-in account's saved and ready Insurance records. Each group contains the nominee name and links to associated policies with their titles, insurers, and printed nominee relationships where available. Drafts and nominee birth dates are excluded from the response. The Categories screen opens the Nominees page from this data.
 
+Policy associations also return the saved nominee share and printed share caption when available. The Nominee Profile can still read the owner-authorized policy details for older API responses.
+
 If Gemini's structured insurance summary is missing the advisor name or mobile number, the scanner runs the existing contact recovery pass. It keeps known values and accepts readable printed advisor or intermediary details and captions.
 
 Academic documents share one scanner field contract across Gemini and Bedrock. Review orders the student and father names, qualification and explicitly printed specialization, full exam identifier, numeric aggregate, printed percentage or GPA, overall rank for rank cards, division, passing year, institution and locality, awarding body, and explicitly printed birth and issue dates. Study and transfer records can also show classes attended and study period. The scanner omits unsupported values, preserves meaningful printed captions, and does not calculate percentages or infer streams from subjects. The reported aggregate maximum must be printed. A review without a printed result can submit optional manualEducationResult, stored with manual provenance. Legacy calculated percentages and inferred streams are excluded from the review projection.

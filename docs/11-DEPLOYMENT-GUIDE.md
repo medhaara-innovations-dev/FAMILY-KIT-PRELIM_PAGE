@@ -95,3 +95,7 @@ On 2026-12-14, the Scan Usage & Cost feature was removed. The Sydney `FamilyKit-
 On 2026-12-15, the nominee allocation and insured coverage extraction update was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision d8526d41-d6fa-4eeb-9dc4-989539839901. Nominee Profile display requires a separate frontend release.
 
 On 2026-12-15, Gemini insurance advisor recovery was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the package hash and reported Active and Successful at revision 706b573b-eccb-498f-97de-b6275dc6a91f.
+
+On 2026-12-15, the nominee-share API projection was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision ba9242ef-bd35-4f10-9d2d-6fed7cadace0.
+
+On 2026-12-15, explicit insurance premium due-date and coverage-type extraction was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision 832bbad2-8182-4870-bec3-ec8376a0ead5. The insurance card layout requires a frontend release.

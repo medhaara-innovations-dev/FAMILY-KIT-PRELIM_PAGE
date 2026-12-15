@@ -33,6 +33,56 @@ function todayNumber() {
   return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / 86400000;
 }
 
+function policyTypeLabel(policy, documentType) {
+  const coverage = policy.coverageType?.trim();
+  const plan = policy.planName?.trim();
+  if (/\bterm (?:life|insurance|plan)\b/i.test([coverage, documentType, plan].filter(Boolean).join(" "))) {
+    return "Term Insurance";
+  }
+  if (coverage && /\binsurance\b/i.test(coverage) && coverage.toLowerCase() !== plan?.toLowerCase()) return coverage;
+  return documentType?.replace(/\s+policy$/i, "") || "Insurance";
+}
+
+function premiumDueDay(policy, documentType, renewalCaption, today) {
+  const explicit = dayNumber(policy.nextPremiumDueDate);
+  if (Number.isFinite(explicit)) return explicit;
+
+  const type = policyTypeLabel(policy, documentType);
+  const health = /\bhealth\b/i.test(type) || /\bhealth insurance\b/i.test(documentType || "");
+  const renewal = dayNumber(policy.renewalDate);
+  if (health) return Number.isFinite(renewal) && !/\bfrom policy start\b/i.test(renewalCaption || "")
+    ? renewal : dayNumber(policy.expiryDate);
+
+  const frequency = policy.paymentFrequency || "";
+  if (/\b(?:single|one[ -]?time)\b/i.test(frequency)) return NaN;
+  if (Number.isFinite(renewal) && !/\bfrom policy (?:start|expiry)\b/i.test(renewalCaption || "")) return renewal;
+  if (!/\b(?:life|term)\b/i.test(type) && !/\blife insurance\b/i.test(documentType || "")) return NaN;
+
+  const months = /\b(?:1\s*month|monthly|per month|every month)\b/i.test(frequency) ? 1
+    : /\b(?:3\s*months?|quarterly)\b/i.test(frequency) ? 3
+      : /\b(?:6\s*months?|half[ -]?yearly|semi[ -]?annual(?:ly)?)\b/i.test(frequency) ? 6
+        : /\b(?:12\s*months?|yearly|annually?|per year)\b/i.test(frequency) ? 12 : 0;
+  const anchorDay = [policy.commencementDate, policy.inceptionDate, policy.startDate]
+    .map(dayNumber).find(Number.isFinite);
+  if (!months || anchorDay === undefined) return NaN;
+
+  const anchor = new Date(anchorDay * 86400000);
+  const current = new Date(today * 86400000);
+  const monthDelta = (current.getUTCFullYear() - anchor.getUTCFullYear()) * 12
+    + current.getUTCMonth() - anchor.getUTCMonth();
+  const occurrence = (offset) => {
+    const year = anchor.getUTCFullYear();
+    const month = anchor.getUTCMonth() + offset;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return Date.UTC(year, month, Math.min(anchor.getUTCDate(), lastDay)) / 86400000;
+  };
+  const offset = Math.max(0, Math.floor(monthDelta / months) * months);
+  const candidate = occurrence(offset);
+  const due = candidate < today ? occurrence(offset + months) : candidate;
+  const expiry = dayNumber(policy.expiryDate);
+  return Number.isFinite(expiry) && due > expiry ? NaN : due;
+}
+
 export default function InsurancePolicyCard({ item, profileName, onViewRecords, onViewDetails }) {
   const [detail, setDetail] = useState(null);
   const [fallback, setFallback] = useState(false);
@@ -66,12 +116,13 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   if (fallback) return <ScannedDocumentCard item={item} profileName={profileName} inlineDetails onViewRecords={onViewRecords} />;
 
   const policy = detail?.policy || {};
-  const singlePremium = /\bsingle\b/i.test(policy.paymentFrequency || "");
-  const renewalReference = /\bfrom policy (?:start|expiry)\b/i.test(detail?.policyCaptions?.renewalDate || "");
-  const due = singlePremium || renewalReference ? null : policy.renewalDate;
-  const daysUntilDue = dayNumber(due) - today;
+  const documentType = detail?.documentType || item.subcategory;
+  const singlePremium = /\b(?:single|one[ -]?time)\b/i.test(policy.paymentFrequency || "");
+  const dueDay = premiumDueDay(policy, documentType, detail?.policyCaptions?.renewalDate, today);
+  const due = Number.isFinite(dueDay) ? calendar.format(dueDay * 86400000) : null;
+  const daysUntilDue = dueDay - today;
   const portal = portals.find(([name]) => name.test(policy.insurer?.trim().replace(/\.$/, "") || ""));
-  const canPay = Boolean(portal && daysUntilDue >= 0 && daysUntilDue <= 30);
+  const canPay = Boolean(!singlePremium && portal && daysUntilDue >= 0 && daysUntilDue <= 30);
   const advisor = policyPhone(detail?.advisorContact?.mobile);
   const covered = Array.isArray(detail?.coveredMembers) ? detail.coveredMembers.filter(Boolean) : [];
   const insured = covered[0] || policy.policyholder || profileName;
@@ -80,7 +131,8 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const status = Number.isFinite(end) && end < today ? "Expired"
     : Number.isFinite(start) && start > today ? "Upcoming"
       : Number.isFinite(start) && Number.isFinite(end) ? "Active" : null;
-  const paymentHint = !due ? "No premium due date is available."
+  const paymentHint = singlePremium ? "Single-premium policy."
+    : !due ? "No premium due date is available."
     : !portal ? "An official payment link is unavailable for this insurer."
       : daysUntilDue < 0 ? "The recorded due date has passed."
         : daysUntilDue > 30 ? "Payment opens 30 days before the due date." : "Payment is unavailable.";
@@ -89,7 +141,7 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
     <header className="fk-insurance-policy-head">
       <span className="fk-insurance-policy-icon"><ShieldCheck size={20} aria-hidden="true" /></span>
       <div><h3>{policy.insurer || item.title || item.fileName}</h3>
-        {(policy.planName || policy.coverageType) && <p>{policy.planName || policy.coverageType}</p>}</div>
+        <p>{policyTypeLabel(policy, documentType)}</p></div>
       {status && <span className="fk-insurance-status" data-status={status}>{status}</span>}
     </header>
     <dl className="fk-insurance-policy-summary">
@@ -102,11 +154,15 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
       {policy.sumInsured && <div><dt>{detail.policyCaptions?.sumInsured || "Sum Insured"}</dt><dd>{policy.sumInsured}</dd></div>}
       {policy.premium && <div><dt>Premium</dt><dd>{policy.premium} {policy.paymentFrequency && <small>{policy.paymentFrequency}</small>}</dd></div>}
     </dl>
-    {due && <div className="fk-insurance-policy-due"><CalendarDays size={16} aria-hidden="true" />
-      <span>Next Premium Due</span><strong>{dateLabel(due)}</strong></div>}
+    <div className="fk-insurance-policy-due"><CalendarDays size={16} aria-hidden="true" />
+      <span>Next Premium Due</span><strong>{due || (
+        singlePremium ? "No recurring premium" : detail ? "Not available" : "—")}</strong></div>
     <div id={panelId} className="fk-insurance-policy-expand" data-expanded={expanded} inert={!expanded}>
       <div><section className="fk-insurance-policy-details" aria-label="Policy details">
         <h4>Policy Details</h4>
+        {policy.planName && <dl className="fk-insurance-policy-dates">
+          <div><dt>Policy Name</dt><dd>{policy.planName}</dd></div>
+        </dl>}
         {(policy.startDate || policy.expiryDate || policy.policyTerm) && <dl className="fk-insurance-policy-dates">
           {policy.startDate && <div><dt>Start Date</dt><dd>{dateLabel(policy.startDate)}</dd></div>}
           {policy.expiryDate && <div><dt>End Date</dt><dd>{dateLabel(policy.expiryDate)}</dd></div>}
