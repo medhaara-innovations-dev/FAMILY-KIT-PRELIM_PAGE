@@ -10,6 +10,12 @@ Populated Nominees views resolve unique full-name matches automatically, ignorin
 
 Nominee policy cards show the saved share and sum insured when available. They use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
 
+Nominee matching includes connected and shared family profiles shown in My Family. A connected profile replaces its linked managed entry during matching so the two entries do not make the same person appear ambiguous.
+
+An initial can match the first letter of a full name word when the names still share a full word, all words can be paired, and only one family profile qualifies. Merged cards retain the scanned nominee names for each policy so each share is read from the correct entry.
+
+Nominees without a matched family relationship can show the relationship saved on their policies. The summary shows a policy relationship when the available values agree. Each linked record shows its own printed relationship when present.
+
 Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
 
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.

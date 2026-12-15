@@ -938,12 +938,14 @@ def extract(content, mime, run=None):
                 and re.search(r"\b(?:policy|bond|certificate|schedule)\b", discovered_type, re.I)
                 and not re.search(r"\b(?:receipt|claim|invoice|quotation|quote|form)\b", discovered_type, re.I)):
             modality = "document" if media_format == "pdf" else "image"
+            media = {modality: {"format": media_format, "source": {"bytes": content}}}
             insurance = read_extraction(bedrock_field_retry,
-                {modality: {"format": media_format, "source": {"bytes": content}}},
-                policy_details.SUMMARY_PROMPT, 4096, "insurance_policy_summary")
+                media, policy_details.SUMMARY_PROMPT, 4096, "insurance_policy_summary")
             kind = insurance.get("documentType")
             if kind in ("Health Insurance Policy", "Life Insurance Policy", "Insurance Policy"):
                 extracted = project_policy(insurance, kind)
+                if not all(extracted["advisorContact"].values()):
+                    recover_policy_contacts(extracted, insurance, media)
                 apply_policy_renewal_reference(extracted, kind, kind)
                 return extracted, None, {"category": "Insurance", "subcategory": kind,
                     "subject": {"name": extracted["policy"]["policyholder"], "dateOfBirth": None},

@@ -4,15 +4,18 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
+import { connectionsEnabled, listDependentProfiles } from "./api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
+import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
 import { getFamilyKitProfile } from "./auth/authService.js";
 import { getValidAccessToken } from "./auth/sessionManager.js";
 import emptyArt from "./assets/images/nominees-empty.png";
 import "./CategoriesPage.css";
+import { sameNameSpelling } from "./components/documentNameMatching.mjs";
 
 const normalizeName = (name) => (name || "").normalize("NFKC").toLowerCase()
   .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim();
@@ -25,28 +28,83 @@ function nomineeNameKey(name) {
   return parts.sort().join(" ");
 }
 
+function nameKeysMatch(left, right) {
+  if (!left || !right) return false;
+  if (sameNameSpelling(left, right)) return true;
+  const first = left.split(" ");
+  const second = right.split(" ");
+  if (first.length !== second.length) return false;
+
+  const initial = /^\p{L}$/u;
+  const hasSharedFullWord = first.some((word) => !initial.test(word) && second.includes(word));
+  if (!hasSharedFullWord) return false;
+
+  const unmatched = first.filter((word) => {
+    const index = second.indexOf(word);
+    if (index === -1) return true;
+    second.splice(index, 1);
+    return false;
+  });
+  return unmatched.every((word, index) => {
+    const other = second[index];
+    return (initial.test(word) && other.startsWith(word)) || (initial.test(other) && word.startsWith(other));
+  });
+}
+
 function buildNomineeCards(groups, profiles) {
   const cards = new Map();
   const profilesByName = new Map();
   for (const profile of profiles) {
-    const key = nomineeNameKey(profile.name);
-    if (key) profilesByName.set(key, [...(profilesByName.get(key) || []), profile]);
+    const aliases = Array.isArray(profile.confirmedAliases) ? profile.confirmedAliases : [];
+    const keys = new Set([profile.name, profile.matchName, ...aliases].map(nomineeNameKey).filter(Boolean));
+    for (const key of keys) {
+      profilesByName.set(key, [...(profilesByName.get(key) || []), profile]);
+    }
   }
   groups.forEach((group, index) => {
-    const matches = profilesByName.get(nomineeNameKey(group.name));
-    const profile = matches?.length === 1 ? matches[0] : null;
-    const id = profile ? `profile:${profile.memberId}` : `group:${index}`;
+    const groupName = nomineeNameKey(group.name);
+    const matches = new Set([...profilesByName].flatMap(([key, candidates]) =>
+      nameKeysMatch(groupName, key) ? candidates : []));
+    const profile = matches.size === 1 ? matches.values().next().value : null;
+    const id = profile ? `${profile.isShared ? "shared" : "profile"}:${profile.memberId}` : `group:${index}`;
     const card = cards.get(id) || {
       name: group.name, displayName: profile?.name || group.name, profile,
       names: new Set(), records: new Map(),
     };
-    card.names.add(nomineeNameKey(group.name));
+    card.names.add(groupName);
     for (const policy of group.policies) {
-      if (!card.records.has(policy.documentId)) card.records.set(policy.documentId, policy);
+      if (!card.records.has(policy.documentId)) {
+        card.records.set(policy.documentId, { ...policy, nomineeNames: new Set() });
+      }
+      card.records.get(policy.documentId).nomineeNames.add(groupName);
     }
     cards.set(id, card);
   });
-  return [...cards.values()].map(({ records, ...card }) => ({ ...card, policies: [...records.values()] }));
+  return [...cards.values()].map(({ records, ...card }) => {
+    const policies = [...records.values()];
+    const printedRelationships = new Map();
+    for (const { relationship } of policies) {
+      const label = relationship?.trim();
+      if (label) printedRelationships.set(label.toLowerCase(), label);
+    }
+    const profileRelationship = card.profile?.relationship?.trim();
+    const relationship = profileRelationship
+      || (printedRelationships.size === 1 ? printedRelationships.values().next().value : null);
+    return { ...card, policies, relationship, relationshipFromPolicy: Boolean(relationship && !profileRelationship) };
+  });
+}
+
+function NomineeAvatar({ profile, name }) {
+  return <ProfileAvatar className="fk-nominee-avatar" memberId={profile?.memberId}
+    connectedPhotoUrl={profile?.isConnected || profile?.isShared ? profile.photoUrl || null : undefined}
+    name={name}>{name?.trim().charAt(0).toUpperCase()}</ProfileAvatar>;
+}
+
+function NomineeRelationship({ relationship, relationshipFromPolicy }) {
+  return relationship && <span className="fk-nominee-relation"
+    title={relationshipFromPolicy ? "Relationship printed on the policy" : "Relationship in My Family"}>
+    {relationship}
+  </span>;
 }
 
 function NomineeDocument({ record, profileLabel, onDeleted }) {
@@ -64,7 +122,7 @@ function NomineeDocument({ record, profileLabel, onDeleted }) {
   return <SavedDocumentPreview item={item} title={record.title} profileLabel={profileLabel} onDeleted={onDeleted} />;
 }
 
-function NomineeRecord({ record, nomineeName, onView, onActions }) {
+function NomineeRecord({ record, onView, onActions }) {
   const [detail, setDetail] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -76,7 +134,7 @@ function NomineeRecord({ record, nomineeName, onView, onActions }) {
 
   const policy = detail?.extracted?.policy;
   const people = detail?.extracted?.nominees;
-  const matching = Array.isArray(people) ? people.filter(({ name }) => nomineeNameKey(name) === nomineeNameKey(nomineeName)) : [];
+  const matching = Array.isArray(people) ? people.filter(({ name }) => record.nomineeNames.has(nomineeNameKey(name))) : [];
   const shares = [...new Set(matching.map(({ share }) => share).filter(Boolean))];
   const share = shares.length === 1 ? shares[0] : null;
   const shareCaptions = [...new Set(matching.filter((person) => person.share === share)
@@ -88,6 +146,7 @@ function NomineeRecord({ record, nomineeName, onView, onActions }) {
       <div>
         <h3>{record.title}</h3>
         <span className="fk-nominee-relation">{policy?.coverageType || "Insurance Policy"}</span>
+        {record.relationship && <p><small>Relationship on policy</small>{record.relationship}</p>}
         {policy?.policyNumber && <p><small>Policy No.</small>{policy.policyNumber}</p>}
       </div>
     </div>
@@ -113,6 +172,8 @@ export default function NomineesPage() {
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [members, setMembers] = useState([]);
+  const [sharedMembers, setSharedMembers] = useState([]);
+  const connectedMember = useConnectedFamilyMember();
   const [selfName, setSelfName] = useState("");
   const [family, setFamily] = useState("all-family");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -123,6 +184,11 @@ export default function NomineesPage() {
     let active = true;
     const controller = new AbortController();
     getFamilyMembers(controller.signal).then((records) => { if (active) setMembers(records); }).catch(() => {});
+    if (connectionsEnabled) {
+      listDependentProfiles(controller.signal).then(({ members: records }) => {
+        if (active) setSharedMembers(records);
+      }).catch(() => {});
+    }
     getValidAccessToken().then(getFamilyKitProfile).then((profile) => {
       if (active) setSelfName(profile.yourName || "");
     }).catch(() => {});
@@ -161,10 +227,13 @@ export default function NomineesPage() {
 
   const query = search.trim().toLowerCase();
   const profiles = [{ memberId: SELF_PROFILE_ID, name: selfName, relationship: "Me" },
-    ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID)];
+    ...(connectedMember ? [connectedMember] : []),
+    ...sharedMembers.map((member) => ({ ...member, isShared: true })),
+    ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID
+      && memberId !== connectedMember?.linkedMemberId)];
   const cards = nominees && buildNomineeCards(nominees, profiles);
-  const visible = cards?.filter(({ displayName, name, profile, policies }) => !query ||
-    [displayName, name, profile?.relationship].some((value) => value?.toLowerCase().includes(query))
+  const visible = cards?.filter(({ displayName, name, relationship, policies }) => !query ||
+    [displayName, name, relationship].some((value) => value?.toLowerCase().includes(query))
     || policies.some(({ title, insurer }) => [title, insurer].some((value) => value?.toLowerCase().includes(query))));
   const empty = !error && nominees?.length === 0;
   const filters = [{ memberId: "all-family", label: "All Family" }, { memberId: SELF_PROFILE_ID, label: "Self(Me)" },
@@ -225,17 +294,18 @@ export default function NomineesPage() {
           : selected ? <div className="fk-nominee-profile">
             <article className="fk-nominee-card">
               <div className="fk-nominee-summary">
-                <ProfileAvatar className="fk-nominee-avatar" memberId={selected.profile?.memberId} />
+                <NomineeAvatar profile={selected.profile} name={selected.displayName} />
                 <span className="fk-nominee-info">
                   <strong>{selected.displayName}</strong>
-                  {selected.profile?.relationship && <span className="fk-nominee-relation">{selected.profile.relationship}</span>}
+                  <NomineeRelationship relationship={selected.relationship} relationshipFromPolicy={selected.relationshipFromPolicy} />
                   <span className="fk-nominee-count"><UserRoundCheck size={12} aria-hidden="true" />
                     Nominated in {selected.policies.length} {selected.policies.length === 1 ? "Record" : "Records"}
                   </span>
                 </span>
                 {selected.profile && <button type="button" className="fk-nominee-chevron" aria-label="Open family profile"
                   onClick={() => navigate(selected.profile.memberId === SELF_PROFILE_ID ? "/my-profile"
-                    : `/family/${encodeURIComponent(selected.profile.memberId)}`, { state: { readOnly: true } })}>
+                    : `/family/${selected.profile.isShared ? "shared/" : ""}${encodeURIComponent(selected.profile.memberId)}`,
+                  { state: { readOnly: true } })}>
                   <ChevronRight size={17} aria-hidden="true" />
                 </button>}
               </div>
@@ -244,7 +314,7 @@ export default function NomineesPage() {
             <h2>Nominee Details</h2>
             <div className="fk-nominee-records">
               {selected.policies.filter(({ title, insurer }) => !query || [title, insurer].some((value) => value?.toLowerCase().includes(query)))
-                .map((policy) => <NomineeRecord key={policy.documentId} record={policy} nomineeName={selected.name}
+                .map((policy) => <NomineeRecord key={policy.documentId} record={policy}
                   onView={openRecord} onActions={setActionItem} />)}
             </div>
           </div> : nomineeId && nominees && !error ? <p role="status">This nominee profile is unavailable.</p>
@@ -265,12 +335,12 @@ export default function NomineesPage() {
                   <span>Results for {selectedLabel}</span>
                   <span>{visible.length} {visible.length === 1 ? "Card" : "Cards"}</span>
                 </div>
-                {visible.map(({ name, displayName, profile, policies }, index) => <article key={`${name}:${index}`} className="fk-nominee-card">
+                {visible.map(({ name, displayName, profile, policies, relationship, relationshipFromPolicy }, index) => <article key={`${name}:${index}`} className="fk-nominee-card">
                   <button type="button" className="fk-nominee-summary" onClick={() => openNominee({ name, policies })}>
-                    <ProfileAvatar className="fk-nominee-avatar" memberId={profile?.memberId} />
+                    <NomineeAvatar profile={profile} name={displayName} />
                     <span className="fk-nominee-info">
                       <strong>{displayName}</strong>
-                      {profile?.relationship && <span className="fk-nominee-relation">{profile.relationship}</span>}
+                      <NomineeRelationship relationship={relationship} relationshipFromPolicy={relationshipFromPolicy} />
                       <span className="fk-nominee-count"><UserRoundCheck size={12} aria-hidden="true" />
                         Nominated in {policies.length} {policies.length === 1 ? "Record" : "Records"}
                       </span>
