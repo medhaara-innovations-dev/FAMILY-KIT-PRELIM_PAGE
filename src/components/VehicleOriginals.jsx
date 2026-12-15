@@ -6,7 +6,7 @@ import WarrantyOriginals from "./WarrantyOriginals.jsx";
 
 const registrationField = /^(?:vehicle\s*)?registration\s*(?:number|no\.?|id)$|^(?:reg(?:n)?\.?|vehicle)\s*(?:number|no\.?)$/i;
 
-function registrationKey(extracted) {
+export function registrationKey(extracted) {
   const row = (extracted?.details || []).find(({ fieldKey, label }) =>
     registrationField.test(fieldKey || "") || registrationField.test(label?.trim() || ""));
   const value = typeof row?.value === "string" ? row.value.toUpperCase().replace(/[\s-]+/g, "") : "";

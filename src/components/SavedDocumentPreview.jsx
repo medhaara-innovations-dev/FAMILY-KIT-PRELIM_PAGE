@@ -10,7 +10,7 @@ import "./IdentityDocumentPreview.css";
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
   profilePreview = false, allowShare = true, profileActions = false, onRemove,
-  identityProfile, onIdentityActions }) {
+  identityProfile, onIdentityActions, originalPageViewer = false }) {
   const identityPreview = Boolean(onIdentityActions);
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
@@ -21,6 +21,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
   const [activePage, setActivePage] = useState(0);
+  const viewerPage = originalPageViewer ? activePage : 0;
   const touchStart = useRef(null);
   const originalUrlRef = useRef(originalUrl);
   originalUrlRef.current = originalUrl;
@@ -47,12 +48,13 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       const inferred = /\.pdf$/i.test(item.fileName) ? "application/pdf"
         : /\.png$/i.test(item.fileName) ? "image/png" : /\.jpe?g$/i.test(item.fileName) ? "image/jpeg" : "";
       const mime = [item.mime, item.contentType, inferred, blob.type]
-        .find((type) => ["application/pdf", "image/jpeg", "image/png"].includes(type));
+        .find((type) => ["application/pdf", "image/jpeg", "image/png"].includes(type) ||
+          (originalPageViewer && /^image\/(?:webp|gif|avif|bmp)$/.test(type)));
       const file = new File([blob], item.fileName, { type: mime });
       if (controller.signal.aborted) return;
       setOriginal(file);
       if (mime === "application/pdf") return;
-      if (["image/jpeg", "image/png"].includes(mime)) {
+      if (mime?.startsWith("image/")) {
         setImageScan(true);
         url = URL.createObjectURL(file);
         setPages([url]);
@@ -63,7 +65,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       if (!controller.signal.aborted) setError("Preview unavailable. You can download the original.");
     });
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [item.documentId, item.fileName, item.mime, item.contentType, item.sharedSource?.memberId, education]);
+  }, [item.documentId, item.fileName, item.mime, item.contentType, item.sharedSource?.memberId, education, originalPageViewer]);
 
   useEffect(() => {
     if (!original || original.type !== "application/pdf") return;
@@ -87,7 +89,9 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       setImageScan(captured);
       setTotal(pdf.numPages);
       const visiblePages = education ? pdf.numPages : profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
-      for (let index = 1; index <= visiblePages; index += 1) {
+      const firstPage = originalPageViewer ? viewerPage + 1 : 1;
+      const lastPage = originalPageViewer ? firstPage : visiblePages;
+      for (let index = firstPage; index <= lastPage; index += 1) {
         const page = await pdf.getPage(index);
         if (stopped) return;
         const dimensions = page.getViewport({ scale: 1 });
@@ -113,7 +117,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       task?.destroy().catch(() => {});
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [original, shown, item.fileName, education, profilePreview, identityPreview]);
+  }, [original, shown, item.fileName, education, profilePreview, identityPreview, originalPageViewer, viewerPage]);
 
   async function action(kind) {
     if (busy) return;
@@ -121,7 +125,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     setBusy(true);
     setError("");
     try {
-      if (kind === "download" && identityPreview && original) {
+      if (kind === "download" && (identityPreview || originalPageViewer) && original) {
         const url = URL.createObjectURL(original);
         const link = window.document.createElement("a");
         link.href = url;
@@ -153,6 +157,38 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const currentPage = Math.min(activePage, Math.max(0, (pages?.length || 1) - 1));
   const changePage = (direction) =>
     setActivePage(Math.max(0, Math.min(currentPage + direction, (pages?.length || 1) - 1)));
+  if (originalPageViewer) {
+    function showPage(index) {
+      setPages(null);
+      setError("");
+      setActivePage(index);
+    }
+    return <section className="fk-original-page-viewer" aria-label={title}>
+      <div className="fk-original-page-frame">
+        {pages?.[0] ? <img src={pages[0]} alt={`${title}, page ${activePage + 1}`} />
+          : <p role="status">{error || "Loading preview…"}</p>}
+      </div>
+      {total > 1 && <nav className="fk-identity-preview-pager" aria-label="Document pages">
+        <button type="button" aria-label="Previous page" disabled={activePage === 0}
+          onClick={() => showPage(activePage - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+        <span aria-live="polite">Page {activePage + 1} of {total}</span>
+        <button type="button" aria-label="Next page" disabled={activePage >= total - 1}
+          onClick={() => showPage(activePage + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
+      </nav>}
+      <footer className="fk-warranty-original-sheet">
+        <div className="fk-warranty-other-file"><strong>{item.fileName || title}</strong>
+          {total > 0 && <span>{total} {total === 1 ? "page" : "pages"}</span>}</div>
+        <div className="fk-warranty-original-actions">
+          <button type="button" disabled={busy} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
+          {!item.sharedSource && <button type="button" disabled={busy || !original}
+            onClick={() => canShare ? action("share") : setError("Download the file to share it from another app.")}>
+            <Share2 size={16} aria-hidden="true" /> Share</button>}
+        </div>
+        <small><Lock size={12} aria-hidden="true" /> Sharing is subject to document permissions.</small>
+        {error && pages?.length > 0 && <small role="alert">{error}</small>}
+      </footer>
+    </section>;
+  }
   if (identityPreview) {
     const name = identityProfile?.name || holder || identityProfile?.label || item.fileName;
     const focusAadhaarCard = !imageScan && /^aadhaar\b/i.test(title);

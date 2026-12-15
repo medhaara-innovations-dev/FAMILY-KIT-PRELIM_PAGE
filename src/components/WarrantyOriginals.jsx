@@ -10,7 +10,8 @@ import "./WarrantyOriginals.css";
 export const warrantyProductName = householdCardTitle;
 
 const originalUrl = ({ documentId }) => downloadScan(documentId);
-const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fileName || "") ? "PDF" : "IMG";
+const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((value) =>
+  /(?:application\/pdf\b|\.pdf$)/i.test(value || "")) ? "PDF" : "IMG";
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
 const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
 
@@ -19,6 +20,8 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
   const press = useRef(null);
   const held = useRef(false);
   const preview = useDocumentThumbnail(item, getOriginalUrl, tile, true);
+  const [brokenPreview, setBrokenPreview] = useState(null);
+  const thumbnail = preview?.urls[0];
   const count = preview?.count || item.pageCount;
   useEffect(() => {
     if (count) onCount(item.documentId, count);
@@ -47,7 +50,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     onPointerUp={stopPress} onPointerCancel={stopPress} onPointerLeave={stopPress}
     onContextMenu={longPress && selectable ? (event) => event.preventDefault() : undefined}>
     <header><strong>{name}</strong>
-      {!item.sharedSource && !item.reviewPending && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
+      {selectable && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
         {selected ? <Check size={17} /> : <Circle size={17} />}
       </button>}
     </header>
@@ -55,7 +58,9 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
       if (!held.current || event.detail === 0) onOpen();
       held.current = false;
     }}>
-      {preview && <img src={preview.urls[0]} alt="" draggable="false" />}
+      {thumbnail && brokenPreview !== thumbnail
+        ? <img src={thumbnail} alt="" draggable="false" onError={() => setBrokenPreview(thumbnail)} />
+        : (preview?.failed || (thumbnail && brokenPreview === thumbnail)) && <span>Preview unavailable</span>}
     </button>
     <footer><span>{count ? pagesOf(count) : ""}</span><span>{formatOf(item)}</span></footer>
   </article>;
@@ -63,7 +68,8 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
 
 export default function WarrantyOriginals({ group, others, onOpenGroup, profileLabel, onDeviceDetails,
   documentName = nameOf, groupName = warrantyProductName, GroupIcon = ShieldCheck, variant = "",
-  getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity, longPress = false }) {
+  getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity, longPress = false,
+  resultsLabel = "Uploaded Originals", relatedContent, onOpenOriginal }) {
   const [selected, setSelected] = useState([]);
   const [counts, setCounts] = useState({});
   const [active, setActive] = useState(null);
@@ -129,17 +135,18 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
   }
 
   return <section className={`fk-warranty-originals ${variant}`} aria-label={groupName(group.card)}>
-    <div className="fk-warranty-results"><h2>Uploaded Originals</h2>
+    <div className="fk-warranty-results"><h2>{resultsLabel}</h2>
       <span>{documents.length} {documents.length === 1 ? "document" : "documents"}</span></div>
     {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
     {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current} getOriginalUrl={getOriginalUrl}
-      selected={selected.includes(item.documentId)} onOpen={() => setActive(item)} longPress={longPress}
+      selected={selected.includes(item.documentId)} onOpen={() => onOpenOriginal ? onOpenOriginal(item) : setActive(item)} longPress={longPress}
       toggle={() => {
         setError("");
         setWaitingToShare(false);
         setSelected((current) => current.includes(item.documentId)
           ? current.filter((id) => id !== item.documentId) : [...current, item.documentId]);
       }} />)}
+    {relatedContent}
     {others.length > 0 && <>
       <div className="fk-warranty-results"><h2>Others</h2>
         <span>{others.reduce((sum, other) => sum + other.documents.length, 0)} documents</span></div>

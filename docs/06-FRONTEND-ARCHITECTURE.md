@@ -4,6 +4,20 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Documents → Property & Home shows saved originals in property cards. A shared property identifier within the same family profile groups originals together. Opening a card shows preview tiles and related property groups within the current family filter. Selecting eligible originals reveals download and share actions. Opening a tile shows a dedicated viewer with page navigation and actions for that original.
+
+Original tiles resolve preview types using file metadata and the downloaded original. If a tile cannot display its preview, users can still open the document.
+
+Vehicle & Travel under Documents has Vehicle and Travel & Trips folders. Recognized document types route to the appropriate folder using saved metadata, while other records already in Vehicle & Travel remain accessible. Tile badges count matching saved files, and the captions count distinct identified types.
+
+Within those folders, vehicle records group by saved registration number and family profile. Travel records group by an extracted trip or itinerary identifier and family profile when available. Documents without a reliable grouping identifier have their own cards. Each card opens its saved originals, and tapping an original opens the full-page viewer with navigation based on the file's page count.
+
+The Health & Medical folder under Documents groups saved records by family profile. Each card previews two file names and opens Home Documents for the selected profile. Home Documents shows previews, related family groups, and download and share actions for eligible selections. Tapping a preview opens the original in a dedicated viewer with a page counter derived from the file.
+
+Other Documents uses the same member grouping and original viewer. Its group cards distinguish shared records, and its Uploaded Originals screen shows other populated groups under Others. Preview and file actions use the original document's access permissions.
+
+Documents → Legal & Family groups saved files by their document type or title. The group list reflects the active family filter and search. Opening a group shows thumbnails of the saved originals and other populated legal groups for that family filter. The group supports downloading and sharing eligible selections. Opening a tile shows a dedicated viewer with a full-page preview, page arrows for PDFs, and download and share actions for the original.
+
 Nominees shows an illustrated empty state after a successful load with no records for the selected family filter. The header plus and Add Document button both open the shared document upload dialog.
 
 Nominees family filter chips reuse the Documents profile photo component and avatar styling.

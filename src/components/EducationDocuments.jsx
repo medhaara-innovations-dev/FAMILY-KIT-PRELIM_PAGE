@@ -60,7 +60,7 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
     }}>
     <strong>{nameOf(item)}</strong>
     {selected && <span className="fk-education-selected"><Check size={16} aria-label="Selected" /></span>}
-    {preview ? preview.urls.map((url, index) => <span className="fk-education-tile-preview" data-format={formatOf(item)} key={url}>
+    {preview?.urls.length ? preview.urls.map((url, index) => <span className="fk-education-tile-preview" data-format={formatOf(item)} key={url}>
       <img className="fk-education-thumbnail" src={url} alt={preview.urls.length > 1 ? `Page ${index + 1}` : ""} />
     </span>) : <span className="fk-education-tile-preview">
       <span className="fk-cat-document-tile-icon"><FileText size={22} aria-hidden="true" /></span>

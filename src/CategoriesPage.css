@@ -669,6 +669,64 @@
   font-weight: 400;
 }
 
+.fk-cat-page:has(.fk-cat-vehicle-travel-tiles) {
+  background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
+}
+
+.fk-cat-page:has(.fk-cat-vehicle-travel-tiles) .fk-cat-grid-heading {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.fk-cat-vehicle-travel-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 92px));
+  justify-content: center;
+  gap: clamp(12px, 9vw, 34px);
+  padding: 18px 0;
+}
+
+.fk-cat-vehicle-travel-tiles button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 88px;
+  padding: 9px 4px;
+  border: 1px solid #9aafc9;
+  border-radius: 9px;
+  background: #fafafd;
+  color: #292334;
+  text-align: center;
+  cursor: pointer;
+}
+
+.fk-cat-vehicle-travel-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #edf3fa;
+  color: #526f8b;
+}
+
+.fk-cat-vehicle-travel-icon svg { width: 20px; height: 20px; }
+.fk-cat-vehicle-travel-icon small {
+  position: absolute;
+  inset: -3px -3px auto auto;
+  min-width: 15px;
+  padding: 1px 3px;
+  border-radius: 999px;
+  background: #526f8b;
+  color: #fff;
+  font-size: 9px;
+}
+
+.fk-cat-vehicle-travel-tiles strong { font: 500 11px/1.2 Poppins, sans-serif; }
+.fk-cat-vehicle-travel-tiles button > span:last-child { color: #4d485a; font-size: 9px; }
+
 .fk-cat-document-tile {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) auto;
@@ -701,6 +759,56 @@
 .fk-cat-document-tile small { display: block; }
 .fk-cat-document-tile strong { font-family: Poppins, sans-serif; font-weight: 600; }
 .fk-cat-document-tile small { margin-top: 3px; color: #4d485a; }
+
+.fk-cat-page:has(:is(.fk-cat-legal-groups, .fk-legal-originals)) {
+  background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
+}
+
+.fk-cat-page:has(.fk-cat-legal-groups) .fk-cat-grid-heading {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.fk-cat-legal-groups {
+  display: grid;
+  gap: 8px;
+  padding-inline: 6px;
+}
+
+.fk-cat-legal-groups .fk-cat-document-tile {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  min-height: 70px;
+  gap: 10px;
+}
+
+.fk-cat-legal-groups .fk-cat-document-tile-icon {
+  width: 36px;
+  height: 36px;
+  background: #f5f1ed;
+  color: #844b06;
+}
+
+.fk-cat-legal-caption {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.fk-cat-legal-caption strong { font-size: 13px; }
+.fk-cat-legal-caption small { margin: 0; color: #716a80; font-size: 10px; }
+
+.fk-cat-page--documents:has(:is(.fk-legal-originals, .fk-original-page-viewer)) .fk-cat-content {
+  margin-bottom: 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.fk-legal-originals {
+  padding: 10px 5px 0;
+}
+
+.fk-legal-originals .fk-cat-legal-groups { padding-inline: 0; }
+.fk-legal-originals .fk-warranty-original-image { height: clamp(110px, 34vw, 170px); }
 
 .fk-cat-page--documents .fk-cat-document-groups.fk-cat-identity-grid {
   display: grid;
