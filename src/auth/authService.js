@@ -2151,6 +2151,20 @@ export async function getFamilyKitProfile(accessToken) {
   return readFamilyKitProfile(response);
 }
 
+export async function updateSignedInPin(details) {
+  const { authenticatedFetch } = await import("./sessionManager.js");
+  const response = await authenticatedFetch(PROFILE_API_URL, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+  const result = await response.json().catch(() => null);
+  const confirmed = details.action === "verifyCurrentPin" ? result?.currentPinVerified : result?.pinUpdated;
+  if (!response.ok || confirmed !== true) {
+    throw new Error(result?.message || "PIN changes are unavailable. Please try again later.");
+  }
+}
+
 export async function updateFamilyKitProfile(details) {
   const { authenticatedFetch } = await import("./sessionManager.js");
   const response = await authenticatedFetch(PROFILE_API_URL, {

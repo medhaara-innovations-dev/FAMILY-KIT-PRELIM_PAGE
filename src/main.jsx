@@ -10,6 +10,7 @@ import App from "./App.jsx";
 import SignupPage from "./auth/SignupPage.jsx";
 import LoginPage from "./auth/LoginPage.jsx";
 import ForgotPinPage from "./auth/ForgotPinPage.jsx";
+import ResetPinPage from "./auth/ResetPinPage.jsx";
 import InactivityLock from "./auth/InactivityLock.jsx";
 import MyFamilyPage from "./MyFamilyPage.jsx";
 import FamilyMembersPage from "./FamilyMembersPage.jsx";
@@ -70,6 +71,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-pin" element={<ForgotPinPage />} />
+        <Route path="/reset-pin" element={<ResetPinPage />} />
         <Route path="/my-family" element={<MyFamilyPage />} />
         <Route path="/invite" element={<FamilyInvitationPage />} />
         <Route path="/family" element={<FamilyMembersPage />} />

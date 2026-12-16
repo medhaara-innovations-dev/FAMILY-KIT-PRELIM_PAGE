@@ -25,6 +25,8 @@ Gateway CORS allows the Amplify development origin, the authorization and conten
 
 Owner profile changes use the deployed PIN Lambda and JWT-authorized `PUT /profile` route. The handler selects the existing owner record from the JWT subject, updates allowed profile attributes only, and preserves PIN credentials.
 
+The signed-in Reset PIN flow uses the same authenticated route with an explicit action. `verifyCurrentPin` accepts `currentPin` and returns `currentPinVerified`. `changePin` accepts `currentPin`, `newPin`, and `confirmPin` and returns `pinUpdated` after updating the account's PIN. Both actions verify against the JWT subject's stored PIN.
+
 ## Family Members — qi5ggu1olj
 
 The deployed PIN and Family Members Lambdas accept optional `instagramUrl`, `facebookUrl`, and `linkedinUrl` fields in profile writes and return saved links in profile responses. The client normalizes supported HTTPS profile links before sending them. An empty string clears a link, and an omitted field preserves its current value. Existing JWT routes and keys are reused. Live profile saves for these fields remain untested.

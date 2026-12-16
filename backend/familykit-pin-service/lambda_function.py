@@ -199,8 +199,9 @@ def verify_pin(user_id, pin):
         }
     )
 
-    item = result.get("Item")
+    return pin_matches_record(result.get("Item"), pin)
 
+def pin_matches_record(item, pin):
     if not item:
         return False
 
@@ -644,12 +645,71 @@ def handle_get_profile_api(event):
     return profile_response(item)
 
 
+def handle_signed_in_pin_change(user_id, body):
+    changing = body["action"] == "changePin"
+    current_pin = body.get("currentPin")
+    validate_pin(current_pin)
+    new_pin = body.get("newPin")
+    if changing:
+        validate_pin(new_pin)
+        if new_pin != body.get("confirmPin") or new_pin == current_pin:
+            raise ValueError("Enter a different new PIN and confirm it.")
+
+    key = {"userId": user_id}
+    record = table.get_item(Key=key, ConsistentRead=True).get("Item")
+    if not record or not record.get("pinHash") or not record.get("salt"):
+        return api_response(404, {"success": False, "message": "No PIN is set for this account."})
+
+    now = int(time())
+    deadline = int(record.get("pinChangeWindowEnd", 0))
+    attempts = int(record.get("pinChangeAttempts", 0))
+    if deadline > now and attempts >= MAX_PIN_ATTEMPTS:
+        return api_response(429, {"success": False, "message": "Too many PIN attempts. Try again in five minutes."})
+
+    expected = {"#hash": "pinHash", "#salt": "salt"}
+    version = {":oldHash": record["pinHash"], ":oldSalt": record["salt"]}
+    condition = "#hash = :oldHash AND #salt = :oldSalt"
+    if deadline > now:
+        attempt_condition = "pinChangeWindowEnd = :deadline AND pinChangeAttempts = :previous"
+        attempt_values = {":deadline": deadline, ":previous": attempts, ":attempts": attempts + 1}
+    else:
+        attempt_condition = "(attribute_not_exists(pinChangeWindowEnd) OR pinChangeWindowEnd <= :now)"
+        attempt_values = {":now": now, ":deadline": now + 300, ":attempts": 1}
+
+    try:
+        table.update_item(
+            Key=key, UpdateExpression="SET pinChangeWindowEnd = :deadline, pinChangeAttempts = :attempts",
+            ConditionExpression=f"{condition} AND {attempt_condition}", ExpressionAttributeNames=expected,
+            ExpressionAttributeValues={**version, **attempt_values},
+        )
+        if not pin_matches_record(record, current_pin):
+            return api_response(403, {"success": False, "message": "The current PIN is incorrect."})
+        if not changing:
+            return api_response(200, {"success": True, "currentPinVerified": True})
+
+        salt = secrets.token_bytes(32)
+        table.update_item(
+            Key=key, ConditionExpression=condition, ExpressionAttributeNames=expected,
+            UpdateExpression="SET #hash = :hash, #salt = :salt, iterations = :iterations, updatedAt = :updated "
+                             "REMOVE pinChangeWindowEnd, pinChangeAttempts",
+            ExpressionAttributeValues={**version, ":hash": hash_pin(new_pin, salt).hex(), ":salt": salt.hex(),
+                                       ":iterations": PBKDF2_ITERATIONS, ":updated": datetime.now(timezone.utc).isoformat()},
+        )
+    except ClientError as error:
+        if error.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return api_response(409, {"success": False, "message": "PIN verification changed. Please try again."})
+        raise
+    return api_response(200, {"success": True, "pinUpdated": True})
+
+
 def handle_update_profile_api(event):
     user_id = get_api_gateway_user_id(event)
     if not user_id:
         return api_response(401, {"success": False, "message": "Unauthorized."})
 
     body = parse_json_object(event)
+    if body.get("action") in ("verifyCurrentPin", "changePin"):
+        return handle_signed_in_pin_change(user_id, body)
     expected_name = body.pop("expectedDocumentProfileName", None)
     if expected_name is not None and (not isinstance(expected_name, str) or not expected_name.strip() or
                                       len(expected_name) > 500 or set(body) != {"yourName"}):

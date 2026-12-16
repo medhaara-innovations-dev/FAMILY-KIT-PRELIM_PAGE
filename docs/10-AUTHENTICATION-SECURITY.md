@@ -11,6 +11,8 @@ Last verified: 2026-11-22.
 
 ## PIN and email
 
+Signed-in Reset PIN verifies the current PIN server-side and checks it again when saving a new PIN. The server limits attempts per account and conditionally updates the stored PIN to guard against concurrent changes. The Continue screen skips phone OTP while the phone integration is unavailable. Forgot PIN retains its separate recovery flow.
+
 When a fresh installed PWA launch requires the PIN for a remembered account, the app plays a muted intro before showing the PIN. Skipping the intro, reduced-motion preferences, and playback errors go straight to the PIN. The PIN gate remains active during playback.
 
 The installed unlock screen submits after four digits and keeps PIN digits masked. It briefly shows the success state after verification before opening the app. Forgot PIN opens the existing recovery flow.
