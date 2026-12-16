@@ -11,7 +11,7 @@ Last verified: 2026-11-22.
 
 ## PIN and email
 
-Signed-in Reset PIN verifies the current PIN server-side and checks it again when saving a new PIN. The server limits attempts per account and conditionally updates the stored PIN to guard against concurrent changes. Development and test builds can exercise the demo code screen with the profile's mobile number. Production shows Continue while phone OTP delivery is unavailable. A two-second success screen leads to separate new-PIN and confirmation screens. Forgot PIN retains its separate recovery flow.
+Signed-in Reset PIN verifies the current PIN server-side and checks it again when saving a new PIN. The server limits attempts per account and conditionally updates the stored PIN to guard against concurrent changes. The demo code screen displays the saved mobile number when available and states that no SMS was sent. The code only advances the screen and does not grant authorization. A two-second success screen leads to separate new-PIN and confirmation screens. Forgot PIN retains its separate recovery flow.
 
 When a fresh installed PWA launch requires the PIN for a remembered account, the app plays a muted intro before showing the PIN. Skipping the intro, reduced-motion preferences, and playback errors go straight to the PIN. The PIN gate remains active during playback.
 

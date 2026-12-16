@@ -7,7 +7,7 @@ import PinKeypad from "./PinKeypad.jsx";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 import "../InstalledAppLaunch.css";
 
-const demoVerification = import.meta.env.DEV || import.meta.env.MODE === "test";
+const demoCode = "7721";
 const screens = {
   current: ["Enter your PIN", "Enter your current four-digit PIN.", "Your PIN", "Confirm"],
   otp: ["Verification", "", "Enter code", "Verify"],
@@ -29,7 +29,7 @@ export default function ResetPinPage() {
   const signedIn = Boolean(getStoredSessionSubject());
 
   useEffect(() => {
-    if (!demoVerification || !signedIn || mobile) return;
+    if (!signedIn || mobile) return;
     let active = true;
     getValidAccessToken().then(getFamilyKitProfile).then((profile) => {
       if (active && profile.mobile) setMobile(profile.mobile);
@@ -64,7 +64,7 @@ export default function ResetPinPage() {
     if (pending.current || !signedIn || !/^[0-9]{4}$/.test(value)) return;
 
     if (step === "otp") {
-      if (!demoVerification || value !== "7721") {
+      if (value !== demoCode) {
         setError("That code is incorrect. Try again.");
         return;
       }
@@ -92,7 +92,7 @@ export default function ResetPinPage() {
       if (step === "current") {
         await updateSignedInPin({ action: "verifyCurrentPin", currentPin: value });
         setCurrentPin(value);
-        show(demoVerification ? "otp" : "continue");
+        show("otp");
       } else if (step === "confirm") {
         await updateSignedInPin({ action: "changePin", currentPin, newPin, confirmPin: value });
         setCurrentPin("");
@@ -126,12 +126,10 @@ export default function ResetPinPage() {
       </button>
       <h1 id="fk-reset-pin-heading">{signedIn && screen ? screen[0] : "Reset PIN"}</h1>
       {!signedIn ? <button type="button" className="fk-pwa-primary" onClick={() => navigate("/login")}>Sign in</button>
-        : step === "continue" ? <>
-          <p>Phone OTP verification is currently unavailable.</p>
-          <button type="button" className="fk-pwa-primary" onClick={() => show("verified")}>Continue</button>
-        </> : <>
+        : <>
           <p className="fk-pwa-lock-description">{step === "otp"
-            ? (mobile ? `Demo verification for ${mobile}. No SMS was sent.` : "Demo verification. No mobile number is saved.")
+            ? (mobile ? `Demo verification for ${mobile}. No SMS was sent. Enter ${demoCode} to continue.`
+              : `No SMS was sent. Enter the demo code ${demoCode} to continue.`)
             : screen[1]}</p>
           <form className="fk-pwa-lock-form fk-reset-pin-form" onSubmit={submit}>
             <div className="fk-reset-pin-entry">
