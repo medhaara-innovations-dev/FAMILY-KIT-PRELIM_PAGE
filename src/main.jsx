@@ -18,6 +18,7 @@ import AddFamilyMemberPage from "./AddFamilyMemberPage.jsx";
 import SharedDependentProfile from "./SharedDependentProfile.jsx";
 import FamilyMemberProfile from "./FamilyMemberProfile.jsx";
 import MyProfile from "./MyProfile.jsx";
+import HelpSupportPage from "./HelpSupportPage.jsx";
 import CategoriesPage from "./CategoriesPage.jsx";
 import NomineesPage from "./NomineesPage.jsx";
 import DocumentScannerPage from "./DocumentScannerPage.jsx";
@@ -79,6 +80,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family/shared/:memberId" element={<SharedDependentProfile />} />
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
+        <Route path="/help-support" element={<HelpSupportPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/nominees" element={<NomineesPage />} />
         <Route path="/documents" element={<CategoriesPage />} />
