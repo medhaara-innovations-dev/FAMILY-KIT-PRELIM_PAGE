@@ -17,7 +17,7 @@ function Details({ rows }) {
 
 const deviceName = (device) => device.productName || device.modelNumber || device.serialNumber;
 
-export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabel, query, onSelect, onDeleted, records, renderRecord, warrantyOriginalsId, onViewWarranty, profileLabel }) {
+export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabel, query, onSelect, onDeleted, records, renderRecord, warrantyOriginalsId, onViewWarranty, profileLabel, onManage }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -181,6 +181,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
       }
       const key = groupKey(active);
       return <WarrantyOriginals key={active.id} group={groups.get(key)}
+        onManage={onManage}
         others={[...groups].filter(([id]) => id !== key).map(([, group]) => group)}
         onOpenGroup={onViewWarranty} profileLabel={profileLabel}
         onDeviceDetails={active.device.assetId ? () => onSelect(active.device.assetId) : undefined} />;

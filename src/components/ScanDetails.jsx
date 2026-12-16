@@ -76,11 +76,11 @@ export function hideMissingPanFather(type, field) {
     !field?.value?.trim();
 }
 
-export default function ScanDetails({ document, onClose }) {
+export default function ScanDetails({ document, onClose, initialEditing = false }) {
   const [linkedOriginalError, setLinkedOriginalError] = useState("");
   const { documentId, policyDetailsSupported } = document;
   const [birthEdit, setBirthEdit] = useState(null);
-  const [editingChildName, setEditingChildName] = useState(false);
+  const [editingChildName, setEditingChildName] = useState(initialEditing && !document.reviewPending);
   const [birthError, setBirthError] = useState("");
   const data = birthEdit?.documentId === documentId ? birthEdit.extracted : document.extracted;
   const [policyDetails, setPolicyDetails] = useState(null);

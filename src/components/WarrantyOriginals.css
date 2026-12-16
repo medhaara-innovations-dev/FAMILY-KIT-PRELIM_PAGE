@@ -31,6 +31,7 @@
   color: #2d0b84;
 }
 .fk-warranty-original header button[aria-pressed="true"] { color: #fff; background: #2d0b84; }
+.fk-warranty-original-controls { display: inline-flex; flex: none; gap: 4px; }
 .fk-warranty-original-image {
   width: 100%;
   height: clamp(112px, 35vw, 170px);

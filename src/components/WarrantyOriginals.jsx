@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Circle, Download, Share2, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Download, Lock, RefreshCw, Share2, ShieldCheck, X } from "lucide-react";
 import { downloadScan } from "../api/documentScannerApi.js";
+import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
@@ -15,12 +16,15 @@ const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((va
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
 const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
 
-function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl, longPress }) {
+function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl, longPress, manage }) {
   const tile = useRef(null);
   const press = useRef(null);
   const held = useRef(false);
   const preview = useDocumentThumbnail(item, getOriginalUrl, tile, true);
   const [brokenPreview, setBrokenPreview] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const shareFile = useRef(null);
   const thumbnail = preview?.urls[0];
   const count = preview?.count || item.pageCount;
   useEffect(() => {
@@ -32,11 +36,39 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     press.current = null;
   }
   useEffect(() => stopPress, []);
+
+  async function fileAction(sharing) {
+    setActionBusy(true);
+    setActionError("");
+    try {
+      if (!sharing) {
+        const link = document.createElement("a");
+        link.href = await getOriginalUrl(item);
+        link.download = item.fileName || name;
+        link.click();
+        return;
+      }
+      if (!shareFile.current) {
+        const response = await fetch(await getOriginalUrl(item), { cache: "no-store" });
+        if (!response.ok) throw new Error("Could not prepare this document.");
+        shareFile.current = originalShareFile(await response.blob(), item, name);
+      }
+      const files = [shareFile.current];
+      if (!navigator.canShare({ files })) throw new Error("This device cannot share this file. You can download it.");
+      await navigator.share({ files });
+    } catch (error) {
+      if (error.name === "NotAllowedError" && sharing && shareFile.current) setActionError("The file is ready. Tap Share again.");
+      else if (error.name !== "AbortError") setActionError(error.message);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   return <article className="fk-warranty-original" ref={tile}
     onPointerDown={longPress && selectable ? (event) => {
       stopPress();
       held.current = false;
-      if (event.button !== 0 || event.target.closest("header button")) return;
+      if (event.button !== 0 || event.target.closest("button:not(.fk-warranty-original-image)")) return;
       const { clientX, clientY } = event;
       press.current = { clientX, clientY, timer: window.setTimeout(() => {
         held.current = true;
@@ -50,9 +82,14 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     onPointerUp={stopPress} onPointerCancel={stopPress} onPointerLeave={stopPress}
     onContextMenu={longPress && selectable ? (event) => event.preventDefault() : undefined}>
     <header><strong>{name}</strong>
+      <span className="fk-warranty-original-controls">
+      {manage && <button type="button" aria-label={`Manage access for ${name}`} onClick={manage}>
+        <Lock size={16} aria-hidden="true" />
+      </button>}
       {selectable && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
         {selected ? <Check size={17} /> : <Circle size={17} />}
       </button>}
+      </span>
     </header>
     <button type="button" className="fk-warranty-original-image" aria-label={`Open ${name}`} onClick={(event) => {
       if (!held.current || event.detail === 0) onOpen();
@@ -63,13 +100,23 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
         : (preview?.failed || (thumbnail && brokenPreview === thumbnail)) && <span>Preview unavailable</span>}
     </button>
     <footer><span>{count ? pagesOf(count) : ""}</span><span>{formatOf(item)}</span></footer>
+    <div className="fk-identity-preview-actions">
+      <button type="button" disabled={actionBusy || !selectable || item.scanStatus !== "READY"} onClick={() => {
+        const { documentId, memberId, fileName } = item;
+        window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
+      }}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
+      <button type="button" disabled={actionBusy || !selectable || !navigator.share || !navigator.canShare}
+        onClick={() => fileAction(true)}><Share2 size={16} aria-hidden="true" /> Share</button>
+      <button type="button" disabled={actionBusy} onClick={() => fileAction(false)}><Download size={16} aria-hidden="true" /> Download</button>
+    </div>
+    {actionError && <small role="status">{actionError}</small>}
   </article>;
 }
 
 export default function WarrantyOriginals({ group, others, onOpenGroup, profileLabel, onDeviceDetails,
   documentName = nameOf, groupName = warrantyProductName, GroupIcon = ShieldCheck, variant = "",
   getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity, longPress = false,
-  resultsLabel = "Uploaded Originals", relatedContent, onOpenOriginal }) {
+  resultsLabel = "Uploaded Originals", relatedContent, onOpenOriginal, onManage }) {
   const [selected, setSelected] = useState([]);
   const [counts, setCounts] = useState({});
   const [active, setActive] = useState(null);
@@ -139,6 +186,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       <span>{documents.length} {documents.length === 1 ? "document" : "documents"}</span></div>
     {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
     {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current} getOriginalUrl={getOriginalUrl}
+      manage={onManage?.(item)}
       selected={selected.includes(item.documentId)} onOpen={() => onOpenOriginal ? onOpenOriginal(item) : setActive(item)} longPress={longPress}
       toggle={() => {
         setError("");

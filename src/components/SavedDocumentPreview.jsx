@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Ellipsis, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
@@ -7,10 +7,51 @@ import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import "./IdentityDocumentPreview.css";
 
+const identityNumberActions = {
+  "PAN Card": "revealPan",
+  "Voter Card": "revealVoterId",
+  "Ration Card": "revealRationCard",
+  "Caste Certificate": "revealCasteCertificate",
+};
+
+function IdentityNumberCaption({ item, title }) {
+  const [number, setNumber] = useState("");
+  const aadhaar = title === "Aadhaar Card";
+  const action = identityNumberActions[title];
+  const { documentId, scanStatus, sharedSource, reviewPending } = item;
+  const canRead = scanStatus === "READY" && !sharedSource && !reviewPending && (aadhaar || Boolean(action));
+
+  useEffect(() => {
+    if (!canRead) return;
+    const controller = new AbortController();
+    const path = `/${encodeURIComponent(documentId)}`;
+    const response = aadhaar
+      ? scannerRequest(`${path}/aadhaar/reveal`, { method: "POST", signal: controller.signal })
+      : scannerRequest(`${path}/review`, { data: { action }, signal: controller.signal });
+    response.then(({ number: value }) => {
+      if (controller.signal.aborted || typeof value !== "string") return;
+      if (aadhaar) {
+        if (/^\d{12}$/.test(value)) setNumber(value.match(/.{4}/g).join(" "));
+      } else if (value && !/[*•]/.test(value)) {
+        setNumber(value);
+      }
+    }).catch(() => {
+      // Older scans may only have a masked suffix.
+    });
+    return () => controller.abort();
+  }, [action, aadhaar, canRead, documentId]);
+
+  const suffix = item.identitySummary?.identifierSuffix;
+  const masked = /^[A-Za-z0-9]{1,4}$/.test(suffix || "")
+    ? `${aadhaar ? "•••• ••••" : "••••"} ${suffix}` : "";
+  const displayedNumber = (canRead && number) || masked;
+  return <span>{title}{displayedNumber && `: ${displayedNumber}`}</span>;
+}
+
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
   profilePreview = false, allowShare = true, profileActions = false, onRemove,
-  identityProfile, onIdentityActions, originalPageViewer = false }) {
+  identityProfile, onIdentityActions, originalPageViewer = false, detailsOnly = false }) {
   const identityPreview = Boolean(onIdentityActions);
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
@@ -175,7 +216,10 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         <button type="button" aria-label="Next page" disabled={activePage >= total - 1}
           onClick={() => showPage(activePage + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
       </nav>}
-      <footer className="fk-warranty-original-sheet">
+      {detailsOnly ? item.scanStatus === "READY" && !item.sharedSource &&
+        <button type="button" className="fk-document-primary" disabled={busy}
+          onClick={() => action("details")}>Extracted Details</button>
+        : <footer className="fk-warranty-original-sheet">
         <div className="fk-warranty-other-file"><strong>{item.fileName || title}</strong>
           {total > 0 && <span>{total} {total === 1 ? "page" : "pages"}</span>}</div>
         <div className="fk-warranty-original-actions">
@@ -186,12 +230,13 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         </div>
         <small><Lock size={12} aria-hidden="true" /> Sharing is subject to document permissions.</small>
         {error && pages?.length > 0 && <small role="alert">{error}</small>}
-      </footer>
+      </footer>}
+      {detailsOnly && error && pages?.length > 0 && <p role="alert">{error}</p>}
+      {detailsOnly && details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
     </section>;
   }
   if (identityPreview) {
     const name = identityProfile?.name || holder || identityProfile?.label || item.fileName;
-    const focusAadhaarCard = !imageScan && /^aadhaar\b/i.test(title);
     const pageLabel = (index) => total === 2 ? (index === 0 ? "Front" : "Back") : `Page ${index + 1}`;
     return <section className="fk-identity-preview" aria-label={title}>
       <header className="fk-identity-preview-header">
@@ -200,32 +245,24 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
           name={name} className="fk-identity-preview-avatar">{name.trim().charAt(0).toUpperCase()}</ProfileAvatar>
         <div>
           <h3>{name}</h3>
-          <p>{identityProfile?.label && <span className="fk-cat-identity-record-relationship">{identityProfile.label}</span>}
-            {suffix && <span>{title}: •••• •••• {suffix}</span>}</p>
+          <p>
+            {identityProfile?.label && <span className="fk-cat-identity-record-relationship">{identityProfile.label}</span>}
+            <IdentityNumberCaption key={`${item.documentId}:${title}`} item={item} title={title} />
+          </p>
         </div>
         <button type="button" className="fk-cat-identity-menu-button" aria-label={`More actions for ${title}`}
-          onClick={onIdentityActions}><Ellipsis size={20} aria-hidden="true" /></button>
+          onClick={onIdentityActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
       </header>
       <div className="fk-identity-preview-frame">
         {pages?.length ? <button type="button" className="fk-identity-preview-image"
-          data-focus-card={focusAadhaarCard || undefined} aria-label={`Open ${title} full screen`}
+          aria-label={`Open ${title} full screen`}
           onClick={() => {
             if (total > shown) { setPages(null); setShown(total); }
             const viewer = pageViewer.current;
             viewer?.showModal();
             viewer?.scrollTo(0, 0);
-          }}><img key={pages[currentPage]} src={pages[currentPage]} alt={pageLabel(currentPage)} /></button>
+          }}><img src={pages[0]} alt={`Preview of ${title}`} /></button>
           : <p role="status">{error || "Loading preview…"}</p>}
-        {total > 1 && <nav aria-label="Document pages" className="fk-identity-preview-pager">
-          <button type="button" aria-label="Previous page" disabled={currentPage === 0} onClick={() => changePage(-1)}>
-            <ChevronLeft size={18} aria-hidden="true" /></button>
-          <span aria-live="polite">{pageLabel(currentPage)}</span>
-          <button type="button" aria-label="Next page" disabled={currentPage + 1 >= total || currentPage + 1 >= (pages?.length || 0)}
-            onClick={() => {
-              setActivePage(currentPage + 1);
-              if (currentPage + 2 >= shown && shown < total) setShown(Math.min(shown + 4, total));
-            }}><ChevronRight size={18} aria-hidden="true" /></button>
-        </nav>}
       </div>
       <footer className="fk-identity-preview-actions">
         <button type="button" disabled={!onReplace || busy} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>

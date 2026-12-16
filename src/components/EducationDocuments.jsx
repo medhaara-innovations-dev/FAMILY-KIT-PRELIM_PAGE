@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
-import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
@@ -34,16 +34,16 @@ function openReplacement(item) {
   } }));
 }
 
-function CertificateTile({ item, selected, selecting, toggle, open, originalUrl }) {
+function CertificateTile({ item, selected, selecting, toggle, open, originalUrl, onActions, onReplace, onShare, onDownload, busy }) {
   const timer = useRef();
   const tile = useRef(null);
-  const preview = useDocumentThumbnail(item, originalUrl, tile);
+  const preview = useDocumentThumbnail(item, originalUrl, tile, Boolean(onActions));
   const origin = useRef();
   const held = useRef(false);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => () => clearTimeout(timer.current), []);
   const count = preview?.count || item.pageCount;
-  return <button ref={tile} type="button" className="fk-education-tile" aria-pressed={selecting ? selected : undefined}
+  const tileButton = <button ref={tile} type="button" className="fk-education-tile" aria-pressed={selecting ? selected : undefined}
     onPointerDown={(event) => {
       if (selecting || event.button !== 0) return;
       held.current = false;
@@ -70,10 +70,22 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl 
       {formatOf(item) && <small className="fk-education-format">{formatOf(item)}</small>}
     </span>
   </button>;
+  if (!onActions) return tileButton;
+  return <article className="fk-education-certificate-card">
+    {tileButton}
+    {!selecting && <button type="button" className="fk-education-certificate-menu" aria-haspopup="dialog"
+      aria-label={`More actions for ${nameOf(item)}`} onClick={onActions}><MoreVertical size={20} aria-hidden="true" /></button>}
+    {!selecting && <footer className="fk-identity-preview-actions fk-education-certificate-actions">
+      <button type="button" disabled={busy || !canReplace(item)} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
+      <button type="button" disabled={busy || Boolean(item.sharedSource) || !navigator.share || !navigator.canShare}
+        onClick={onShare}><Share2 size={16} aria-hidden="true" /> Share</button>
+      <button type="button" disabled={busy} onClick={onDownload}><Download size={16} aria-hidden="true" /> Download</button>
+    </footer>}
+  </article>;
 }
 
 function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated,
-  initialSelection = null, onManage, canManage, showHistory = false }) {
+  initialSelection = null, onManage, canManage, showHistory = false, identityStyle = false }) {
   const gallery = useRef(null);
   const viewer = useRef(null);
   const galleryActions = useRef(null);
@@ -81,11 +93,15 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selection, setSelection] = useState(initialSelection);
   const [choosingRemoval, setChoosingRemoval] = useState(false);
+  const [menuItemId, setMenuItemId] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [shareFiles, setShareFiles] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const preparedShare = useRef(null);
   const activeItem = records.find((item) => keyOf(item) === active);
-  const actionItem = selection?.length === 1 ? records.find((item) => keyOf(item) === selection[0])
+  const actionItem = menuItemId ? records.find((item) => keyOf(item) === menuItemId)
+    : selection?.length === 1 ? records.find((item) => keyOf(item) === selection[0])
     : !selection?.length && records.length === 1 ? records[0] : null;
   const removable = career ? [] : records.filter((item) => !item.sharedSource);
   const recordRef = useRef(records);
@@ -140,6 +156,33 @@ function EducationGallery({ profile, profiles, records, related, career, origina
 
   const files = shareFiles?.selection === selection ? shareFiles.files : null;
   const canShare = Boolean(files && navigator.canShare?.({ files }));
+  async function runCardAction(item, sharing) {
+    setError("");
+    setBusy(true);
+    try {
+      if (!sharing) {
+        const link = document.createElement("a");
+        link.href = await originalUrl(item);
+        link.download = item.fileName;
+        link.click();
+        return;
+      }
+      if (preparedShare.current?.item !== item) {
+        const response = await fetch(await originalUrl(item), { cache: "no-store" });
+        if (!response.ok) throw new Error("Could not prepare the document.");
+        const blob = await response.blob();
+        preparedShare.current = { item, file: new File([blob], item.fileName, { type: item.mime || blob.type }) };
+      }
+      const files = [preparedShare.current.file];
+      if (!navigator.canShare({ files })) throw new Error("This device cannot share the file. You can download it.");
+      await navigator.share({ files });
+    } catch (failure) {
+      if (failure.name === "NotAllowedError" && sharing) setError("The file is ready. Tap Share again.");
+      else if (failure.name !== "AbortError") setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   function replaceOriginal(item) {
     if (!canReplace(item)) return;
     galleryActions.current?.close();
@@ -165,10 +208,11 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     <header className="fk-education-header">
       <button type="button" aria-label="Back to Education and Career" onClick={onClose}><ArrowLeft size={20} /></button>
       <h2 id="fk-education-title">{career ? "Career Documents" : "Education Documents"}</h2>
-      <button type="button" aria-label="More actions" aria-haspopup="dialog" onClick={() => galleryActions.current?.showModal()}><MoreVertical size={20} /></button>
+      {!identityStyle && <button type="button" aria-label="More actions" aria-haspopup="dialog"
+        onClick={() => galleryActions.current?.showModal()}><MoreVertical size={20} /></button>}
     </header>
     <dialog ref={galleryActions} className="fk-document-dialog fk-identity-actions-dialog fk-education-actions"
-      aria-label="More Actions" onClose={() => setChoosingRemoval(false)}>
+      aria-label="More Actions" onClose={() => { setChoosingRemoval(false); setMenuItemId(null); }}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => galleryActions.current?.close()}><X size={18} /></button>
       <h2>More Actions</h2>
       {choosingRemoval ? <>
@@ -184,9 +228,16 @@ function EducationGallery({ profile, profiles, records, related, career, origina
         galleryActions.current?.close();
         onProfile({ memberId: profile.id, sharedSource: records.find((record) => record.sharedSource)?.sharedSource });
       }}><UserRound size={18} /> View Profile</button>
-      <button type="button" disabled={!canReplace(actionItem) || busy}
-        onClick={() => replaceOriginal(actionItem)}><RefreshCw size={18} /> Replace original</button>
-      <button type="button" disabled><Lock size={18} /> Manage access</button>
+      {identityStyle && !actionItem?.sharedSource && actionItem?.editableEducationFields?.length > 0 &&
+        <button type="button" onClick={() => { galleryActions.current?.close(); setEditing(actionItem); }}>
+          <Pencil size={18} /> Edit Details
+        </button>}
+      {(!identityStyle || !menuItemId) && <button type="button" disabled={!canReplace(actionItem) || busy}
+        onClick={() => replaceOriginal(actionItem)}><RefreshCw size={18} /> Replace original</button>}
+      <button type="button" disabled={!actionItem || !canManage?.(actionItem)} onClick={() => {
+        galleryActions.current?.close();
+        onManage?.(actionItem);
+      }}><Lock size={18} /> Manage access</button>
       <button type="button" className="fk-education-remove"
         disabled={busy || (actionItem ? Boolean(actionItem.sharedSource) : !removable.length)}
         onClick={() => actionItem ? removeOriginal(actionItem) : setChoosingRemoval(true)}><Trash2 size={18} /> Remove</button>
@@ -205,17 +256,20 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       <strong>{profile.name || profile.label} Documents</strong>
       <small>{records.length} {records.length === 1 ? "document" : "documents"}</small>
     </div>
-    <div className="fk-education-bar">
-      {selection ? <>
+    {selection && <div className="fk-education-bar">
         <strong>{selection.length} selected</strong>
         <button type="button" disabled={busy || !records.length} onClick={() => setSelection(records.map(keyOf))}>Select All</button>
         <button type="button" disabled={busy} onClick={() => { setSelection(null); setError(""); }}>Cancel</button>
-      </> : <button type="button" disabled={!records.length} onClick={() => setSelection([])}>Select documents</button>}
-    </div>
+    </div>}
     {!records.length && <p role="status">No education documents added yet.</p>}
     <div className="fk-education-grid">
       {records.map((item) => <CertificateTile key={keyOf(item)} item={item} originalUrl={originalUrl} selecting={Boolean(selection)}
-        selected={selection?.includes(keyOf(item))} toggle={() => toggle(item)} open={() => setActive(keyOf(item))} />)}
+        selected={selection?.includes(keyOf(item))} toggle={() => toggle(item)} open={() => setActive(keyOf(item))}
+        onActions={identityStyle ? () => {
+          setMenuItemId(keyOf(item));
+          galleryActions.current?.showModal();
+        } : undefined} busy={busy} onReplace={() => replaceOriginal(item)}
+        onShare={() => runCardAction(item, true)} onDownload={() => runCardAction(item, false)} />)}
     </div>
     {related.length > 0 && <section className="fk-education-related">
       <h3>Related Documents <small>{related.length} {related.length === 1 ? "document" : "documents"}</small></h3>
@@ -239,10 +293,11 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       <header className="fk-education-header">
         <button type="button" aria-label="Close document" onClick={() => viewer.current?.close()}><X size={20} /></button>
         <h2>{nameOf(activeItem)}</h2>
-        <button type="button" aria-label="Document actions" onClick={() => setActionsOpen(true)}><MoreVertical size={20} /></button>
+        {!identityStyle && <button type="button" aria-label="Document actions" onClick={() => setActionsOpen(true)}><MoreVertical size={20} /></button>}
       </header>
       <SavedDocumentPreview key={active} item={activeItem} title={nameOf(activeItem)}
-        education originalUrl={originalUrl} onEducationDelete={activeItem.sharedSource ? undefined : onDelete}
+        education={!identityStyle} originalPageViewer={identityStyle} detailsOnly={identityStyle}
+        originalUrl={originalUrl} onEducationDelete={activeItem.sharedSource ? undefined : onDelete}
         allowShare={!showHistory || !activeItem.sharedSource}
         onReplace={canReplace(activeItem) ? () => replaceOriginal(activeItem) : undefined}
         onManage={canManage?.(activeItem) ? () => {
@@ -258,7 +313,67 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       {showHistory && activeItem.scanStatus === "READY" && !activeItem.sharedSource &&
         <EducationVersionHistory key={active} item={activeItem} />}
     </dialog>}
+    {editing && <EducationDetailsEditor key={editing.documentId} item={editing} onClose={() => setEditing(null)} />}
   </section>;
+}
+
+function EducationDetailsEditor({ item, onClose }) {
+  const dialog = useRef(null);
+  const [record, setRecord] = useState(null);
+  const [fields, setFields] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const path = `/${encodeURIComponent(item.documentId)}`;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!dialog.current.open) dialog.current.showModal();
+    scannerRequest(path, { signal: controller.signal }).then((document) => {
+      if (controller.signal.aborted) return;
+      setFields(Object.fromEntries((document.extracted?.details || [])
+        .filter((row) => document.editableEducationFields?.includes(row.fieldKey))
+        .map(({ fieldKey, value }) => [fieldKey, value || ""])));
+      setRecord(document);
+    }).catch((failure) => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [path]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (!record || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await scannerRequest(`${path}/review`, {
+        data: { action: "updateEducationDetails", revision: record.customFieldsRevision, fields },
+      });
+      window.dispatchEvent(new Event(DOCUMENT_SAVED));
+      dialog.current?.close();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const rows = record?.extracted?.details?.filter(({ fieldKey }) => Object.hasOwn(fields, fieldKey)) || [];
+  return <dialog ref={dialog} className="fk-document-dialog fk-education-details-editor" aria-label="Edit Details"
+    onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+    <form onSubmit={save}>
+      <h2>Edit Details</h2>
+      {!record && !error && <p role="status">Loading details…</p>}
+      {rows.map(({ fieldKey, label }) => <label key={fieldKey}>
+        <span>{label}</span>
+        <input required maxLength={500} value={fields[fieldKey]} disabled={busy}
+          onChange={(event) => setFields((current) => ({ ...current, [fieldKey]: event.target.value }))} />
+      </label>)}
+      {error && <p role="alert">{error}</p>}
+      <div className="fk-education-bar">
+        <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
+        <button className="fk-document-primary" type="submit" disabled={busy || !rows.length}>Save Details</button>
+      </div>
+    </form>
+  </dialog>;
 }
 
 function EducationVersionHistory({ item }) {
@@ -529,14 +644,15 @@ export default function EducationDocuments(props) {
   return props.journey ? <EducationJourney {...props} /> : <EducationRecords {...props} />;
 }
 
-function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete }) {
+function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage }) {
   const [expanded, setExpanded] = useState({});
   const [gallery, setGallery] = useState(null);
   const group = (id, career) => records.filter((item) => item.memberId === id && isCareer(item) === career);
   const profile = profiles.find(({ id }) => id === gallery?.member);
   if (profile) return <EducationGallery key={`${profile.id}:${gallery.career}`} profile={profile} profiles={profiles}
       records={group(profile.id, gallery.career)} related={group(profile.id, !gallery.career)} career={gallery.career}
-      originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onClose={() => setGallery(null)}
+      identityStyle
+      originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage} onClose={() => setGallery(null)}
       onChangeMember={(member) => setGallery({ ...gallery, member })}
       onRelated={() => setGallery({ ...gallery, career: !gallery.career })} />;
   return <>

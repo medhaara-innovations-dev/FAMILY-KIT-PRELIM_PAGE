@@ -4,6 +4,10 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Documents subcategory menus can grant access to that subcategory's current files for one managed family profile. Individual document actions use the same permission dialog with a single file. Both paths use the connected-family permissions service and keep existing grants to other files. The subcategory removal action confirms the member and file count, then reports any files that could not be removed.
+
+Education Documents cards put Replace, Share, and Download beside the preview. Opening the preview shows the original and an Extracted Details action for accessible saved scans. The card menu offers Edit Details only when the scanner advertises editable fields, and saves corrections against the current document revision.
+
 Documents → Insurance offers a policy-type filter alongside family filters. The filter uses saved scan classifications when available, including the extracted coverage type, and lists unidentified records under Unspecified Type.
 The insurance document list uses compact cards and groups originals with the same saved insurer and policy number. View Records opens the group's saved originals.
 

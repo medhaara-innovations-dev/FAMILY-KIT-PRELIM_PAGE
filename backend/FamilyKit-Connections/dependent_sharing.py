@@ -119,6 +119,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         if route.endswith("/permissions"):
             return reply(200, {
                 "recipients": [{"id": "connected", "name": (profile(peer) or {}).get("yourName") or "Connected member",
+                                "revision": (current or {}).get("revision", ""),
                                 **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "relationship") if current and field in current}}],
                 "documents": [{k: doc[k] for k in ("id", "fileName")} for doc in document_list(user, member_id)],
                 "activity": activity(user, member_id),
@@ -156,7 +157,16 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                          "ExpressionAttributeValues": {":member": {member_id}}}}
         grant = {"pk": key, "familyKey": family["pk"], "profileAccess": access, "documentAccess": mode,
                  "documentIds": ids, "relationship": relation.strip(), "revision": str(uuid4())}
-        transact(peer_guard, index_change, {"Put": {"TableName": table.name, "Item": grant}})
+        write = {"TableName": table.name, "Item": grant}
+        if "expectedRevision" in body:
+            expected = body["expectedRevision"]
+            if not isinstance(expected, str) or expected != (current or {}).get("revision", ""):
+                return reply(409, {"message": "Permissions changed. Reopen Manage Access and try again."})
+            if expected:
+                write.update(ConditionExpression="revision = :revision", ExpressionAttributeValues={":revision": expected})
+            else:
+                write["ConditionExpression"] = "attribute_not_exists(revision)"
+        transact(peer_guard, index_change, {"Put": write})
         return reply(200, {"permissions": {field: grant[field] for field in
                            ("profileAccess", "documentAccess", "documentIds", "relationship")}})
 

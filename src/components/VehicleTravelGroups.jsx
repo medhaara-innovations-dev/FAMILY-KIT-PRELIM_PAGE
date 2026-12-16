@@ -9,7 +9,7 @@ import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 const groupTitle = (card) => card.title;
 const originalTitle = (item) => item.originalTitle;
 
-export default function VehicleTravelGroups({ records, mode, activeId, originalId, profiles, selfName, onOpen, originalUrl }) {
+export default function VehicleTravelGroups({ records, mode, activeId, originalId, profiles, selfName, onOpen, originalUrl, onManage }) {
   const [loaded, setLoaded] = useState(null);
   const requestKey = JSON.stringify(records.filter(({ document }) =>
     document.scanStatus === "READY" && !document.sharedSource && !document.reviewPending)
@@ -81,7 +81,7 @@ export default function VehicleTravelGroups({ records, mode, activeId, originalI
   }
   if (activeId) {
     return active ? <WarrantyOriginals key={active.card.id} group={active} others={[]} variant="fk-vehicle-travel-originals"
-      groupName={groupTitle} documentName={originalTitle} getOriginalUrl={originalUrl} longPress
+      groupName={groupTitle} documentName={originalTitle} getOriginalUrl={originalUrl} longPress onManage={onManage}
       onOpenOriginal={(item) => onOpen(active.card, item)} />
       : <p role="status">This group is unavailable for the selected profile.</p>;
   }

@@ -1,4 +1,5 @@
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
+import DocumentScopeActions from "./components/DocumentScopeActions.jsx";
 import { documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
 
 import { useEffect, useState } from "react";
@@ -422,6 +423,7 @@ export default function CategoriesPage() {
   const [insuranceActionRecords, setInsuranceActionRecords] = useState(null);
   const [memberActionRecords, setMemberActionRecords] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [documentScope, setDocumentScope] = useState(null);
 
   const [requestedFamily, setSelectedFamily] =
     useState(state?.selectedFamily || "all-family");
@@ -743,29 +745,21 @@ export default function CategoriesPage() {
   const canManageDocument = (item) => connectionsEnabled && !item.sharedSource &&
     managedMembers.some(({ memberId }) => memberId === item.memberId) &&
     item.memberId !== connectedMember?.linkedMemberId;
+  const documentAccessAction = (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined;
 
   function openDocumentProfile(item, manageDocumentAccess = false) {
+    if (manageDocumentAccess) {
+      if (canManageDocument(item)) setDocumentScope({ title: "Manage Access", memberId: item.memberId, records: [item] });
+      return;
+    }
     if (item.memberId === SELF_PROFILE_ID) {
       navigate("/my-profile", { state: { readOnly: true } });
     } else if (item.sharedSource) {
       navigate(`/family/shared/${encodeURIComponent(item.sharedSource.memberId)}`);
     } else {
       const id = item.memberId === connectedMember?.linkedMemberId ? CONNECTED_PROFILE_ID : item.memberId;
-      navigate(`/family/${encodeURIComponent(id)}`, { state: { manageDocumentAccess } });
+      navigate(`/family/${encodeURIComponent(id)}`);
     }
-  }
-
-  function identitySummary(document) {
-    const owner = familyFilters.find(({ id }) => id === document.memberId);
-    const holder = document.identitySummary?.holderName || owner?.name;
-    const suffix = document.identitySummary?.identifierSuffix;
-    const expiry = document.identitySummary?.expiryDate || scopedAttention
-      .find(({ documentId }) => documentId === document.documentId)?.reasons?.find(({ code }) => code === "expiry")?.date;
-    return <>
-      {owner ? <small>{holder && `${holder} / `}{owner.label}</small> : holder && <small>{holder}</small>}
-      {suffix && <small>Ending in {suffix}</small>}
-      {expiry && <small>Expiry date: {expiry}</small>}
-    </>;
   }
 
   function openSection(name, id, type = null) {
@@ -980,6 +974,22 @@ export default function CategoriesPage() {
     }
   };
 
+  const identityTypeMenu = identityOpen && Boolean(selectedType) && !showingAttention;
+  const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !mainCategory && !recordId && !showingAttention &&
+    !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
+    !memberOriginalsOpen && !propertyGroupId && !vehicleTravelGroupId && !legalGroup);
+
+  function openSubcategoryActions() {
+    const records = (documents || []).filter((item) => {
+      if (item.reviewPending) return false;
+      if (identityTypeMenu) return inDocumentSection(item, section[0]) && identityType(item) === selectedType;
+      if (!vehicleTravelOpen) return inDocumentSection(item, section[0]);
+      const classification = classifyVehicleTravelDocument(item, documentSection(item));
+      return classification && (!vehicleTravelTile || classification.group === vehicleTravelTile[0]);
+    });
+    setDocumentScope({ title: (identityTypeMenu ? selectedType : vehicleTravelTile?.[1]) || section[0], records });
+  }
+
   return (
     <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}${billsMain ? " fk-cat-page--bills" : ""}${emptyBills ? " fk-cat-page--bills-empty" : ""}`}>
       <div className="fk-cat-container">
@@ -1013,7 +1023,7 @@ export default function CategoriesPage() {
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
-              {!vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
+              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1025,7 +1035,9 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {vehicleTravelOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More document actions"
+              {subcategoryMenu ? <button type="button" className="fk-cat-search-btn" aria-label="Subcategory actions"
+                aria-haspopup="dialog" onClick={openSubcategoryActions}><Ellipsis size={20} aria-hidden="true" /></button>
+                : vehicleTravelOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More document actions"
                 disabled={!vehicleTravelOriginal || Boolean(vehicleTravelOriginal.sharedSource || vehicleTravelOriginal.reviewPending)}
                 aria-haspopup="dialog" onClick={() => setVehicleActionItem(vehicleTravelOriginal)}><Ellipsis size={20} aria-hidden="true" /></button>
                 : legalGroup ? <button type="button" className="fk-cat-search-btn" aria-label="More legal document actions"
@@ -1077,7 +1089,7 @@ export default function CategoriesPage() {
               SEARCH
               ========================================== */}
 
-          {!recordId && !householdAssetId && searchOpen && (
+          {!identityTypeMenu && !recordId && !householdAssetId && searchOpen && (
             <div className="fk-cat-search-panel">
               <Search size={17} />
 
@@ -1282,6 +1294,7 @@ export default function CategoriesPage() {
                   group={insuranceGroup} others={insuranceGroups.filter((group) => group !== insuranceGroup)}
                   onOpenGroup={({ id }) => openInsuranceOriginals(id)} profileLabel={profileLabel}
                   documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl}
+                  onManage={documentAccessAction}
                   GroupIcon={HandHeart} variant="fk-insurance-originals" otherGroupLabel="Insurance Records" longPress />
                   : <p role="status">This insurance record is unavailable.</p>) : folderRecordOpen ? (folderRecord ?
                   <SavedDocumentPreview key={folderRecord.documentId} item={folderRecord} title={healthDocumentName(folderRecord)}
@@ -1291,6 +1304,7 @@ export default function CategoriesPage() {
                   group={memberOriginalGroup} others={folderOriginalsOpen ? [] : memberOriginalGroups.filter((group) => group !== memberOriginalGroup)}
                   onOpenGroup={({ id, title }) => openMemberOriginals(id, title)} profileLabel={profileLabel}
                   documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl}
+                  onManage={documentAccessAction}
                   GroupIcon={HeartPulse} variant={otherDocumentsOpen ? "fk-member-originals fk-other-originals"
                     : folderOriginalsOpen ? "fk-health-originals fk-member-originals" : "fk-health-originals"}
                   otherGroupLabel="Medical Records" otherDocumentLimit={2}
@@ -1372,6 +1386,7 @@ export default function CategoriesPage() {
                       <button type="button" onClick={() => openDocument(record.documentId)}>
                         <Download size={18} aria-hidden="true" /> Download
                       </button>
+                      {canManageDocument(record) && <button type="button" onClick={documentAccessAction(record)}>Manage access</button>}
                       <button type="button" disabled={Boolean(deletingId)} onClick={() => removeDocument(record)}>
                         <Trash2 size={18} aria-hidden="true" /> Delete
                       </button>
@@ -1397,11 +1412,7 @@ export default function CategoriesPage() {
                       matches.some((item) => inDocumentSection(item, identitySection) && identityType(item) === name)).map((name) => {
                       const records = identityRecords.filter((item) => identityType(item) === name);
                       const count = new Set(records.map(({ documentId }) => documentId)).size;
-                      const holders = [...new Set(records.map(({ memberId }) => memberId))]
-                        .map((id) => familyFilters.find((filter) => filter.id === id)).filter(Boolean);
                       const individual = selectedFamily !== "all-family";
-                      const latest = individual && records.filter(({ memberId }) => memberId === selectedFamily)
-                        .reduce((current, item) => !current || (item.createdAt || "") > (current.createdAt || "") ? item : current, null);
                       return <button className="fk-cat-document-tile fk-cat-identity-tile" key={name} type="button"
                         onClick={() => {
                           setSearchText("");
@@ -1413,18 +1424,6 @@ export default function CategoriesPage() {
                         <span className="fk-cat-identity-caption">
                           <strong>{name}</strong>
                           <small>{count} {count === 1 ? "document" : "documents"}</small>
-                          {latest && identitySummary(latest)}
-                        </span>
-                        <span className="fk-cat-identity-owners">
-                          {holders.length > 0 && <span className="fk-cat-identity-avatars"
-                            role="img" aria-label={holders.map(({ name, label }) => name || label).join(", ")}>
-                            {holders.slice(0, 4).map((holder) => <ProfileAvatar key={holder.id} memberId={holder.id}
-                              connectedPhotoUrl={holder.connectedPhotoUrl} name={holder.name || holder.label}
-                              className="fk-cat-filter-avatar">
-                              <span>{(holder.name || holder.label).trim().charAt(0)}</span>
-                            </ProfileAvatar>)}
-                            {holders.length > 4 && <small aria-hidden="true">+{holders.length - 4} More</small>}
-                          </span>}
                         </span>
                       </button>;
                     })}
@@ -1439,8 +1438,8 @@ export default function CategoriesPage() {
                   <EducationDocuments key={educationMemberId || selectedFamily}
                     journey={educationJourney}
                     selectedMember={educationMemberId} onSelectMember={selectEducationMember}
-                    onManage={educationJourney ? (item) => canManageDocument(item) && openDocumentProfile(item, true) : undefined}
-                    canManage={educationJourney ? canManageDocument : undefined}
+                    onManage={(item) => canManageDocument(item) && openDocumentProfile(item, true)}
+                    canManage={canManageDocument}
                     profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" &&
                       (educationMember || selectedFamily === "all-family" || id === selectedFamily))
                       .map((profile) => showEducationSelfName && profile.id === SELF_PROFILE_ID
@@ -1461,6 +1460,7 @@ export default function CategoriesPage() {
                     }} />
                 ) : householdOpen ? (
                   <HouseholdDeviceDetails key={householdAssetId || selectedFamily} assetId={householdAssetId}
+                    onManage={documentAccessAction}
                     memberId={selectedFamily} selectedLabel={selectedLabel} query={query}
                     warrantyOriginalsId={warrantyOriginalsId} onViewWarranty={openWarrantyOriginals} profileLabel={profileLabel}
                     onSelect={(id) => setParams({ section: section[0], household: "1", device: id })}
@@ -1496,12 +1496,14 @@ export default function CategoriesPage() {
                   </div>
                 ) : vehicleTravelTile ? (
                   <VehicleTravelGroups records={visibleVehicleTravelRecords} mode={vehicleTravelTile[0]} activeId={vehicleTravelGroupId}
+                    onManage={documentAccessAction}
                     originalId={vehicleTravelOriginalId}
                     profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl} />
                 ) : legalGroup ? (
                   <WarrantyOriginals key={`${legalGroup[0]}:${selectedFamily}`} variant="fk-legal-originals"
                     group={{ card: { title: legalGroup[1] }, documents: sectionDocuments }} others={[]}
                     documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl} longPress
+                    onManage={documentAccessAction}
                     onOpenOriginal={(item) => openSection(section[0], item.documentId)}
                     relatedContent={legalRelated?.length > 0 && <>
                       <div className="fk-warranty-results"><h2>Family Documents</h2>
@@ -1576,6 +1578,7 @@ export default function CategoriesPage() {
                   }
                   if (document.scanStatus && !identityOpen) {
                     return <ScannedDocumentCard key={document.documentId} item={document}
+                      onManage={documentAccessAction(document)}
                       onViewRecords={vehicleTravelOpen ? () => openSection(section[0], document.documentId)
                         : insuranceSection && !document.reviewPending ? () => openInsuranceOriginals(document.documentId) : undefined}
                       profileName={profileLabel(document.memberId)} inlineDetails={Boolean(mainCategory)} />;
@@ -1667,6 +1670,8 @@ export default function CategoriesPage() {
           ========================================== */}
 
       <FamilyBottomNav active="category" hideNavigation={Boolean(vehicleTravelGroupId || folderOriginalsOpen || legalGroup || propertyGroupId || (billsMain && recordId))} />
+      {documentScope && <DocumentScopeActions scope={documentScope} profiles={familyFilters}
+        selectedFamily={selectedFamily} canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
       {legalActionsOpen && legalActionRecords?.length > 0 && <VehicleRecordActions
         item={legalActionRecords.length === 1 ? legalActionRecords[0] : undefined}
         records={legalActionRecords.length > 1 ? legalActionRecords : undefined} documentLabel="Legal document"
@@ -1691,7 +1696,7 @@ export default function CategoriesPage() {
       {vehicleActionItem && <VehicleRecordActions key={vehicleActionItem.documentId} item={vehicleActionItem}
         documentLabel={vehicleTravelOriginalId ? "Document" : propertyMain ? "Property record" : undefined}
         onProfile={insuranceOriginalId ? () => openDocumentProfile(vehicleActionItem) : undefined}
-        onManage={propertyMain || insuranceOriginalId ? (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined : undefined}
+        onManage={documentAccessAction}
         onClose={() => setVehicleActionItem(null)} onRemoved={(id) => {
           if (id === vehicleTravelOriginalId) openVehicleTravelGroup(id === vehicleTravelGroupId ? null
             : { id: vehicleTravelGroupId, title: state?.vehicleTravelTitle });

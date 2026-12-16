@@ -210,6 +210,10 @@ def record(key):
     return scans.get_item(Key=key, ConsistentRead=True).get("Item")
 
 
+EDITABLE_EDUCATION_FIELDS = {"studentName", "fatherName", "rollNumber", "institution", "institutionCity",
+                             "institutionDistrict", "board", "classesAttended", "studyPeriod"}
+
+
 def public(item, details=False):
     result = {k: item[k] for k in ("documentId", "memberId", "fileName", "mime", "scanStatus", "createdAt")}
     if details:
@@ -220,6 +224,10 @@ def public(item, details=False):
     household = isinstance(household_products, list)
     if education:
         result["title"] = extracted["title"]
+        if item.get("scanStatus") == "READY" and not item.get("reviewPending"):
+            result["editableEducationFields"] = [
+                row["fieldKey"] for row in extracted["details"] if row["fieldKey"] in EDITABLE_EDUCATION_FIELDS
+            ]
     if household:
         result["title"] = extracted["title"]
         result["householdLinked"] = bool(item.get("householdLinks"))
@@ -2092,6 +2100,43 @@ def additional_policy_details(key, item):
                     logger.warning("Could not release policy extraction lease.")
 
 
+def update_education_details(key, item, data):
+    original = item.get("extracted") or {}
+    if (item.get("internalKind") or item.get("reviewPending") or item.get("scanStatus") != "READY"
+            or not education_extraction.is_structured(original)):
+        raise InvalidRequest("This document cannot be edited.")
+    before = item.get("revision", "")
+    if data.get("revision") != before:
+        raise InvalidRequest("The document changed. Reopen it before editing.")
+    updates = data.get("fields")
+    allowed = {row["fieldKey"] for row in original["details"]} & EDITABLE_EDUCATION_FIELDS
+    if not isinstance(updates, dict) or not updates or updates.keys() - allowed or any(
+            not isinstance(value, str) or not value.strip() or len(value.strip()) > 500 for value in updates.values()):
+        raise InvalidRequest("Check the edited education details.")
+    updated = {**original, "details": [
+        {**row, "value": updates[row["fieldKey"]].strip()} if row["fieldKey"] in updates else row
+        for row in original["details"]
+    ]}
+    revision = str(uuid4())
+    timestamp = now()
+    values = {":after": updated, ":revision": revision, ":object": item["objectKey"],
+              ":updated": timestamp, ":no": False, ":ready": "READY"}
+    condition = "attribute_not_exists(revision)"
+    if before:
+        condition = "revision = :before"
+        values[":before"] = before
+    try:
+        scans.update_item(
+            Key=key, UpdateExpression="SET extracted = :after, revision = :revision, updatedAt = :updated",
+            ConditionExpression=f"objectKey = :object AND scanStatus = :ready AND {condition} "
+                                "AND (attribute_not_exists(reviewPending) OR reviewPending = :no)",
+            ExpressionAttributeValues=values,
+        )
+    except scans.meta.client.exceptions.ConditionalCheckFailedException:
+        raise InvalidRequest("The document changed. Reopen it before editing.") from None
+    return public({**item, "extracted": updated, "revision": revision, "updatedAt": timestamp}, details=True)
+
+
 def save_review(key, item, data):
     if item.get("internalKind") == "receipt":
         pending = cleanup_receipt(key, item)
@@ -2598,6 +2643,8 @@ def api(event):
         return response(404, {"message": "Document not found."})
     if route == "POST /scans/{documentId}/review":
         data = json.loads(event.get("body") or "{}")
+        if data.get("action") == "updateEducationDetails":
+            return response(200, update_education_details(key, item, data))
         if data.get("action") == "unlinkHouseholdDocument":
             return unlink_household_document(key, item, data)
         if data.get("action") == "additionalPolicyDetails":

@@ -112,7 +112,7 @@ export default function PropertyDocuments({ records, profiles, selfName, groupId
     <WarrantyOriginals key={key} variant="fk-property-originals" resultsLabel={owner ? `${owner} Documents` : "Uploaded Originals"}
     group={{ card: { title: title || originals[0].name }, documents: originals.map(({ item, name }) =>
       ({ ...item, propertyDocumentName: name })) }}
-    groupName={groupName} documentName={originalName} getOriginalUrl={originalUrl}
+    groupName={groupName} documentName={originalName} getOriginalUrl={originalUrl} onManage={onManage}
     others={[]} longPress onOpenOriginal={(item) => onOpen(groupId, item.documentId, originalName(item))}
     relatedContent={related.length > 0 && <>
       <div className="fk-warranty-results"><h2>Related Documents</h2>
