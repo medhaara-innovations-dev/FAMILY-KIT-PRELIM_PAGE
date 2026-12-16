@@ -45,6 +45,7 @@ import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
 import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import InsurancePolicyCard from "./components/InsurancePolicyCard.jsx";
+import { insurancePolicyType, unknownPolicyType } from "./components/insurancePolicyTypes.mjs";
 import BillRecordCard from "./components/BillRecordCard.jsx";
 import BillDetails from "./components/BillDetails.jsx";
 import BillPaymentHistory from "./components/BillPaymentHistory.jsx";
@@ -338,6 +339,7 @@ export default function CategoriesPage() {
   const billType = billTypes.find(([name]) => name === params.get("billType")) || billTypes[0];
   const insuranceSection = section?.[0] === "Insurance";
   const insuranceMain = insuranceSection && mainCategory?.name === "Insurance";
+  const insuranceDocumentsOpen = insuranceSection && !insuranceMain;
   const insuranceOriginalId = insuranceSection ? params.get("policy") : null;
   const originalsMemberParam = otherDocumentsOpen ? "otherMember" : "healthMember";
   const originalsMemberId = healthMain || memberDocumentsOpen ? params.get(originalsMemberParam) : null;
@@ -410,6 +412,7 @@ export default function CategoriesPage() {
   const [downloadError, setDownloadError] = useState("");
   const [previewActionsId, setPreviewActionsId] = useState(null);
   const [vehicleActionItem, setVehicleActionItem] = useState(null);
+  const [insuranceActionRecords, setInsuranceActionRecords] = useState(null);
   const [memberActionRecords, setMemberActionRecords] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
@@ -537,6 +540,40 @@ export default function CategoriesPage() {
       (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
+  const insuranceDocuments = insuranceDocumentsOpen
+    ? [...(documents || []), ...sharedDocuments].filter((item) => inDocumentSection(item, "Insurance")) : [];
+  const insuranceDetailsKey = JSON.stringify(insuranceDocuments.filter((item) =>
+    item.scanStatus === "READY" && !item.sharedSource && !item.reviewPending)
+    .map(({ documentId, revision, updatedAt }) => [documentId, revision, updatedAt]));
+  const [insuranceTypes, setInsuranceTypes] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const queue = JSON.parse(insuranceDetailsKey);
+    const types = new Map();
+    let next = 0;
+    async function readTypes() {
+      while (next < queue.length && !controller.signal.aborted) {
+        const [documentId] = queue[next++];
+        try {
+          const { extracted } = await scannerRequest(`/${encodeURIComponent(documentId)}`, { signal: controller.signal });
+          types.set(documentId, extracted);
+        } catch {
+          // The document remains accessible with an unspecified type.
+        }
+      }
+    }
+    Promise.all(Array.from({ length: Math.min(queue.length, 4) }, readTypes)).then(() => {
+      if (!controller.signal.aborted) setInsuranceTypes({ key: insuranceDetailsKey, types });
+    });
+    return () => controller.abort();
+  }, [insuranceDetailsKey]);
+
+  const storedTypes = insuranceTypes?.key === insuranceDetailsKey ? insuranceTypes.types : null;
+  const typeOfPolicy = (item) => insurancePolicyType(item, storedTypes?.get(item.documentId));
+  const policyTypeOptions = [...new Set(insuranceDocuments.map(typeOfPolicy))].sort((a, b) => a.localeCompare(b));
+  const requestedPolicyType = params.get("policyType");
+  const selectedPolicyType = policyTypeOptions.includes(requestedPolicyType) ? requestedPolicyType : "";
   const warrantyOriginalsId = householdOpen && !householdAssetId ? params.get("originals") : null;
   const emptyWarranties = householdJourney && !warrantyOriginalsId && !householdAssetId && !recordId && !showingAttention &&
     !documentsError && Boolean(selectedDocuments) && !selectedDocuments.some((item) =>
@@ -586,6 +623,7 @@ export default function CategoriesPage() {
     ({ document }) => document.documentId === vehicleTravelOriginalId)?.document;
   const sectionDocuments = vehicleTravelOpen ? visibleVehicleTravelRecords?.map(({ document }) => document)
     : matches?.filter((document) => inDocumentSection(document, section?.[0]) &&
+    (!selectedPolicyType || insuranceOriginalId || typeOfPolicy(document) === selectedPolicyType) &&
     (!legalGroup || legalGroupOf(document) === legalGroup[0]) &&
     (!selectedType || identityType(document) === selectedType) &&
     (!billsMain || recordId || !billType[1] || billType[1].test([document.subcategory, document.title, document.fileName]
@@ -639,10 +677,35 @@ export default function CategoriesPage() {
   const folderRecord = folderRecordOpen && memberOriginalGroup?.documents.find(({ documentId }) => documentId === recordId);
   const relatedMemberDocuments = folderOriginalsOpen
     ? memberOriginalGroups.filter((group) => group !== memberOriginalGroup).flatMap(({ documents: originals }) => originals) : [];
-  const insuranceGroups = insuranceOriginalId ? (sectionDocuments || []).map((item) => ({
+  const insuranceDocumentGroups = new Map();
+  if (insuranceDocumentsOpen) {
+    for (const item of sectionDocuments || []) {
+      if (item.reviewPending) continue;
+      const details = storedTypes?.get(item.documentId);
+      const policy = details?.policy || item.policy || {};
+      const insurer = policy.insurer?.trim();
+      const plan = policy.planName?.trim();
+      const number = String(policy.policyNumber || "").trim();
+      const type = typeOfPolicy(item);
+      const key = insurer && /\d/.test(number) && /^[\w /.-]+$/.test(number) && !/x{2,}/i.test(number)
+        ? JSON.stringify([insurer.toLowerCase(), number.toUpperCase().replace(/\s/g, "")]) : item.documentId;
+      const group = insuranceDocumentGroups.get(key) || {
+        card: { id: item.documentId, title: insurer || plan || (type === unknownPolicyType ? "Insurance Document" : `${type} Policy`),
+          device: { memberId: item.memberId } },
+        plan: insurer ? plan : "", type, number,
+        insured: (Array.isArray(details?.coveredMembers) ? details.coveredMembers.find(Boolean) : null) || policy.policyholder,
+        documents: [],
+      };
+      group.documents.push(item);
+      insuranceDocumentGroups.set(key, group);
+    }
+  }
+  const insuranceCards = [...insuranceDocumentGroups.values()];
+  const insuranceGroups = insuranceDocumentsOpen ? insuranceCards : insuranceOriginalId ? (sectionDocuments || []).map((item) => ({
     card: { id: item.documentId, title: healthDocumentName(item), device: { memberId: item.memberId } }, documents: [item],
   })) : [];
-  const insuranceGroup = insuranceGroups.find(({ card }) => card.id === insuranceOriginalId);
+  const insuranceGroup = insuranceGroups.find(({ documents: originals }) =>
+    originals.some(({ documentId }) => documentId === insuranceOriginalId));
   const healthCardCount = healthMain && sectionDocuments ? new Set(sectionDocuments.map(({ memberId }) => memberId)).size : 0;
   const emptyCategoryTitle = emptyBills ? "fk-bills-empty-title" : emptyProperty ? "fk-property-empty-title" : emptyHealth ? "fk-health-empty-title" : emptyVehicles ? "fk-vehicles-empty-title"
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
@@ -706,6 +769,7 @@ export default function CategoriesPage() {
     if (householdJourney && name === "Bills & Warranties") next.household = "1";
     if (legalGroup && id && name === section?.[0]) next.legalGroup = legalGroup[0];
     if (vehicleTravelTile && name === vehicleTravelFolder) next.vehicleTravel = vehicleTravelTile[0];
+    if (insuranceDocumentsOpen && name === "Insurance" && selectedPolicyType) next.policyType = selectedPolicyType;
     if (id) next.record = id;
     if (type) next.type = type;
     setDownloadError("");
@@ -1102,6 +1166,24 @@ export default function CategoriesPage() {
             )}
           </section>}
 
+          {insuranceDocumentsOpen && !insuranceOriginalId && !recordId && !showingAttention && insuranceDocuments.length > 0 && (
+            <label className="fk-insurance-type-filter">
+              <span>Policy Type</span>
+              <select value={selectedPolicyType} onChange={(event) => {
+                const type = event.target.value;
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  if (type) next.set("policyType", type);
+                  else next.delete("policyType");
+                  return next;
+                }, { replace: true, state });
+              }}>
+                <option value="">All Types</option>
+                {policyTypeOptions.map((type) => <option key={type}>{type}</option>)}
+              </select>
+            </label>
+          )}
+
           {!vehicleTravelGroupId && !legalGroup && !propertyGroupId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || vehicleTravelOpen ? ":" : ""} ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {billsMain
@@ -1430,6 +1512,32 @@ export default function CategoriesPage() {
                 ) : memberDocumentsOpen ? (
                   <MemberDocumentCards records={sectionDocuments} profiles={familyFilters} other={otherDocumentsOpen}
                     selfName={selfProfile?.yourName} onOpen={openMemberOriginals} />
+                ) : insuranceDocumentsOpen ? (
+                  <div className="fk-insurance-library">
+                    {insuranceCards.map(({ card, plan, type, number, insured, documents: originals }) => (
+                      <article key={card.id} className="fk-insurance-library-card">
+                        <header>
+                          <span className="fk-insurance-library-icon"><HandHeart size={20} aria-hidden="true" /></span>
+                          <div>
+                            <h3>{card.title}</h3>
+                            {plan && plan !== card.title && <p>{plan}</p>}
+                            {type !== unknownPolicyType && <small>{type}</small>}
+                          </div>
+                        </header>
+                        <p>{[insured || familyFilters.find(({ id }) => id === card.device.memberId)?.name ||
+                          (card.device.memberId ? profileLabel(card.device.memberId) : ""), number.length > 4 ? `•••• ${number.slice(-4)}` : ""]
+                          .filter(Boolean).join(" · ")}</p>
+                        <footer>
+                          <button type="button" onClick={() => openInsuranceOriginals(card.id)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
+                          {originals.some((item) => !item.sharedSource) && <button type="button" aria-label="More document actions"
+                            aria-haspopup="dialog" onClick={() => setInsuranceActionRecords(originals.filter((item) => !item.sharedSource))}>
+                            <Ellipsis size={20} aria-hidden="true" /></button>}
+                        </footer>
+                      </article>
+                    ))}
+                    {sectionDocuments.filter((item) => item.reviewPending).map((item) =>
+                      <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />)}
+                  </div>
                 ) : healthMain ? <HealthRecordCards records={sectionDocuments}
                   profiles={familyFilters.map((profile) => profile.id === SELF_PROFILE_ID
                     ? { ...profile, ...selfProfile, name: selfProfile?.yourName }
@@ -1567,6 +1675,12 @@ export default function CategoriesPage() {
           if (folderRecordOpen) openMemberOriginals(originalsMemberId, memberOriginalGroup?.card.title);
           else setMemberActionRecords(null);
         }} />}
+      {insuranceActionRecords && <VehicleRecordActions
+        item={insuranceActionRecords.length === 1 ? insuranceActionRecords[0] : undefined}
+        records={insuranceActionRecords.length > 1 ? insuranceActionRecords : undefined}
+        documentLabel="Insurance document"
+        onManage={(item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined}
+        onClose={() => setInsuranceActionRecords(null)} onRemoved={() => setInsuranceActionRecords(null)} />}
       {vehicleActionItem && <VehicleRecordActions key={vehicleActionItem.documentId} item={vehicleActionItem}
         documentLabel={vehicleTravelOriginalId ? "Document" : propertyMain ? "Property record" : undefined}
         onProfile={insuranceOriginalId ? () => openDocumentProfile(vehicleActionItem) : undefined}

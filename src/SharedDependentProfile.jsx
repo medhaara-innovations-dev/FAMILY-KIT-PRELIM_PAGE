@@ -19,7 +19,9 @@ export default function SharedDependentProfile() {
   const { memberId } = useParams();
   const navigate = useNavigate();
   const profileActions = useRef(null);
-  const fromHome = useLocation().state?.fromHome === true;
+  const { state } = useLocation();
+  const fromHome = state?.fromHome === true;
+  const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
@@ -81,7 +83,7 @@ export default function SharedDependentProfile() {
   const member = data?.member;
   return <div className="fk-profile-page">
     <header className="fk-profile-header fk-glass-header">
-      <button type="button" onClick={() => navigate(fromHome ? "/my-family" : "/family")}
+      <button type="button" onClick={() => navigate(backPath)}
         aria-label={fromHome ? "Back to Home" : "Back to My Family"}>
         <ChevronLeft size={22} aria-hidden="true" />
       </button>

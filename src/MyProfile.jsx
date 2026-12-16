@@ -58,6 +58,7 @@ export default function MyProfile() {
   const fromFamily = state?.fromFamily === true;
   const readOnly = fromFamily || state?.readOnly === true;
   const fileInputRef = useRef(null);
+  const photoActions = useRef(null);
   const [profile, setProfile] = useState({});
   const [documentCount, setDocumentCount] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -247,7 +248,8 @@ export default function MyProfile() {
         <button type="button" aria-label={profileForm && !readOnly ? "Back to Profile & Settings" : fromFamily ? "Back to My Family" : "Back to dashboard"}
           disabled={savingProfile || busy} onClick={() => {
             if (profileForm && !readOnly) setProfileForm(null);
-            else navigate(fromFamily ? "/family" : "/my-family");
+            else if (fromFamily) navigate(state?.familyView === "list" ? "/family?view=list" : "/family");
+            else navigate("/my-family");
           }}>
           <ChevronLeft size={22} />
         </button>
@@ -282,11 +284,12 @@ export default function MyProfile() {
                 <div>
                   <div className="fk-settings-name"><h2>{loading ? "Loading…" : name}</h2><span>Self</span></div>
                   <p>Personal FamilyKit account</p>
+                  <button type="button" className="fk-settings-edit"
+                    disabled={loading || Boolean(error) || !contacts.email} onClick={openProfileEditor}>
+                    <Pencil size={17} aria-hidden="true" />
+                    Edit Profile
+                  </button>
                 </div>
-                <button type="button" className="fk-settings-edit" aria-label="Edit profile" aria-haspopup="dialog"
-                  disabled={loading || Boolean(error) || !contacts.email} onClick={openProfileEditor}>
-                  <Pencil size={17} aria-hidden="true" />
-                </button>
               </div>
               {!loading && <div className="fk-settings-details">
                 <SettingsRow icon={Mail} label="Email" value={contacts.email || "Verified email unavailable"} verified={Boolean(contacts.email)} />
@@ -325,16 +328,12 @@ export default function MyProfile() {
               <div className="fk-settings-avatar-wrap">
                 <ProfileAvatar memberId={SELF_PROFILE_ID} name={name} refreshKey={refreshKey}
                   className="fk-settings-avatar" onPhotoChange={setHasCustomPhoto} />
-                <button type="button" className="fk-settings-editor-camera" onClick={() => fileInputRef.current?.click()}
-                  disabled={busy || savingProfile} aria-label={hasCustomPhoto ? "Change profile photo" : "Add profile photo"}>
+                <button type="button" className="fk-settings-editor-camera"
+                  onClick={() => hasCustomPhoto ? photoActions.current?.showModal() : fileInputRef.current?.click()}
+                  disabled={busy || savingProfile} aria-haspopup={hasCustomPhoto ? "dialog" : undefined}
+                  aria-label={hasCustomPhoto ? "Profile photo options" : "Add profile photo"}>
                   <CameraIcon size={16} />
                 </button>
-                {hasCustomPhoto && (
-                  <button type="button" className="fk-settings-editor-trash" onClick={handleRemove}
-                    disabled={busy || savingProfile} aria-label="Remove profile photo">
-                    <Trash2 size={17} aria-hidden="true" />
-                  </button>
-                )}
               </div>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/svg+xml,.svg" onChange={handleUpload} hidden />
             </div>
@@ -396,6 +395,26 @@ export default function MyProfile() {
         )}
         {readOnly && <ProfileConnectedDocuments profileLayout onDocumentTotal={setDocumentCount} />}
       </main>
+      {!readOnly && profileForm && hasCustomPhoto && (
+        <dialog ref={photoActions} className="fk-family-actions-dialog" aria-labelledby="fk-profile-photo-title">
+          <h2 id="fk-profile-photo-title">Profile Photo</h2>
+          <button type="button" className="fk-family-action-choice" onClick={() => {
+            photoActions.current?.close();
+            fileInputRef.current?.click();
+          }}>
+            <CameraIcon size={17} /> Replace photo
+          </button>
+          <button type="button" className="fk-family-action-choice" onClick={() => {
+            photoActions.current?.close();
+            void handleRemove();
+          }}>
+            <Trash2 size={17} aria-hidden="true" /> Remove photo
+          </button>
+          <button type="button" className="fk-family-action-choice" onClick={() => photoActions.current?.close()}>
+            Cancel
+          </button>
+        </dialog>
+      )}
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>
         <h2 id="fk-settings-pin-title">Confirm your PIN</h2>

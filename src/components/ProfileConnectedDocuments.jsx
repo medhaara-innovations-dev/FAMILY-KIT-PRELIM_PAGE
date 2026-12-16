@@ -90,7 +90,9 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, shar
         if (selecting) onSelect(item);
         else onOpen(item, event.currentTarget);
       }}>
-      <DocumentThumbnail item={item} sharedMemberId={sharedMemberId} obscured={aadhaar || pan || Boolean(sharedMemberId)} />
+      {item.identitySummary || displayCategory(item) === "Identity & Personal" || aadhaar || pan
+        ? <span className="fk-profile-record-thumbnail" aria-hidden="true"><IdCard size={24} /></span>
+        : <DocumentThumbnail item={item} sharedMemberId={sharedMemberId} obscured={Boolean(sharedMemberId)} />}
       <span className="fk-profile-record-title-row">
         <strong>{documentTitle(item)}</strong>
       </span>
@@ -301,7 +303,11 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   }
 
   return <section className={`fk-profile-connected-docs fk-profile-records${profileLayout ? " fk-profile-records--reference" : ""}`}>
-    <h3>Connected Documents</h3>
+    <header className="fk-profile-records-heading">
+      <h3>Connected Documents</h3>
+      {profileLayout && !readOnly && !selection && visible.length > 0 &&
+        <button type="button" aria-label="Select documents" onClick={() => setSelection([])}>Select</button>}
+    </header>
     <div className="fk-profile-document-filters" role="group" aria-label="Document ownership">
       <button type="button" aria-pressed={tab === "mine"} onClick={() => changeTab("mine")}>My Records ({records.length})</button>
       <button type="button" aria-pressed={tab === "shared"} onClick={() => changeTab("shared")}>Shared ({shared.length})</button>
@@ -314,7 +320,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         target.scrollIntoView({ block: "nearest" });
       }}><Icon size={15} aria-hidden="true" />{label}</button>)}
     </div>}
-    {profileLayout && !readOnly && (selection ? <div className="fk-profile-document-filters" role="group" aria-label="Selected documents">
+    {profileLayout && !readOnly && selection && <div className="fk-profile-document-filters" role="group" aria-label="Selected documents">
       <span role="status">{selectedRecords.current.length} selected</span>
       <button type="button" disabled={!selectedRecords.current.length || downloading} onClick={downloadSelection}>Download</button>
       <button type="button" disabled={!canShare} onClick={async () => {
@@ -322,9 +328,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         catch (failure) { if (failure.name !== "AbortError") setSelectionError(failure.message); }
       }}>Share</button>
       <button type="button" onClick={clearSelection}>Cancel</button>
-    </div> : visible.length > 0 && <div className="fk-profile-document-filters">
-      <button type="button" onClick={() => setSelection([])}>Select documents</button>
-    </div>)}
+    </div>}
     {selectionError && <p role="alert">{selectionError}</p>}
     {accessEnabled && !readOnly && !documents && !error && <p role="status">Loading documents…</p>}
     {accessEnabled && error && <p role="alert">{error}</p>}

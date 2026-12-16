@@ -97,7 +97,7 @@ export default function FamilyMemberProfile() {
   const { state } = useLocation();
   const fromHome = state?.fromHome === true;
   const manageDocumentAccess = state?.manageDocumentAccess === true;
-  const backPath = fromHome ? "/my-family" : "/family";
+  const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
   const backLabel = fromHome ? "Back to Home" : "Back to My Family";
 
   const { memberId } = useParams();

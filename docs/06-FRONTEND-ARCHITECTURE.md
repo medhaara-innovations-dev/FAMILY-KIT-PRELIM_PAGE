@@ -4,6 +4,9 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
+Documents → Insurance offers a policy-type filter alongside family filters. The filter uses saved scan classifications when available, including the extracted coverage type, and lists unidentified records under Unspecified Type.
+The insurance document list uses compact cards and groups originals with the same saved insurer and policy number. View Records opens the group's saved originals.
+
 Documents → Property & Home shows saved originals in property cards. A shared property identifier within the same family profile groups originals together. Opening a card shows preview tiles and related property groups within the current family filter. Selecting eligible originals reveals download and share actions. Opening a tile shows a dedicated viewer with page navigation and actions for that original.
 
 Original tiles resolve preview types using file metadata and the downloaded original. If a tile cannot display its preview, users can still open the document.

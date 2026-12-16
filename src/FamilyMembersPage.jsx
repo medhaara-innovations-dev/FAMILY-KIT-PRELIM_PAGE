@@ -3,7 +3,7 @@ import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnect
 import { CircleCheck, List, Send, TreeDeciduous } from "lucide-react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   ChevronLeft,
@@ -37,9 +37,10 @@ import "./FamilyMembersPage.css";
 export default function FamilyMembersPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const familyView = searchParams.get("view") === "list" ? "list" : "tree";
 
   const [primaryUser, setPrimaryUser] = useState(null);
-  const [familyView, setFamilyView] = useState("tree");
   const treeStatus = useFamilyTreeStatus(primaryUser ? SELF_PROFILE_ID : null);
   const [familyName, setFamilyName] = useState("");
   const [members, setMembers] = useState([]);
@@ -176,14 +177,16 @@ export default function FamilyMembersPage() {
     actionsDialog.current?.showModal();
   }
 
-  const openMember = (memberId) => {
-    navigate(
-      `/family/${encodeURIComponent(memberId)}`
-    );
-  };
+  function setFamilyView(view) {
+    const next = new URLSearchParams(searchParams);
+    if (view === "list") next.set("view", "list");
+    else next.delete("view");
+    setSearchParams(next, { replace: true, state });
+  }
 
-  const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true } });
-  const openSharedMember = (memberId) => navigate(`/family/shared/${encodeURIComponent(memberId)}`);
+  const openMember = (memberId) => navigate(`/family/${encodeURIComponent(memberId)}`, { state: { familyView } });
+  const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true, familyView } });
+  const openSharedMember = (memberId) => navigate(`/family/shared/${encodeURIComponent(memberId)}`, { state: { familyView } });
 
   // =====================================================
   // PHONE
