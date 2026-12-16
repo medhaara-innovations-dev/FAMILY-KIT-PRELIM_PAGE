@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CircleCheck, Delete } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+import PinKeypad from "./PinKeypad.jsx";
 import { loginWithFamilyKitPin } from "./authService.js";
 import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
   saveSessionTokens } from "./sessionManager.js";
@@ -103,14 +104,6 @@ export default function InstalledPinGate({ children }) {
     void unlock(next.join(""));
   }
 
-  function pressKey(key) {
-    if (busy || unlockPending.current) return;
-    const index = key === "Backspace" ? digits.findLastIndex(Boolean) : digits.indexOf("");
-    if (index < 0) return;
-    changePin(digits.map((digit, position) => position === index
-      ? key === "Backspace" ? "" : key : digit));
-  }
-
   return <main className="fk-pwa-launch fk-pwa-lock">
     <section className="fk-pwa-lock-content">
       <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
@@ -136,17 +129,7 @@ export default function InstalledPinGate({ children }) {
       <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
         Use another account
       </button>
-      <div className="fk-pwa-lock-keypad" role="group" aria-label="PIN keypad" onKeyDown={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || !/^(?:[0-9]|Backspace)$/.test(event.key)) return;
-        event.preventDefault();
-        pressKey(event.key);
-      }}>
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((digit) =>
-          <button key={digit} type="button" disabled={busy} onClick={() => pressKey(digit)}>{digit}</button>)}
-        <button type="button" aria-label="Delete last digit" disabled={busy || !pin} onClick={() => pressKey("Backspace")}>
-          <Delete size={21} aria-hidden="true" />
-        </button>
-      </div>
+      <PinKeypad digits={digits} onChange={changePin} disabled={busy} />
     </section>
   </main>;
 }
