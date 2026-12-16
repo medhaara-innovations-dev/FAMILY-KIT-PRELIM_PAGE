@@ -290,6 +290,28 @@
 .fk-pwa-lock-content > .fk-pwa-lock-switch { font-size: .8rem; color: #4d485a; }
 .fk-pwa-lock-content > button:disabled { cursor: default; }
 
+.fk-pwa-lock-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 19rem;
+  margin: 8px auto 0;
+}
+.fk-pwa-lock-keypad button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid #e0d3fa;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--fk-pwa-purple);
+  font: 600 1.2rem/1 Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-pwa-lock-keypad button:nth-child(10) { grid-column: 2; }
+.fk-pwa-lock-keypad button:active { background: #ebe6f7; }
+.fk-pwa-lock-keypad button:disabled { opacity: .55; cursor: default; }
+
 @media (prefers-reduced-motion: no-preference) {
   .fk-pwa-lock .login-pin-box { transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
   .fk-pwa-lock-content { animation: fk-pwa-lock-enter 220ms ease-out both; }
