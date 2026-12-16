@@ -1,7 +1,11 @@
 import { useSearchParams, Link } from "react-router-dom";
+import { useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Headset, Info, MessageSquare, ShieldCheck, TriangleAlert } from "lucide-react";
 import "./MyProfile.css";
 import FamilyKitWalkthrough from "./FamilyKitWalkthrough.jsx";
+import { Check, Star } from "lucide-react";
+import ReportProblemPage from "./ReportProblemPage.jsx";
+import SupportConfirmation from "./components/SupportConfirmation.jsx";
 
 const groups = [
   [
@@ -12,15 +16,81 @@ const groups = [
     ["about", "About FamilyKit", Info, "FamilyKit helps families organise profiles, documents, events, notes, and important contacts."],
   ],
   [
-    ["report", "Report a Problem", TriangleAlert, "In-app problem reporting is currently unavailable."],
-    ["feedback", "Feedback", MessageSquare, "In-app feedback is currently unavailable."],
+    ["report", "Report a Problem", TriangleAlert],
+    ["feedback", "Feedback", MessageSquare],
   ],
 ];
+
+const ratings = ["Bad", "Okay", "Good", "Very Good", "Excellent"];
+const feedbackTags = ["Easy to use", "Helpful reminders", "Needs improvement", "Organised Documents"];
+const feedbackLimit = 500;
+
+function FeedbackForm() {
+  const [rating, setRating] = useState(0);
+  const [thoughts, setThoughts] = useState("");
+  const [tags, setTags] = useState([]);
+  const [confirmation, setConfirmation] = useState(false);
+  const firstStar = useRef(null);
+
+  return <form className="fk-feedback-form" onSubmit={(event) => {
+    event.preventDefault();
+    if (!rating) return;
+    setConfirmation(true);
+    setRating(0);
+    setThoughts("");
+    setTags([]);
+  }}>
+    <p>We’d love to hear what you think about FamilyKit.</p>
+    <fieldset>
+      <legend>How would you rate your experience?</legend>
+      <div className="fk-feedback-rating">
+        <div className="fk-feedback-stars">
+          {ratings.map((label, index) => {
+            const value = index + 1;
+            return <label key={label}>
+              <input ref={index === 0 ? firstStar : undefined} type="radio" name="experience" value={value} checked={rating === value}
+                aria-label={`${value} ${value === 1 ? "star" : "stars"}, ${label}`}
+                onChange={() => setRating(value)} />
+              <Star size={23} fill={rating >= value ? "currentColor" : "none"}
+                data-filled={rating >= value} aria-hidden="true" />
+            </label>;
+          })}
+        </div>
+        <strong aria-live="polite">{ratings[rating - 1] || "Select a rating"}</strong>
+      </div>
+    </fieldset>
+    <label className="fk-feedback-thoughts">
+      <strong>Share your thoughts</strong>
+      <textarea value={thoughts} maxLength={feedbackLimit} onChange={(event) => setThoughts(event.target.value)}
+        placeholder="FamilyKit is really helpful for keeping our family organized. The reminders are great!" />
+      <small>{thoughts.length}/{feedbackLimit}</small>
+    </label>
+    <fieldset>
+      <legend>Quick Tags <span>(Optional)</span></legend>
+      <div className="fk-feedback-tags">
+        {feedbackTags.map((tag) => {
+          const selected = tags.includes(tag);
+          return <button type="button" key={tag} aria-pressed={selected} onClick={() =>
+            setTags((previous) => selected ? previous.filter((item) => item !== tag) : [...previous, tag])}>
+            {selected && <Check size={13} aria-hidden="true" />}{tag}
+          </button>;
+        })}
+      </div>
+    </fieldset>
+    <button type="submit" className="fk-feedback-send" disabled={!rating}>Send Feedback</button>
+    <SupportConfirmation open={confirmation} title="Thank you for your feedback"
+      message="Feedback delivery is currently unavailable." onClose={() => {
+        setConfirmation(false);
+        firstStar.current?.focus({ preventScroll: true });
+      }} />
+  </form>;
+}
 
 export default function HelpSupportPage() {
   const [params, setParams] = useSearchParams();
   const topic = groups.flat().find(([id]) => id === params.get("topic"));
   if (topic?.[0] === "how") return <FamilyKitWalkthrough stepParam={params.get("step")} />;
+  if (topic?.[0] === "report") return <ReportProblemPage />;
 
   return <main className="fk-help-page">
     <div className="fk-help-shell">
@@ -30,7 +100,8 @@ export default function HelpSupportPage() {
         </Link>
         <h1>{topic?.[1] || "Help & Support"}</h1>
       </header>
-      {topic ? <section className="fk-settings-card fk-help-topic"><p>{topic[3]}</p></section>
+      {topic?.[0] === "feedback" ? <FeedbackForm />
+        : topic ? <section className="fk-settings-card fk-help-topic"><p>{topic[3]}</p></section>
         : groups.map((group) => <section className="fk-settings-card fk-help-group" key={group[0][0]}>
           {group.map(([id, title, Icon]) => <button type="button" className="fk-settings-row" key={id}
             onClick={() => setParams({ topic: id })}>

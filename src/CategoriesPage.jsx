@@ -211,6 +211,13 @@ const documentSections = [
   ["Other Documents", Folder, "Documents"],
 ];
 
+export function reportCategoryOptions() {
+  return {
+    categories: categories.map(({ name, displayLabel }) => displayLabel || name),
+    documentSections: documentSections.map(([name]) => name),
+  };
+}
+
 export function documentCategoryAppearance(name) {
   const section = documentSections.find(([label]) => label === name);
   if (!section) return null;
