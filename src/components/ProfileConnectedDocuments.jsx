@@ -7,7 +7,7 @@ import { deleteScan, downloadScan, scannerRequest } from "../api/documentScanner
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { documentCategoryAppearance } from "../CategoriesPage.jsx";
-import DependentPermissions from "./DependentPermissions.jsx";
+import DocumentScopeActions from "./DocumentScopeActions.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocuments from "./useDocuments.js";
 
@@ -189,7 +189,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const dialog = useRef(null);
   const opener = useRef(null);
   const categoryNodes = useRef([]);
-  const canManage = accessEnabled && manageEnabled && !readOnly && connectionsEnabled && memberId !== SELF_PROFILE_ID;
+  const canManage = accessEnabled && manageEnabled && !readOnly && connectionsEnabled;
   const grants = permissionState.recipients || NO_GRANTS;
   const owned = accessEnabled && !readOnly
     ? (documents || []).filter((item) => item.memberId === memberId && !item.reviewPending) : [];
@@ -408,6 +408,10 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
     return (await scannerRequest(`${path}/original${query}`)).url;
   }
 
+  async function sharedActionUrl(action) {
+    return (await dependentProfileAction("document", { memberId, documentId: item.documentId, action })).url;
+  }
+
   async function remove() {
     if (removing || !window.confirm(`Permanently remove "${item.fileName}" from FamilyKit?`)) return;
     setRemoving(true);
@@ -444,24 +448,33 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
         <EllipsisVertical size={20} aria-hidden="true" />
       </button>}
     </header>
-    <SavedDocumentPreview key={version?.versionId || "current"} item={viewed} title={viewed.fileName}
-      profileLabel={memberName} profilePreview originalUrl={originalUrl} allowShare={!readOnly}
+    <SavedDocumentPreview key={version?.versionId || "current"}
+      item={readOnly ? { ...viewed, sharedSource: { memberId, documentId: item.documentId } } : viewed} title={viewed.fileName}
+      profileLabel={memberName} profilePreview originalUrl={originalUrl}
+      allowDownload={!readOnly || item.permissions?.includes("download")}
+      allowShare={!readOnly || item.permissions?.includes("share")}
+      sharedActionUrl={readOnly ? sharedActionUrl : undefined}
       profileActions={profileLayout} actionsOpen={profileLayout && menuOpen} onActionsClose={() => setMenuOpen(false)}
       onProfile={onClose} onReplace={hasHistory && !linked && !version ? replace : undefined}
+      onManage={canManage && !readOnly && !linked && !version ? () => setEditingAccess(true) : undefined}
       onRemove={!readOnly && !linked && !version && !removing ? remove : undefined} />
     {!profileLayout && !readOnly && !linked && !version && <div className="fk-cat-document-actions">
       {hasHistory && <button type="button" onClick={replace}>Replace original</button>}
-      {canManage && <button type="button" aria-expanded={editingAccess} onClick={() => {
-        if (editingAccess) onPermissionsClose();
-        setEditingAccess(!editingAccess);
-      }}>Manage access</button>}
+      {canManage && <button type="button" onClick={() => setEditingAccess(true)}>Manage access</button>}
       <button type="button" disabled={removing} onClick={remove}>Remove</button>
     </div>}
+    {editingAccess && <DocumentScopeActions
+      scope={{ title: "Manage Access", memberId, records: [item] }}
+      profiles={[{ id: memberId, name: memberName }]} selectedFamily={memberId}
+      canManage={() => canManage && !readOnly && !linked && !version}
+      onClose={() => {
+        setEditingAccess(false);
+        onPermissionsClose();
+      }} />}
     {error && <p role="alert">{error}</p>}
     <section className="fk-cat-document-group">
       <h3>Access list</h3>
       {readOnly ? <p>You have view access to the current document.</p>
-        : editingAccess ? <DependentPermissions memberId={memberId} />
         : permissionError ? <p role="alert">{permissionError}</p>
           : canManage && !permissionsReady ? <p role="status">Loading access list…</p>
           : grants.length > 0 ? <ul>{grants.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>

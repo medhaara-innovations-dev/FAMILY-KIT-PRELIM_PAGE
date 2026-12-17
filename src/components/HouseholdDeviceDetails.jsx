@@ -32,6 +32,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
   const [shareFile, setShareFile] = useState(null);
   const [menuMessage, setMenuMessage] = useState("");
   const menuOriginal = selectedCard?.receipt || selectedCard?.source;
+  const manageOriginal = menuOriginal && onManage?.(menuOriginal);
 
   useEffect(() => {
     if (!menuOriginal || !navigator.canShare || !navigator.share) return;
@@ -236,7 +237,10 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
           cardMenu.current?.close();
           void viewOriginal(menuOriginal);
         }}><Download size={16} aria-hidden="true" /> Download</button>
-        <button type="button" disabled><Lock size={16} aria-hidden="true" /> Manage access</button>
+        <button type="button" disabled={!manageOriginal} onClick={() => {
+          cardMenu.current?.close();
+          manageOriginal();
+        }}><Lock size={16} aria-hidden="true" /> Manage access</button>
         <button type="button" className="fk-household-delete-warranty" disabled={!selectedCard || Boolean(deletingWarranty)}
           onClick={() => {
             cardMenu.current?.close();

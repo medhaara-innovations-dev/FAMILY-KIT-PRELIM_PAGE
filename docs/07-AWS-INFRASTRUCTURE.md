@@ -20,6 +20,7 @@ All six functions use Python 3.14, x86_64 and `lambda_function.lambda_handler`. 
 - API Gateway: six HTTP APIs with auto-deploying `$default` stages. No REST APIs were returned. The [API contracts](08-API-CONTRACTS.md) list route and CORS configuration.
 - DynamoDB: nine tables. See [schema](09-DATABASE-SCHEMA.md).
 - S3: `family-kit-profile-pictures` has all four public-access blocks, BucketOwnerEnforced ownership, AES256 default encryption and no bucket policy. CORS allows GET, HEAD, PUT and POST from the Amplify development origin, exposes ETag, and has a 3,000-second max age. See [photo handler](../backend/FamilyKit-ProfilePictures/lambda_function.py). Document storage needs verification.
+- On 2026-12-17, `fk-documents-storage` gained GET-only CORS rules for `http://127.0.0.1:5173` and `https://dev-branch.d1l6et3gtffr4z.amplifyapp.com` with a 300-second max age. The existing upload rule was preserved. Browser preflight requests for GET returned HTTP 200 from both origins.
 - Cognito: two pools observed. See [authentication](10-AUTHENTICATION-SECURITY.md) for active pool, clients and triggers.
 - Amplify: app `d1l6et3gtffr4z` hosts the frontend. See [deployment](11-DEPLOYMENT-GUIDE.md).
 - CloudWatch Logs: all six `/aws/lambda/<function-name>` groups exist with no configured retention period returned. Alarms and log contents need verification.

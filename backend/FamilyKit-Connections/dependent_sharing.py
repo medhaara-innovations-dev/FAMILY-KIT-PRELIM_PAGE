@@ -11,6 +11,8 @@ from boto3.dynamodb.conditions import Key
 
 PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobile", "email", "address")
 DOCUMENT_MODES = {"none", "selected", "existing", "future"}
+SELF_PROFILE = "PROFILE#SELF"
+DOCUMENT_ACTIONS = {"download", "share"}
 
 
 def json_profile(item):
@@ -39,6 +41,12 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     def managed(owner, member_id):
         return members.get_item(Key={"userId": owner, "memberId": member_id}, ProjectionExpression="memberId, #name, relationship, dateOfBirth, bloodGroup, height, weight, mobile, email, address, profilePictureKey, updatedAt",
                                 ExpressionAttributeNames={"#name": "name"}, ConsistentRead=True).get("Item")
+
+    def shareable_profile(owner, member_id):
+        if member_id == SELF_PROFILE:
+            account = profile(owner)
+            return {"name": account.get("yourName") or "Family member"} if account else None
+        return managed(owner, member_id)
 
     def profile_photo(owner, member_id, item):
         key = item.get("profilePictureKey")
@@ -93,7 +101,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         granted = get(f"DEPENDENT-INDEX#{user}#{peer}") or {}
         result = []
         for member_id in granted.get("memberIds", []):
-            item = managed(peer, member_id)
+            item = shareable_profile(peer, member_id)
             grant = get(grant_key(user, peer, member_id))
             if item and grant and grant.get("familyKey") == family["pk"] and grant.get("profileAccess") in {"view", "edit"}:
                 result.append({"memberId": member_id, "name": item.get("name", "Family member"),
@@ -107,9 +115,9 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     raw_id = body.get("memberId")
     if not isinstance(raw_id, str):
         raise ValueError("Choose a managed family profile.")
-    member_id = str(UUID(raw_id))
+    member_id = SELF_PROFILE if raw_id == SELF_PROFILE else str(UUID(raw_id))
     if route in {"POST /dependent-profiles/permissions", "POST /dependent-profiles/grant"}:
-        item = managed(user, member_id)
+        item = shareable_profile(user, member_id)
         if not item or linked(family, user, member_id):
             return reply(404, {"message": "This managed profile is unavailable."})
         key = grant_key(peer, user, member_id)
@@ -118,9 +126,10 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             current = None
         if route.endswith("/permissions"):
             return reply(200, {
+                "supportsDocumentActions": True,
                 "recipients": [{"id": "connected", "name": (profile(peer) or {}).get("yourName") or "Connected member",
                                 "revision": (current or {}).get("revision", ""),
-                                **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "relationship") if current and field in current}}],
+                                **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "relationship") if current and field in current}}],
                 "documents": [{k: doc[k] for k in ("id", "fileName")} for doc in document_list(user, member_id)],
                 "activity": activity(user, member_id),
             })
@@ -129,6 +138,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         access, mode = body.get("profileAccess"), body.get("documentAccess")
         if access not in ("none", "view", "edit") or not isinstance(mode, str) or mode not in DOCUMENT_MODES:
             raise ValueError("Choose valid access permissions.")
+        if member_id == SELF_PROFILE and (access == "edit" or mode not in {"none", "selected"}):
+            raise ValueError("Choose specific account documents to share.")
         relation = body.get("relationship") or item.get("relationship") or "Family member"
         if not isinstance(relation, str) or not 1 <= len(relation.strip()) <= 80:
             raise ValueError("Enter a relationship for the recipient.")
@@ -148,6 +159,18 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 raise ValueError("Select up to 200 documents.")
         else:
             ids = []
+        document_permissions = body.get("documentPermissions")
+        if "documentPermissions" in body:
+            if ("expectedRevision" not in body or mode not in {"none", "selected"}
+                    or not isinstance(document_permissions, dict) or not document_permissions.keys() <= set(ids)
+                    or any(not isinstance(actions, list) or len(actions) > len(DOCUMENT_ACTIONS)
+                           or any(not isinstance(action, str) or action not in DOCUMENT_ACTIONS for action in actions)
+                           for actions in document_permissions.values())):
+                raise ValueError("Choose valid document permissions.")
+        else:
+            document_permissions = {doc_id: actions for doc_id, actions in (current or {}).get("documentPermissions", {}).items()
+                                    if doc_id in ids}
+        document_permissions = {doc_id: sorted(set(actions)) for doc_id, actions in document_permissions.items() if actions}
         index = f"DEPENDENT-INDEX#{peer}#{user}"
         peer_guard = {"ConditionCheck": {"TableName": table.name, "Key": {"pk": family["pk"]},
                       "ConditionExpression": "firstUser = :first AND secondUser = :second AND attribute_not_exists(supersededBy)",
@@ -156,7 +179,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                          "UpdateExpression": ("DELETE" if access == "none" else "ADD") + " memberIds :member",
                          "ExpressionAttributeValues": {":member": {member_id}}}}
         grant = {"pk": key, "familyKey": family["pk"], "profileAccess": access, "documentAccess": mode,
-                 "documentIds": ids, "relationship": relation.strip(), "revision": str(uuid4())}
+                 "documentIds": ids, "documentPermissions": document_permissions,
+                 "relationship": relation.strip(), "revision": str(uuid4())}
         write = {"TableName": table.name, "Item": grant}
         if "expectedRevision" in body:
             expected = body["expectedRevision"]
@@ -168,27 +192,33 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 write["ConditionExpression"] = "attribute_not_exists(revision)"
         transact(peer_guard, index_change, {"Put": write})
         return reply(200, {"permissions": {field: grant[field] for field in
-                           ("profileAccess", "documentAccess", "documentIds", "relationship")}})
+                           ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "relationship")}})
 
     grant = get(grant_key(user, peer, member_id))
-    item = managed(peer, member_id) if grant and grant.get("familyKey") == family["pk"] else None
+    item = shareable_profile(peer, member_id) if grant and grant.get("familyKey") == family["pk"] else None
     if not item or grant.get("profileAccess") not in ("view", "edit"):
         return reply(404, {"message": "This shared profile is unavailable."})
     if route == "POST /dependent-profiles/open":
         return reply(200, {"member": {**json_profile(item), "memberId": member_id, "relationship": grant["relationship"],
-                                       "profileAccess": "view" if linked(family, peer, member_id) else grant["profileAccess"],
+                                       "profileAccess": "view" if member_id == SELF_PROFILE or linked(family, peer, member_id) else grant["profileAccess"],
                                        "photoUrl": profile_photo(peer, member_id, item), "updatedAt": item.get("updatedAt", "")},
-                           "documents": [{k: doc[k] for k in ("id", "fileName")} for doc in document_list(peer, member_id, grant)],
-                           "activity": activity(peer, member_id)})
+                           "documents": [{"id": doc["id"], "fileName": doc["fileName"],
+                                          "permissions": grant.get("documentPermissions", {}).get(doc["id"], [])}
+                                         for doc in document_list(peer, member_id, grant)],
+                           "activity": [] if member_id == SELF_PROFILE else activity(peer, member_id)})
     if route == "POST /dependent-profiles/document":
         doc = next((doc for doc in document_list(peer, member_id, grant) if doc["id"] == body.get("documentId")), None)
         if not doc:
             return reply(404, {"message": "This document is unavailable."})
+        action = body.get("action", "view")
+        if action != "view" and (not isinstance(action, str)
+                                 or action not in grant.get("documentPermissions", {}).get(doc["id"], [])):
+            return reply(403, {"message": "You do not have permission for this document action."})
         url = s3.generate_presigned_url("get_object", Params={"Bucket": doc["bucket"], "Key": doc["key"],
-                                       "ResponseContentDisposition": "inline"}, ExpiresIn=60)
+                                       "ResponseContentDisposition": "attachment" if action == "download" else "inline"}, ExpiresIn=60)
         return reply(200, {"url": url})
     if route in {"POST /dependent-profiles/edit", "POST /dependent-profiles/photo"}:
-        if grant["profileAccess"] != "edit" or linked(family, peer, member_id):
+        if member_id == SELF_PROFILE or grant["profileAccess"] != "edit" or linked(family, peer, member_id):
             return reply(403, {"message": "You have view-only access to this profile."})
         if body.get("updatedAt") != item.get("updatedAt", ""):
             return reply(409, {"message": "The profile changed. Reopen it before saving."})

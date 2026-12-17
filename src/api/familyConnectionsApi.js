@@ -66,3 +66,26 @@ export function invitationReturnPath() {
 
 export const listDependentProfiles = (signal) => request("/dependent-profiles", { signal });
 export const dependentProfileAction = (action, data, signal) => request(`/dependent-profiles/${action}`, { data, signal });
+
+export const canUseDocumentAction = (item, action) => !item.sharedSource || item.permissions?.includes(action) === true;
+
+export async function sharedDocumentActionUrl(source, action) {
+  const { url } = await dependentProfileAction("document", { ...source, action });
+  return url;
+}
+
+export async function downloadSharedDocument(source, fileName) {
+  const signedUrl = await sharedDocumentActionUrl(source, "download");
+  const response = await fetch(signedUrl, { cache: "no-store" }).catch(() => null);
+  if (!response?.ok) {
+    throw new Error(response?.status === 403
+      ? "Storage denied this download. Try again, or ask the owner to check your access."
+      : "Could not download the original. Please try again.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName || "document";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

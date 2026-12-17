@@ -878,6 +878,58 @@
   font: inherit;
 }
 
+.fk-document-access h3,
+.fk-document-access legend {
+  color: var(--ink);
+  font-family: Poppins, sans-serif;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.fk-document-access p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+
+.fk-document-access fieldset {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.fk-document-access .fk-document-access-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.fk-document-access :is(.fk-document-access-option, .fk-document-access-recipient) svg {
+  color: var(--fk-primary);
+  flex-shrink: 0;
+}
+
+.fk-document-access-option :is(input, small),
+.fk-document-access-recipient span {
+  margin-inline-start: auto;
+}
+
+.fk-document-access-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--fk-primary);
+}
+
+.fk-document-access form .fk-document-access-save {
+  border-radius: 999px;
+  background: var(--fk-primary);
+  color: var(--bg);
+  font-family: Poppins, sans-serif;
+}
+
 .fk-cat-page--documents:has(:is(.fk-legal-originals, .fk-original-page-viewer)) .fk-cat-content {
   margin-bottom: 0;
   padding-bottom: max(12px, env(safe-area-inset-bottom));

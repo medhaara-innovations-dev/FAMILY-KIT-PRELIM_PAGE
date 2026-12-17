@@ -230,7 +230,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       {active && <>
         <button type="button" className="fk-document-close" aria-label="Close original" onClick={() => viewer.current.close()}><X size={17} /></button>
         <SavedDocumentPreview key={active.documentId} item={active} title={documentName(active)} profilePreview
-          originalUrl={() => getOriginalUrl(active)} allowShare={!active.sharedSource} />
+          originalUrl={() => getOriginalUrl(active)} />
       </>}
     </dialog>
   </section>;

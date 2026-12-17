@@ -472,9 +472,9 @@ export default function CategoriesPage() {
     if (!applicable.length) return;
     Promise.allSettled(applicable.map(async ({ memberId }) => {
       const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
-      return permitted.map(({ id, fileName }) => ({
+      return permitted.map(({ id, fileName, permissions }) => ({
         documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`,
-        sharedSource: { memberId, documentId: id },
+        sharedSource: { memberId, documentId: id }, permissions,
       }));
     })).then((results) => {
       if (controller.signal.aborted) return;
@@ -743,7 +743,7 @@ export default function CategoriesPage() {
   }
 
   const canManageDocument = (item) => connectionsEnabled && !item.sharedSource &&
-    managedMembers.some(({ memberId }) => memberId === item.memberId) &&
+    (item.memberId === SELF_PROFILE_ID || managedMembers.some(({ memberId }) => memberId === item.memberId)) &&
     item.memberId !== connectedMember?.linkedMemberId;
   const documentAccessAction = (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined;
 
@@ -1439,6 +1439,7 @@ export default function CategoriesPage() {
                     journey={educationJourney}
                     selectedMember={educationMemberId} onSelectMember={selectEducationMember}
                     onManage={(item) => canManageDocument(item) && openDocumentProfile(item, true)}
+                    onManageRecords={(items) => setDocumentScope({ title: "Manage Access", memberId: items[0].memberId, records: items })}
                     canManage={canManageDocument}
                     profiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family" &&
                       (educationMember || selectedFamily === "all-family" || id === selectedFamily))
@@ -1460,7 +1461,10 @@ export default function CategoriesPage() {
                     }} />
                 ) : householdOpen ? (
                   <HouseholdDeviceDetails key={householdAssetId || selectedFamily} assetId={householdAssetId}
-                    onManage={documentAccessAction}
+                    onManage={(item) => {
+                      const record = (documents || []).find(({ documentId, scanStatus }) => scanStatus && documentId === item.documentId);
+                      return record ? documentAccessAction(record) : undefined;
+                    }}
                     memberId={selectedFamily} selectedLabel={selectedLabel} query={query}
                     warrantyOriginalsId={warrantyOriginalsId} onViewWarranty={openWarrantyOriginals} profileLabel={profileLabel}
                     onSelect={(id) => setParams({ section: section[0], household: "1", device: id })}

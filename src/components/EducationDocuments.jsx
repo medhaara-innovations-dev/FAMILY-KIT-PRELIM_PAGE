@@ -4,6 +4,7 @@ import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
+import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
 import { compactEducationTitle } from "./compactEducationTitle.mjs";
@@ -77,9 +78,9 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl,
       aria-label={`More actions for ${nameOf(item)}`} onClick={onActions}><MoreVertical size={20} aria-hidden="true" /></button>}
     {!selecting && <footer className="fk-identity-preview-actions fk-education-certificate-actions">
       <button type="button" disabled={busy || !canReplace(item)} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
-      <button type="button" disabled={busy || Boolean(item.sharedSource) || !navigator.share || !navigator.canShare}
+      <button type="button" disabled={busy || !canUseDocumentAction(item, "share") || !navigator.share || !navigator.canShare}
         onClick={onShare}><Share2 size={16} aria-hidden="true" /> Share</button>
-      <button type="button" disabled={busy} onClick={onDownload}><Download size={16} aria-hidden="true" /> Download</button>
+      <button type="button" disabled={busy || !canUseDocumentAction(item, "download")} onClick={onDownload}><Download size={16} aria-hidden="true" /> Download</button>
     </footer>}
   </article>;
 }
@@ -134,6 +135,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   }, [selection]);
 
   function toggle(item) {
+    if (item.sharedSource) return;
     setError("");
     const id = keyOf(item);
     setSelection((previous) => previous?.includes(id) ? previous.filter((key) => key !== id) : [...(previous || []), id]);
@@ -157,21 +159,28 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const files = shareFiles?.selection === selection ? shareFiles.files : null;
   const canShare = Boolean(files && navigator.canShare?.({ files }));
   async function runCardAction(item, sharing) {
+    const action = sharing ? "share" : "download";
+    if (!canUseDocumentAction(item, action)) return;
+    const actionUrl = () => item.sharedSource ? sharedDocumentActionUrl(item.sharedSource, action) : originalUrl(item);
     setError("");
     setBusy(true);
     try {
       if (!sharing) {
+        if (item.sharedSource) {
+          await downloadSharedDocument(item.sharedSource, item.fileName);
+          return;
+        }
         const link = document.createElement("a");
-        link.href = await originalUrl(item);
+        link.href = await actionUrl();
         link.download = item.fileName;
         link.click();
         return;
       }
-      if (preparedShare.current?.item !== item) {
-        const response = await fetch(await originalUrl(item), { cache: "no-store" });
+      if (preparedShare.current?.item !== item || preparedShare.current.expires <= Date.now()) {
+        const response = await fetch(await actionUrl(), { cache: "no-store" });
         if (!response.ok) throw new Error("Could not prepare the document.");
         const blob = await response.blob();
-        preparedShare.current = { item, file: new File([blob], item.fileName, { type: item.mime || blob.type }) };
+        preparedShare.current = { item, file: new File([blob], item.fileName, { type: item.mime || blob.type }), expires: Date.now() + 60_000 };
       }
       const files = [preparedShare.current.file];
       if (!navigator.canShare({ files })) throw new Error("This device cannot share the file. You can download it.");
@@ -298,7 +307,6 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       <SavedDocumentPreview key={active} item={activeItem} title={nameOf(activeItem)}
         education={!identityStyle} originalPageViewer={identityStyle} detailsOnly={identityStyle}
         originalUrl={originalUrl} onEducationDelete={activeItem.sharedSource ? undefined : onDelete}
-        allowShare={!showHistory || !activeItem.sharedSource}
         onReplace={canReplace(activeItem) ? () => replaceOriginal(activeItem) : undefined}
         onManage={canManage?.(activeItem) ? () => {
           viewer.current?.close();
@@ -472,7 +480,7 @@ function qualificationsFor(records, details) {
   return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.year || "").localeCompare(a.year || ""));
 }
 
-function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage, selectedMember, onSelectMember }) {
+function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage, selectedMember, onSelectMember }) {
   const [gallery, setGallery] = useState(null);
   const [actionCard, setActionCard] = useState(null);
   const [choosingOriginal, setChoosingOriginal] = useState(false);
@@ -535,6 +543,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
       .filter(({ key }) => !hiddenCards.includes(key));
     const career = items.filter(isCareer);
     const replaceable = actionCard?.records.filter(canReplace) ?? [];
+    const manageable = actionCard?.records.filter((item) => canManage?.(item)) ?? [];
     function startReplacement(item) {
       qualificationActions.current?.close();
       openReplacement(item);
@@ -600,7 +609,10 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
             if (replaceable.length === 1) startReplacement(replaceable[0]);
             else setChoosingOriginal(true);
           }}><RefreshCw size={18} /> Replace original</button>
-          <button type="button" disabled><Lock size={18} /> Manage access</button>
+          <button type="button" disabled={!onManageRecords || !manageable.length} onClick={() => {
+            qualificationActions.current?.close();
+            onManageRecords(manageable);
+          }}><Lock size={18} /> Manage access</button>
           <button type="button" className="fk-education-remove" onClick={() => {
             setHiddenCards((current) => [...current, actionCard.key]);
             qualificationActions.current?.close();

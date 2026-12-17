@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
@@ -50,7 +51,9 @@ function IdentityNumberCaption({ item, title }) {
 
 export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
-  profilePreview = false, allowShare = true, profileActions = false, onRemove,
+  profilePreview = false, allowShare = canUseDocumentAction(item, "share"),
+  allowDownload = canUseDocumentAction(item, "download"), sharedActionUrl,
+  profileActions = false, onRemove,
   identityProfile, onIdentityActions, originalPageViewer = false, detailsOnly = false }) {
   const identityPreview = Boolean(onIdentityActions);
   const [pages, setPages] = useState(null);
@@ -68,6 +71,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   originalUrlRef.current = originalUrl;
   const actions = useRef(null);
   const pageViewer = useRef(null);
+  const checkedShare = useRef(null);
   useEffect(() => {
     if (actionsOpen && actions.current && !actions.current.open) actions.current.showModal();
   }, [actionsOpen]);
@@ -162,11 +166,15 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
 
   async function action(kind) {
     if (busy) return;
+    if ((kind === "download" && !allowDownload) || (kind === "share" && !allowShare)) return;
     if (kind === "delete" && !window.confirm("Permanently delete this document and its scanned details?")) return;
     setBusy(true);
     setError("");
     try {
-      if (kind === "download" && (identityPreview || originalPageViewer) && original) {
+      const authorize = sharedActionUrl || (item.sharedSource
+        ? (action) => sharedDocumentActionUrl(item.sharedSource, action) : null);
+      if (kind === "download" && item.sharedSource) await downloadSharedDocument(item.sharedSource, item.fileName);
+      else if (kind === "download" && (identityPreview || originalPageViewer) && original) {
         const url = URL.createObjectURL(original);
         const link = window.document.createElement("a");
         link.href = url;
@@ -175,7 +183,17 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       else if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
-      else if (kind === "share") await navigator.share({ files: [original] });
+      else if (kind === "share") {
+        if (authorize && (checkedShare.current?.file !== original || checkedShare.current.expires <= Date.now())) {
+          await authorize("share");
+          checkedShare.current = { file: original, expires: Date.now() + 60_000 };
+        }
+        if (authorize && navigator.userActivation && !navigator.userActivation.isActive) {
+          setError("The file is ready. Tap Share again.");
+          return;
+        }
+        await navigator.share({ files: [original] });
+      }
       else if (kind === "details") setDetails(education && (item.sharedSource || !item.scanStatus)
         ? item : await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
       else {
@@ -223,8 +241,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         <div className="fk-warranty-other-file"><strong>{item.fileName || title}</strong>
           {total > 0 && <span>{total} {total === 1 ? "page" : "pages"}</span>}</div>
         <div className="fk-warranty-original-actions">
-          <button type="button" disabled={busy} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
-          {!item.sharedSource && <button type="button" disabled={busy || !original}
+          <button type="button" disabled={busy || !allowDownload} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
+          {allowShare && <button type="button" disabled={busy || !original}
             onClick={() => canShare ? action("share") : setError("Download the file to share it from another app.")}>
             <Share2 size={16} aria-hidden="true" /> Share</button>}
         </div>
@@ -267,7 +285,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       <footer className="fk-identity-preview-actions">
         <button type="button" disabled={!onReplace || busy} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
         <button type="button" disabled={!canShare || busy} onClick={() => action("share")}><Share2 size={16} aria-hidden="true" /> Share</button>
-        <button type="button" disabled={busy} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
+        <button type="button" disabled={busy || !allowDownload} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
       </footer>
       {error && pages?.length > 0 && <p role="alert">{error}</p>}
       <dialog ref={pageViewer} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}>
@@ -328,7 +346,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}
       </div>
       <div className="fk-cat-document-actions">
-        <button type="button" disabled={busy} onClick={() => action("download")}><Download size={18} aria-hidden="true" /> Download</button>
+        {allowDownload && <button type="button" disabled={busy} onClick={() => action("download")}><Download size={18} aria-hidden="true" /> Download</button>}
         {canShare && <button type="button" className="fk-document-primary" disabled={busy} onClick={() => action("share")}><Share2 size={18} aria-hidden="true" /> Share</button>}
         {education && <button type="button" disabled={busy} onClick={() => action("details")}>Details</button>}
       </div>
@@ -356,9 +374,9 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       {profileActions ? <>
         <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View profile</button>
         <button type="button" disabled={!onReplace || busy} onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
-        <button type="button" disabled={busy} onClick={() => fromMenu(() => action("download"))}><Download size={18} aria-hidden="true" /> Download</button>
+        {allowDownload && <button type="button" disabled={busy} onClick={() => fromMenu(() => action("download"))}><Download size={18} aria-hidden="true" /> Download</button>}
         <button type="button" disabled={!canShare || busy} onClick={() => fromMenu(() => action("share"))}><Share2 size={18} aria-hidden="true" /> Share</button>
-        <button type="button" disabled><Lock size={18} aria-hidden="true" /> Manage access</button>
+        <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
         <button type="button" className="fk-education-remove" disabled={!onRemove || busy}
           onClick={() => fromMenu(onRemove)}><Trash2 size={18} aria-hidden="true" /> Remove</button>
       </> : education ? <>

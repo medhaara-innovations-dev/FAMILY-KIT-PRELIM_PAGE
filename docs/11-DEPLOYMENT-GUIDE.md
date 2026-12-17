@@ -99,3 +99,5 @@ On 2026-12-15, Gemini insurance advisor recovery was deployed to the Sydney Fami
 On 2026-12-15, the nominee-share API projection was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision ba9242ef-bd35-4f10-9d2d-6fed7cadace0.
 
 On 2026-12-15, explicit insurance premium due-date and coverage-type extraction was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision 832bbad2-8182-4870-bec3-ec8376a0ead5. The insurance card layout requires a frontend release.
+
+On 2026-12-17, the Manage Access backend update was deployed to `FamilyKit-Connections` in Sydney. AWS reported Active and Successful at revision `319c54c1-5473-4bf1-ae7a-16d8e94a4818` with a matching package hash. Only `dependent_sharing.py` changed in the deployment ZIP. The updated Manage Access UI requires a separate frontend release.

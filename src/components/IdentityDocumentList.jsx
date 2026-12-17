@@ -76,7 +76,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
   useEffect(() => () => detailsRequest.current?.abort(), []);
 
   async function run(action, items) {
-    if (busy || !items.length) return;
+    if (busy || !items.length || items.some((item) => item.sharedSource)) return;
     setBusy(true);
     setError("");
     try {
@@ -160,7 +160,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
           </button>}
           <SavedDocumentPreview item={item} title={documentType} identityProfile={profile}
             originalUrl={originalUrl} onIdentityActions={() => openActions(item)}
-            allowShare={!item.sharedSource} onReplace={item.scanStatus && !item.sharedSource ? () =>
+            onReplace={item.scanStatus && !item.sharedSource ? () =>
               window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, {
                 detail: { replacement: { documentId, memberId, fileName } },
               })) : undefined} />
@@ -234,8 +234,10 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
           </button>}
         {!cardPreview && <>
           {!actionItem.sharedSource && <button type="button" onClick={() => { dialog.current.close(); onReplace(); }}><RefreshCw size={18} /> Replace original</button>}
-          <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
-          <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
+          {!actionItem.sharedSource && <>
+            <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
+            <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
+          </>}
         </>}
         {(cardPreview || canManage(actionItem)) && <button type="button" disabled={!canManage(actionItem)}
           onClick={() => { dialog.current.close(); onProfile(actionItem, true); }}><Lock size={18} /> Manage Access</button>}
