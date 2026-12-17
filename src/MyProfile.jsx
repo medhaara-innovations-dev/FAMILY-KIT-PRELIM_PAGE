@@ -305,7 +305,7 @@ export default function MyProfile() {
               <SettingsRow icon={Fingerprint} label="Biometric Password" toggle />
             </section>
             <section className="fk-settings-card" aria-label="Referral">
-              <SettingsRow icon={HeartHandshake} label="Refer a Family" />
+              <SettingsRow icon={HeartHandshake} label="Refer a Family" onClick={() => navigate("/refer-family")} />
             </section>
             <section className="fk-settings-card" aria-label="Settings">
               <SettingsRow icon={Shield} label="Account & Security" />

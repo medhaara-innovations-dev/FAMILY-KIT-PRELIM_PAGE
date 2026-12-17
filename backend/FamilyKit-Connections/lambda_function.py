@@ -194,7 +194,17 @@ def active_invite(invite, now):
 
 def family_record(user):
     membership = get("USER#" + user)
-    return get("FAMILY#" + membership["familyId"]) if membership else None
+    if not membership:
+        return None
+    own = get("FAMILY#" + membership["familyId"])
+    if own and own.get("firstUser") == user and own.get("secondUser"):
+        return own
+    for family_id in membership.get("connectionFamilyIds", []):
+        connected = get("FAMILY#" + str(family_id))
+        if connected and user in (connected.get("firstUser"), connected.get("secondUser")) \
+                and not connected.get("supersededBy"):
+            return connected
+    return own
 
 
 SHARED_EVENT_FIELDS = (
@@ -592,32 +602,15 @@ def lambda_handler(event, _context):
                 values[":requester"] = user
             if route.endswith("/accept"):
                 family_key = invitation["familyKey"]
-                family_id = family_key.removeprefix("FAMILY#")
                 membership = get(user_key)
-                if membership:
-                    old_id = membership["familyId"]
-                    old = get("FAMILY#" + old_id)
-                    if (membership.get("assignment") != "legacy" or not old
-                            or old.get("assignment") != "legacy" or old.get("firstUser") != user
-                            or old.get("secondUser") or old.get("supersededBy")):
-                        return reply(409, {"message": "This account already belongs to a family and cannot join another."})
-                    old_invite = old.get("inviteKey")
-                    if old_invite and active_invite(get(old_invite), now):
-                        return reply(409, {"message": "Cancel your outgoing invitation before accepting this one."})
-                    old_guard = "firstUser = :user AND assignment = :legacy AND attribute_not_exists(secondUser) AND attribute_not_exists(supersededBy)"
-                    old_values = {":user": user, ":legacy": "legacy", ":new": family_id}
-                    if old_invite:
-                        old_guard += " AND inviteKey = :oldInvite"
-                        old_values[":oldInvite"] = old_invite
-                    else:
-                        old_guard += " AND attribute_not_exists(inviteKey)"
-                    membership_changes = [
-                        update(old["pk"], "SET supersededBy = :new", old_guard, old_values),
-                        update(user_key, "SET familyId = :new REMOVE assignment", "familyId = :old AND assignment = :legacy",
-                               {":new": family_id, ":old": old_id, ":legacy": "legacy"}),
-                    ]
+                if not membership:
+                    membership_changes = [put({"pk": user_key, "familyId": family_key.removeprefix("FAMILY#"),
+                                               "connectionFamilyIds": [family_key.removeprefix("FAMILY#")]})]
                 else:
-                    membership_changes = [put({"pk": user_key, "familyId": family_id})]
+                    membership_changes = [update(user_key,
+                        "SET connectionFamilyIds = list_append(if_not_exists(connectionFamilyIds, :empty), :connection)",
+                        "attribute_exists(pk) AND (attribute_not_exists(connectionFamilyIds) OR NOT contains(connectionFamilyIds, :connectionId))",
+                        {":empty": [], ":connection": [family_key.removeprefix("FAMILY#")], ":connectionId": family_key.removeprefix("FAMILY#")})]
                 family_values = {":user": user, ":relation": invitation["relationship"],
                                  ":reverse": invitation["reverseRelationship"], ":invite": key}
                 family_expression = "SET secondUser = :user, relationship = :relation, reverseRelationship = :reverse"

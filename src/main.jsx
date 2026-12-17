@@ -33,6 +33,7 @@ import SearchPage from "./SearchPage.jsx";
 import VoiceSearchPage from "./VoiceSearchPage.jsx";
 import SmartSuggestionsPage from "./SmartSuggestionsPage.jsx";
 import NotificationsPage from "./NotificationsPage.jsx";
+import ReferFamilyPage, { ReferFamilyHistoryPage } from "./ReferFamilyPage.jsx";
 
 // Important Contacts integration
 import ImportantContactsPage from "./ImportantContactsPage.jsx";
@@ -80,6 +81,8 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family/shared/:memberId" element={<SharedDependentProfile />} />
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
+        <Route path="/refer-family" element={<ReferFamilyPage />} />
+        <Route path="/refer-family/history" element={<ReferFamilyHistoryPage />} />
         <Route path="/help-support" element={<HelpSupportPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/nominees" element={<NomineesPage />} />
