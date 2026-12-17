@@ -91,7 +91,7 @@ const healthOriginalUrl = async (item) => item.sharedSource
   ? (await dependentProfileAction("document", item.sharedSource)).url
   : item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId);
 
-const categories = [
+export const categories = [
   {
     name: "Bills & Renewals",
     Icon: ReceiptText,
@@ -199,7 +199,7 @@ const categories = [
   },
 ];
 
-const documentSections = [
+export const documentSections = [
   ["Identity & Personal", IdCard, "Documents"],
   ["Education & Career", GraduationCap, "Education"],
   ["Finance & Tax", Coins, "Finance"],
@@ -243,7 +243,7 @@ function identityType(document) {
   return identityTypes.find((name) => name.toLowerCase() === (identityAliases.get(key) || key)) || "Other identity documents";
 }
 
-function documentSection(document) {
+export function documentSection(document) {
   if (document.category === "Vehicles") return "Vehicle & Travel";
   if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal & Family";
   if ((!document.category || document.category === "Other Documents") &&

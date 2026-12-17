@@ -6,6 +6,8 @@ Last verified: 2026-11-22.
 
 Documents subcategory menus can grant access to that subcategory's current files for one managed family profile. Individual document actions use the same permission dialog with a single file. Both paths use the connected-family permissions service and keep existing grants to other files. The subcategory removal action confirms the member and file count, then reports any files that could not be removed.
 
+Profile & Settings opens the family list at `/access-permissions`. Member and Documents views share one draft until the user saves, discards or leaves the member. The switches reflect the account owner's current eligible files. A partially selected category shows a dash. Download and Share apply to selected files, with View included. Save uses the connected recipient and grant revision from the existing permissions API. Empty categories, standalone nominee records, self access and profiles without a connected recipient are read-only. Profile field sharing is available through the permission information control. No grant applies automatically to later uploads.
+
 Education Documents cards put Replace, Share, and Download beside the preview. Opening the preview shows the original and an Extracted Details action for accessible saved scans. The card menu offers Edit Details only when the scanner advertises editable fields, and saves corrections against the current document revision.
 
 Documents → Insurance offers a policy-type filter alongside family filters. The filter uses saved scan classifications when available, including the extracted coverage type, and lists unidentified records under Unspecified Type.
