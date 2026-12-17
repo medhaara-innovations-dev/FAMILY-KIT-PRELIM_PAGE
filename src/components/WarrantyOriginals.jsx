@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Circle, Download, Lock, RefreshCw, Share2, ShieldCheck, X } from "lucide-react";
 import { downloadScan } from "../api/documentScannerApi.js";
+import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
@@ -38,22 +39,29 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
   useEffect(() => stopPress, []);
 
   async function fileAction(sharing) {
+    const action = sharing ? "share" : "download";
+    if (!canUseDocumentAction(item, action)) return;
     setActionBusy(true);
     setActionError("");
     try {
       if (!sharing) {
+        if (item.sharedSource) {
+          await downloadSharedDocument(item.sharedSource, item.fileName || name);
+          return;
+        }
         const link = document.createElement("a");
         link.href = await getOriginalUrl(item);
         link.download = item.fileName || name;
         link.click();
         return;
       }
-      if (!shareFile.current) {
-        const response = await fetch(await getOriginalUrl(item), { cache: "no-store" });
+      if (shareFile.current?.item !== item || shareFile.current.expires <= Date.now()) {
+        const url = item.sharedSource ? await sharedDocumentActionUrl(item.sharedSource, "share") : await getOriginalUrl(item);
+        const response = await fetch(url, { cache: "no-store" });
         if (!response.ok) throw new Error("Could not prepare this document.");
-        shareFile.current = originalShareFile(await response.blob(), item, name);
+        shareFile.current = { item, file: originalShareFile(await response.blob(), item, name), expires: Date.now() + 60_000 };
       }
-      const files = [shareFile.current];
+      const files = [shareFile.current.file];
       if (!navigator.canShare({ files })) throw new Error("This device cannot share this file. You can download it.");
       await navigator.share({ files });
     } catch (error) {
@@ -105,9 +113,9 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
         const { documentId, memberId, fileName } = item;
         window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
       }}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
-      <button type="button" disabled={actionBusy || !selectable || !navigator.share || !navigator.canShare}
+      <button type="button" disabled={actionBusy || item.reviewPending || !canUseDocumentAction(item, "share") || !navigator.share || !navigator.canShare}
         onClick={() => fileAction(true)}><Share2 size={16} aria-hidden="true" /> Share</button>
-      <button type="button" disabled={actionBusy} onClick={() => fileAction(false)}><Download size={16} aria-hidden="true" /> Download</button>
+      <button type="button" disabled={actionBusy || !canUseDocumentAction(item, "download")} onClick={() => fileAction(false)}><Download size={16} aria-hidden="true" /> Download</button>
     </div>
     {actionError && <small role="status">{actionError}</small>}
   </article>;

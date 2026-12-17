@@ -1,4 +1,5 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { saveDocumentFile } from "./documentsApi.js";
 
 const base = import.meta.env.VITE_FAMILY_CONNECTIONS_API_URL?.replace(/\/$/, "");
 export const CONNECTED_PROFILE_ID = "connected";
@@ -82,10 +83,5 @@ export async function downloadSharedDocument(source, fileName) {
       ? "Storage denied this download. Try again, or ask the owner to check your access."
       : "Could not download the original. Please try again.");
   }
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName || "document";
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveDocumentFile(await response.blob(), fileName);
 }

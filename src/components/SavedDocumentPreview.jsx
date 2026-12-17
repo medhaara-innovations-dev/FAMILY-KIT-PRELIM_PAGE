@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { DOCUMENT_SAVED, saveDocumentFile } from "../api/documentsApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
@@ -174,14 +174,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       const authorize = sharedActionUrl || (item.sharedSource
         ? (action) => sharedDocumentActionUrl(item.sharedSource, action) : null);
       if (kind === "download" && item.sharedSource) await downloadSharedDocument(item.sharedSource, item.fileName);
-      else if (kind === "download" && (identityPreview || originalPageViewer) && original) {
-        const url = URL.createObjectURL(original);
-        const link = window.document.createElement("a");
-        link.href = url;
-        link.download = original.name;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      else if (kind === "download" && original) saveDocumentFile(original, original.name);
       else if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
       else if (kind === "share") {
         if (authorize && (checkedShare.current?.file !== original || checkedShare.current.expires <= Date.now())) {

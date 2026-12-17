@@ -38,6 +38,16 @@ export async function downloadDocument(documentId) {
   return (await request(`/${encodeURIComponent(documentId)}/download`)).url;
 }
 
+export function saveDocumentFile(file, fileName) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName || "document";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export async function deleteDocument(documentId) {
   await request(`/${encodeURIComponent(documentId)}`, { method: "DELETE" });
