@@ -1,10 +1,13 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Circle, Download, Lock, RefreshCw, Share2, ShieldCheck, X } from "lucide-react";
-import { downloadScan } from "../api/documentScannerApi.js";
+import { Check, ChevronRight, Circle, Download, EllipsisVertical, Lock, RefreshCw, Share2, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
-import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { deleteDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import SharedByRow from "./SharedByRow.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import { originalShareFile } from "./originalShareFile.mjs";
 import "./WarrantyOriginals.css";
@@ -17,8 +20,10 @@ const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((va
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";
 const pagesOf = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
 
-function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl, longPress, manage }) {
+function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOriginalUrl, longPress, manage, onRemoved }) {
+  const navigate = useNavigate();
   const tile = useRef(null);
+  const menu = useRef(null);
   const press = useRef(null);
   const held = useRef(false);
   const preview = useDocumentThumbnail(item, getOriginalUrl, tile, true);
@@ -37,6 +42,29 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     press.current = null;
   }
   useEffect(() => stopPress, []);
+
+  function openProfile() {
+    menu.current.close();
+    if (item.sharedSource) navigate(`/family/shared/${encodeURIComponent(item.sharedSource.memberId)}`);
+    else if (item.memberId === SELF_PROFILE_ID) navigate("/my-profile", { state: { readOnly: true } });
+    else navigate(`/family/${encodeURIComponent(item.memberId)}`);
+  }
+
+  async function remove() {
+    if (!selectable || !window.confirm(`Permanently remove "${item.fileName || name}"?`)) return;
+    setActionBusy(true);
+    setActionError("");
+    try {
+      await (item.scanStatus ? deleteScan : deleteDocument)(item.documentId);
+      if (item.scanStatus) window.dispatchEvent(new Event(DOCUMENT_SAVED));
+      menu.current?.close();
+      onRemoved(item.documentId);
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setActionBusy(false);
+    }
+  }
 
   async function fileAction(sharing) {
     const action = sharing ? "share" : "download";
@@ -91,9 +119,9 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     onContextMenu={longPress && selectable ? (event) => event.preventDefault() : undefined}>
     <header><strong>{name}</strong>
       <span className="fk-warranty-original-controls">
-      {manage && <button type="button" aria-label={`Manage access for ${name}`} onClick={manage}>
-        <Lock size={16} aria-hidden="true" />
-      </button>}
+      <button type="button" aria-label={`More actions for ${name}`} aria-haspopup="dialog" onClick={() => menu.current.showModal()}>
+        <EllipsisVertical size={18} aria-hidden="true" />
+      </button>
       {selectable && <button type="button" aria-label={`Select ${name}`} aria-pressed={selected} onClick={toggle}>
         {selected ? <Check size={17} /> : <Circle size={17} />}
       </button>}
@@ -109,14 +137,29 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     </button>
     <footer><span>{count ? pagesOf(count) : ""}</span><span>{formatOf(item)}</span></footer>
     <div className="fk-identity-preview-actions">
-      <button type="button" disabled={actionBusy || !selectable || item.scanStatus !== "READY"} onClick={() => {
-        const { documentId, memberId, fileName } = item;
-        window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
-      }}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
+      <button type="button" disabled={actionBusy || !canUseDocumentAction(item, "download")} onClick={() => fileAction(false)}><Download size={16} aria-hidden="true" /> Download</button>
       <button type="button" disabled={actionBusy || item.reviewPending || !canUseDocumentAction(item, "share") || !navigator.share || !navigator.canShare}
         onClick={() => fileAction(true)}><Share2 size={16} aria-hidden="true" /> Share</button>
-      <button type="button" disabled={actionBusy || !canUseDocumentAction(item, "download")} onClick={() => fileAction(false)}><Download size={16} aria-hidden="true" /> Download</button>
     </div>
+    <dialog ref={menu} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More Actions">
+      <button type="button" className="fk-document-close" aria-label="Close actions" onClick={() => menu.current.close()}><X size={18} /></button>
+      <h2>More Actions</h2>
+      {(item.sharedSource || item.memberId) && <button type="button" onClick={openProfile}><UserRound size={18} /> View Profile</button>}
+      {item.sharedSource ? <SharedByRow name={item.sharedByName} /> : <>
+        <button type="button" disabled={actionBusy || !selectable || item.scanStatus !== "READY"} onClick={() => {
+          menu.current.close();
+          const { documentId, memberId, fileName } = item;
+          window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
+        }}><RefreshCw size={18} /> Replace Document</button>
+        <button type="button" disabled={!manage || actionBusy} onClick={() => { menu.current.close(); manage(); }}>
+          <Lock size={18} /> Manage access
+        </button>
+        <button type="button" className="fk-identity-remove" disabled={!selectable || actionBusy} onClick={remove}>
+          <Trash2 size={18} /> Remove
+        </button>
+      </>}
+      {actionError && <p role="alert">{actionError}</p>}
+    </dialog>
     {actionError && <small role="status">{actionError}</small>}
   </article>;
 }
@@ -126,13 +169,14 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
   getOriginalUrl = originalUrl, otherGroupLabel, otherDocumentLimit = Infinity, longPress = false,
   resultsLabel = "Uploaded Originals", relatedContent, onOpenOriginal, onManage }) {
   const [selected, setSelected] = useState([]);
+  const [removed, setRemoved] = useState([]);
   const [counts, setCounts] = useState({});
   const [active, setActive] = useState(null);
   const [prepared, setPrepared] = useState(null);
   const [error, setError] = useState("");
   const [waitingToShare, setWaitingToShare] = useState(false);
   const viewer = useRef(null);
-  const documents = group.documents;
+  const documents = group.documents.filter((item) => !removed.includes(item.documentId));
   const chosen = documents.filter((item) => selected.includes(item.documentId));
   const selectedRef = useRef(chosen);
   selectedRef.current = chosen;
@@ -195,6 +239,11 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
     {onDeviceDetails && <button type="button" className="fk-review-secondary" onClick={onDeviceDetails}>View product details</button>}
     {documents.map((item) => <OriginalCard key={item.documentId} item={item} name={documentName(item)} onCount={recordCount.current} getOriginalUrl={getOriginalUrl}
       manage={onManage?.(item)}
+      onRemoved={(id) => {
+        setRemoved((current) => [...current, id]);
+        setSelected((current) => current.filter((selectedId) => selectedId !== id));
+        setWaitingToShare(false);
+      }}
       selected={selected.includes(item.documentId)} onOpen={() => onOpenOriginal ? onOpenOriginal(item) : setActive(item)} longPress={longPress}
       toggle={() => {
         setError("");

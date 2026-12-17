@@ -429,7 +429,15 @@ export default function CategoriesPage() {
     useState(state?.selectedFamily || "all-family");
   const [managedMembers, setManagedMembers] = useState([]);
   const [sharedMembers, setSharedMembers] = useState([]);
-  const [sharedDocuments, setSharedDocuments] = useState([]);
+  const [sharedDocumentResults, setSharedDocuments] = useState([]);
+  const [familyRetry, setFamilyRetry] = useState(0);
+  const connectedMember = useConnectedFamilyMember(true, familyRetry);
+  const connectedOwnerId = connectedMember?.memberId;
+  const sharedDocuments = sharedDocumentResults.map((item) => ({
+    ...item,
+    memberId: item.sharedSource.memberId === SELF_PROFILE_ID && connectedOwnerId ? connectedOwnerId : item.memberId,
+    sharedByName: connectedMember?.name,
+  }));
   const educationOpen = section?.[0] === "Education & Career";
   const educationProfileIds = educationOpen
     ? new Set([...(documents || []), ...sharedDocuments]
@@ -441,12 +449,11 @@ export default function CategoriesPage() {
   const [sharedError, setSharedError] = useState("");
   const [sharedDocumentsError, setSharedDocumentsError] = useState("");
   const [familyError, setFamilyError] = useState("");
-  const [familyRetry, setFamilyRetry] = useState(0);
-  const connectedMember = useConnectedFamilyMember(true, familyRetry);
   const familyFilters = buildFamilyFilters([
     ...(connectedMember ? [connectedMember] : []),
     ...managedMembers.filter(({ memberId }) => memberId !== connectedMember?.linkedMemberId),
-    ...sharedMembers.map((member) => ({ ...member, memberId: `shared:${member.memberId}`, shared: true })),
+    ...sharedMembers.filter(({ memberId }) => memberId !== SELF_PROFILE_ID || !connectedOwnerId)
+      .map((member) => ({ ...member, memberId: `shared:${member.memberId}`, shared: true })),
   ]);
   const [categoryRecords, setCategoryRecords] = useState({});
 
@@ -466,14 +473,15 @@ export default function CategoriesPage() {
   useEffect(() => {
     const controller = new AbortController();
     const applicable = sharedMembers.filter(({ memberId }) =>
-      selectedFamily === "all-family" || selectedFamily === `shared:${memberId}`);
+      selectedFamily === "all-family" || selectedFamily === `shared:${memberId}` ||
+      (memberId === SELF_PROFILE_ID && selectedFamily === connectedOwnerId));
     setSharedDocuments([]);
     setSharedDocumentsError("");
     if (!applicable.length) return;
     Promise.allSettled(applicable.map(async ({ memberId }) => {
       const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
-      return permitted.map(({ id, fileName, permissions }) => ({
-        documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`,
+      return permitted.map(({ id, fileName, permissions, category, subcategory }) => ({
+        documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`, category, subcategory,
         sharedSource: { memberId, documentId: id }, permissions,
       }));
     })).then((results) => {
@@ -482,7 +490,7 @@ export default function CategoriesPage() {
       if (results.some((result) => result.status === "rejected")) setSharedDocumentsError("Some shared documents could not be loaded.");
     });
     return () => controller.abort();
-  }, [sharedMembers, selectedFamily]);
+  }, [sharedMembers, selectedFamily, connectedOwnerId]);
 
   useEffect(() => {
     if (documentsOpen) return;
@@ -545,8 +553,8 @@ export default function CategoriesPage() {
   // ==========================================
 
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
-    ({ memberId, linkedMemberIds, category }) => selectedFamily === "all-family" ||
-      (selectedFamily !== CONNECTED_PROFILE_ID && (memberId === selectedFamily ||
+    ({ memberId, linkedMemberIds, category, sharedSource }) => selectedFamily === "all-family" ||
+      ((selectedFamily !== CONNECTED_PROFILE_ID || sharedSource) && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
   );
   const insuranceDocuments = insuranceDocumentsOpen
@@ -1370,7 +1378,7 @@ export default function CategoriesPage() {
                   : record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>
-                    <p>{profileLabel(record.memberId)}</p>
+                    <p>{profileLabel(record.memberId)} · Shared with you</p>
                     <div className="fk-cat-document-actions">
                       <button type="button" onClick={() => openSharedDocument(record.sharedSource)}>View shared document</button>
                     </div>

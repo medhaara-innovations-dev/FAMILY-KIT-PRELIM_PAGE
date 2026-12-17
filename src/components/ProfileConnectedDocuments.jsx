@@ -104,7 +104,7 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, shar
         {number ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
       </button>}
     </span>}
-    <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (sharedMemberId ? "a family member" : "me")}</small>
+    <small className="fk-profile-record-uploader">{sharedMemberId ? "Shared with you" : `Uploaded by ${item.uploadedByName || "me"}`}</small>
     {error && <small className="fk-profile-record-peek-error" role="alert">{error}</small>}
   </article>;
 }

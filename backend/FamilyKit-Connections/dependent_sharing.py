@@ -20,10 +20,12 @@ def json_profile(item):
 
 
 def route_request(route, body, user, *, db, table, members, s3, photo_bucket, family_record, profile, get, transact, reply):
-    def query(resource, condition, fields=None):
+    def query(resource, condition, fields=None, names=None):
         params = {"KeyConditionExpression": condition, "ConsistentRead": True}
         if fields:
             params["ProjectionExpression"] = fields
+        if names:
+            params["ExpressionAttributeNames"] = names
         while True:
             page = resource.query(**params)
             yield from page["Items"]
@@ -68,8 +70,13 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         )
         for source, name, id_field, path_field, bucket in sources:
             fields = f"{id_field}, {path_field}, memberId, fileName, createdAt"
-            fields += ", deleted" if source == "upload" else ", reviewPending"
-            for item in query(db.Table(name), Key("userId").eq(owner), fields):
+            names = None
+            if source == "upload":
+                fields += ", deleted"
+            else:
+                fields += ", reviewPending, #category, #subcategory"
+                names = {"#category": "category", "#subcategory": "subcategory"}
+            for item in query(db.Table(name), Key("userId").eq(owner), fields, names):
                 if item.get("memberId") != member_id or item.get("deleted") or item.get("reviewPending"):
                     continue
                 doc_id = item[id_field]
@@ -77,6 +84,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 if object_key != f"documents/{owner}/{doc_id}":
                     continue
                 yield {"id": f"{source}:{doc_id}", "fileName": item["fileName"],
+                       **{field: item[field] for field in ("category", "subcategory")
+                          if isinstance(item.get(field), str) and item[field]},
                        "createdAt": item.get("createdAt", ""), "bucket": bucket, "key": object_key}
 
     def document_list(owner, member_id, grant=None):
@@ -95,6 +104,53 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         return entries[:10]
 
     family, peer = pair_for(user)
+
+    def relationship_for(member_id, grant):
+        if member_id == SELF_PROFILE:
+            direction = "relationship" if user == family["firstUser"] else "reverseRelationship"
+            return family.get(direction) or grant["relationship"]
+        return grant["relationship"]
+
+    if route == "POST /dependent-profiles/document" and body.get("action") == "checkAadhaarDuplicate":
+        if not peer:
+            return reply(200, {"duplicate": None})
+        raw_draft_id = body.get("draftId")
+        if not isinstance(raw_draft_id, str):
+            raise ValueError("Choose a document draft.")
+        draft_id = str(UUID(raw_draft_id))
+        scans = db.Table("FamilyKit-DocumentScanner")
+
+        def read_match_fields(account, document_id):
+            return scans.get_item(Key={"userId": account, "documentId": document_id}, ConsistentRead=True,
+                                  ProjectionExpression="memberId, reviewPending, scanStatus, fileSha256, aadhaarNumber").get("Item") or {}
+
+        draft = read_match_fields(user, draft_id)
+        if draft.get("reviewPending") is not True or draft.get("scanStatus") != "READY":
+            return reply(200, {"duplicate": None})
+        number = draft.get("aadhaarNumber")
+        if not isinstance(number, str) or not re.fullmatch(r"[0-9]{12}", number):
+            number = None
+        checksum = draft.get("fileSha256")
+        for member_id in (get(f"DEPENDENT-INDEX#{user}#{peer}") or {}).get("memberIds", []):
+            grant = get(grant_key(user, peer, member_id))
+            if (not grant or grant.get("familyKey") != family["pk"]
+                    or grant.get("profileAccess") not in {"view", "edit"}):
+                continue
+            for doc in document_list(peer, member_id, grant):
+                if not doc["id"].startswith("scan:") or doc.get("subcategory") not in {None, "Aadhaar Card"}:
+                    continue
+                original = read_match_fields(peer, doc["id"].split(":", 1)[1])
+                if (original.get("memberId") != member_id or original.get("reviewPending")
+                        or original.get("scanStatus") != "READY"):
+                    continue
+                same_number = bool(number and number == original.get("aadhaarNumber"))
+                same_file = bool(checksum and checksum == original.get("fileSha256")
+                                 and (doc.get("subcategory") == "Aadhaar Card" or original.get("aadhaarNumber")))
+                if same_number or same_file:
+                    return reply(200, {"duplicate": {"memberId": member_id, "documentId": doc["id"],
+                                                     "sharedByName": (profile(peer) or {}).get("yourName")}})
+        return reply(200, {"duplicate": None})
+
     if route == "GET /dependent-profiles":
         if not peer:
             return reply(200, {"members": []})
@@ -105,7 +161,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             grant = get(grant_key(user, peer, member_id))
             if item and grant and grant.get("familyKey") == family["pk"] and grant.get("profileAccess") in {"view", "edit"}:
                 result.append({"memberId": member_id, "name": item.get("name", "Family member"),
-                               "relationship": grant["relationship"],
+                               "relationship": relationship_for(member_id, grant),
                                "mobile": json_profile(item).get("mobile"),
                                "photoUrl": profile_photo(peer, member_id, item)})
         return reply(200, {"members": result})
@@ -199,10 +255,10 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     if not item or grant.get("profileAccess") not in ("view", "edit"):
         return reply(404, {"message": "This shared profile is unavailable."})
     if route == "POST /dependent-profiles/open":
-        return reply(200, {"member": {**json_profile(item), "memberId": member_id, "relationship": grant["relationship"],
+        return reply(200, {"member": {**json_profile(item), "memberId": member_id, "relationship": relationship_for(member_id, grant),
                                        "profileAccess": "view" if member_id == SELF_PROFILE or linked(family, peer, member_id) else grant["profileAccess"],
                                        "photoUrl": profile_photo(peer, member_id, item), "updatedAt": item.get("updatedAt", "")},
-                           "documents": [{"id": doc["id"], "fileName": doc["fileName"],
+                           "documents": [{**{field: doc[field] for field in ("id", "fileName", "category", "subcategory") if field in doc},
                                           "permissions": grant.get("documentPermissions", {}).get(doc["id"], [])}
                                          for doc in document_list(peer, member_id, grant)],
                            "activity": [] if member_id == SELF_PROFILE else activity(peer, member_id)})

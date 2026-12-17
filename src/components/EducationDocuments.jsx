@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import SharedByRow from "./SharedByRow.jsx";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
@@ -35,7 +36,7 @@ function openReplacement(item) {
   } }));
 }
 
-function CertificateTile({ item, selected, selecting, toggle, open, originalUrl, onActions, onReplace, onShare, onDownload, busy }) {
+function CertificateTile({ item, selected, selecting, toggle, open, originalUrl, onActions, onShare, onDownload, busy }) {
   const timer = useRef();
   const tile = useRef(null);
   const preview = useDocumentThumbnail(item, originalUrl, tile, Boolean(onActions));
@@ -77,10 +78,9 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl,
     {!selecting && <button type="button" className="fk-education-certificate-menu" aria-haspopup="dialog"
       aria-label={`More actions for ${nameOf(item)}`} onClick={onActions}><MoreVertical size={20} aria-hidden="true" /></button>}
     {!selecting && <footer className="fk-identity-preview-actions fk-education-certificate-actions">
-      <button type="button" disabled={busy || !canReplace(item)} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
+      <button type="button" disabled={busy || !canUseDocumentAction(item, "download")} onClick={onDownload}><Download size={16} aria-hidden="true" /> Download</button>
       <button type="button" disabled={busy || !canUseDocumentAction(item, "share") || !navigator.share || !navigator.canShare}
         onClick={onShare}><Share2 size={16} aria-hidden="true" /> Share</button>
-      <button type="button" disabled={busy || !canUseDocumentAction(item, "download")} onClick={onDownload}><Download size={16} aria-hidden="true" /> Download</button>
     </footer>}
   </article>;
 }
@@ -104,6 +104,8 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const actionItem = menuItemId ? records.find((item) => keyOf(item) === menuItemId)
     : selection?.length === 1 ? records.find((item) => keyOf(item) === selection[0])
     : !selection?.length && records.length === 1 ? records[0] : null;
+  const sharedActionItem = actionItem?.sharedSource ? actionItem
+    : !actionItem && records.every((record) => record.sharedSource) ? records[0] : null;
   const removable = career ? [] : records.filter((item) => !item.sharedSource);
   const recordRef = useRef(records);
   recordRef.current = records;
@@ -235,14 +237,15 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       </> : <>
       <button type="button" onClick={() => {
         galleryActions.current?.close();
-        onProfile({ memberId: profile.id, sharedSource: records.find((record) => record.sharedSource)?.sharedSource });
+        onProfile({ memberId: profile.id, sharedSource: sharedActionItem?.sharedSource });
       }}><UserRound size={18} /> View Profile</button>
+      {sharedActionItem ? <SharedByRow name={sharedActionItem.sharedByName} /> : <>
       {identityStyle && !actionItem?.sharedSource && actionItem?.editableEducationFields?.length > 0 &&
         <button type="button" onClick={() => { galleryActions.current?.close(); setEditing(actionItem); }}>
           <Pencil size={18} /> Edit Details
         </button>}
-      {(!identityStyle || !menuItemId) && <button type="button" disabled={!canReplace(actionItem) || busy}
-        onClick={() => replaceOriginal(actionItem)}><RefreshCw size={18} /> Replace original</button>}
+      <button type="button" disabled={!canReplace(actionItem) || busy}
+        onClick={() => replaceOriginal(actionItem)}><RefreshCw size={18} /> Replace Document</button>
       <button type="button" disabled={!actionItem || !canManage?.(actionItem)} onClick={() => {
         galleryActions.current?.close();
         onManage?.(actionItem);
@@ -251,6 +254,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
         disabled={busy || (actionItem ? Boolean(actionItem.sharedSource) : !removable.length)}
         onClick={() => actionItem ? removeOriginal(actionItem) : setChoosingRemoval(true)}><Trash2 size={18} /> Remove</button>
       {career && !actionItem && records.length > 1 && <p>Select one document to remove it.</p>}
+      </>}
       </>}
       {error && <p role="alert">{error}</p>}
     </dialog>
@@ -277,7 +281,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
         onActions={identityStyle ? () => {
           setMenuItemId(keyOf(item));
           galleryActions.current?.showModal();
-        } : undefined} busy={busy} onReplace={() => replaceOriginal(item)}
+        } : undefined} busy={busy}
         onShare={() => runCardAction(item, true)} onDownload={() => runCardAction(item, false)} />)}
     </div>
     {related.length > 0 && <section className="fk-education-related">
@@ -544,6 +548,8 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
     const career = items.filter(isCareer);
     const replaceable = actionCard?.records.filter(canReplace) ?? [];
     const manageable = actionCard?.records.filter((item) => canManage?.(item)) ?? [];
+    const sharedQualification = actionCard?.records.length && actionCard.records.every((item) => item.sharedSource)
+      ? actionCard.records[0] : null;
     function startReplacement(item) {
       qualificationActions.current?.close();
       openReplacement(item);
@@ -601,14 +607,14 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
         {actionCard && (choosingOriginal ? replaceable.map((item) => <button type="button" key={item.documentId}
           onClick={() => startReplacement(item)}><FileText size={18} /> {nameOf(item)}</button>) : <>
           <button type="button" onClick={() => {
-            const sharedSource = actionCard.records.find((item) => item.sharedSource)?.sharedSource;
             qualificationActions.current?.close();
-            onProfile({ memberId: profile.id, sharedSource });
+            onProfile({ memberId: profile.id, sharedSource: sharedQualification?.sharedSource });
           }}><UserRound size={18} /> View Profile</button>
+          {sharedQualification ? <SharedByRow name={sharedQualification.sharedByName} /> : <>
           <button type="button" disabled={!replaceable.length} onClick={() => {
             if (replaceable.length === 1) startReplacement(replaceable[0]);
             else setChoosingOriginal(true);
-          }}><RefreshCw size={18} /> Replace original</button>
+          }}><RefreshCw size={18} /> Replace Document</button>
           <button type="button" disabled={!onManageRecords || !manageable.length} onClick={() => {
             qualificationActions.current?.close();
             onManageRecords(manageable);
@@ -617,6 +623,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
             setHiddenCards((current) => [...current, actionCard.key]);
             qualificationActions.current?.close();
           }}><Trash2 size={18} /> Remove</button>
+          </>}
         </>)}
       </dialog>
     </section>;

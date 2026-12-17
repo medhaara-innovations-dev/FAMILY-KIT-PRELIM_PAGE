@@ -5,6 +5,7 @@ import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
+import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import { DependentActivity } from "./components/DependentPermissions.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import "./FamilyMemberProfile.css";
@@ -27,6 +28,7 @@ export default function SharedDependentProfile() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const connectedMember = useConnectedFamilyMember();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -140,7 +142,7 @@ export default function SharedDependentProfile() {
           <button type="button" disabled={busy} onClick={() => setForm(null)}>Cancel</button>
         </form>}
         <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member.name}
-          sharedRecords={data.documents} />
+          sharedRecords={data.documents.map((document) => ({ ...document, sharedByName: connectedMember?.name }))} />
         <section className="fk-profile-card"><DependentActivity entries={data.activity} /></section>
       </>}
     </main>

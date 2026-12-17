@@ -6,6 +6,7 @@ import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl }
 import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
+import SharedByRow from "./SharedByRow.jsx";
 import "./IdentityDocumentPreview.css";
 
 const identityNumberActions = {
@@ -260,6 +261,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
             {identityProfile?.label && <span className="fk-cat-identity-record-relationship">{identityProfile.label}</span>}
             <IdentityNumberCaption key={`${item.documentId}:${title}`} item={item} title={title} />
           </p>
+          {item.sharedSource && <small>Shared with you</small>}
         </div>
         <button type="button" className="fk-cat-identity-menu-button" aria-label={`More actions for ${title}`}
           onClick={onIdentityActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
@@ -276,9 +278,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
           : <p role="status">{error || "Loading preview…"}</p>}
       </div>
       <footer className="fk-identity-preview-actions">
-        <button type="button" disabled={!onReplace || busy} onClick={onReplace}><RefreshCw size={16} aria-hidden="true" /> Replace</button>
-        <button type="button" disabled={!canShare || busy} onClick={() => action("share")}><Share2 size={16} aria-hidden="true" /> Share</button>
         <button type="button" disabled={busy || !allowDownload} onClick={() => action("download")}><Download size={16} aria-hidden="true" /> Download</button>
+        <button type="button" disabled={!canShare || busy} onClick={() => action("share")}><Share2 size={16} aria-hidden="true" /> Share</button>
       </footer>
       {error && pages?.length > 0 && <p role="alert">{error}</p>}
       <dialog ref={pageViewer} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}>
@@ -364,9 +365,16 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       onCancel={(event) => event.stopPropagation()} onClose={onActionsClose}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => actions.current?.close()}><X size={18} aria-hidden="true" /></button>
       <h2>More actions</h2>
-      {profileActions ? <>
+      {item.sharedSource ? <>
+        {onProfile && <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View Profile</button>}
+        <SharedByRow name={item.sharedByName} />
+        {profileActions && allowDownload && <button type="button" disabled={busy}
+          onClick={() => fromMenu(() => action("download"))}><Download size={18} aria-hidden="true" /> Download</button>}
+        {profileActions && canShare && <button type="button" disabled={busy}
+          onClick={() => fromMenu(() => action("share"))}><Share2 size={18} aria-hidden="true" /> Share</button>}
+      </> : profileActions ? <>
         <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View profile</button>
-        <button type="button" disabled={!onReplace || busy} onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
+        <button type="button" disabled={!onReplace || busy} onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace Document</button>
         {allowDownload && <button type="button" disabled={busy} onClick={() => fromMenu(() => action("download"))}><Download size={18} aria-hidden="true" /> Download</button>}
         <button type="button" disabled={!canShare || busy} onClick={() => fromMenu(() => action("share"))}><Share2 size={18} aria-hidden="true" /> Share</button>
         <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
@@ -375,7 +383,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       </> : education ? <>
         <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View Profile</button>
         <button type="button" disabled={!onReplace || busy}
-          onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
+          onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace Document</button>
         <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
         {onEducationDelete && <button type="button" className="fk-education-remove" disabled={busy}
           onClick={() => fromMenu(() => action("delete"))}><Trash2 size={18} aria-hidden="true" /> Remove</button>}
@@ -383,7 +391,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       <button type="button" disabled aria-describedby="fk-edit-saved-details-help"><Pencil size={18} aria-hidden="true" /> Edit details</button>
       <p id="fk-edit-saved-details-help">Saved details are read-only.</p>
       <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View profile</button>
-      <button type="button" onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace original</button>
+      <button type="button" onClick={() => fromMenu(onReplace)}><RefreshCw size={18} aria-hidden="true" /> Replace Document</button>
       <button type="button" disabled={!onManage} onClick={() => fromMenu(onManage)}><Lock size={18} aria-hidden="true" /> Manage access</button>
       <button type="button" disabled={busy} onClick={() => fromMenu(() => action("delete"))}><Trash2 size={18} aria-hidden="true" /> Remove</button>
       </>}
