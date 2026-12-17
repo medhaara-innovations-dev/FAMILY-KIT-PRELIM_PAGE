@@ -791,6 +791,7 @@ export default function FamilyMemberProfile() {
 
           ) : (
             <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member?.name}
+              connected={isConnectedProfile}
               accessEnabled={memberId !== CONNECTED_PROFILE_ID} manageEnabled={!isConnectedProfile} onDocumentTotal={setDocumentCount} />
           )}
 

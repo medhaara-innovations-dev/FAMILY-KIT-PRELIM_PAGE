@@ -1,5 +1,6 @@
 import FamilyInvitationForm from "./components/FamilyInvitationForm.jsx";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnectionProfile, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnectionProfile, listSharedDependents } from "./api/familyConnectionsApi.js";
+import { sameNameSpelling } from "./components/documentNameMatching.mjs";
 import { CircleCheck, List, Send, TreeDeciduous } from "lucide-react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -56,7 +57,7 @@ export default function FamilyMembersPage() {
   const refreshConnection = useCallback(() => {
     if (!connectionsEnabled) return;
     familyConnection().then(setConnectionState).catch(() => setConnectionState(null));
-    listDependentProfiles().then(({ members }) => {
+    listSharedDependents().then((members) => {
       setDependentProfiles(members);
       setDependentError("");
     }).catch(() => setDependentError("Unable to load shared family profiles. Try refreshing."));
@@ -227,6 +228,9 @@ export default function FamilyMembersPage() {
     (member) => member.memberId !== connectionState?.connection?.linkedMemberId
   );
   const connectedMember = connectionState?.connection;
+  const linkCandidates = connectedMember && !connectedMember.linkedMemberId
+    ? members.filter(member => sameNameSpelling(member.name, connectedMember.name))
+    : [];
 
   function renderContactActions({ mobile, name }) {
     if (!mobile) return null;
@@ -500,7 +504,7 @@ export default function FamilyMembersPage() {
                 ))}
               </div>
 
-              {connectionState?.connection && !connectionState.connection.linkedMemberId && members.length > 0 && (
+              {linkCandidates.length > 0 && (
                 <form className="fk-family-invitation-controls" onSubmit={async (event) => {
                   event.preventDefault();
                   const memberId = new FormData(event.currentTarget).get("memberId");
@@ -519,7 +523,7 @@ export default function FamilyMembersPage() {
                   <label>Link existing profile to {connectionState.connection.name}
                     <select name="memberId" defaultValue="" required>
                       <option value="">Choose a profile</option>
-                      {members.map((member) => <option key={member.memberId} value={member.memberId}>
+                      {linkCandidates.map((member) => <option key={member.memberId} value={member.memberId}>
                         {member.name} ({familyRelationshipLabel(member)})
                       </option>)}
                     </select>

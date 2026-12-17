@@ -22,7 +22,7 @@ import {
 
 import { getFamilyKitProfile } from "./auth/authService.js";
 import { getValidAccessToken } from "./auth/sessionManager.js";
-import { connectionsEnabled, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listEvents } from "./api/eventsApi.js";
 import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
@@ -218,7 +218,7 @@ export default function MyFamilyPage() {
     const controller = new AbortController();
     async function refreshSharedProfiles() {
       try {
-        const { members } = await listDependentProfiles(controller.signal);
+        const members = await listSharedDependents(controller.signal);
         if (!controller.signal.aborted) setSharedMembers(members);
       } catch {
         if (!controller.signal.aborted) setSharedMembers([]);

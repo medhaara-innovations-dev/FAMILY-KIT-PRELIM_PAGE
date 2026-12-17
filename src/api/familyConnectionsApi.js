@@ -1,5 +1,6 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
 import { saveDocumentFile } from "./documentsApi.js";
+import { SELF_PROFILE_ID } from "./profilePicturesApi.js";
 
 const base = import.meta.env.VITE_FAMILY_CONNECTIONS_API_URL?.replace(/\/$/, "");
 export const CONNECTED_PROFILE_ID = "connected";
@@ -27,7 +28,11 @@ async function request(path, { data, publicRoute, token, signal } = {}) {
   if (token) options.headers = { ...options.headers, Authorization: `Bearer ${token}` };
   const response = await (publicRoute || token ? fetch : authenticatedFetch)(`${base}${path}`, options);
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || "Family connections are unavailable. Try again.");
+  if (!response.ok) {
+    const error = new Error(body.message || "Family connections are unavailable. Try again.");
+    error.status = response.status;
+    throw error;
+  }
   return body;
 }
 
@@ -66,6 +71,12 @@ export function invitationReturnPath() {
 }
 
 export const listDependentProfiles = (signal) => request("/dependent-profiles", { signal });
+// The peer's self entry represents document access on their existing connection.
+// Document queries still need the full list, including this entry.
+export async function listSharedDependents(signal) {
+  const { members } = await listDependentProfiles(signal);
+  return members.filter(member => member.memberId !== SELF_PROFILE_ID);
+}
 export const dependentProfileAction = (action, data, signal) => request(`/dependent-profiles/${action}`, { data, signal });
 
 export const canUseDocumentAction = (item, action) => !item.sharedSource || item.permissions?.includes(action) === true;

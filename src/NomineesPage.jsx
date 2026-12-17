@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
-import { connectionsEnabled, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
@@ -212,7 +212,7 @@ export default function NomineesPage() {
     const controller = new AbortController();
     getFamilyMembers(controller.signal).then((records) => { if (active) setMembers(records); }).catch(() => {});
     if (connectionsEnabled) {
-      listDependentProfiles(controller.signal).then(({ members: records }) => {
+      listSharedDependents(controller.signal).then((records) => {
         if (active) setSharedMembers(records);
       }).catch(() => {});
     }

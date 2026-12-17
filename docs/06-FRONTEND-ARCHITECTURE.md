@@ -39,6 +39,8 @@ Nominee policy cards show the saved percentage and sum insured per policy when a
 
 Nominee matching includes connected and shared family profiles shown in My Family. A connected profile replaces its linked managed entry during matching so the two entries do not make the same person appear ambiguous.
 
+The connected account's `PROFILE#SELF` entry in the shared profile response represents its document grant. My Family, the dashboard, nominee matching and access settings use `listSharedDependents` to exclude that entry from additional people. The connected card opens received documents under Shared, including for a linked local profile with its own My Records. The Documents category still reads the full grant list. The manual link prompt offers only local profiles with matching name spelling and requires confirmation.
+
 An initial can match the first letter of a full name word when the names still share a full word, all words can be paired, and only one family profile qualifies. Merged cards retain the scanned nominee names for each policy so each share is read from the correct entry.
 
 Nominees without a matched family relationship can show the relationship saved on their policies. The summary shows a policy relationship when the available values agree. Each linked record shows its own printed relationship when present.

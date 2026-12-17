@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound } from "lucide-react";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection, listDependentProfiles } from "../api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection, listSharedDependents } from "../api/familyConnectionsApi.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { getFamilyKitProfile } from "../auth/authService.js";
@@ -206,7 +206,7 @@ export function AccessPermissionsPage() {
       const [profile, managed, { connection }, shared] = await Promise.all([
         getValidAccessToken().then(getFamilyKitProfile), getFamilyMembers(signal),
         connectionsEnabled ? familyConnection(signal) : { connection: null },
-        connectionsEnabled ? listDependentProfiles(signal).catch(() => ({ members: [] })) : { members: [] },
+        connectionsEnabled ? listSharedDependents(signal).catch(() => []) : [],
       ]);
       const access = connection ? await permissions(signal).catch(() => null) : null;
       if (signal.aborted) return;
@@ -217,7 +217,7 @@ export function AccessPermissionsPage() {
         members.push({ ...linked, ...connection, memberId: CONNECTED_PROFILE_ID, photoUrl: connection.photoUrl || null });
       }
       members.push(...managed.filter(item => item.memberId !== connection?.linkedMemberId));
-      for (const item of shared.members) {
+      for (const item of shared) {
         if (!members.some(member => member.memberId === item.memberId)) {
           members.push({ ...item, photoUrl: item.photoUrl || null });
         }
