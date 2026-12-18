@@ -3,6 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { getStoredAccessToken } from "./auth/sessionManager.js";
 import { connectionsEnabled, forgetInvitation, pendingInvitation, previewInvitation, rememberInvitation, updateInvitation } from "./api/familyConnectionsApi.js";
 import "./FamilyMembersPage.css";
+import "./RecipientInvitation.css";
+import familyArt from "./assets/images/Smiling Family with Purple Tablet.png";
+import { UsersRound, LockKeyhole, FileText, HeartPulse, Landmark, Folder, Bell } from "lucide-react";
 
 const reviewFields = [
   ["yourName", "Full name"], ["dateOfBirth", "Date of birth", "date"], ["height", "Height (cm)"],
@@ -20,6 +23,12 @@ export default function FamilyInvitationPage() {
   const [values, setValues] = useState({});
   const [shared, setShared] = useState({});
   const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  useEffect(() => {
+    if (!accepted) return;
+    const timer = window.setTimeout(() => navigate("/family", { replace: true }), 2000);
+    return () => window.clearTimeout(timer);
+  }, [accepted, navigate]);
 
   useEffect(() => {
     if (!connectionsEnabled || !token) return;
@@ -54,7 +63,8 @@ export default function FamilyInvitationPage() {
       await updateInvitation(action, token, action === "accept" && review?.reviewRequired
         ? { reviewed: true, profile } : undefined);
       forgetInvitation();
-      navigate("/family", { replace: true });
+      if (action === "accept") setAccepted(true);
+      else navigate("/family", { replace: true });
     } catch (cause) {
       setError(cause.message);
     } finally {
@@ -62,40 +72,74 @@ export default function FamilyInvitationPage() {
     }
   }
 
+  if (accepted) return (
+    <main className="fk-connected-screen">
+      <section role="status">
+        <svg viewBox="0 0 220 176" aria-hidden="true">
+          <g fill="none" strokeWidth="9" strokeLinecap="round">
+            <g className="fk-connected-rays" stroke="#e6ff45">
+              <path d="M139 12v23m19 12 17-13m1 41h22M27 99H5m34 25-17 13m40 0v22" />
+            </g>
+            <rect className="fk-connected-left" x="51" y="59" width="84" height="54" rx="27" stroke="#e6ff45" />
+            <rect className="fk-connected-right" x="83" y="59" width="84" height="54" rx="27" stroke="#2d0b84" />
+          </g>
+          <g className="fk-connected-check">
+            <circle cx="180" cy="143" r="24" fill="#2d0b84" />
+            <path d="m170 143 7 7 14-14" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        </svg>
+        <h1>You’re Connected!</h1>
+        <p>You’ve successfully joined the invited family on FamilyKit.</p>
+      </section>
+    </main>
+  );
+
+  if (token && connectionsEnabled && invitation) return (
+    <main className="fk-recipient-invite">
+      <div className="fk-recipient-brand"><img src="/icons/familykit-192.png" alt="" />FamilyKit</div>
+      <div className="fk-recipient-art" aria-hidden="true">
+        {[HeartPulse, Folder, UsersRound, FileText, Bell, Landmark].map((Icon, i) =>
+          <span key={i}><Icon size={15} /></span>)}
+        <img src={familyArt} alt="" />
+      </div>
+      <h1>You are invited to join a family</h1>
+      <p>{invitation.inviterName} has invited you to connect on FamilyKit.</p>
+      <div className="fk-recipient-relation">
+        <UsersRound aria-hidden="true" />
+        <div>They’ll appear in My Family as your<strong>{invitation.relationship}</strong></div>
+      </div>
+      <p className="fk-recipient-privacy"><LockKeyhole size={14} aria-hidden="true" />Your personal documents remain private unless you give access.</p>
+      {signedIn ? (
+        <div className="fk-recipient-response">
+          {reviewError ? <p role="alert">{reviewError}</p> : !review && <p role="status">Checking profile review...</p>}
+          {review?.reviewRequired && <>
+            <h2>Review your profile details</h2>
+            <p>Choose which suggested edits to save to your profile. You can also keep the details already in your account. Your verified sign-in details stay the same.</p>
+            {reviewFields.map(([field, label, type]) => <div key={field}>
+              <label>{label}
+                <input type={type || "text"} value={values[field] || ""}
+                  onChange={(event) => setValues({ ...values, [field]: event.target.value })} />
+              </label>
+              <label>
+                <input type="checkbox" checked={Boolean(shared[field])}
+                  onChange={(event) => setShared({ ...shared, [field]: event.target.checked })} />
+                Save {label.toLowerCase()}
+              </label>
+            </div>)}
+          </>}
+          <button type="button" disabled={busy || !review} onClick={() => respond("accept")}>Accept Invitation</button>
+          <button type="button" disabled={busy} onClick={() => respond("decline")}>Decline Invitation</button>
+        </div>
+      ) : <nav aria-label="Invitation options"><Link to="/signup">Sign up</Link><Link to="/login">Login</Link><Link to="/">Back to FamilyKit</Link></nav>}
+      {error && <p role="alert">{error}</p>}
+    </main>
+  );
   return (
     <main className="fk-family-page">
       <section className="fk-family-main fk-family-invitation-page">
         <h1>FamilyKit invitation</h1>
         {!token || !connectionsEnabled ? <p>This invitation is unavailable.</p> :
-          invitation ? (
-            <>
-              <p>{invitation.inviterName} invited you to connect on FamilyKit.</p>
-              <p>They will appear in My Family as your <strong>{invitation.relationship}</strong>.</p>
-              <p>Accepting lets both of you see each other's profile details and photo. Documents stay private unless shared separately.</p>
-              {signedIn ? (
-                <div className="fk-family-invitation-controls">
-                  {reviewError ? <p role="alert">{reviewError}</p> : !review && <p role="status">Checking profile review...</p>}
-                  {review?.reviewRequired && <>
-                    <h2>Review your profile details</h2>
-                    <p>Choose which suggested edits to save to your profile. You can also keep the details already in your account. Your verified sign-in details stay the same.</p>
-                    {reviewFields.map(([field, label, type]) => <div key={field}>
-                      <label>{label}
-                        <input type={type || "text"} value={values[field] || ""}
-                          onChange={(event) => setValues({ ...values, [field]: event.target.value })} />
-                      </label>
-                      <label>
-                        <input type="checkbox" checked={Boolean(shared[field])}
-                          onChange={(event) => setShared({ ...shared, [field]: event.target.checked })} />
-                        Save {label.toLowerCase()}
-                      </label>
-                    </div>)}
-                  </>}
-                  <button type="button" disabled={busy || !review} onClick={() => respond("accept")}>Accept invitation</button>
-                  <button type="button" disabled={busy} onClick={() => respond("decline")}>Decline</button>
-                </div>
-              ) : <div className="fk-family-invitation-controls"><Link to="/signup">Sign Up</Link><Link to="/login">Log In</Link></div>}
-            </>
-          ) : !error && <p role="status">Checking invitation...</p>}
+          !error && <p role="status">Checking invitation...</p>}
         {error && <p role="alert">{error}</p>}
         <Link to="/">Back to FamilyKit</Link>
       </section>

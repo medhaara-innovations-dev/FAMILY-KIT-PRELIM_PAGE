@@ -1,0 +1,47 @@
+.fk-recipient-invite {
+  box-sizing: border-box; min-height: 100dvh; padding: clamp(40px,9vh,88px) 20px 32px;
+  background: linear-gradient(#ebe6f7, #ded5f5 9%, #f0eef3 21%);
+  color: #050011; text-align: center; font: 400 14px/1.45 Mulish,sans-serif;
+}
+.fk-recipient-brand { display:flex; align-items:center; justify-content:center; color:#2d0b84; font:700 23px Poppins,sans-serif; }
+.fk-recipient-brand img { width:37px; height:37px; object-fit:contain; }
+.fk-recipient-art { position:relative; isolation:isolate; width:min(91%,315px); aspect-ratio:1.3; margin:clamp(24px,4vh,40px) auto 12px; }
+.fk-recipient-art img { position:absolute; bottom:0; left:0; width:100%; height:88%; object-fit:contain; object-position:bottom; }
+.fk-recipient-art span { position:absolute; display:grid; place-items:center; width:26px; height:26px; border-radius:8px; background:white; color:#2d0b84; box-shadow:0 2px 5px #13043812; }
+.fk-recipient-art span:nth-child(1) { left:4%; top:42%; }
+.fk-recipient-art span:nth-child(2) { left:12%; top:23%; }
+.fk-recipient-art span:nth-child(3) { left:28%; top:8%; }
+.fk-recipient-art span:nth-child(4) { left:46%; top:1%; }
+.fk-recipient-art span:nth-child(5) { right:25%; top:6%; }
+.fk-recipient-art span:nth-child(6) { right:10%; top:23%; }
+.fk-recipient-invite h1 { margin:0; font:600 clamp(17px,4.4vw,22px)/1.4 Poppins,sans-serif; }
+.fk-recipient-invite p { margin:5px auto; max-width:360px; overflow-wrap:anywhere; }
+.fk-recipient-relation { display:inline-flex; align-items:center; gap:9px; max-width:100%; margin:4px auto; padding:9px 15px; border-radius:11px; background:#fff; }
+.fk-recipient-relation svg { box-sizing:content-box; padding:8px; border-radius:50%; background:#ebe6f7; color:#2d0b84; }
+.fk-recipient-relation strong { display:block; margin-top:3px; border:1px solid #b294ff; border-radius:20px; background:#f7f3ff; color:#2d0b84; }
+.fk-recipient-invite .fk-recipient-privacy { display:flex; justify-content:center; align-items:center; gap:6px; margin:8px auto; color:#4d485a; font-size:11px; }
+.fk-recipient-privacy svg { flex:none; color:#2d0b84; }
+.fk-recipient-invite nav { display:grid; grid-template-columns:1fr 1fr; gap:9px; max-width:360px; margin:auto; }
+.fk-recipient-invite nav a { display:grid; place-items:center; min-height:42px; border-radius:24px; background:#2d0b84; color:white; text-decoration:none; font:500 14px Poppins,sans-serif; }
+.fk-recipient-invite nav a:last-child { grid-column:1/-1; color:#2d0b84; background:white; }
+.fk-recipient-response { display:grid; gap:8px; max-width:360px; margin:auto; }
+.fk-recipient-response > button { min-height:44px; width:100%; border:0; border-radius:999px; background:#2d0b84; color:white; font:500 15px Poppins,sans-serif; cursor:pointer; }
+.fk-recipient-response > button:last-child { background:transparent; color:#b42318; font-size:13px; }
+.fk-recipient-response > button:disabled { opacity:.55; cursor:default; }
+.fk-recipient-response > div { padding:10px 14px; border-radius:12px; background:white; text-align:left; }
+.fk-recipient-response label { display:block; }
+.fk-recipient-response input:not([type=checkbox]) { box-sizing:border-box; width:100%; min-height:40px; margin:4px 0; border:1px solid #d6cede; border-radius:8px; padding:6px 10px; font:inherit; }
+.fk-recipient-response input[type=checkbox] { accent-color:#2d0b84; }
+.fk-connected-screen { box-sizing:border-box; min-height:100dvh; display:grid; place-items:center; padding:24px; background:#f7f3ff; color:#130438; text-align:center; }
+.fk-connected-screen section { transform:translateY(-4vh); }
+.fk-connected-screen svg { display:block; width:min(65vw,220px); margin:0 auto 30px; }
+.fk-connected-screen h1 { margin:0; font:600 18px/1.4 Poppins,sans-serif; }
+.fk-connected-screen p { margin:6px 0 0; font:500 13px/1.4 Mulish,sans-serif; }
+@media (prefers-reduced-motion:no-preference) {
+  .fk-connected-left { --offset:-30px; animation:fk-join-link .55s ease-out both; }
+  .fk-connected-right { --offset:30px; animation:fk-join-link .55s ease-out both; }
+  .fk-connected-rays, .fk-connected-check { transform-box:fill-box; transform-origin:center; animation:fk-join-appear .4s .45s ease-out both; }
+  .fk-connected-check { animation-delay:.65s; }
+}
+@keyframes fk-join-link { from { opacity:0; transform:translateX(var(--offset)); } }
+@keyframes fk-join-appear { from { opacity:0; transform:scale(.7); } }
