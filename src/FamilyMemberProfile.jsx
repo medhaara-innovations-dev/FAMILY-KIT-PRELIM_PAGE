@@ -26,6 +26,7 @@ import {
   EllipsisVertical,
   Link2,
   ShieldCheck,
+  LockKeyhole, Phone,
 
 } from "lucide-react";
 import { CameraIcon } from "./components/ReferenceIcons.jsx";
@@ -91,6 +92,15 @@ const EDITABLE_FIELDS = [
 const REQUIRED_FIELDS = ["name", "relationship"];
 const FORM_FIELDS = [...EDITABLE_FIELDS, ...socialProfileFields.map(([field]) => field)];
 
+function DisconnectIcon() {
+  return (<svg width="25" height="22" viewBox="18 10 62 50" fill="none" stroke="currentColor"
+            strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M49 48H36a12 12 0 0 1 0-24h13" />
+            <rect x="38" y="24" width="36" height="24" rx="12" />
+            <path d="m30 17 9 8m17 5 3 4a10 10 0 0 1-1 11l13 9" />
+          </svg>);
+}
+
 export default function FamilyMemberProfile() {
 
   const navigate = useNavigate();
@@ -122,6 +132,7 @@ export default function FamilyMemberProfile() {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState("");
+  const disconnectDialog = useRef(null);
   const profileActions = useRef(null);
   const [actionInfo, setActionInfo] = useState("");
   const [disconnectError, setDisconnectError] = useState("");
@@ -131,8 +142,8 @@ export default function FamilyMemberProfile() {
     setDisconnectError("");
     try {
       await disconnectFamilyMember(linkedProfile.connectionId);
-      profileActions.current?.close();
-      navigate(backPath, { replace: true });
+      disconnectDialog.current?.close();
+      navigate(state?.familyView === "list" ? "/family?view=list" : "/family", { replace: true });
     } catch (error) {
       setDisconnectError(error.message || "Unable to disconnect. Please try again.");
     } finally {
@@ -576,31 +587,27 @@ export default function FamilyMemberProfile() {
         ) : <span className="fk-profile-header-space" />}
 
       </header>
-      <dialog ref={profileActions} className="fk-family-actions-dialog" aria-labelledby="fk-profile-actions-title">
+      <dialog ref={profileActions} className={isConnectedProfile ? "fk-family-actions-dialog fk-connected-actions" : "fk-family-actions-dialog"} aria-labelledby="fk-profile-actions-title">
         <header>
-          <h2 id="fk-profile-actions-title">Profile actions</h2>
+          <h2 id="fk-profile-actions-title">{isConnectedProfile ? "Profile Actions" : "Profile actions"}</h2>
           <button type="button" onClick={() => profileActions.current?.close()} aria-label="Close"><X size={20} /></button>
         </header>
-        {linkedProfile?.connectionId && <button type="button" className="fk-family-action-choice"
-          onClick={() => { setDisconnectError(""); setActionInfo("disconnect"); }}>
-          <X size={20} aria-hidden="true" /><strong>Disconnect from {linkedProfile.name}</strong>
-        </button>}
-        {actionInfo === "disconnect" && <section className="fk-profile-contact-info">
-          <p>Both of you will lose access to profiles and documents shared through this connection.
-            Either of you can send a new invitation later.</p>
-          {disconnectError && <p role="alert">{disconnectError}</p>}
-          <button type="button" disabled={removing} onClick={() => setActionInfo("")}>Cancel</button>
-          <button type="button" disabled={removing} onClick={confirmDisconnect}>{removing ? "Disconnecting…" : "Confirm disconnect"}</button>
-        </section>}
         {!isConnectedProfile && <button type="button" className="fk-family-action-choice" onClick={() => {
           profileActions.current?.close();
           startEditing();
         }}>
           <Pencil size={20} aria-hidden="true" /><strong>Edit profile</strong>
         </button>}
+        {isConnectedProfile && <>
+          <button type="button" className="fk-family-action-choice" onClick={() => setActionInfo("access")}
+            aria-expanded={actionInfo === "access"} aria-controls="fk-connected-access-info">
+            <LockKeyhole size={22} aria-hidden="true" /><span>Access &amp; permissions</span>
+          </button>
+          <p id="fk-connected-access-info" hidden={actionInfo !== "access"}>This member manages their own profile. You can view their shared details. Document access is managed separately.</p>
+        </>}
         <button type="button" className="fk-family-action-choice" onClick={() => setActionInfo("details")}
           aria-expanded={actionInfo === "details"} aria-controls="fk-profile-contact-info">
-          <Mail size={20} aria-hidden="true" /><strong>Contact details</strong>
+          <>{isConnectedProfile ? <><Phone size={22} aria-hidden="true" /><span>View Contact Details</span></> : <><Mail size={20} aria-hidden="true" /><strong>Contact details</strong></>}</>
         </button>
         <div id="fk-profile-contact-info" className="fk-profile-contact-info" hidden={actionInfo !== "details"}>
           <dl>
@@ -615,6 +622,7 @@ export default function FamilyMemberProfile() {
             </>}
           </dl>
         </div>
+        {!isConnectedProfile && <>
         <button type="button" className="fk-family-action-choice" onClick={() => setActionInfo("access")}
           aria-expanded={actionInfo === "access"} aria-controls="fk-profile-access-info">
           <ShieldCheck size={20} aria-hidden="true" /><strong>Access &amp; Permissions</strong>
@@ -626,6 +634,11 @@ export default function FamilyMemberProfile() {
         </p>
         {actionInfo === "access" && !isConnectedProfile && connectionsEnabled &&
           <DependentPermissions key={memberId} memberId={memberId} />}
+        </>}
+        {linkedProfile?.connectionId && <button type="button" className="fk-family-action-choice fk-disconnect-row"
+          onClick={() => { setDisconnectError(""); profileActions.current?.close(); disconnectDialog.current?.showModal(); }}>
+          <DisconnectIcon /><strong>Disconnect From {linkedProfile.name}</strong>
+        </button>}
         {!isConnectedProfile && <>
         <button type="button" className="fk-family-action-choice" onClick={() => setActionInfo("invite")}
           aria-expanded={actionInfo === "invite"} aria-controls="fk-profile-invite-info">
@@ -652,6 +665,19 @@ export default function FamilyMemberProfile() {
           <Trash2 size={20} aria-hidden="true" /><strong>Remove profile</strong>
         </button>
         </>}
+      </dialog>
+      <dialog ref={disconnectDialog} className="fk-disconnect-confirm" aria-labelledby="fk-disconnect-title"
+        aria-describedby="fk-disconnect-person fk-disconnect-warning" onCancel={event => { if (removing) event.preventDefault(); }}>
+        <button className="fk-disconnect-close" aria-label="Close" disabled={removing} onClick={() => disconnectDialog.current?.close()}><X size={20} /></button>
+        <div className="fk-disconnect-art" aria-hidden="true"><div><UserRound size={54} /><span><DisconnectIcon /></span></div></div>
+        <h2 id="fk-disconnect-title">Are you sure?</h2>
+        <strong id="fk-disconnect-person">Do you want to disconnect from {linkedProfile?.name}?</strong>
+        <p id="fk-disconnect-warning">Disconnecting will remove your shared access.<br />You can reconnect anytime.</p>
+        {disconnectError && <p role="alert">{disconnectError}</p>}
+        <footer>
+          <button type="button" autoFocus disabled={removing} onClick={() => disconnectDialog.current?.close()}>Cancel</button>
+          <button type="button" disabled={removing} onClick={confirmDisconnect}><DisconnectIcon />{removing ? "Disconnecting?" : "Disconnect"}</button>
+        </footer>
       </dialog>
       {photoToCrop && (
         <ProfilePhotoCropper
