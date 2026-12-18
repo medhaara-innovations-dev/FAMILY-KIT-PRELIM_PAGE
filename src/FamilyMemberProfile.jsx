@@ -53,6 +53,7 @@ import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
+import disconnectArt from "./assets/images/disconnect.png";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
 
 
@@ -669,7 +670,7 @@ export default function FamilyMemberProfile() {
       <dialog ref={disconnectDialog} className="fk-disconnect-confirm" aria-labelledby="fk-disconnect-title"
         aria-describedby="fk-disconnect-person fk-disconnect-warning" onCancel={event => { if (removing) event.preventDefault(); }}>
         <button className="fk-disconnect-close" aria-label="Close" disabled={removing} onClick={() => disconnectDialog.current?.close()}><X size={20} /></button>
-        <div className="fk-disconnect-art" aria-hidden="true"><div><UserRound size={54} /><span><DisconnectIcon /></span></div></div>
+        <img className="fk-disconnect-art" src={disconnectArt} alt="" width="160" height="105" />
         <h2 id="fk-disconnect-title">Are you sure?</h2>
         <strong id="fk-disconnect-person">Do you want to disconnect from {linkedProfile?.name}?</strong>
         <p id="fk-disconnect-warning">Disconnecting will remove your shared access.<br />You can reconnect anytime.</p>
