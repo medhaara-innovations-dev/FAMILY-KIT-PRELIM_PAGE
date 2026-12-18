@@ -48,6 +48,7 @@ export default function FamilyMembersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const actionsDialog = useRef(null);
+  const [linkReady, setLinkReady] = useState(false);
   const [showInviteInfo, setShowInviteInfo] = useState(false);
   const [linkError, setLinkError] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
@@ -273,11 +274,11 @@ export default function FamilyMembersPage() {
         </div>
       </header>
 
-      <dialog ref={actionsDialog} className={`fk-family-actions-dialog fk-family-add-dialog${showInviteInfo ? " fk-family-invite-dialog" : ""}`} aria-labelledby="fk-family-actions-title">
+      <dialog onClose={() => { setShowInviteInfo(false); setLinkReady(false); }} ref={actionsDialog} className={`fk-family-actions-dialog fk-family-add-dialog${showInviteInfo ? " fk-family-invite-dialog" : ""}${linkReady ? " fk-link-ready" : ""}`} aria-labelledby="fk-family-actions-title">
         <header>
           {showInviteInfo && <Link2 size={32} aria-hidden="true" />}
-          <h2 id="fk-family-actions-title">{showInviteInfo ? "Invite Family Member" : "Add to My Family"}</h2>
-          <p>{showInviteInfo ? "Connect existing account to your family" : "Select your preference"}</p>
+          <h2 id="fk-family-actions-title">{linkReady ? "Invitation Link" : showInviteInfo ? "Invite Family Member" : "Add to My Family"}</h2>
+          <p>{linkReady ? "Share this link to invite someone to your family." : showInviteInfo ? "Connect existing account to your family" : "Select your preference"}</p>
           <button type="button" onClick={() => actionsDialog.current?.close()} aria-label="Close"><X size={20} /></button>
         </header>
         {!showInviteInfo && <><button type="button" className="fk-family-action-choice" onClick={() => {
@@ -293,7 +294,7 @@ export default function FamilyMembersPage() {
           <span><strong>Invite Family Member</strong><small>Connect existing account to your family.</small></span>
         </button></>}
         {showInviteInfo && (connectionsEnabled
-          ? <FamilyInvitationForm canInvite={connectionState?.canInvite} existingInvitation={connectionState?.invitation} onChange={refreshConnection} />
+          ? <FamilyInvitationForm onLinkReady={() => setLinkReady(true)} onCancelled={() => actionsDialog.current?.close()} canInvite={connectionState?.canInvite} existingInvitation={connectionState?.invitation} onChange={refreshConnection} />
           : <p id="fk-family-invite-info">Invitations are currently unavailable.</p>)}
       </dialog>
 

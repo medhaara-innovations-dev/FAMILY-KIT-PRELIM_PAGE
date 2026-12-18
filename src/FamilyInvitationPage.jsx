@@ -5,7 +5,7 @@ import { connectionsEnabled, forgetInvitation, pendingInvitation, previewInvitat
 import "./FamilyMembersPage.css";
 import "./RecipientInvitation.css";
 import familyArt from "./assets/images/Smiling Family with Purple Tablet.png";
-import { UsersRound, LockKeyhole, FileText, HeartPulse, Landmark, Folder, Bell } from "lucide-react";
+import { UsersRound, LockKeyhole, FileText, HeartPulse, Landmark, ReceiptText, BadgeCheck, HandHelping, ShieldCheck, Bell } from "lucide-react";
 
 const reviewFields = [
   ["yourName", "Full name"], ["dateOfBirth", "Date of birth", "date"], ["height", "Height (cm)"],
@@ -98,9 +98,28 @@ export default function FamilyInvitationPage() {
     <main className="fk-recipient-invite">
       <div className="fk-recipient-brand"><img src="/icons/familykit-192.png" alt="" />FamilyKit</div>
       <div className="fk-recipient-art" aria-hidden="true">
-        {[HeartPulse, Folder, UsersRound, FileText, Bell, Landmark].map((Icon, i) =>
-          <span key={i}><Icon size={15} /></span>)}
-        <img src={familyArt} alt="" />
+        <svg viewBox="41 0 513 425" role="presentation">
+          <image href={familyArt} x="41" y="44" width="513" height="357" />
+          <path fill="#e7d9fa" d="M41 377 Q110 378 183 410 Q282 399 351 383 Q442 364 554 391 V425 H41Z" />
+          <path fill="#efe5fb" d="M41 377 Q103 378 187 410 L41 425Z" />
+          {[
+            [BadgeCheck, 86, 208, "#d41069", "#fbecf4"],
+            [ReceiptText, 128, 138, "#bf9900", "#faf7ec"],
+            [HandHelping, 202, 79, "#00aaa3", "#eef9f8"],
+            [FileText, 292, 52, "#168bde", "#edf5fb"],
+            [Bell, 375, 69, "#de650e", "#fcf3ed"],
+            [Landmark, 451, 114, "#2938e8", "#f0effb"],
+            [HeartPulse, 507, 180, "#ed168b", "#faedf6"],
+          ].map(([Icon, x, y, color, fill]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <rect className="fk-invite-icon-tile" x="-23" y="-23" width="46" height="46" rx="13" fill={fill} stroke="white" />
+              {Icon === HandHelping ? <>
+                <Icon x="-12" y="-4" width="24" height="18" color={color} />
+                <ShieldCheck x="0" y="-12" width="11" height="11" color={color} />
+              </> : <Icon x="-12" y="-12" width="24" height="24" strokeWidth="1.7" color={color} />}
+            </g>
+          ))}
+        </svg>
       </div>
       <h1>You are invited to join a family</h1>
       <p>{invitation.inviterName} has invited you to connect on FamilyKit.</p>

@@ -656,3 +656,12 @@
 }
 .fk-family-member-info .fk-family-status--connected { color: #147637; }
 .fk-family-member-info .fk-family-status--pending { color: #954700; }
+.fk-family-add-dialog.fk-link-ready { width:min(calc(100% - 32px),420px); padding:32px 20px 36px; }
+.fk-link-ready > header > svg { padding:13px; box-sizing:content-box; border-radius:50%; background:#e5ddf4; }
+.fk-generated-link { display:grid; gap:9px; }
+.fk-generated-link button { display:flex; align-items:center; justify-content:center; gap:8px; }
+.fk-generated-link .fk-link-field { display:flex; align-items:center; border:1.5px solid #2d0b84; border-radius:10px; background:#ebe6f7; overflow:hidden; }
+.fk-family-invite-dialog .fk-link-field input[readonly] { flex:1; border:0; background:transparent; font:14px Mulish,sans-serif; }
+.fk-family-invite-dialog .fk-link-field button { flex:0 0 44px; background:transparent; color:#2d0b84; }
+.fk-family-invite-dialog .fk-generated-link > p { display:flex; align-items:center; justify-content:center; gap:6px; margin:0; font-size:12px; }
+.fk-family-invite-dialog .fk-generated-link .fk-link-cancel { background:#fce7ea; color:#b42318; }
