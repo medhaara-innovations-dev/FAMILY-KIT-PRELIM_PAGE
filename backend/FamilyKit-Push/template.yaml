@@ -1,0 +1,89 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FamilyKit Web Push for the existing Events API
+Parameters:
+  EventsApiId:
+    Type: String
+  JwtAuthorizerId:
+    Type: String
+  PushSubject:
+    Type: String
+    AllowedPattern: 'https://[^ ]+|mailto:[^ ]+'
+Resources:
+  PushTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification: { SSEEnabled: true }
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+  PushLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/FamilyKit-Push
+      RetentionInDays: 14
+  Push:
+    Type: AWS::Serverless::Function
+    DependsOn: PushLogs
+    Properties:
+      FunctionName: FamilyKit-Push
+      CodeUri: ./
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Timeout: 55
+      MemorySize: 256
+      Environment:
+        Variables:
+          PUSH_TABLE: !Ref PushTable
+          PUSH_SUBJECT: !Ref PushSubject
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem, dynamodb:Query]
+              Resource: !GetAtt PushTable.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-Events'
+                - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-DocumentScanner'
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-Connections'
+      Events:
+        Tick:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(1 minute)
+            FlexibleTimeWindow: { Mode: 'OFF' }
+            Input: '{"source":"familykit.scheduler"}'
+            RetryPolicy: { MaximumRetryAttempts: 1, MaximumEventAgeInSeconds: 120 }
+  PushIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref EventsApiId
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Push.Arn
+      PayloadFormatVersion: '2.0'
+  PushPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Push
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${EventsApiId}/*/POST/notifications/push'
+  PushRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DependsOn: PushPermission
+    Properties:
+      ApiId: !Ref EventsApiId
+      RouteKey: POST /notifications/push
+      AuthorizationType: JWT
+      AuthorizerId: !Ref JwtAuthorizerId
+      Target: !Sub 'integrations/${PushIntegration}'

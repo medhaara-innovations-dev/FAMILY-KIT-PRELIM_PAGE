@@ -1,5 +1,9 @@
 # API contracts
 
+## Web Push (pending release)
+
+The Events API adds JWT-protected `POST /notifications/push`. The authenticated subject owns the subscription. Send JSON with action `status` and optional endpoint to receive enabled, publicKey and any saved topics. Use `save` with the browser subscription and topics array. Use `disable` or `test` with the current endpoint. Another account cannot read or update these settings. Only the public VAPID key is returned. The Events API now accepts Bills, Documents and Notes as categories.
+
 Last verified: 2026-11-22. Gateway routes and integrations were verified live. Payloads were reviewed in source. The deployed and tracked PIN and Family Members handlers have the same static contracts. Live requests remain untested. See the [reconciliation decision](07-AWS-INFRASTRUCTURE.md#lambda-source-reconciliation).
 
 ## Transport

@@ -41,10 +41,10 @@ export default function InstalledPinGate({ children }) {
     const timer = window.setTimeout(() => {
       setUnlocked(false);
       setAccount(null);
-      navigate(invitationReturnPath(), { replace: true });
+      navigate(location.pathname === "/notifications" ? location.pathname + location.search : invitationReturnPath(), { replace: true });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [account, navigate, unlocked]);
+  }, [account, navigate, unlocked, location.pathname, location.search]);
 
   useEffect(() => {
     if (!showIntro) return;

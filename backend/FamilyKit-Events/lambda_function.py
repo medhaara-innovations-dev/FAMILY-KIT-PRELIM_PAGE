@@ -11,7 +11,8 @@ from botocore.exceptions import ClientError
 
 table = boto3.resource("dynamodb").Table(os.environ["EVENTS_TABLE_NAME"])
 logger = logging.getLogger(__name__)
-CATEGORIES = {"Personal", "Work", "Health", "Birthday", "Anniversary", "Festival", "Family", "Insurance"}
+CATEGORIES = {"Personal", "Work", "Health", "Birthday", "Anniversary", "Festival", "Family", "Insurance",
+              "Bills", "Documents", "Notes"}
 
 
 def respond(status, body):

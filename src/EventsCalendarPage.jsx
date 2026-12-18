@@ -83,10 +83,10 @@ export default function EventsCalendarPage(){
   const todayKey = calendarDate(today.year, today.month, today.day);
   useEffect(() => {
     if (!location.state?.createEvent || loading || loadError) return;
-    const bill = location.state.billReminder;
+    const bill = location.state.billReminder || location.state.noteReminder;
     setDialog({ mode: "edit", event: bill ? {
       title: bill.title, startDate: bill.startDate, endDate: bill.startDate,
-      allDay: true, kind: "reminder", reminderTime: "09:00",
+      allDay: true, kind: "reminder", reminderTime: "09:00", category: location.state.noteReminder ? "Notes" : "Bills",
     } : { startDate: todayKey } });
     navigate(location.pathname, { replace: true, state: null });
   }, [location, loading, loadError, navigate, todayKey]);

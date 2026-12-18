@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { formatEventDate } from "../eventDates.js";
 
-const categories = ["Personal", "Work", "Health", "Birthday", "Anniversary", "Festival", "Family", "Insurance"];
+const categories = ["Personal", "Work", "Health", "Birthday", "Anniversary", "Festival", "Family", "Insurance",
+  "Bills", "Documents", "Notes"];
 
 export function EventDialog({ title, onClose, busy, children }) {
   const dialog = useRef(null);
@@ -53,7 +54,7 @@ export function EventForm({ initial, onSave, onClose, busy, error, singleOccurre
             onChange={(e) => update("reminderTime", e.target.checked ? form.allDay ? "09:00" : form.startTime : "")} />
         </label>
         {form.reminderTime && <label>Reminder time on start date (IST)<input type="time" required value={form.reminderTime}
-          onChange={(e) => update("reminderTime", e.target.value)} /><small>Shown in FamilyKit when you open Events.</small></label>}
+          onChange={(e) => update("reminderTime", e.target.value)} /><small>Phone alerts are available in Profile &amp; Settings → Manage Notifications.</small></label>}
         {!singleOccurrence && <label>Repeat<select value={form.recurrence} onChange={(e) => update("recurrence", e.target.value)}>
           <option value="none">Does not repeat</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
         </select></label>}

@@ -402,7 +402,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       if (reminder) {
         try {
           await saveEvent({ title: rawTitle, startDate: reminder, endDate: reminder,
-            allDay: true, recurrence: "none", kind: "reminder", category: category === "Insurance" ? "Insurance" : "Personal",
+            allDay: true, recurrence: "none", kind: "reminder", category: category === "Insurance" ? "Insurance" : "Documents",
             reminderTime: "09:00", familyEvent: false });
           setReminderSaved(true);
         } catch {

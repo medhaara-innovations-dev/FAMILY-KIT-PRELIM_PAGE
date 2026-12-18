@@ -67,7 +67,10 @@ export async function checkSignupAccess() {
 }
 
 export function invitationReturnPath() {
-  return connectionsEnabled && pendingInvitation() ? "/?invite=1" : "/my-family";
+  if (connectionsEnabled && pendingInvitation()) return "/?invite=1";
+  const target = sessionStorage.getItem("familykit_pending_notice");
+  sessionStorage.removeItem("familykit_pending_notice");
+  return target ? "/notifications?open=" + encodeURIComponent(target) : "/my-family";
 }
 
 export const listDependentProfiles = (signal) => request("/dependent-profiles", { signal });

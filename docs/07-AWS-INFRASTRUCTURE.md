@@ -1,5 +1,7 @@
 # AWS infrastructure inventory
 
+On 2026-12-18 the Events category extension was deployed in Sydney. The Connections handler was restored to its original shared-event field list. [Web Push infrastructure](../backend/FamilyKit-Push/template.yaml) is pending approval and deployment.
+
 Last verified: 2026-11-22. The inventory covers the AWS account in `ap-southeast-2`, accessed through profile `familykit`. Customer records, object contents, logs and secret values were outside the assessment.
 
 ## Lambda

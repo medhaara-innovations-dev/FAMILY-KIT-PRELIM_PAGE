@@ -1,3 +1,4 @@
+import { stopPushOnLogout } from "./api/pushApi.js";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BadgeCheck, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Fingerprint, HeartHandshake, HeartPulse, KeyRound, Link2, LockKeyhole, Mail, MapPin, Pencil, Phone, Settings, Shield, Trash2 } from "lucide-react";
@@ -152,8 +153,10 @@ export default function MyProfile() {
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
     if (busy || !window.confirm("Are you sure you want to log out?")) return;
+    setBusy(true);
+    await stopPushOnLogout().catch(() => {});
     clearFamilyKitSession();
     navigate("/", { replace: true, state: { fromSignOut: true } });
   }
@@ -308,7 +311,7 @@ export default function MyProfile() {
               <SettingsRow icon={Shield} label="Account & Security" />
               <SettingsRow icon={LockKeyhole} label="Access & Permissions"
                 onClick={() => navigate("/access-permissions")} />
-              <SettingsRow icon={Bell} label="Manage Notifications" />
+              <SettingsRow icon={Bell} label="Manage Notifications" onClick={() => navigate("/notification-settings")} />
               <SettingsRow icon={Settings} label="App Preferences" />
               <SettingsRow icon={CircleHelp} label="Help & Support" onClick={() => navigate("/help-support")} />
             </section>

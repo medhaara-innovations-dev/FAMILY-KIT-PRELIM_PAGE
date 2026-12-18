@@ -1,5 +1,7 @@
 # DynamoDB schema
 
+The Web Push stack defines a separate encrypted table with string keys pk and sk. DEVICES partitions subscriptions by endpoint digest. Each row contains the authenticated userId, subscription, topics, opt-in time, version and activity fingerprints. CONFIG stores one VAPID key pair. DELIVERY rows deduplicate sends for two days via expiresAt. These rows and keys must stay out of logs. See [push operations](../backend/FamilyKit-Push/README.md).
+
 Last verified: 2026-11-22. Key schemas came from Sydney table metadata. Item shapes come from handler code. No records were read.
 
 All keys below are strings. No global or local secondary indexes were listed.

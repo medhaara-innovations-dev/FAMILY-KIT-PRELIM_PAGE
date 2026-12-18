@@ -1,5 +1,7 @@
 # Deployment guide
 
+See the [Web Push release procedure and device tests](../backend/FamilyKit-Push/README.md) before enabling notification delivery.
+
 Last verified: 2026-11-22.
 
 ## Verified frontend deployment

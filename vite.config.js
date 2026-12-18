@@ -6,10 +6,15 @@ import { readFileSync } from "node:fs";
 function familyKitServiceWorker() {
   return {
     name: "familykit-service-worker",
-    apply: "build",
+    configureServer(server) {
+      server.middlewares.use("/service-worker.js", (_request, response) => {
+        response.setHeader("Content-Type", "application/javascript");
+        response.end(readFileSync(new URL("./src/push-worker.js", import.meta.url)));
+      });
+    },
     generateBundle(_options, bundle) {
       const read = (path) => readFileSync(new URL(path, import.meta.url));
-      const worker = read("./src/service-worker.js");
+      const worker = Buffer.concat([read("./src/service-worker.js"), read("./src/push-worker.js")]);
       const assets = Object.keys(bundle)
         .filter((name) => /^assets\/.*\.(?:js|css)$/.test(name))
         .map((name) => `/${name}`)

@@ -82,6 +82,7 @@ The public landing at `/` is implemented in `App.jsx` and `App.css`. The origina
 | `/diary`, `/diary/new`, `/diary/:entryId`, `/diary/:entryId/edit` | DiaryPage and DiaryEditorPage |
 | `/notes`, `/notes/new`, `/notes/details`, `/notes/:noteId`, `/notes/:noteId/edit` | NotesPage, NotesEditorPage, NotesDetailsPage, NotesViewPage |
 | `/search`, `/search/voice`, `/smart-suggestions`, `/notifications` | SearchPage, VoiceSearchPage, SmartSuggestionsPage, NotificationsPage |
+| `/notification-settings` | NotificationSettings, device-specific opt-in and topic switches. The push worker opens the authenticated bell or an allowlisted app destination. |
 
 ## Responsive layouts and PWA
 

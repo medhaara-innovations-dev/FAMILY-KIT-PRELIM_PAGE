@@ -1,4 +1,5 @@
 import FamilyInvitationPage from "./FamilyInvitationPage.jsx";
+import NotificationSettings from "./NotificationSettings.jsx";
 import InstalledPinGate from "./auth/InstalledPinGate.jsx";
 import InstalledAppLaunch, { isInstalledFamilyKit } from "./InstalledAppLaunch.jsx";
 
@@ -104,6 +105,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/search/voice" element={<VoiceSearchPage />} />
         <Route path="/smart-suggestions" element={<SmartSuggestionsPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/notification-settings" element={<NotificationSettings />} />
 
         {/* Important Contacts */}
         <Route

@@ -201,14 +201,20 @@ export default function MyFamilyPage() {
   useEffect(() => {
     if (!hasSession) return;
     const controller = new AbortController();
-    listEvents(controller.signal).then((events) => {
+    const refresh = () => listEvents(controller.signal).then((events) => {
       if (controller.signal.aborted) return;
       setCalendarEvents(events);
       setUpcomingStatus("");
     }).catch(() => {
       if (!controller.signal.aborted) setUpcomingStatus("Unable to load events");
     });
-    return () => controller.abort();
+    refresh();
+    const onMessage = event => { if (event.data?.type === "familykit-push") refresh(); };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => {
+      controller.abort();
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
   }, [hasSession]);
 
   const connectedMember = useConnectedFamilyMember(hasSession);
