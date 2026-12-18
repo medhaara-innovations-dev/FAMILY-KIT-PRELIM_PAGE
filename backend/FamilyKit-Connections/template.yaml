@@ -240,6 +240,9 @@ Resources:
         ProfileSharing:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/profile-sharing, Method: POST }
+        Disconnect:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/disconnect, Method: POST }
         LinkProfile:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/link-profile, Method: POST }

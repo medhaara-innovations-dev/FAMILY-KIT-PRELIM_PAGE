@@ -1,5 +1,5 @@
 import FamilyInvitationForm from "./components/FamilyInvitationForm.jsx";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection } from "./api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, disconnectFamilyMember } from "./api/familyConnectionsApi.js";
 
 
 import { useEffect, useRef, useState } from "react";
@@ -124,6 +124,21 @@ export default function FamilyMemberProfile() {
   const [removeError, setRemoveError] = useState("");
   const profileActions = useRef(null);
   const [actionInfo, setActionInfo] = useState("");
+  const [disconnectError, setDisconnectError] = useState("");
+  async function confirmDisconnect() {
+    if (removing || !linkedProfile?.connectionId) return;
+    setRemoving(true);
+    setDisconnectError("");
+    try {
+      await disconnectFamilyMember(linkedProfile.connectionId);
+      profileActions.current?.close();
+      navigate(backPath, { replace: true });
+    } catch (error) {
+      setDisconnectError(error.message || "Unable to disconnect. Please try again.");
+    } finally {
+      setRemoving(false);
+    }
+  }
   useEffect(() => {
     const dialog = profileActions.current;
     if (manageDocumentAccess && dialog && !dialog.open) {
@@ -566,6 +581,17 @@ export default function FamilyMemberProfile() {
           <h2 id="fk-profile-actions-title">Profile actions</h2>
           <button type="button" onClick={() => profileActions.current?.close()} aria-label="Close"><X size={20} /></button>
         </header>
+        {linkedProfile?.connectionId && <button type="button" className="fk-family-action-choice"
+          onClick={() => { setDisconnectError(""); setActionInfo("disconnect"); }}>
+          <X size={20} aria-hidden="true" /><strong>Disconnect from {linkedProfile.name}</strong>
+        </button>}
+        {actionInfo === "disconnect" && <section className="fk-profile-contact-info">
+          <p>Both of you will lose access to profiles and documents shared through this connection.
+            Either of you can send a new invitation later.</p>
+          {disconnectError && <p role="alert">{disconnectError}</p>}
+          <button type="button" disabled={removing} onClick={() => setActionInfo("")}>Cancel</button>
+          <button type="button" disabled={removing} onClick={confirmDisconnect}>{removing ? "Disconnecting…" : "Confirm disconnect"}</button>
+        </section>}
         {!isConnectedProfile && <button type="button" className="fk-family-action-choice" onClick={() => {
           profileActions.current?.close();
           startEditing();

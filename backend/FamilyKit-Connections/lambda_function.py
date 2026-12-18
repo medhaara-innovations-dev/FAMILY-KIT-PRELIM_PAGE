@@ -192,6 +192,38 @@ def active_invite(invite, now):
     return invite and invite["state"] == "PENDING" and invite["expiresAt"] > now
 
 
+def disconnect(user, connection_id):
+    key = "FAMILY#" + str(UUID(connection_id))
+    family = get(key) or {}
+    first, second = family.get("firstUser"), family.get("secondUser")
+    if not second or user not in (first, second) or family.get("supersededBy"):
+        return reply(409, {"message": "This connection is no longer available. Refresh My Family."})
+    changes = [update(key, "SET supersededBy = :closed REMOVE secondUser, inviteKey",
+                      "firstUser = :first AND secondUser = :second AND attribute_not_exists(supersededBy)",
+                      {":first": first, ":second": second, ":closed": "DISCONNECTED"})]
+    for participant in (first, second):
+        member_key = "USER#" + participant
+        membership = get(member_key) or {}
+        home = membership.get("familyId")
+        if not home:
+            return reply(409, {"message": "The family membership could not be verified."})
+        ids = membership.get("connectionFamilyIds", [])
+        new_home = home
+        if home == connection_id:
+            new_home = str(uuid4())
+            changes.append(put({"pk": "FAMILY#" + new_home, "firstUser": participant}))
+        values = {":home": home, ":newHome": new_home, ":remaining": [item for item in ids if item != connection_id]}
+        condition = "familyId = :home AND "
+        if "connectionFamilyIds" in membership:
+            condition += "connectionFamilyIds = :before"
+            values[":before"] = ids
+        else:
+            condition += "attribute_not_exists(connectionFamilyIds)"
+        changes.append(update(member_key, "SET familyId = :newHome, connectionFamilyIds = :remaining", condition, values))
+    transact(*changes)
+    return reply(200, {"disconnected": True})
+
+
 def family_record(user):
     membership = get("USER#" + user)
     if not membership:
@@ -409,7 +441,8 @@ def lambda_handler(event, _context):
             connection = None
             if other_profile:
                 is_inviter = user == family["firstUser"]
-                connection = {"name": other_profile.get("yourName") or "Family member",
+                connection = {"connectionId": family["pk"].removeprefix("FAMILY#"),
+                              "name": other_profile.get("yourName") or "Family member",
                               "relationship": family["relationship"] if is_inviter else family["reverseRelationship"]}
                 linked = family.get("linkedMemberId" if is_inviter else "secondLinkedMemberId")
                 if not linked:
@@ -447,6 +480,8 @@ def lambda_handler(event, _context):
             return dependent_sharing(route, body, user, db=db, table=table, members=members, s3=s3,
                                      photo_bucket=photo_bucket, family_record=family_record, profile=profile,
                                      get=get, transact=transact, reply=reply)
+        if route == "POST /family-connection/disconnect":
+            return disconnect(user, str(body.get("connectionId", "")))
         if route == "POST /family-connection/profile-sharing":
             family = family_record(user)
             if not family or not family.get("secondUser") or user not in (family["firstUser"], family["secondUser"]):

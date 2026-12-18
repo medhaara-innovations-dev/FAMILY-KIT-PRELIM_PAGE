@@ -1,5 +1,7 @@
 # API contracts
 
+The local Connections update adds `connectionId` to the active connection response. Either participant can submit that ID to authenticated `POST /family-connection/disconnect`. A single transaction retires the connection and updates both memberships. A fresh invitation uses a different family key, so prior document grants stay inactive. Previously issued download URLs can work until their expiry, and downloaded copies remain with the recipient.
+
 ## Web Push (pending release)
 
 The Events API adds JWT-protected `POST /notifications/push`. The authenticated subject owns the subscription. Send JSON with action `status` and optional endpoint to receive enabled, publicKey and any saved topics. Use `save` with the browser subscription and topics array. Use `disable` or `test` with the current endpoint. Another account cannot read or update these settings. Only the public VAPID key is returned. The Events API now accepts Bills, Documents and Notes as categories.

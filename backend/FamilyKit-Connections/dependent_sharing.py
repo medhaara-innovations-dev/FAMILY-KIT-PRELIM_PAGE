@@ -245,7 +245,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             if expected:
                 write.update(ConditionExpression="revision = :revision", ExpressionAttributeValues={":revision": expected})
             else:
-                write["ConditionExpression"] = "attribute_not_exists(revision)"
+                write["ConditionExpression"] = "attribute_not_exists(revision) OR familyKey <> :activeFamily"
+                write["ExpressionAttributeValues"] = {":activeFamily": family["pk"]}
         transact(peer_guard, index_change, {"Put": write})
         return reply(200, {"permissions": {field: grant[field] for field in
                            ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "relationship")}})
