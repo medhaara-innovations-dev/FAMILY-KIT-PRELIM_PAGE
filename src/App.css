@@ -5,7 +5,7 @@
 @font-face {
   font-family: "Poppins";
   src: url("./assets/fonts/Poppins-Medium.ttf") format("truetype");
-  font-weight: 500;
+  font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
@@ -27,7 +27,7 @@
 }
 
 :root {
-  --bg: #FFFFFF;
+  --bg:white;
   --hero: #EBE6F7;
   --ink: #050011;
   --muted: #4D485A;
