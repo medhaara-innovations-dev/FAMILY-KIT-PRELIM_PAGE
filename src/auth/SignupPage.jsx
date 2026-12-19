@@ -384,14 +384,6 @@ export default function SignupPage() {
             signUpSession
           );
 
-        if (
-          !confirmationResult.session
-        ) {
-          throw new Error(
-            "Cognito did not return a confirmation session."
-          );
-        }
-
         // Automatically authenticate the newly
         // confirmed Cognito user.
         const authResult =

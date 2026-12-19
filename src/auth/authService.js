@@ -730,6 +730,13 @@ export async function signUpWithEmail(
 
 
 
+  const signupPassword = (() => {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return `F${Array.from(bytes, (byte) => (byte % 10)).join("")}a!`;
+  })();
+  sessionStorage.setItem("familykit_signup_password", signupPassword);
+
   const command =
 
     new SignUpCommand({
@@ -739,11 +746,7 @@ export async function signUpWithEmail(
       Username: normalizedEmail,
       // Cognito requires a password for signup; FamilyKit uses the separate
       // four-digit custom PIN for login, so generate an unexposed password.
-      Password: (() => {
-        const bytes = new Uint8Array(24);
-        crypto.getRandomValues(bytes);
-        return `F${Array.from(bytes, (byte) => (byte % 10)).join("")}a!`;
-      })(),
+      Password: signupPassword,
 
       UserAttributes: [
 
@@ -761,13 +764,13 @@ export async function signUpWithEmail(
 
 
 
-  const response =
-
-    await cognitoClient.send(
-
-      command
-
-    );
+  let response;
+  try {
+    response = await cognitoClient.send(command);
+  } catch (error) {
+    if (error?.name !== "UserAlreadyConfirmedException") throw error;
+    return { session: null, alreadyConfirmed: true };
+  }
 
 
 
@@ -879,15 +882,13 @@ export async function confirmEmail(
 
     });
 
-
-
-  const response =
-
-    await cognitoClient.send(
-
-      command
-
-    );
+  let response;
+  try {
+    response = await cognitoClient.send(command);
+  } catch (error) {
+    if (error?.name !== "UserAlreadyConfirmedException") throw error;
+    return { session: null, alreadyConfirmed: true };
+  }
 
 
 
@@ -941,9 +942,21 @@ export async function completeSignupAuthentication(
 
   if (!confirmationSession) {
 
+    const signupPassword = sessionStorage.getItem("familykit_signup_password");
+    if (!signupPassword) {
+      throw new Error("Signup session expired. Please start signup again.");
+    }
+    const passwordResponse = await cognitoClient.send(new InitiateAuthCommand({
+      ClientId: CLIENT_ID,
+      AuthFlow: "USER_PASSWORD_AUTH",
+      AuthParameters: { USERNAME: normalizedEmail, PASSWORD: signupPassword },
+    }));
+    sessionStorage.removeItem("familykit_signup_password");
+    return passwordResponse.AuthenticationResult || {};
+
     throw new Error(
 
-      "Cognito did not return a confirmation session."
+      "Signup session expired. Please start signup again."
 
     );
 
