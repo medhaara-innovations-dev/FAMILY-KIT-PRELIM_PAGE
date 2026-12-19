@@ -737,6 +737,13 @@ export async function signUpWithEmail(
       ClientId: CLIENT_ID,
 
       Username: normalizedEmail,
+      // Cognito requires a password for signup; FamilyKit uses the separate
+      // four-digit custom PIN for login, so generate an unexposed password.
+      Password: (() => {
+        const bytes = new Uint8Array(24);
+        crypto.getRandomValues(bytes);
+        return `F${Array.from(bytes, (byte) => (byte % 10)).join("")}a!`;
+      })(),
 
       UserAttributes: [
 
