@@ -24,15 +24,15 @@ import {
 
 
 
-const REGION = "ap-southeast-2";
+const REGION = "ap-south-1";
 
 
 
-const USER_POOL_ID = "ap-southeast-2_XKEDA5qep";
+const USER_POOL_ID = "ap-south-1_aIY55IC92";
 
 
 
-const CLIENT_ID = "3o16vpjbrc6kf5205pc3rtchm5";
+const CLIENT_ID = "5dnlm5n9i605hgsge6ntlco2a4";
 
 
 
@@ -40,19 +40,19 @@ const CLIENT_ID = "3o16vpjbrc6kf5205pc3rtchm5";
 
 const PIN_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/pin";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/pin";
 
 
 
 const RESOLVE_LOGIN_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/resolve-login";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/resolve-login";
 
 
 
 const REGISTRATION_STATUS_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/registration-status";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/registration-status";
 
 
 
@@ -60,7 +60,7 @@ const REGISTRATION_STATUS_API_URL =
 
 const PROFILE_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/profile";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/profile";
 
 
 
@@ -74,7 +74,7 @@ const PROFILE_API_URL =
 
 const COGNITO_DOMAIN =
 
-  "https://ap-southeast-2xkeda5qep.auth.ap-southeast-2.amazoncognito.com";
+  "https://ap-south-1aiy55ic92.auth.ap-south-1.amazoncognito.com";
 
 
 
@@ -2263,7 +2263,7 @@ export const apiConfig = {
 
 const PIN_RESET_API_BASE =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com";
 
 
 
