@@ -1,0 +1,473 @@
+:root {
+  --fk-safe-top: env(safe-area-inset-top, 0px);
+  --fk-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --fk-safe-left: env(safe-area-inset-left, 0px);
+  --fk-safe-right: env(safe-area-inset-right, 0px);
+}
+
+.fk-desktop-nav-header {
+  display: none;
+}
+
+body {
+  padding-inline: var(--fk-safe-left) var(--fk-safe-right);
+}
+
+:is(.fk-dash-page, .fk-family-page, .fk-add-page, .fk-profile-page, .fk-my-profile-page) {
+  min-height: 100dvh;
+}
+
+:is(.fk-dash-sticky-top, .fk-family-page .fk-family-header, .fk-add-header,
+  .fk-profile-header, .fk-my-profile-header) {
+  top: var(--fk-safe-top);
+}
+
+body:has(:is(.fk-dash-page, .fk-family-page, .fk-add-page, .fk-profile-page, .fk-my-profile-page)) {
+  padding-top: var(--fk-safe-top);
+}
+
+.fk-family-bottom-nav {
+  padding-left: max(9px, var(--fk-safe-left));
+  padding-right: max(9px, var(--fk-safe-right));
+}
+
+.fk-family-nav-item {
+  min-height: 44px;
+}
+
+.fk-family-nav-item > span:last-child {
+  white-space: normal;
+  text-align: center;
+}
+
+.fk-family-nav-item:disabled {
+  opacity: .55;
+}
+
+:is(.fk-cat-header, .fk-events-heading) h1 {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 500;
+}
+
+:is(.fk-dash-section-title h2, .fk-cat-grid-heading, .fk-events-upcoming h2, .fk-events-reminders h2) {
+  font-family: "Poppins", sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+@media (min-width: 601px) {
+  :is(.fk-profile-page .fk-profile-main, .fk-my-profile-page .fk-my-profile-main) {
+    padding-bottom: calc(96px + var(--fk-safe-bottom));
+  }
+}
+
+@media (min-width: 48rem) {
+  .fk-cat-container {
+    max-width: 72rem;
+    min-width: 0;
+  }
+
+  .fk-cat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+
+  .fk-cat-filter-scroll {
+    flex-wrap: wrap;
+  }
+
+  :is(.fk-events-page, .fk-events-content, .fk-notif-shell, .fk-ss-shell,
+    .fk-search-content, .fk-voice-container, .fk-ic-container) {
+    width: 100%;
+    max-width: 64rem;
+    margin-inline: auto;
+  }
+
+  .fk-events-page {
+    box-shadow: none;
+  }
+
+  :is(.diary-container, .fk-notes-container) {
+    width: min(calc(100% - 36px), 68rem);
+  }
+
+  :is(.diary-entry-grid, .fk-notes-grid, .fk-ic-list, .fk-ss-list) {
+    display: grid;
+    align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+
+  .fk-dash-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: clamp(1rem, 2.5vw, 2rem);
+    max-width: 72rem;
+    padding-inline: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  .fk-dash-sticky-top {
+    position: sticky;
+    left: auto;
+    transform: none;
+    max-width: none;
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document),
+  .fk-dash-container > .fk-dash-section {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .fk-dash-container > .fk-dash-last-section {
+    grid-column: 1 / -1;
+  }
+
+  .fk-family-page .fk-family-header,
+  .fk-family-page .fk-family-main {
+    max-width: 68rem;
+  }
+
+  .fk-family-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --fk-desktop-nav-width: clamp(12rem, 16vw, 16rem);
+    --fk-desktop-gutter: clamp(1.25rem, 2.4vw, 2.5rem);
+    --fk-desktop-nav-offset: calc(var(--fk-desktop-nav-width) + var(--fk-desktop-gutter));
+  }
+
+  :is(.fk-dash-page, .fk-family-page, .fk-cat-page, .fk-events-page, .diary-page,
+    .fk-notes-page, .fk-ic-page, .fk-search-page, .fk-voice-page, .fk-ss-page,
+    .fk-notif-page, .fk-profile-page:has(> .fk-family-bottom-nav),
+    .fk-my-profile-page:has(> .fk-family-bottom-nav)) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding-inline: var(--fk-desktop-nav-offset) var(--fk-desktop-gutter);
+  }
+
+  .fk-family-page .fk-family-header {
+    left: calc(50% + var(--fk-desktop-nav-width) / 2);
+    width: calc(100% - var(--fk-desktop-nav-offset) - var(--fk-desktop-gutter));
+  }
+
+  :is(.fk-profile-page, .fk-my-profile-page):has(> .fk-family-bottom-nav)
+    :is(.fk-profile-header, .fk-my-profile-header) {
+    box-sizing: border-box;
+    padding-inline-start: calc(var(--fk-desktop-nav-offset) + 1.5rem);
+  }
+
+  .fk-family-bottom-nav {
+    position: fixed;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: .5rem;
+    inset: 0 auto 0 0;
+    width: var(--fk-desktop-nav-width);
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    box-sizing: border-box;
+    transform: none;
+    padding: max(1.25rem, var(--fk-safe-top)) 1rem max(1.25rem, var(--fk-safe-bottom));
+    border: 0;
+    border-inline-end: 1px solid #edeaf3;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  .fk-family-nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: .5rem;
+    padding-inline: .75rem;
+    border-radius: 12px;
+    color: #4d485a;
+    text-align: start;
+  }
+
+  .fk-family-nav-item.active {
+    background: #ebe6f7;
+    color: #2d0b84;
+  }
+
+  .fk-family-nav-item > span:last-child { font-size: .875rem; }
+  .fk-family-bottom-add { display: none; }
+
+  :is(.fk-cat-header, .fk-events-heading) h1 {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
+
+  :is(.fk-dash-section-title h2, .fk-cat-grid-heading, .fk-events-upcoming h2, .fk-events-reminders h2) {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+
+  .fk-desktop-nav-header {
+    display: grid;
+    gap: 1.75rem;
+    padding-bottom: .75rem;
+    color: #2d0b84;
+  }
+
+  .fk-desktop-nav-header strong {
+    padding-inline: .75rem;
+    font-family: "Poppins", sans-serif;
+    font-size: 1.125rem;
+  }
+
+  .fk-desktop-nav-header button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: #2d0b84;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .fk-dash-container {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    grid-template-areas:
+      "header header"
+      "attention actions"
+      "events actions"
+      "family suggestions";
+    max-width: 86rem;
+    padding-inline: 0;
+    padding-bottom: 2rem;
+  }
+
+  .fk-dash-sticky-top { grid-area: header; }
+  .fk-dash-attention-section { grid-area: attention; }
+  .fk-dash-events-section { grid-area: events; }
+  .fk-dash-actions-section { grid-area: actions; }
+  .fk-dash-family-section { grid-area: family; }
+  .fk-dash-container > .fk-dash-last-section { grid-area: suggestions; }
+
+  .fk-dash-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fk-dash-action {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 58px;
+    padding: .75rem 1rem;
+    gap: .75rem;
+  }
+
+  .fk-dash-action > span:last-child {
+    text-align: start;
+  }
+
+  .fk-cat-container { max-width: 86rem; }
+
+  .fk-cat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    padding-bottom: 2rem;
+  }
+
+  .fk-cat-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: .25rem .75rem;
+    height: auto;
+    min-height: 88px;
+    padding: .875rem;
+    text-align: start;
+  }
+
+  .fk-cat-icon-box {
+    grid-row: 1 / -1;
+    margin: 0;
+  }
+
+  .fk-cat-card-name { font-size: .875rem; }
+  .fk-cat-card-count { margin: 0; padding: 0; }
+}
+
+@media (max-height: 32rem) and (orientation: landscape) {
+  .fk-dash-sticky-top {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    padding: 0;
+  }
+
+  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document) {
+    margin-top: 0;
+  }
+}
+
+.fk-auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fk-primary);
+  font-family: "Poppins", sans-serif;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fk-auth-brand img { width: 20px; height: 20px; object-fit: contain; }
+.fk-auth-brand--desktop { display: none; }
+.login-link-button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+
+@media (max-width: 768px) {
+  :is(.login-mobile-header, .signup-page--welcome .signup-mobile-topbar) .fk-auth-brand {
+    font: 600 18px/1.2 "Poppins", sans-serif;
+  }
+  :is(.login-mobile-header, .signup-page--welcome .signup-mobile-topbar) .fk-auth-brand img {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (min-width: 1025px) {
+  .fk-auth-brand--desktop {
+    display: inline-flex;
+    position: absolute;
+    inset-block-start: 24px;
+    inset-inline-start: 24px;
+    z-index: 1;
+    font-size: 24px;
+  }
+  .fk-auth-brand--desktop img { width: 32px; height: 32px; }
+}
+
+/* Keep component font shorthands from overriding the shared heading and action face. */
+#root :is(
+  h1, h2, h3, h4, h5, h6, [role="heading"], button, [role="button"], summary,
+  input[type="button"], input[type="submit"], input[type="reset"],
+  .fk-preview-login, .fk-preview-join, .fk-preview-hero-secondary,
+  .fk-auth-brand,
+  .fk-dash-action > span:last-child,
+  .fk-cat-card-name,
+  .fk-landing-nav-preview :is(h1, h2, h3, h4, h5, h6) span
+) {
+  font-family: "Poppins", sans-serif !important;
+}
+
+/* Shared application motion. The public landing manages its own animation. */
+@media (prefers-reduced-motion: no-preference) {
+  #root > :where(:not(.fk-landing-nav-preview, dialog)) {
+    --fk-app-motion-ease: cubic-bezier(.2, .75, .25, 1);
+    animation: fk-app-screen-in 200ms var(--fk-app-motion-ease);
+  }
+
+  #root > :where(:not(.fk-landing-nav-preview)) :where(
+    .fk-dash-section,
+    .fk-family-member-card,
+    .fk-cat-card,
+    .fk-mobile-profile-card,
+    .fk-settings-card,
+    .fk-ic-card,
+    .fk-events-item,
+    .diary-entry-card,
+    .fk-notes-card,
+    .fk-notif-card,
+    .fk-notif-reminder-card,
+    .fk-add-section,
+    .login-card,
+    .signup-card
+  ) {
+    animation: fk-app-content-in 280ms var(--fk-app-motion-ease);
+  }
+
+  #root > :where(:not(.fk-landing-nav-preview)) :where(
+    .fk-dash-section,
+    .fk-family-member-card,
+    .fk-cat-card,
+    .fk-ic-card,
+    .fk-events-item,
+    .diary-entry-card,
+    .fk-notes-card
+  ):where(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    animation-delay: 35ms;
+    animation-fill-mode: backwards;
+  }
+
+  #root dialog[open],
+  #root > :where(:not(.fk-landing-nav-preview)) :where([role="dialog"], [role="alertdialog"]):not(dialog) {
+    animation: fk-app-dialog-in 220ms cubic-bezier(.2, .75, .25, 1);
+  }
+
+  #root dialog[open]::backdrop {
+    animation: fk-app-screen-in 220ms ease-out;
+  }
+
+  :where(#root > :not(.fk-landing-nav-preview)) :where(
+    button:not(:disabled), a[href], summary, [role="button"]:not([aria-disabled="true"])
+  ) {
+    transition: scale 150ms ease-out, translate 170ms ease-out;
+  }
+
+  #root .fk-family-nav-item {
+    transition: color 220ms ease, scale 150ms ease-out, translate 170ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    #root > :where(:not(.fk-landing-nav-preview)) :where(
+      .fk-dash-action, .fk-cat-card, .fk-family-nav-item:not(:disabled),
+      .fk-dash-round-button, .fk-dash-family-avatar, .fk-add-primary
+    ):hover {
+      translate: 0 -2px;
+    }
+  }
+
+  #root > :where(:not(.fk-landing-nav-preview)) :where(
+    button:not(:disabled, .fk-family-bottom-add), a[href], summary,
+    [role="button"]:not([aria-disabled="true"])
+  ):active {
+    scale: .98;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    #root > :where(:not(.fk-landing-nav-preview)) :where(
+      button:not(:disabled, .fk-family-bottom-add), a[href], summary,
+      [role="button"]:not([aria-disabled="true"])
+    ):active {
+      scale: .96;
+    }
+
+    .fk-family-nav-item.active .fk-family-nav-icon {
+      animation: fk-app-icon-in 250ms cubic-bezier(.2, .75, .25, 1);
+    }
+  }
+}
+
+@keyframes fk-app-screen-in {
+  from { opacity: .84; }
+}
+
+@keyframes fk-app-content-in {
+  from { opacity: .72; translate: 0 6px; }
+}
+
+@keyframes fk-app-dialog-in {
+  from { opacity: .55; translate: 0 8px; scale: .985; }
+}
+
+@keyframes fk-app-icon-in {
+  from { scale: .88; }
+  65% { scale: 1.07; }
+  to { scale: 1; }
+}

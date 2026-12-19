@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Download, Eye, Lock, Share2, Trash2, UserRound, X } from "lucide-react";
+import { dependentProfileAction } from "../api/familyConnectionsApi.js";
+import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { deleteScan } from "../api/documentScannerApi.js";
+
+const accessId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
+const ACCOUNT_PROFILE = "PROFILE#SELF";
+const optionalActions = ["download", "share"];
+
+function commonPermissions(grant, documentIds) {
+  return optionalActions.filter((action) =>
+    documentIds.length > 0 && documentIds.every((id) => grant?.documentPermissions?.[id]?.includes(action)));
+}
+
+export default function DocumentScopeActions({ scope, profiles, selectedFamily, canManage, onClose }) {
+  const dialog = useRef(null);
+  const [member, setMember] = useState(() => {
+    if (scope.memberId) return scope.memberId;
+    if (selectedFamily !== "all-family") return selectedFamily;
+    const owners = [...new Set(scope.records.map((item) => item.memberId))];
+    return owners.length === 1 ? owners[0] : "";
+  });
+  const [mode, setMode] = useState(scope.memberId ? "access" : "");
+  const [permissions, setPermissions] = useState(null);
+  const [recipient, setRecipient] = useState("");
+  const [permissionsToGrant, setPermissionsToGrant] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [removed, setRemoved] = useState([]);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const records = scope.records.filter((item) => item.memberId === member && !removed.includes(accessId(item)));
+  const eligible = records.filter(canManage);
+  const available = new Set(permissions?.documents.map(({ id }) => id));
+  const chosen = eligible.map(accessId).filter((id) => available.has(id));
+  const currentGrant = permissions?.recipients.find(({ id }) => id === recipient);
+  const allDocumentsShared = ["view", "edit"].includes(currentGrant?.profileAccess) && currentGrant.documentAccess === "future";
+  const sharedCount = allDocumentsShared ? chosen.length
+    : ["view", "edit"].includes(currentGrant?.profileAccess) && ["selected", "existing"].includes(currentGrant.documentAccess)
+      ? chosen.filter((id) => currentGrant.documentIds?.includes(id)).length : 0;
+  const savedPermissions = commonPermissions(currentGrant, chosen);
+  const hasChanges = sharedCount < chosen.length || optionalActions.some((action) =>
+    savedPermissions.includes(action) !== permissionsToGrant.includes(action));
+  const canSave = permissions?.supportsDocumentActions && chosen.length > 0 && !allDocumentsShared && hasChanges;
+  const person = profiles.find(({ id }) => id === member);
+  const name = person?.name || person?.label || "this profile";
+
+  useEffect(() => { if (!dialog.current.open) dialog.current.showModal(); }, []);
+  useEffect(() => {
+    if (mode !== "access" || !member || !eligible.length) return;
+    const controller = new AbortController();
+    dependentProfileAction("permissions", { memberId: member }, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setPermissions(result);
+        setRecipient("");
+      }
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setError(failure.message);
+    });
+    return () => controller.abort();
+  }, [mode, member, eligible.length]);
+
+  function select(nextMode, nextMember = member) {
+    setMember(nextMember);
+    setMode(nextMode);
+    setPermissions(null);
+    setRecipient("");
+    setPermissionsToGrant([]);
+    setError("");
+    setMessage("");
+  }
+
+  async function saveAccess(revoke = false) {
+    if (busy || (!revoke && !canSave)) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const latest = await dependentProfileAction("permissions", { memberId: member });
+      const grant = latest.recipients.find(({ id }) => id === recipient);
+      if (!grant) throw new Error("This recipient is no longer available.");
+      const valid = new Set(latest.documents.map(({ id }) => id));
+      if (!chosen.length || chosen.some((id) => !valid.has(id))) throw new Error("The documents changed. Reopen Manage Access and try again.");
+      const hasProfileAccess = ["view", "edit"].includes(grant.profileAccess);
+      if (hasProfileAccess && grant.documentAccess === "future") {
+        throw new Error("This recipient has access to all current and future documents. Change that permission in the family profile first.");
+      }
+      {
+        const existing = hasProfileAccess && ["selected", "existing"].includes(grant.documentAccess)
+          ? (grant.documentIds || []).filter((id) => valid.has(id)) : [];
+        const ids = revoke ? existing.filter((id) => !chosen.includes(id)) : [...new Set([...existing, ...chosen])];
+        const chosenSet = new Set(chosen);
+        const documentPermissions = Object.fromEntries(ids.map((id) =>
+          [id, !revoke && chosenSet.has(id) ? permissionsToGrant : grant.documentPermissions?.[id] || []]));
+        if (ids.length > 200) throw new Error("This recipient would exceed the 200-document access limit.");
+        if (revoke && !hasProfileAccess) {
+          setPermissions(latest);
+          setMessage("The recipient already has no access to these documents.");
+          return;
+        }
+        if (!latest.supportsDocumentActions) throw new Error("The server needs an update before document permissions can be saved.");
+        const { permissions: saved } = await dependentProfileAction("grant", {
+          memberId: member, recipient, relationship: grant.relationship,
+          profileAccess: member === ACCOUNT_PROFILE && !ids.length ? "none" : grant.profileAccess === "edit" ? "edit" : "view",
+          documentAccess: ids.length ? "selected" : "none",
+          documentIds: ids, documentPermissions, expectedRevision: grant.revision,
+        });
+        setPermissions({ ...latest, recipients: latest.recipients.map((entry) =>
+          entry.id === recipient ? { ...entry, ...saved } : entry) });
+      }
+      setMessage(revoke ? `Removed ${grant.name}’s access to the selected documents.`
+        : `${grant.name} can view ${chosen.length} ${chosen.length === 1 ? "document" : "documents"} in this selection.`);
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(event) {
+    event.preventDefault();
+    if (!records.length) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const completed = [];
+    for (const item of records) {
+      try {
+        await (item.scanStatus ? deleteScan : deleteDocument)(item.documentId);
+        completed.push(accessId(item));
+      } catch { /* Keep unsuccessful items in the dialog for retry. */ }
+    }
+    setRemoved((previous) => [...previous, ...completed]);
+    if (completed.length) window.dispatchEvent(new Event(DOCUMENT_SAVED));
+    if (completed.length < records.length) setError(`${records.length - completed.length} documents could not be removed. You can retry.`);
+    else setMessage(`Removed ${completed.length} ${completed.length === 1 ? "document" : "documents"}.`);
+    setBusy(false);
+  }
+
+  return <dialog ref={dialog} className="fk-document-dialog fk-identity-actions-dialog fk-document-scope-dialog"
+    aria-label={scope.title} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
+    <button type="button" className="fk-document-close" aria-label="Close actions" disabled={busy}
+      onClick={() => dialog.current.close()}><X size={18} /></button>
+    <h2>{scope.title}</h2>
+    {!scope.memberId && <label>Family member
+      <select value={member} disabled={busy} onChange={(event) => select(mode, event.target.value)}>
+        <option value="">Choose a family member</option>
+        {profiles.filter(({ id }) => scope.records.some((item) => item.memberId === id))
+          .map(({ id, name: label, label: relationship }) => <option key={id} value={id}>{label || relationship}</option>)}
+      </select>
+    </label>}
+    {!mode && <>
+      <button type="button" disabled={!eligible.length} onClick={() => select("access")}><Lock size={17} /> Manage Access</button>
+      <button type="button" disabled={!records.length} className="fk-education-remove" onClick={() => select("remove")}>
+        <Trash2 size={17} /> Remove {records.length || ""} {records.length === 1 ? "document" : "documents"}
+      </button>
+    </>}
+    {mode === "access" && member && (permissions ? <div className="fk-document-access">
+      <p>{chosen.length} current {chosen.length === 1 ? "document" : "documents"} for {name}</p>
+      {!recipient ? <>
+        <h3>Choose a connected family member</h3>
+        {permissions.recipients.map((person) => <button type="button" key={person.id} onClick={() => {
+          setRecipient(person.id);
+          setMessage("");
+          setError("");
+          setPermissionsToGrant(commonPermissions(person, chosen));
+        }}><UserRound size={18} /> {person.name}<ChevronRight size={17} /></button>)}
+        {!permissions.recipients.length && <p>Connect a family account to share these documents.</p>}
+      </> : <form onSubmit={(event) => { event.preventDefault(); void saveAccess(); }}>
+        <button type="button" className="fk-document-access-recipient" disabled={busy} onClick={() => {
+          setRecipient(""); setMessage(""); setError("");
+        }}><UserRound size={18} /> {currentGrant?.name} <span>Change</span></button>
+        {chosen.length > 0 && <p>{sharedCount} of {chosen.length} currently shared.</p>}
+        {chosen.length > 1 && <p>Saving applies the same permissions to all {chosen.length} documents.</p>}
+        {!chosen.length && <p>No documents in this selection are available for sharing.</p>}
+        {!permissions.supportsDocumentActions && <p>Document permissions require a server update.</p>}
+        {allDocumentsShared && <p>To change access to all current and future documents, use the family profile’s access settings.</p>}
+        {permissions.supportsDocumentActions && !allDocumentsShared && chosen.length > 0 && <fieldset disabled={busy}>
+          <legend>Document permissions</legend>
+          <div className="fk-document-access-option"><Eye size={17} /> View <small>Included</small></div>
+          {[["download", "Download", Download], ["share", "Share", Share2]].map(([action, label, Icon]) =>
+            <label className="fk-document-access-option" key={action}><Icon size={17} /> {label}
+              <input type="checkbox" checked={permissionsToGrant.includes(action)} onChange={(event) => {
+                const checked = event.target.checked;
+                setMessage("");
+                setPermissionsToGrant((current) => checked ? [...current, action] : current.filter((value) => value !== action));
+              }} />
+            </label>)}
+          <button type="button" aria-pressed={permissionsToGrant.length === 2} onClick={() => {
+            setMessage("");
+            setPermissionsToGrant(permissionsToGrant.length === 2 ? [] : optionalActions);
+          }}>View, download &amp; share</button>
+        </fieldset>}
+        {canSave && <button className="fk-document-access-save" type="submit" disabled={busy}>Save Access</button>}
+        {sharedCount > 0 && !allDocumentsShared && permissions.supportsDocumentActions &&
+          <button type="button" disabled={busy} onClick={() => saveAccess(true)}>Remove Access</button>}
+      </form>}
+    </div> : !error && <p role="status">{eligible.length ? "Loading permissions…" : "Access cannot be managed for these documents."}</p>)}
+    {mode === "remove" && records.length > 0 && <form onSubmit={remove}>
+      <p>Permanently remove {records.length} {records.length === 1 ? "document" : "documents"} for {name}?</p>
+      <button type="submit" disabled={busy} className="fk-education-remove">Confirm removal</button>
+    </form>}
+    {mode && !scope.memberId && <button type="button" disabled={busy} onClick={() => select("")}>Back</button>}
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+  </dialog>;
+}

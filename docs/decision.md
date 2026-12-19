@@ -1,0 +1,264 @@
+﻿# FamilyKit design decisions
+
+Append approved decisions in ascending order. Preserve earlier entries. The latest applicable decision takes precedence over [DESIGN_RULES.md](DESIGN_RULES.md) and approved screen references. Decisions apply to the scope stated in each entry.
+
+## D-001 · 2026-11-30 · Adopt the strict UI workflow
+
+- **Decision** — Use the owner-provided UI workflow as recorded in [DESIGN_RULES.md](DESIGN_RULES.md). Preserve approved screens, reuse approved tokens and components, and check phone and laptop layouts together. Ask for explicit approval when the rules leave a choice open.
+- **Why** — Keep implementation consistent with the approved FamilyKit design and make new design choices visible to the owner.
+- **Replaces** — No earlier numbered decision. The [design audit](03-UI-DESIGN-SYSTEM.md) remains the source for the verified design inventory.
+
+## Entry format
+
+```text
+D-### · YYYY-MM-DD · Title
+Decision:
+Why:
+Replaces:
+```
+
+## D-002 · 2026-11-30 · Use the circular Documents category grid
+
+- **Decision** — Display the nine Documents categories in the owner-provided three-column circular icon layout, using existing category colours. For Identity & Personal, show the number of registered types below the label and the distinct supported types uploaded for the selected family filter in the badge. Keep the existing document counts for the other categories until their type counts are defined.
+- **Why** — Match the Documents reference while introducing type coverage one category at a time.
+- **Replaces** — The list layout on the Documents category overview. Subcategory and document detail layouts retain their existing patterns.
+
+## D-003 · 2026-11-30 · Confirm uncertain document filing matches
+
+- **Decision** — Preselect a unique exact holder match when there is no birth date conflict. Suggest close matches for explicit confirmation. Use the existing review dialog and profile selector for missing or unmatched names, with explicit confirmation before discarding an unmatched draft.
+- **Why** — Reduce manual filing while keeping uncertain documents out of the wrong profile.
+- **Replaces** — Exact-name-only suggestions in document review.
+
+## D-004 · 2026-11-30 · Restore exact-match document filing
+
+- **Decision** — Restore the previous exact-name profile suggestion and standard profile selector. Remove close-match suggestions and the new missing-name and unmatched-name prompts from review.
+- **Why** — The owner requested undoing the latest matching change.
+- **Replaces** — D-003.
+
+## D-005 · 2026-11-30 · Restore the pre-Aadhaar-field baseline locally
+
+- **Decision** — Restore the affected Documents and scanner files to commit `a348156`, the version before Aadhaar extraction was narrowed to four fields.
+- **Why** — The owner requested a rollback to that point.
+- **Replaces** — The later Documents grid and matching decisions for the restored local implementation. The earlier decisions remain in the log.
+
+## D-006 · 2026-11-30 · Show document type coverage across all categories
+
+- **Decision** — Use the approved three-column circular icon grid on the Documents overview. Each category shows its supported type count and a badge for distinct registered types uploaded for the selected family filter.
+- **Why** — Show category coverage without counting duplicate uploads twice.
+- **Replaces** — The Documents overview list restored by D-005. The scanner and document-detail rollback still applies.
+
+## D-007 · 2026-11-30 · Review possible document name variations
+
+- **Decision** — Add a name difference notice to the existing document review for plausible matches. Show the scanned and profile names separately. Require confirmation before filing to a suggested profile. In this step the customer can retain the profile name and file the document, or choose another profile.
+- **Why** — Help customers distinguish name variations from different people without changing profile data.
+- **Replaces** — The exact-match-only suggestion rule in D-004 for document review. Automatic renames, profile creation, and merges remain outside this step.
+
+## D-008 · 2026-11-30 · Reconcile document names with explicit confirmation
+
+- **Decision** — Offer a confirmed rename or the existing add-family-member form from the document review. Retain the original document and audit the prior profile name. Resume the same upload for explicit filing.
+- **Why** — Resolve name differences without bypassing profile validation or asking for a second upload.
+- **Replaces** — The first-step limit in D-007. Existing-name filing remains available.
+
+## D-009 · 2026-12-01 · Lock signed-in sessions after ten minutes of inactivity
+
+- **Decision** — Use the existing idle deadline on refresh and foreground return. Skip the installed-app launch PIN gate when a resumable session is present. Use the login PIN box style on both unlock screens.
+- **Why** — Let users return to a signed-in session without another PIN prompt before the idle deadline.
+- **Replaces** — Immediate locking on installed-app foreground return or reload with a resumable session.
+
+## D-010 · 2026-12-01 · Show uploaded document totals on Documents cards
+
+- **Decision** — Use the approved bordered circular-icon cards. Count distinct uploaded records in the selected family scope. Reserve badges for actionable documents and remove the previous type-coverage badge.
+- **Why** — Make uploaded counts clear and keep status badges meaningful.
+- **Replaces** — The displayed type counts and badges from D-006.
+
+## D-011 · 2026-12-01 · Show actionable documents in the Documents overview
+
+- **Decision** — Count distinct actionable scanner records in each category badge and the selected-scope attention banner. Include completed drafts awaiting review and documents with expiry dates within the configurable 30-day window. Keep draft counts separate from saved upload totals.
+- **Why** — Direct users to records that need attention and preserve the uploaded document count.
+- **Replaces** — The reserved badge behavior in D-010. Uploaded record totals continue to apply.
+
+## D-012 · 2026-12-01 · Group Identity and Personal records by document type
+
+- **Decision** — Show one tile for each of the ten supported Identity and Personal document types. Empty types show the icon and heading. Populated types show the available holder, relationship and masked identifier. Opening a type shows its matching records for the selected family scope.
+- **Why** — Make the document inventory visible before uploading and keep repeat uploads under the same heading.
+- **Replaces** — The flat Identity and Personal record list.
+
+## D-013 · 2026-12-01 · Preview saved identity document pages
+
+- **Decision** — Open a page preview from saved identity scanner records. Use the existing owner-authorized original URL, show one page per image or PDF page, and label two-page Aadhaar previews Front and Back. Use the existing category card and action styles.
+- **Why** — Make saved document sides visible without a separate upload or download.
+- **Replaces** — The generic scanner action card as the entry point for saved identity records.
+
+## D-014 · 2026-12-01 · Confirm document profile matches before filing
+
+- **Decision** — Use one client-side matcher over authorized filing profiles. Show both names for suggested matches and require an explicit profile choice. Keep manual filing available and leave profile names unchanged. Alias persistence requires separate approval.
+- **Why** — Reduce filing effort without assuming that similar names identify the same person.
+- **Replaces** — Automatic preselection and the name reconciliation actions within document review.
+
+## D-015 · 2026-12-01 · Review people named in any scanned document
+
+- **Decision** — Use one name matcher for primary and related people in every scanner category. Show document roles in the existing review controls and require an explicit choice for each profile link.
+- **Why** — Keep filing and related links under the user's control when a document names several people.
+- **Replaces** — Automatic suggestions selected in Review Connections. The confirmation and privacy requirements of D-014 still apply.
+
+## D-016 · 2026-12-01 · Resolve document identity in review
+
+- **Decision** — Reuse the document review notice for same person, different person, and uncertain choices. Allow an explicitly confirmed audit-backed name update. Reuse Add Family Member to create and file the existing draft.
+- **Why** — Let users resolve identity without losing the original upload or changing profiles implicitly.
+- **Replaces** — D-014 for explicitly approved profile rename and profile creation within document review. Confirmation and access checks still apply.
+
+## D-017 · 2026-12-01 · Confirm scanner duplicate replacement
+
+- **Decision** — Use the existing review dialog for duplicate warnings. Cancel discards the incoming draft. Confirmed duplicates require replacement or cancellation. Allow keeping both only for possible duplicates.
+- **Why** — Keep the saved document safe while giving users control over uncertain matches.
+- **Replaces** — Unconditional filing of separately uploaded scanner drafts.
+
+## D-018 · 2026-12-01 · Separate family and individual identity document views
+
+- **Decision** — Show title-only identity type cards for All Family and available record summaries for an individual. All Family opens the type list. Individual views open a single record directly and use the list for zero or multiple records. Keep untyped records accessible in Other Documents.
+- **Why** — Keep personal summaries off the family overview while preserving convenient access to individual records.
+- **Replaces** — The All Family summary and always-open-list behavior in D-012.
+
+## D-019 · 2026-12-01 · Check scanner duplicates before review
+
+- **Decision** — Keep a confirmed destination during scanner upload. Check owner-scoped documents when Review Details opens and again at Save. Confirm same-profile replacement before review and discard cross-profile duplicates before choosing a different file.
+- **Why** — Protect saved documents and keep the selected destination through a retry.
+- **Replaces** — D-017 for warning timing and cross-profile duplicate handling.
+
+## D-020 · 2026-12-01 · Restore upload-first scanner review
+
+- **Decision** — Restore scan-first profile suggestions and confirmation. Check for duplicate documents in the confirmed profile at Save.
+- **Why** — Let users upload before choosing a destination and retain the existing same-profile replacement workflow.
+- **Replaces** — D-019.
+
+## D-021 · 2026-12-01 · Review account-wide duplicate documents
+
+- **Decision** — Keep upload-first scanning. Warn in the existing review dialog before displaying extracted details. Require explicit replacement confirmation and retain prior versions under the original owner.
+- **Why** — Prevent duplicate active records and preserve ownership and earlier extracts.
+- **Replaces** — D-020 for duplicate scope and warning timing. Upload-first profile matching remains in place.
+
+## D-022 · 2026-12-01 · Show identity document counts and profile labels
+
+- **Decision** — Show a count and profile relationship labels on populated Identity & Personal type tiles. In a type list, show All Family and only profile filters with saved records of that type.
+- **Why** — Show which profiles have records and remove filters that cannot return a record for this type.
+- **Replaces** — The title-only family overview in D-018. Existing filing, individual summaries, and navigation remain in place.
+
+## D-023 · 2026-12-01 · Preview original documents by upload type
+
+- **Decision** — Show one preview card for uploaded PDFs and single images. Label paired captured images Front and Back. Put Extracted details below the original file actions.
+- **Why** — Make image sides clear while giving PDFs one preview and retaining the full original for download.
+- **Replaces** — D-013 for the arrangement of original previews.
+
+## D-024 · 2026-12-02 · Return Home after filing for a new family profile
+
+- **Decision** — Return Home when the scanner successfully files a document for a newly created family member. If the save needs retry or confirmation, reopen the existing draft review over Home. Redirect the former standalone scanner route to Documents.
+- **Why** — Keep the profile creation handoff in the document flow and make filing errors visible.
+- **Replaces** — Navigation to the standalone Document Scanner page after profile creation.
+
+## D-025 · 2026-12-02 · Distinguish supported document types from uploaded files
+
+- **Decision** — On the Documents overview, show the number of configured scanner types below each category. Show the number of saved uploads in the icon badge for the active family filter, and hide the badge when the count is zero.
+- **Why** — Distinguish the types FamilyKit supports from the files a family has saved.
+- **Replaces** — D-011 for the category-card badge. The separate attention banner remains available.
+
+## D-026 · 2026-12-02 · Replace the browser camera scanner
+
+- **Decision** — Give Scan a dedicated browser camera and Review & Adjust interface with a live green edge overlay, quality-gated automatic capture, manual capture and reversible per-page editing. Keep originals for the review session and send confirmed pages through the existing extraction handoff.
+- **Why** — Support the installed PWA and browser with one camera workflow while preserving the existing upload options.
+- **Replaces** — Camera capture and page review through the shared CapturePages component for Scan only.
+
+## D-027 · 2026-12-02 · Add the Education Documents gallery
+
+- **Decision** — Open an education-only member gallery with a two-column grid, inline record expansion, multi-selection, and the existing saved document viewer. The collection menu opens View Profile. Collection access changes, bulk replacement, and removal are deferred.
+- **Why** — Provide the education viewing flow within existing permission and storage boundaries.
+- **Replaces** — The flat document listing for Education & Career.
+
+## D-028 · 2026-12-02 · Match the Education and Career PDF reference
+
+- **Decision** — Use the supplied PDF's stacked preview cards, lavender header and separate Education and Career groups. Preserve one-at-a-time image paging and existing document permissions.
+- **Why** — Match the owner-approved visual reference while keeping the existing viewing and storage flow.
+- **Replaces** — The two-column Education gallery in D-027.
+
+## D-029 · 2026-12-02 · Standardize extracted document name and birth date display
+
+- **Decision** — In extracted document review and saved details, show the holder name first when present and the birth date next when present. Display complete birth dates in DD/MM/YYYY and preserve year-only values.
+- **Why** — Make identity details easy to verify across document types and compare equivalent birth-date formats.
+- **Replaces** — Displaying those fields solely in extraction response order and format.
+
+## D-030 ? 2026-12-03 ? Review additional extracted fields
+
+- **Decision** ? Reuse the existing extracted field inputs in an Additional details group and show saved corrections in the existing saved details section.
+- **Why** ? Let users review useful fields discovered outside the registered review configuration.
+- **Replaces** ? Showing additional fields only in saved details.
+
+## D-031 · 2026-12-03 · Show observed document fields in review
+
+- **Decision** — Reuse the extracted field inputs for observed details and omit blank rows from generic details groups.
+- **Why** — Printed labels and observed values should guide review across document layouts.
+- **Replaces** — Rendering blank generic template rows as extracted details.
+
+## D-032 · 2026-12-03 · Show Documents categories as folders
+
+- **Decision** — Use the supplied layered folders on the Documents overview. Show saved document totals and badge only expired or expiring documents in the selected family scope.
+- **Why** — Match the approved reference and distinguish saved totals from expiry alerts.
+- **Replaces** — D-025 for the Documents overview cards and their badges. The separate attention banner remains available.
+
+## D-033 · 2026-12-03 · Show Identity & Personal document cards in two columns
+
+- **Decision** — Keep the two-column grid and use the reference's folded-corner cards. Show the saved count and one avatar per document owner using existing family data.
+- **Why** — Make counts and ownership visible while keeping document names readable.
+- **Replaces** — The identity overview tile styling and count badge. Existing document-opening behavior remains in place.
+
+## D-034 · 2026-12-03 · Browse connected documents from a profile
+
+- **Decision** — Use My Records and Shared counts, expandable categories, two-column cards and a full-screen original viewer. Show access from existing grants and show archived versions only to the document owner.
+- **Why** — Let family members browse authorized records without leaving the profile or changing document ownership.
+- **Replaces** — The flat connected document list on family and read-only self profiles.
+
+## D-035 · 2026-12-03 · Show the Education Journey from Categories
+
+- **Decision** — Open the existing education records through the Education tile. Show a member summary, an empty state with Add Documents, and a highest-first qualification timeline. Animate only qualifications explicitly marked as pursuing.
+- **Why** — Make education records easier to browse without creating duplicate documents or changing access.
+- **Replaces** — The unlinked Education tile. The Documents education gallery remains available.
+
+## D-036 · 2026-12-04 · Match the compact Documents folders
+
+- **Decision** — Use the supplied folder ordering and compact layered cards. Show the saved document total in the red corner badge when nonzero and below the folder name.
+- **Why** — Make the number of uploaded documents visible for the active family filter.
+- **Replaces** — D-032 for folder proportions, ordering, and badge meaning. The separate expiry attention banner remains available.
+
+## D-037 · 2026-12-04 · Show document notifications on folders
+
+- **Decision** — The red badge counts distinct documents that need attention in the selected family scope. Use the existing expiry, review and upload validation alerts. Hide the badge when there are no alerts.
+- **Why** — Distinguish actionable documents from the saved document total below the folder name.
+- **Replaces** — The folder badge count in D-036.
+
+## D-038 · 2026-12-04 · Match the My Profile connected document reference
+
+- **Decision** — Use underline tabs, category shortcuts, and two-column preview-style cards on My Profile only. Keep the existing data and document actions.
+- **Why** — Match the approved reference without changing the family member profile layout.
+- **Replaces** — The D-034 visual treatment on My Profile only.
+
+## D-039 · 2026-12-04 · Preview originals on My Profile document cards
+
+- **Decision** — Show a cropped original image or first PDF page. Obscure Aadhaar and PAN thumbnails and reveal extracted numbers only on request through the existing owner-authorized scanner APIs.
+- **Why** — Make saved documents recognizable while keeping identity numbers masked by default.
+- **Replaces** — The checkerboard placeholder on My Profile document cards.
+
+## D-040 · 2026-12-04 · Use consistent document cards across family profiles
+
+- **Decision** — Use the My Profile document layout and Documents category icons in every family profile. Load shared previews through the existing dependent-profile permission checks and keep owner-only actions restricted.
+- **Why** — Give all family profiles the same document presentation while preserving sharing rules.
+- **Replaces** — The My Profile-only visual scope in D-038 and D-039.
+
+## D-041 · 2026-12-05 · Confirm household document associations in scanner review
+
+- **Decision** — Reuse the existing upload picker and Universal Review Document. Queue separately selected originals and confirm a device for each product before filing.
+- **Why** — Keep invoice and warranty originals separate while allowing several items on one invoice to link to different devices.
+- **Replaces** — Single-original selection for the approved queued upload path.
+
+## D-042 · 2026-12-05 · Show household device details in Invoice & Warranties
+
+- **Decision** — Add an owner-scoped device list and detail view inside Invoice & Warranties. Reuse existing page headers, cards, document actions and upload entry point. Show purchase information per invoice line, separate warranty plans and linked originals. Offer link removal without removing originals.
+- **Why** — Make the device the main record while preserving shared invoice originals and each warranty.
+- **Replaces** — Document-only browsing for linked household records in Invoice & Warranties.

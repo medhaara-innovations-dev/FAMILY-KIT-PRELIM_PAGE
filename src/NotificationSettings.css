@@ -1,0 +1,11 @@
+.fk-push .fk-settings-row[aria-checked="true"] .fk-settings-toggle { background: #2d0b84; }
+.fk-push .fk-settings-row[aria-checked="true"] .fk-settings-toggle::before { transform: translateX(13px); }
+.fk-push .fk-settings-toggle { flex-shrink: 0; }
+.fk-push .fk-settings-row:enabled { cursor: pointer; }
+.fk-push h2 { margin: 4px 0 6px; font: 600 15px/1.4 Poppins, sans-serif; }
+.fk-push p, .fk-push-status { font: 500 13px/1.45 Mulish, sans-serif; color: #4d485a; margin: 4px 0 10px; }
+.fk-push-status:not(:empty) { display: block; margin-top: 10px; color: #20733b; }
+.fk-push .fk-push-retry { border: none; background: transparent; color: #2d0b84; font-weight: 700; text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .fk-push .fk-settings-toggle::before { transition: transform .18s ease; }
+}
