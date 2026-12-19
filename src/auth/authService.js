@@ -768,7 +768,11 @@ export async function signUpWithEmail(
   try {
     response = await cognitoClient.send(command);
   } catch (error) {
-    if (error?.name !== "UserAlreadyConfirmedException") throw error;
+    const alreadyConfirmed =
+      error?.name === "UserAlreadyConfirmedException" ||
+      (error?.name === "NotAuthorizedException" &&
+        /current status is confirmed/i.test(error?.message || ""));
+    if (!alreadyConfirmed) throw error;
     return { session: null, alreadyConfirmed: true };
   }
 
