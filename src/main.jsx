@@ -3,7 +3,9 @@ import NotificationSettings from "./NotificationSettings.jsx";
 import InstalledPinGate from "./auth/InstalledPinGate.jsx";
 import InstalledAppLaunch, { isInstalledFamilyKit } from "./InstalledAppLaunch.jsx";
 
-import { lazy, StrictMode, Suspense } from "react";
+import { lazy, StrictMode, Suspense, useEffect } from "react";
+import { restorePushOnLogin } from "./api/pushApi.js";
+import { getStoredSessionSubject } from "./auth/sessionManager.js";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, useLocation, useSearchParams } from "react-router-dom";
 
@@ -55,6 +57,19 @@ if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigat
 
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
 
+function PushSession() {
+  useLocation();
+  const user = getStoredSessionSubject();
+  useEffect(() => {
+    if (!user) return;
+    const restore = () => restorePushOnLogin()?.catch(() => {});
+    restore();
+    window.addEventListener("online", restore);
+    return () => window.removeEventListener("online", restore);
+  }, [user]);
+  return null;
+}
+
 function LandingRoute() {
   const [params] = useSearchParams();
   const { state } = useLocation();
@@ -70,6 +85,7 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <InstalledPinGate>
+      <PushSession />
       <Routes>
         <Route path="/" element={<LandingRoute />} />
         <Route path="/signup" element={<SignupPage />} />

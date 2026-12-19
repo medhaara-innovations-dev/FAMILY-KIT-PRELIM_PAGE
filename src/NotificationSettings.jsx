@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Bell, ChevronLeft, Send } from "lucide-react";
 import { getStoredSessionSubject } from "./auth/sessionManager.js";
 import { topics } from "../backend/FamilyKit-Push/reminders.js";
-import { pushSupported, getPushState, enablePush, disablePush, pushRequest } from "./api/pushApi.js";
+import { pushSupported, getPushState, enablePush, disablePush, pushRequest, savePushTopics } from "./api/pushApi.js";
 import "./MyProfile.css";
 import "./NotificationSettings.css";
 
@@ -64,7 +64,7 @@ export default function NotificationSettings() {
   function toggleTopic(key) {
     run(async () => {
       const next = selected.includes(key) ? selected.filter(t => t !== key) : [...selected, key];
-      const result = await pushRequest("save", { subscription: state.subscription, topics: next });
+      const result = await savePushTopics(state.subscription, next);
       setState({ ...state, topics: result.topics });
       setMessage("Preferences saved.");
     });

@@ -1,4 +1,4 @@
-import { authenticatedFetch } from "../auth/sessionManager.js";
+import { authenticatedFetch, getStoredSessionSubject } from "../auth/sessionManager.js";
 import { eventsApiBase } from "./eventsApi.js";
 
 export const pushSupported = () => window.isSecureContext && "serviceWorker" in navigator &&
@@ -17,7 +17,21 @@ export async function pushRequest(action, data, signal) {
   return result;
 }
 
-export async function getPushState() {
+function preferenceKey(user) { return "familykit.push.topics." + user; }
+
+function remembered(user) {
+  try {
+    const topics = JSON.parse(localStorage.getItem(preferenceKey(user)));
+    return Array.isArray(topics) ? topics : null;
+  } catch { return null; }
+}
+
+function remember(user, topics) {
+  if (!user || !Array.isArray(topics)) return;
+  localStorage.setItem(preferenceKey(user), JSON.stringify(topics));
+}
+
+async function readState() {
   const registration = await navigator.serviceWorker.register("/service-worker.js");
   if (!registration.active) await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
@@ -25,18 +39,49 @@ export async function getPushState() {
   return { ...result, subscription, registration };
 }
 
+let restoring;
+export function restorePushOnLogin() {
+  const user = getStoredSessionSubject();
+  const topics = remembered(user);
+  if (!user || !topics || !pushSupported() || Notification.permission !== "granted") return;
+  if (restoring?.user === user) return restoring.promise;
+  const attempt = { user };
+  restoring = attempt;
+  attempt.promise = (async () => {
+    const state = await readState();
+    if (state.subscription || getStoredSessionSubject() !== user) return;
+    await subscribe(state, topics, user);
+  })().finally(() => { if (restoring === attempt) restoring = null; });
+  return attempt.promise;
+}
+
+export async function getPushState() {
+  const user = getStoredSessionSubject();
+  await restorePushOnLogin();
+  const state = await readState();
+  if (state.enabled) remember(user, state.topics);
+  return state;
+}
+
 export async function enablePush(state, topics) {
+  const user = getStoredSessionSubject();
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Allow notifications to receive alerts on this device.");
   // A subscription left by a different account must never be re-bound.
   if (state.subscription) await state.subscription.unsubscribe();
+  return subscribe(state, topics, user);
+}
+
+async function subscribe(state, topics, user) {
   const registration = state.registration || await navigator.serviceWorker.ready;
   const bytes = atob(state.publicKey.replace(/-/g, "+").replace(/_/g, "/"));
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true, applicationServerKey: Uint8Array.from(bytes, c => c.charCodeAt(0)),
   });
   try {
+    if (!user || getStoredSessionSubject() !== user) throw new Error("Please sign in again.");
     const result = await pushRequest("save", { subscription, topics });
+    remember(user, result.topics);
     return { ...state, ...result, subscription };
   } catch (error) {
     await subscription.unsubscribe().catch(() => {});
@@ -44,19 +89,31 @@ export async function enablePush(state, topics) {
   }
 }
 
+export async function savePushTopics(subscription, topics) {
+  const user = getStoredSessionSubject();
+  const result = await pushRequest("save", { subscription, topics });
+  remember(user, result.topics);
+  return result;
+}
+
 export async function disablePush(subscription) {
   if (!subscription) return;
+  const user = getStoredSessionSubject();
   await pushRequest("disable", { endpoint: subscription.endpoint });
+  localStorage.removeItem(preferenceKey(user));
   await subscription.unsubscribe();
 }
 
 export async function stopPushOnLogout() {
   if (!pushSupported()) return;
+  const user = getStoredSessionSubject();
+  await restoring?.promise.catch(() => {});
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
   await Promise.allSettled([
     subscription.unsubscribe(),
-    pushRequest("disable", { endpoint: subscription.endpoint }, AbortSignal.timeout(2500)),
+    pushRequest("pause", { endpoint: subscription.endpoint }, AbortSignal.timeout(2500))
+      .then(result => remember(user, result.topics)),
   ]);
 }

@@ -154,9 +154,9 @@ async function api(event) {
     enabled: own, publicKey: (await keys()).publicKey, ...(own && { topics: current.topics })
   });
   if (current && !own) return fail(409,"Reconnect this device to enable notifications.");
-  if (action === "disable") {
+  if (action === "disable" || action === "pause") {
     if (own) await db.send(new DeleteCommand(guard(current)));
-    return response(200, { enabled: false });
+    return response(200, { enabled: false, ...(action === "pause" && own && { topics: current.topics }) });
   }
   if (action === "test" && own) {
     const result = await deliver(current, { topic: "test", tag: hash("test" + Math.floor(Date.now()/30000)) });

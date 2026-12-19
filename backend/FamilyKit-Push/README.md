@@ -1,8 +1,8 @@
 # FamilyKit Web Push
 
-## Release status on 2026-12-18
+## Release status on 2026-12-19
 
-The Events Lambda in Sydney accepts Bills, Documents and Notes. Connections retains the original private reminder contract. The Web Push stack and PWA changes are pending release. The FamilyKit profile was denied cloudformation:ValidateTemplate. Local template validation passed. No device has been enrolled by this release.
+The push Lambda is active in Sydney. The preference-restoration frontend has been built locally and requires a separate PWA release. Verify delivery on an enrolled phone after publishing the frontend.
 
 ## Deployment
 
@@ -13,6 +13,8 @@ From this directory run `npm ci --ignore-scripts`, `npm test` and `cfn-lint -t t
 Deploy the frontend separately after the route is active. Vite serves the push worker on loopback during development. Production combines it with the existing offline shell. Reopen the installed app after closing any older tabs so the updated worker can activate.
 
 ## Verification
+
+Sign-out pauses delivery by removing the subscription. The browser remembers the opted-in topic list separately for each account on this device. Signing in again restores delivery when browser notification permission is still granted. Turning notifications off explicitly clears that preference. Verify logout/login with two accounts, a muted topic, and an explicit opt-out. Previously deleted registrations require opting in once if no preference was saved.
 
 - An unauthenticated POST must fail. An authenticated status request without a subscription returns only the public key and disabled state.
 - In Profile & Settings → Manage Notifications, opt in on a dedicated test device. Request a test. Set a reminder a few minutes ahead in IST, close the app, check the phone shade and open it. Confirm authentication and that the correct occurrence opens. Check the bell with phone alerts off.

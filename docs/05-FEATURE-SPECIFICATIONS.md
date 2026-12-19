@@ -23,7 +23,7 @@ Status reflects the reviewed source and deployed configuration. No end-to-end us
 | Important Contacts | Backend deployed, frontend local | [ImportantContactsPage.jsx](../src/ImportantContactsPage.jsx) opens from the Categories tile and uses responsive directory cards and a shared add/edit form. Directory filters list only categories with saved contacts. The add/edit form offers the full catalog. The updated API defines 14 categories, category-specific roles and a custom role, plus optional relation, email and a photo thumbnail. The two-contact Emergency limit still applies. The deployed Contacts Lambda accepts the new fields. |
 | Documents | Implemented locally with AWS backend deployed | Add a PDF or image and assign it to a family profile. Connected Documents lists the profile's saved files. Gemini extraction is pending. |
 | Smart suggestions, search and voice | UI only | [SmartSuggestionsPage.jsx](../src/SmartSuggestionsPage.jsx), [SearchPage.jsx](../src/SearchPage.jsx), [VoiceSearchPage.jsx](../src/VoiceSearchPage.jsx). |
-| Push notifications | Local implementation, pending deployment | Profile & Settings → Manage Notifications controls this device's 10 reminder groups and 3 activity groups. The bell works independently. See [delivery and limitations](../backend/FamilyKit-Push/README.md). |
+| Push notifications | Lambda deployed, preference-restoration PWA release pending | Profile & Settings → Manage Notifications controls this device's 10 reminder groups and 3 activity groups. The bell works independently. See [delivery and limitations](../backend/FamilyKit-Push/README.md). |
 
 ## Family ownership and filtering
 

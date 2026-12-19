@@ -84,6 +84,10 @@ test("JWT ownership, subscriptions, encrypted push, deduplication and expired en
   assert.equal((await request("alice","save")).statusCode,200);
   assert.equal((await request("bob","save")).statusCode,409);
   assert.equal((await request("bob","disable")).statusCode,409);
+  assert.equal((await request("bob","pause")).statusCode,409);
+  assert.deepEqual(JSON.parse((await request("alice","pause")).body), { enabled:false, topics:device.topics });
+  assert.equal(JSON.parse((await request("alice","status")).body).enabled,false);
+  assert.equal((await request("alice","save")).statusCode,200);
   assert.equal((await request("bob","test")).statusCode,409);
   assert.equal(JSON.parse((await request("bob","status")).body).enabled,false);
   assert.equal((await request("alice","test")).statusCode,200);
