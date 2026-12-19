@@ -952,7 +952,14 @@ export async function completeSignupAuthentication(
       AuthParameters: { USERNAME: normalizedEmail, PASSWORD: signupPassword },
     }));
     sessionStorage.removeItem("familykit_signup_password");
-    return passwordResponse.AuthenticationResult || {};
+    const result = passwordResponse.AuthenticationResult || {};
+    return {
+      accessToken: result.AccessToken || null,
+      idToken: result.IdToken || null,
+      refreshToken: result.RefreshToken || null,
+      expiresIn: result.ExpiresIn || null,
+      tokenType: result.TokenType || null,
+    };
 
     throw new Error(
 
