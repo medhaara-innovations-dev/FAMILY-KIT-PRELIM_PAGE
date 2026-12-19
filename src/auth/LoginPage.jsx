@@ -1,5 +1,5 @@
 import { rememberInstalledAccount } from "./installedAccount.js";
-import { getAccessTokenSubject } from "./sessionManager.js";
+import { getAccessTokenSubject, getStoredSessionSubject } from "./sessionManager.js";
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import { ChevronLeft } from "lucide-react";
 
@@ -45,14 +45,14 @@ export default function LoginPage() {
 
     if (mobileStage === "synced") {
       const redirectTimer = window.setTimeout(() => {
-        navigate(invitationReturnPath(), { replace: true });
+        navigate(invitationReturnPath(), { replace: true, state: { profileName, subject: getStoredSessionSubject() } });
       }, 1200);
 
       return () => window.clearTimeout(redirectTimer);
     }
 
     return undefined;
-  }, [mobileStage, navigate]);
+  }, [mobileStage, navigate, profileName]);
 
   // --------------------------------------------------
   // Retrieve profile name
@@ -238,9 +238,9 @@ export default function LoginPage() {
       ) {
         setVerifiedEmail(cleanEmail);
         setProfileName(savedName);
-        setMobileStage("account");
+        setMobileStage("syncing");
       } else {
-        navigate(invitationReturnPath());
+        navigate(invitationReturnPath(), { replace: true, state: { profileName: savedName, subject: getAccessTokenSubject(result.accessToken) } });
       }
     } catch (err) {
       console.error("Login error:", err);

@@ -4,7 +4,7 @@ Last verified: 2026-11-22. These are source traces. See [testing](12-TESTING-CHE
 
 ## Signup and PIN creation
 
-From [SignupPage.jsx](../src/auth/SignupPage.jsx), enter email, verify the six-digit Cognito code, enter your name and family name, review, then enter and confirm a four-digit PIN. Signup obtains a Cognito session before saving the PIN. The dashboard subsequently loads the registered profile.
+From [SignupPage.jsx](../src/auth/SignupPage.jsx), enter email, verify the six-digit Cognito code, enter your name and family name, review, then enter and confirm a four-digit PIN. Signup obtains a Cognito session before saving the PIN. After registration succeeds, the success animation leads to Login through client-side navigation. The user signs in with their email and PIN before entering Home. The dashboard displays the registered personal name and refreshes it from the authenticated profile API.
 
 ```mermaid
 sequenceDiagram

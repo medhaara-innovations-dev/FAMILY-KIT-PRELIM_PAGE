@@ -1,7 +1,21 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+function authRouteEntrypoints() {
+  return {
+    name: "familykit-auth-route-entrypoints",
+    writeBundle({ dir }) {
+      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin"]) {
+        const routeDir = join(dir, route);
+        mkdirSync(routeDir, { recursive: true });
+        copyFileSync(join(dir, "index.html"), join(routeDir, "index.html"));
+      }
+    },
+  };
+}
 
 function familyKitServiceWorker() {
   return {
@@ -35,7 +49,7 @@ function familyKitServiceWorker() {
 }
 
 export default defineConfig({
-  plugins: [react(), familyKitServiceWorker()],
+  plugins: [react(), familyKitServiceWorker(), authRouteEntrypoints()],
   server: {
     proxy: {
       "/events-api": {

@@ -4,7 +4,7 @@ import { OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Bell,
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import { getFamilyKitProfile } from "./auth/authService.js";
-import { getValidAccessToken } from "./auth/sessionManager.js";
+import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
 import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listEvents } from "./api/eventsApi.js";
@@ -158,6 +158,7 @@ function FamilyMemberItem({ member, onOpen }) {
 
 export default function MyFamilyPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const hasSession = Boolean(
     sessionStorage.getItem("familykit_access_token") ||
@@ -168,7 +169,9 @@ export default function MyFamilyPage() {
   const firstDocument = documents?.length === 0;
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
 
-  const [yourName, setYourName] = useState("");
+  const [yourName, setYourName] = useState(() =>
+    hasSession && state?.subject && state.subject === getStoredSessionSubject() ? state.profileName || "" : ""
+  );
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -389,7 +392,7 @@ export default function MyFamilyPage() {
 
             <div className="fk-dash-user-details">
               <h1>
-                {profileLoading
+                {profileLoading && !yourName
                   ? "Loading..."
                   : yourName || "FamilyKit User"}
               </h1>

@@ -2,7 +2,8 @@ import { checkSignupAccess, pendingInvitation } from "../api/familyConnectionsAp
 import IndianMobileField from "../components/IndianMobileField.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { clearFamilyKitSession } from "./sessionManager.js";
 import AuthBrandLink from "./AuthBrandLink.jsx";
 
 import {
@@ -19,6 +20,7 @@ import {
 import "./SignupPage.css";
 
 export default function SignupPage() {
+  const navigate = useNavigate();
   const googleCallbackStarted = useRef(false);
 
   // =====================================================
@@ -77,11 +79,12 @@ export default function SignupPage() {
     if (step !== 7) return undefined;
 
     const redirectTimer = window.setTimeout(() => {
-      window.location.replace("/login");
+      clearFamilyKitSession();
+      navigate("/login", { replace: true });
     }, 3000);
 
     return () => window.clearTimeout(redirectTimer);
-  }, [step]);
+  }, [step, navigate]);
 
   // =====================================================
   // GOOGLE SIGNUP
@@ -193,9 +196,8 @@ export default function SignupPage() {
             registrationStatus
               .registrationComplete
           ) {
-            window.location.replace(
-              "/login"
-            );
+            clearFamilyKitSession();
+            navigate("/login", { replace: true });
 
             return;
           }
