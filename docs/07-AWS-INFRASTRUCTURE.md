@@ -1,5 +1,9 @@
 # AWS infrastructure inventory
 
+## Mumbai family member services
+
+The `mumbai_branch` family member and profile picture clients use HTTP API `acipy0uo4e` in `ap-south-1`. All nine routes require the Mumbai Cognito JWT authorizer. The dedicated `familykit-mumbai-family-members` DynamoDB table uses `userId` and `memberId` string keys. The member and photo Lambdas have separate execution roles scoped to the new table and private, encrypted `familykit-mumbai-family-photos-675396683164` bucket. The deployment and synthetic smoke-test scripts are `scripts/deploy-mumbai-family.py` and `scripts/test-mumbai-family.py`.
+
 On 2026-12-18 the Events category extension was deployed in Sydney. The Connections handler was restored to its original shared-event field list. [Web Push infrastructure](../backend/FamilyKit-Push/template.yaml) is pending approval and deployment.
 
 Last verified: 2026-11-22. The inventory covers the AWS account in `ap-southeast-2`, accessed through profile `familykit`. Customer records, object contents, logs and secret values were outside the assessment.

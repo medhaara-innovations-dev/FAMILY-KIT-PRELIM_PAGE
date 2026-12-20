@@ -1,7 +1,7 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
 
 const API_BASE_URL =
-  "https://qi5ggu1olj.execute-api.ap-southeast-2.amazonaws.com";
+  "https://acipy0uo4e.execute-api.ap-south-1.amazonaws.com";
 
 // ======================================================
 // SHARED AUTHENTICATED API REQUEST

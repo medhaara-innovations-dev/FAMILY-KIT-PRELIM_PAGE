@@ -8,7 +8,7 @@ function authRouteEntrypoints() {
   return {
     name: "familykit-auth-route-entrypoints",
     writeBundle({ dir }) {
-      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin"]) {
+      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin", "family", "family/add"]) {
         const routeDir = join(dir, route);
         mkdirSync(routeDir, { recursive: true });
         copyFileSync(join(dir, "index.html"), join(routeDir, "index.html"));
