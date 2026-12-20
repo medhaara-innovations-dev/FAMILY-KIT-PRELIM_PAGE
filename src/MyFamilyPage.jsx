@@ -213,9 +213,14 @@ export default function MyFamilyPage() {
     });
     refresh();
     const onMessage = event => { if (event.data?.type === "familykit-push") refresh(); };
+    const onResume = () => { if (!document.hidden) refresh(); };
+    window.addEventListener("online", onResume);
+    document.addEventListener("visibilitychange", onResume);
     navigator.serviceWorker?.addEventListener("message", onMessage);
     return () => {
       controller.abort();
+      window.removeEventListener("online", onResume);
+      document.removeEventListener("visibilitychange", onResume);
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
   }, [hasSession]);
@@ -312,9 +317,14 @@ export default function MyFamilyPage() {
     }
 
     loadProfile();
+    const resume = () => { if (!document.hidden) loadProfile(); };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
 
     return () => {
       active = false;
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [hasSession]);
 
@@ -350,9 +360,14 @@ export default function MyFamilyPage() {
     }
 
     loadMembers();
+    const resume = () => { if (!document.hidden) loadMembers(); };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
 
     return () => {
       active = false;
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [hasSession]);
 

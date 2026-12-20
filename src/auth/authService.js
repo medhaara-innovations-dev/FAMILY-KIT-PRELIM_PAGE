@@ -2642,7 +2642,7 @@ async function refreshWithCognitoApi(refreshToken) {
 
 
 
-  const response = await cognitoClient.send(command);
+  const response = await cognitoClient.send(command, { abortSignal: AbortSignal.timeout(20000) });
 
   const result = response.AuthenticationResult;
 
@@ -2693,6 +2693,8 @@ async function refreshWithOAuthEndpoint(refreshToken) {
     {
 
       method: "POST",
+
+      signal: AbortSignal.timeout(20000),
 
       headers: {
 

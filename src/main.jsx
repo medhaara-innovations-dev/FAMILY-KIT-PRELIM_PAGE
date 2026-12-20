@@ -5,9 +5,9 @@ import InstalledAppLaunch, { isInstalledFamilyKit } from "./InstalledAppLaunch.j
 
 import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { restorePushOnLogin } from "./api/pushApi.js";
-import { getStoredSessionSubject } from "./auth/sessionManager.js";
+import { clearFamilyKitSession, getStoredSessionSubject, startSessionRefresh } from "./auth/sessionManager.js";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route, useLocation, useSearchParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import App from "./App.jsx";
 import SignupPage from "./auth/SignupPage.jsx";
@@ -70,6 +70,19 @@ function PushSession() {
   return null;
 }
 
+function SessionRefresh() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (["/", "/login", "/signup", "/forgot-pin", "/reset-pin"].includes(pathname)) return;
+    return startSessionRefresh(() => {
+      clearFamilyKitSession();
+      navigate("/login", { replace: true });
+    });
+  }, [pathname, navigate]);
+  return null;
+}
+
 function LandingRoute() {
   const [params] = useSearchParams();
   const { state } = useLocation();
@@ -85,6 +98,7 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <InstalledPinGate>
+      <SessionRefresh />
       <PushSession />
       <Routes>
         <Route path="/" element={<LandingRoute />} />
