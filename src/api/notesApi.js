@@ -12,7 +12,7 @@ import { authenticatedFetch } from "../auth/sessionManager.js";
 // ======================================================
 
 const NOTES_API_URL =
-  "https://kvi1br0fnl.execute-api.ap-southeast-2.amazonaws.com";
+  "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com";
 
 // ======================================================
 // SHARED AUTHENTICATED API REQUEST

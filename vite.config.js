@@ -8,7 +8,7 @@ function authRouteEntrypoints() {
   return {
     name: "familykit-auth-route-entrypoints",
     writeBundle({ dir }) {
-      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin", "family", "family/add", "invite", "refer-family", "refer-family/history", "access-permissions", "family/connected"]) {
+      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin", "family", "family/add", "invite", "refer-family", "refer-family/history", "access-permissions", "family/connected", "diary", "diary/new", "notes", "notes/new", "notes/details", "events", "important-contacts", "notifications", "notification-settings"]) {
         const routeDir = join(dir, route);
         mkdirSync(routeDir, { recursive: true });
         copyFileSync(join(dir, "index.html"), join(routeDir, "index.html"));
@@ -53,7 +53,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/events-api": {
-        target: "https://kvi1br0fnl.execute-api.ap-southeast-2.amazonaws.com",
+        target: "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com",
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/events-api/, ""),
       },

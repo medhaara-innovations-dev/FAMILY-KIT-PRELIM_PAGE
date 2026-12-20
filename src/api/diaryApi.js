@@ -12,7 +12,7 @@ import { authenticatedFetch } from "../auth/sessionManager.js";
 // ======================================================
 
 const API_BASE_URL =
-  "https://xjjpa0ph1m.execute-api.ap-southeast-2.amazonaws.com";
+  "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com";
 
 // ======================================================
 // SHARED AUTHENTICATED API REQUEST
