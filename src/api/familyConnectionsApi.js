@@ -2,7 +2,7 @@ import { authenticatedFetch } from "../auth/sessionManager.js";
 import { saveDocumentFile } from "./documentsApi.js";
 import { SELF_PROFILE_ID } from "./profilePicturesApi.js";
 
-const base = import.meta.env.VITE_FAMILY_CONNECTIONS_API_URL?.replace(/\/$/, "");
+const base = "https://kjfkkqpnk7.execute-api.ap-south-1.amazonaws.com";
 export const CONNECTED_PROFILE_ID = "connected";
 export const connectionsEnabled = Boolean(base);
 const inviteStorage = "familykit_pending_invite";

@@ -19,10 +19,11 @@ from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
 from invitation_card import render_invitation_card
 from botocore.exceptions import ClientError
+from botocore.config import Config
 
 db = boto3.resource("dynamodb")
 cognito = boto3.client("cognito-idp")
-s3 = boto3.client("s3")
+s3 = boto3.client("s3", config=Config(signature_version="s3v4", s3={"us_east_1_regional_endpoint": "regional"}), endpoint_url=f'https://s3.{os.environ["AWS_REGION"]}.amazonaws.com' if os.environ.get("AWS_REGION") else None)
 photo_bucket = os.environ.get("PROFILE_PICTURES_BUCKET", "family-kit-profile-pictures")
 table = db.Table(os.environ["TABLE_NAME"])
 profiles = db.Table(os.environ["ACTIVATION_TABLE"])
@@ -239,6 +240,20 @@ def family_record(user):
     return own
 
 
+def ensure_family(user):
+    family = family_record(user)
+    if family or not os.environ.get("PUBLIC_LAZY_ENROLLMENT") or not profile(user):
+        return family
+    family_id = str(uuid4())
+    try:
+        transact(put({"pk": "FAMILY#" + family_id, "firstUser": user}),
+                 put({"pk": "USER#" + user, "familyId": family_id}))
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "TransactionCanceledException":
+            raise
+    return family_record(user)
+
+
 SHARED_EVENT_FIELDS = (
     "eventId", "title", "startDate", "endDate", "startTime", "endTime", "allDay", "recurrence",
     "kind", "category", "familyEvent", "completed", "completedOccurrences", "exceptions",
@@ -263,7 +278,10 @@ def family_records(route, user):
               "ConsistentRead": True}
     if events:
         params["FilterExpression"] = Attr("familyEvent").eq(True)
-    source = db.Table("FamilyKit-Events" if events else "FamilyKit-ImportantContacts")
+    name = os.environ.get("EVENTS_TABLE" if events else "CONTACTS_TABLE")
+    if os.environ.get("PUBLIC_LAZY_ENROLLMENT") and not name:
+        return {key: []}
+    source = db.Table(name or ("FamilyKit-Events" if events else "FamilyKit-ImportantContacts"))
     records = []
     while True:
         page = source.query(**params)
@@ -432,7 +450,7 @@ def lambda_handler(event, _context):
         if route in {"GET /family-connection/events", "GET /family-connection/contacts"}:
             return reply(200, family_records(route, user))
         if route == "GET /family-connection":
-            family = family_record(user)
+            family = ensure_family(user)
             if not family:
                 return reply(200, {"connection": None, "invitation": None, "canInvite": False})
             other = family.get("secondUser") if user == family["firstUser"] else family["firstUser"]
@@ -516,7 +534,7 @@ def lambda_handler(event, _context):
                              ":second": family["secondUser"]}))
             return reply(200, {"linked": True})
         if route == "POST /invitations":
-            family = family_record(user)
+            family = ensure_family(user)
             if not family or family["firstUser"] != user or family.get("secondUser"):
                 return reply(409, {"message": "Your family does not have an available invitation slot."})
             relationship, reverse = body.get("relationship"), body.get("reverseRelationship")

@@ -49,3 +49,7 @@ Both findings are closed. No functional reconciliation, standalone formatting ch
 
 
 Source: [backend README](../backend/README.md) and the live Lambda, Gateway, S3, Cognito, DynamoDB, Amplify, CloudWatch and IAM metadata checked during discovery.
+
+## Mumbai family connections
+
+The Mumbai-only `familykit-mumbai-connections` Lambda and DynamoDB table (`pk` string) use HTTP API `kjfkkqpnk7` in `ap-south-1`, account `675396683164`. The API uses the Mumbai Cognito pool, PIN profile table, family member table and private photo bucket. Public registration remains open, with family membership created lazily for registered accounts. Link invitations expire after seven days. Direct email delivery and connected document, event and contact sources are disabled until Mumbai equivalents are configured. Deployment and synthetic integration testing are in `scripts/deploy-mumbai-connections.py` and `scripts/test-mumbai-connections.py`.

@@ -3,6 +3,7 @@ import base64
 import binascii
 from datetime import datetime, timezone
 import re
+import os
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -69,6 +70,11 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             ("upload", "Fkdocuments", "documentid", "s3Key", "fk-documents-storage"),
         )
         for source, name, id_field, path_field, bucket in sources:
+            if os.environ.get("PUBLIC_LAZY_ENROLLMENT"):
+                name = os.environ.get("SCANS_TABLE" if source == "scan" else "UPLOADS_TABLE")
+                bucket = os.environ.get("SCANS_BUCKET" if source == "scan" else "UPLOADS_BUCKET")
+                if not name or not bucket:
+                    continue
             fields = f"{id_field}, {path_field}, memberId, fileName, createdAt"
             names = None
             if source == "upload":
@@ -112,13 +118,13 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         return grant["relationship"]
 
     if route == "POST /dependent-profiles/document" and body.get("action") == "checkAadhaarDuplicate":
-        if not peer:
+        if not peer or (os.environ.get("PUBLIC_LAZY_ENROLLMENT") and not os.environ.get("SCANS_TABLE")):
             return reply(200, {"duplicate": None})
         raw_draft_id = body.get("draftId")
         if not isinstance(raw_draft_id, str):
             raise ValueError("Choose a document draft.")
         draft_id = str(UUID(raw_draft_id))
-        scans = db.Table("FamilyKit-DocumentScanner")
+        scans = db.Table(os.environ.get("SCANS_TABLE", "FamilyKit-DocumentScanner"))
 
         def read_match_fields(account, document_id):
             return scans.get_item(Key={"userId": account, "documentId": document_id}, ConsistentRead=True,
