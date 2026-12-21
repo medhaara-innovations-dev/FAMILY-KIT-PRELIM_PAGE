@@ -1,6 +1,6 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
 
-const base = import.meta.env.VITE_SCANNER_API_URL?.replace(/\/$/, "");
+const base = (import.meta.env.VITE_SCANNER_API_URL || "https://czguffedj3.execute-api.ap-south-1.amazonaws.com").replace(/\/$/, "");
 export const scannerAvailable = Boolean(base);
 
 export async function scannerRequest(path, { data, signal, method = data ? "POST" : "GET" } = {}) {

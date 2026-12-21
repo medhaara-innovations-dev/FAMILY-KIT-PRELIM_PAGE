@@ -1,6 +1,6 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
 
-const base = import.meta.env.VITE_DOCUMENTS_API_URL || "https://qdks44cu0f.execute-api.ap-southeast-2.amazonaws.com";
+const base = import.meta.env.VITE_DOCUMENTS_API_URL || "https://czguffedj3.execute-api.ap-south-1.amazonaws.com";
 export const OPEN_DOCUMENT_UPLOAD = "familykit:open-document-upload";
 export const DOCUMENT_SAVED = "familykit:document-saved";
 

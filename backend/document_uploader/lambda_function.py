@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -7,14 +8,14 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-BUCKET = "fk-documents-storage"
+BUCKET = os.environ["DOCUMENTS_BUCKET"]
 LIMIT = 10 * 1024 * 1024
 TYPES = {"application/pdf": b"%PDF-", "image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n"}
-s3 = boto3.client("s3", endpoint_url="https://s3.ap-southeast-2.amazonaws.com",
+s3 = boto3.client("s3", endpoint_url=f"https://s3.{os.environ['AWS_REGION']}.amazonaws.com",
                   config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
 db = boto3.resource("dynamodb")
-documents = db.Table("Fkdocuments")
-members = db.Table("FamilyKitFamilyMembers")
+documents = db.Table(os.environ["DOCUMENTS_TABLE"])
+members = db.Table(os.environ["MEMBERS_TABLE"])
 
 
 def response(status, payload):
