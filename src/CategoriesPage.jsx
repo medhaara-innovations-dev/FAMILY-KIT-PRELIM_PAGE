@@ -57,6 +57,8 @@ import PropertyRecordCard from "./components/PropertyRecordCard.jsx";
 import PropertyDocuments from "./components/PropertyDocuments.jsx";
 import VehicleOriginals, { isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
+import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
+export { documentSection } from "./components/savedDocumentRoute.mjs";
 import VehicleTravelGroups from "./components/VehicleTravelGroups.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
@@ -227,30 +229,7 @@ export function documentCategoryAppearance(name) {
   return { Icon, color, background };
 }
 
-const identitySection = "Identity & Personal";
-const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
-  "Income Certificate", "EWS Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport", "Bank Accounts"];
 const identityOverviewTypes = identityTypes.filter((name) => name !== "Bank Passbook" && name !== "EWS Certificate");
-const identityAliases = new Map([
-  ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],
-  ["driving license", "driving licence"], ["rice card", "ration card"], ["pan", "pan card"],
-  ["voter id", "voter card"], ["voter id card", "voter card"],
-]);
-
-function identityType(document) {
-  const label = document.subcategory || document.identitySummary?.documentType;
-  const key = label?.trim().toLowerCase();
-  return identityTypes.find((name) => name.toLowerCase() === (identityAliases.get(key) || key)) || "Other identity documents";
-}
-
-export function documentSection(document) {
-  if (document.category === "Vehicles") return "Vehicle & Travel";
-  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal & Family";
-  if ((!document.category || document.category === "Other Documents") &&
-      document.subcategory?.trim().toLowerCase() === "vehicle registration") return "Vehicle & Travel";
-  if (document.category === identitySection && identityType(document) === "Other identity documents") return "Other Documents";
-  return documentSections.find(([name]) => name === document.category)?.[0] || "Other Documents";
-}
 
 function inDocumentSection(document, name) {
   return documentSection(document) === name || (name === identitySection && identityType(document) === "Bank Accounts");
@@ -734,8 +713,9 @@ export default function CategoriesPage() {
   const visibleFamilyFilters = recordProfileIds
     ? familyFilters.filter(({ id }) => id === "all-family" || recordProfileIds.has(id))
     : familyFilters;
-  const record = selectedDocuments?.find((document) => document.documentId === recordId &&
-    (vehicleTravelOpen ? sectionDocuments?.includes(document) : identityOpen || !document.scanStatus) &&
+  const record = documents && [...documents, ...sharedDocuments].find((document) => document.documentId === recordId &&
+    !document.reviewPending && (vehicleTravelOpen ? classifyVehicleTravelDocument(document, documentSection(document))
+      : !section || inDocumentSection(document, section[0])) &&
     (!selectedType || (inDocumentSection(document, section?.[0]) && identityType(document) === selectedType)));
   const selectedLabel = familyFilters.find(({ id }) => id === selectedFamily)?.label || "All Family";
   const educationMember = educationMemberId && visibleFamilyFilters.find(({ id }) => id === educationMemberId);
@@ -1364,9 +1344,14 @@ export default function CategoriesPage() {
                     canManage={canManageDocument} onProfile={openDocumentProfile}
                     onRemoved={() => openSection(identitySection, null, selectedType)} />
                   : record.scanStatus ? <SavedDocumentPreview key={record.documentId} item={record}
+                    education={educationRecordsOpen}
+                    onEducationDelete={educationRecordsOpen && !record.sharedSource ? async (item) => {
+                      await deleteScan(item.documentId);
+                      window.dispatchEvent(new Event(DOCUMENT_SAVED));
+                    } : undefined}
                     title={healthMain || propertyMain ? record.title || record.subcategory || record.fileName
                       : vehicleTravelOpen ? healthDocumentName(record)
-                        : vehiclesMain ? record.subcategory || "Vehicle registration" : selectedType || identityType(record)}
+                        : vehiclesMain ? record.subcategory || "Vehicle registration" : selectedType || record.title || record.subcategory || record.fileName}
                     profileLabel={profileLabel(record.memberId)}
                     actionsOpen={previewActionsId === record.documentId} onActionsClose={() => setPreviewActionsId(null)}
                     onProfile={() => openDocumentProfile(record)} onReplace={vehiclesMain ? () => {
@@ -1374,7 +1359,7 @@ export default function CategoriesPage() {
                       window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
                     } : openUpload}
                     onManage={canManageDocument(record) ? () => openDocumentProfile(record, true) : undefined}
-                    onDeleted={() => openSection(healthMain || propertyMain || vehiclesMain || vehicleTravelOpen || (financeOpen && selectedType === "Bank Accounts") ? section[0] : identitySection, null, selectedType)} />
+                    onDeleted={() => openSection(section?.[0], null, selectedType)} />
                   : record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>

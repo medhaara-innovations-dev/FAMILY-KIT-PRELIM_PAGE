@@ -11,7 +11,8 @@ import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileF
 import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
-import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
+import { hideMissingPanFather } from "./ScanDetails.jsx";
+import { savedDocumentRoute } from "./savedDocumentRoute.mjs";
 import { insuredProfileLinks, profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
@@ -165,7 +166,6 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [advisorSave, setAdvisorSave] = useState(null);
   const [reminderSaved, setReminderSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [recordOpen, setRecordOpen] = useState(false);
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState(null);
   const [sharedDuplicate, setSharedDuplicate] = useState(null);
@@ -792,11 +792,14 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </button>}
           {advisorSave?.error && <p role="alert">{advisorSave.error}</p>}
         </fieldset>}
-        <button type="button" className="fk-review-secondary fk-saved-review-action" aria-expanded={recordOpen}
-          onClick={() => setRecordOpen((open) => !open)}>
-          <FileText size={18} aria-hidden="true" /> {recordOpen ? "Hide record" : "View record"}
+        <button type="button" className="fk-review-secondary fk-saved-review-action"
+          onClick={() => {
+            const destination = savedDocumentRoute({ category, subcategory, ...saved });
+            onDone();
+            navigate(destination, { state: { selectedFamily: "all-family" } });
+          }}>
+          <FileText size={18} aria-hidden="true" /> View record
         </button>
-        {recordOpen && <ScanDetails document={saved} onClose={() => setRecordOpen(false)} />}
         <button type="button" className="fk-review-secondary fk-saved-review-action" onClick={onRestart}>
           <ScanLine size={18} aria-hidden="true" /> Scan another document
         </button>
