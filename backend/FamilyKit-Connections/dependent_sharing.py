@@ -8,6 +8,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 
 PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobile", "email", "address")
@@ -28,7 +29,11 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         if names:
             params["ExpressionAttributeNames"] = names
         while True:
-            page = resource.query(**params)
+            try:
+                page = resource.query(**params)
+            except ClientError as exc:
+                print("Document permission query failed:", resource.name, exc.response["Error"]["Code"])
+                raise
             yield from page["Items"]
             if not page.get("LastEvaluatedKey"):
                 return

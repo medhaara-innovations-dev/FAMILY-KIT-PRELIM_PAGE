@@ -8,4 +8,4 @@ For the testing deployment, open Lambda `familykit-mumbai-scanner`, Configuratio
 
 The original document upload and authenticated storage tests can run without the credential. Real extraction accuracy and Google authentication can only be verified after the credential is configured. The global Google endpoint does not guarantee processing within Mumbai.
 
-The existing scanner test suite includes mock-based tests. Cross-account document sharing through the connections service is outside this deployment's owner-scoped scanner and uploader APIs.
+The existing scanner test suite includes mock-based tests. Document-level Manage Access uses the existing Mumbai connections Lambda. `scripts/enable-mumbai-document-sharing.py` configures its scanner and uploader table and bucket variables and grants read-only access to those tables and finalized objects. `scripts/test-mumbai-document-sharing.py` exercises the existing permissions, grant, view, download, share and revocation endpoints with synthetic accounts and files. The scanner and uploader APIs remain owner-scoped.
