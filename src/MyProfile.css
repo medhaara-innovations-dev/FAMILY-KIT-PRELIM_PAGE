@@ -466,6 +466,7 @@
 }
 .fk-settings-edit svg { flex-shrink: 0; }
 .fk-settings-edit:disabled { opacity: .55; cursor: not-allowed; }
+.fk-edit-social-links { grid-column: 1 / -1; justify-self: end; margin-top: 4px; }
 
 .fk-settings-details { border-top: 1px solid #e4dcf5; }
 .fk-settings-row {

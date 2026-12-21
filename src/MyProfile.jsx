@@ -16,7 +16,7 @@ import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import ProfileFields, { ownerProfileFields } from "./components/ProfileFields.jsx";
-import { getChangedSocialLinks, verifySavedSocialLinks } from "./socialProfileLinks.js";
+import { getChangedSocialLinks, normalizeSocialProfileUrl, socialProfileFields, verifySavedSocialLinks } from "./socialProfileLinks.js";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
 import "./MyProfile.css";
 
@@ -30,8 +30,8 @@ function SettingsRow({ icon: Icon, label, value, verified, onClick, toggle = fal
   return <button type="button" className="fk-settings-row" disabled={!onClick} onClick={onClick}>{content}</button>;
 }
 
-function ProfileDisclosure({ icon: Icon, title, children }) {
-  return <details className="fk-settings-disclosure" name="fk-settings-edit-sections">
+function ProfileDisclosure({ icon: Icon, title, children, initiallyOpen = false }) {
+  return <details className="fk-settings-disclosure" name="fk-settings-edit-sections" open={initiallyOpen || undefined}>
     <summary><span className="fk-settings-row-icon"><Icon size={16} aria-hidden="true" /></span>{title}
       <ChevronDown size={16} aria-hidden="true" />
     </summary>
@@ -64,6 +64,7 @@ export default function MyProfile() {
   const [busy, setBusy] = useState(false);
   const [photoToCrop, setPhotoToCrop] = useState(null);
   const [profileForm, setProfileForm] = useState(null);
+  const [editSocialLinks, setEditSocialLinks] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -161,8 +162,9 @@ export default function MyProfile() {
     navigate("/", { replace: true, state: { fromSignOut: true } });
   }
 
-  function openProfileEditor() {
+  function openProfileEditor(socialOnly = false) {
     if (readOnly || !contacts.email) return;
+    setEditSocialLinks(socialOnly === true);
     setProfileError("");
     setSuccess("");
     setPin("");
@@ -276,6 +278,10 @@ export default function MyProfile() {
           </div>
           {!loading && <MobileProfileDetails member={profile} />}
           {!loading && <MobileProfileActions mobile={profile.mobile} profile={profile} canShare={false} documentTotal={documentCount?.total} />}
+          {!loading && !error && <button type="button" className="fk-settings-edit fk-edit-social-links"
+            onClick={() => navigate("/my-profile", { state: {} })}>
+            <Link2 size={16} aria-hidden="true" /> Manage social links
+          </button>}
         </section> : !profileForm && (
           <>
             <section className="fk-settings-card">
@@ -297,6 +303,8 @@ export default function MyProfile() {
                   verified={Boolean(contacts.mobile)} onClick={!contacts.mobile && !error && contacts.email ? openProfileEditor : undefined} />
                 <SettingsRow icon={MapPin} label="Current Address" value={profile.address || "Not added"}
                   onClick={!error && contacts.email ? openProfileEditor : undefined} />
+                <SettingsRow icon={Link2} label="Social Links" value={`${socialProfileFields.filter(([field]) => normalizeSocialProfileUrl(field, profile[field])).length} of ${socialProfileFields.length} linked`}
+                  onClick={!error && contacts.email ? () => openProfileEditor(true) : undefined} />
               </div>}
               {!loading && !contacts.email && <p>Sign in again with your verified email to edit your profile.</p>}
             </section>
@@ -370,10 +378,10 @@ export default function MyProfile() {
                 <ProfileFields fields={["bloodGroup", "dateOfBirth", "height", "weight"]} requiredFields={[]}
                   values={profileForm} onChange={updateProfileField} />
               </ProfileDisclosure>
-              <ProfileDisclosure icon={Link2} title="Social Links">
-                {[["instagramUrl", "Instagram link"], ["facebookUrl", "Facebook"], ["linkedinUrl", "LinkedIn"]].map(([field, label]) => (
+              <ProfileDisclosure icon={Link2} title="Social Links" initiallyOpen={editSocialLinks}>
+                {socialProfileFields.map(([field, label]) => (
                   <label key={field} className="fk-profile-field"><span>{label}</span>
-                    <input type="url" value={profileForm[field] || ""} onChange={(event) => updateProfileField(field, event.target.value)} />
+                    <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Paste profile link" value={profileForm[field] || ""} onChange={(event) => updateProfileField(field, event.target.value)} />
                   </label>
                 ))}
                 <label className="fk-profile-field"><span>WhatsApp</span>
