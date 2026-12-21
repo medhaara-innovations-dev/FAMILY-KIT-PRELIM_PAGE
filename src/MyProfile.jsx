@@ -278,10 +278,6 @@ export default function MyProfile() {
           </div>
           {!loading && <MobileProfileDetails member={profile} />}
           {!loading && <MobileProfileActions mobile={profile.mobile} profile={profile} canShare={false} documentTotal={documentCount?.total} />}
-          {!loading && !error && <button type="button" className="fk-settings-edit fk-edit-social-links"
-            onClick={() => navigate("/my-profile", { state: {} })}>
-            <Link2 size={16} aria-hidden="true" /> Manage social links
-          </button>}
         </section> : !profileForm && (
           <>
             <section className="fk-settings-card">
