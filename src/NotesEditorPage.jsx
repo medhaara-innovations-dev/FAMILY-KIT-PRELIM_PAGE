@@ -151,7 +151,7 @@ export default function NotesEditorPage() {
     const guardId = `notes-editor-${Date.now()}`;
 
     window.history.pushState(
-      { familyKitNotesGuard: guardId },
+      { ...window.history.state, familyKitNotesGuard: guardId },
       ""
     );
 
@@ -160,7 +160,7 @@ export default function NotesEditorPage() {
 
       if (dirtyRef.current) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
 

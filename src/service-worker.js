@@ -1,6 +1,7 @@
 /* CACHE and ASSETS are supplied by Vite for each production build. */
 const offlinePage = "/offline.html";
 const staticPaths = new Set(ASSETS);
+const appRoutePatterns = APP_ROUTES.map(path => new RegExp('^' + path.replace(/:[\w]+/g, '[^/]+') + '/?$'));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([offlinePage, ...ASSETS])));
@@ -19,7 +20,13 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () => {
+    event.respondWith(fetch(request).then(async response => {
+      if (response.status === 404 && appRoutePatterns.some(pattern => pattern.test(url.pathname))) {
+        const shell = await fetch('/index.html', { cache: 'no-store' });
+        if (shell.ok && shell.headers.get('content-type')?.includes('text/html')) return shell;
+      }
+      return response;
+    }).catch(async () => {
       const cache = await caches.open(CACHE);
       return (await cache.match(offlinePage)) || Response.error();
     }));

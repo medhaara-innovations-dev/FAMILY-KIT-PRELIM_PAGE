@@ -7,7 +7,7 @@ import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { restorePushOnLogin } from "./api/pushApi.js";
 import { clearFamilyKitSession, getStoredSessionSubject, startSessionRefresh } from "./auth/sessionManager.js";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import App from "./App.jsx";
 import SignupPage from "./auth/SignupPage.jsx";
@@ -142,6 +142,9 @@ createRoot(document.getElementById("root")).render(
           path="/important-contacts"
           element={<ImportantContactsPage />}
         />
+        <Route path="*" element={<main className="fk-route-unavailable"><h1>Page unavailable</h1>
+          <p>This page may have moved. Return to FamilyKit to continue.</p>
+          <Link to={getStoredSessionSubject() ? "/my-family" : "/"}>Return to FamilyKit</Link></main>} />
       </Routes>
       <InactivityLock />
       </InstalledPinGate>

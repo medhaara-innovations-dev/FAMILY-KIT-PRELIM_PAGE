@@ -4,12 +4,15 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-function authRouteEntrypoints() {
+const appRoutes = [...readFileSync(new URL('./src/main.jsx', import.meta.url), 'utf8').matchAll(/<Route\s+path="([^"]+)"/g)]
+  .map(([, path]) => path).filter(path => path !== '*');
+
+function routeEntrypoints() {
   return {
     name: "familykit-auth-route-entrypoints",
     writeBundle({ dir }) {
-      for (const route of ["signup", "login", "my-family", "my-profile", "forgot-pin", "reset-pin", "family", "family/add", "invite", "refer-family", "refer-family/history", "access-permissions", "family/connected", "diary", "diary/new", "notes", "notes/new", "notes/details", "events", "important-contacts", "notifications", "notification-settings", "categories", "documents", "documents/scanner", "nominees"]) {
-        const routeDir = join(dir, route);
+      for (const route of [...appRoutes, '/family/connected'].filter(path => path !== '/' && !path.includes(':'))) {
+        const routeDir = join(dir, route.slice(1));
         mkdirSync(routeDir, { recursive: true });
         copyFileSync(join(dir, "index.html"), join(routeDir, "index.html"));
       }
@@ -42,14 +45,14 @@ function familyKitServiceWorker() {
       this.emitFile({
         type: "asset",
         fileName: "service-worker.js",
-        source: `const CACHE = "familykit-shell-${version}";\nconst ASSETS = ${JSON.stringify(assets)};\n${worker}`,
+        source: `const CACHE = "familykit-shell-${version}";\nconst ASSETS = ${JSON.stringify(assets)};\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`,
       });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [react(), familyKitServiceWorker(), authRouteEntrypoints()],
+  plugins: [react(), familyKitServiceWorker(), routeEntrypoints()],
   server: {
     proxy: {
       "/events-api": {

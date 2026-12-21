@@ -122,7 +122,7 @@ export default function NotesDetailsPage() {
     const guardId = `notes-details-${Date.now()}`;
 
     window.history.pushState(
-      { familyKitNotesGuard: guardId },
+      { ...window.history.state, familyKitNotesGuard: guardId },
       ""
     );
 
@@ -131,7 +131,7 @@ export default function NotesDetailsPage() {
 
       if (savingRef.current) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
         return;
@@ -142,7 +142,7 @@ export default function NotesDetailsPage() {
         !savedRef.current
       ) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
 

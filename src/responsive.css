@@ -5,6 +5,18 @@
   --fk-safe-right: env(safe-area-inset-right, 0px);
 }
 
+.fk-route-unavailable {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.fk-route-unavailable a { color: #2d0b84; text-decoration: underline; }
+
 .fk-desktop-nav-header {
   display: none;
 }
