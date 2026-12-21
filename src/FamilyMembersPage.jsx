@@ -55,6 +55,12 @@ export default function FamilyMembersPage() {
   const [dependentError, setDependentError] = useState("");
   const [dependentProfiles, setDependentProfiles] = useState([]);
   const [connectionState, setConnectionState] = useState(null);
+  useEffect(() => {
+    if (!state?.openFamilyInvitation) return;
+    setShowInviteInfo(true);
+    if (actionsDialog.current && !actionsDialog.current.open) actionsDialog.current.showModal();
+    navigate("/family", { replace: true, state: null });
+  }, [state, navigate]);
   const refreshConnection = useCallback(() => {
     if (!connectionsEnabled) return;
     familyConnection().then(setConnectionState).catch(() => setConnectionState(null));

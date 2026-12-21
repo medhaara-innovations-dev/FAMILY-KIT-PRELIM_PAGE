@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronRight, Download, Eye, Link2, Lock, Share2, Trash2, UsersRound, UserRound, X } from "lucide-react";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
@@ -15,6 +16,7 @@ function commonPermissions(grant, documentIds) {
 }
 
 export default function DocumentScopeActions({ scope, profiles, selectedFamily, canManage, onClose }) {
+  const navigate = useNavigate();
   const dialog = useRef(null);
   const [member, setMember] = useState(() => {
     if (scope.memberId) return scope.memberId;
@@ -56,7 +58,10 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
         setRecipient("");
       }
     }).catch((failure) => {
-      if (!controller.signal.aborted) setError(failure.message);
+      if (controller.signal.aborted) return;
+      if (failure.status === 404 && failure.message === "No connected family account is available.") {
+        setPermissions({ documents: [], recipients: [] });
+      } else setError(failure.message);
     });
     return () => controller.abort();
   }, [mode, member, eligible.length]);
@@ -136,21 +141,25 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
   }
 
   const choosingRecipient = mode === "access" && !recipient;
+  const noConnectedMembers = choosingRecipient && permissions?.recipients.length === 0;
 
   return <dialog ref={dialog} className={`fk-document-dialog fk-identity-actions-dialog fk-document-scope-dialog${choosingRecipient ? " fk-document-access-picker" : ""}`}
     aria-label={scope.title} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
     <button type="button" className="fk-document-close" aria-label="Close actions" disabled={busy}
       onClick={() => dialog.current.close()}><X size={18} /></button>
     <h2>{mode === "access" ? "Manage Access" : scope.title}</h2>
-    {choosingRecipient && <div className="fk-access-illustration" aria-hidden="true">
-      <div className="fk-access-illustration-paper">
+    {choosingRecipient && <div className={`fk-access-illustration${noConnectedMembers ? " fk-access-illustration-empty" : ""}`} aria-hidden="true">
+      {noConnectedMembers ? <>
+        <div className="fk-access-illustration-person"><UserRound size={58} strokeWidth={1.6} fill="currentColor" /></div>
+        <div className="fk-access-illustration-question">?</div>
+      </> : <><div className="fk-access-illustration-paper">
         <span /><span /><span />
         <UsersRound size={45} strokeWidth={2.5} />
       </div>
-      <div className="fk-access-illustration-link"><Link2 size={25} strokeWidth={2.8} /></div>
+      <div className="fk-access-illustration-link"><Link2 size={25} strokeWidth={2.8} /></div></>}
       <div className="fk-access-illustration-sparks"><i /><i /><i /></div>
     </div>}
-    {!scope.memberId && <label>Family member
+    {!scope.memberId && !noConnectedMembers && <label>Family member
       <select value={member} disabled={busy} onChange={(event) => select(mode, event.target.value)}>
         <option value="">Choose a family member</option>
         {profiles.filter(({ id }) => scope.records.some((item) => item.memberId === id))
@@ -163,7 +172,14 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
         <Trash2 size={17} /> Remove {records.length || ""} {records.length === 1 ? "document" : "documents"}
       </button>
     </>}
-    {mode === "access" && member && (permissions ? <div className="fk-document-access">
+    {noConnectedMembers ? <div className="fk-document-access-empty">
+      <h3>No family members connected yet</h3>
+      <p>Add family members to manage their profiles and stay connected on FamilyKit.</p>
+      <button type="button" className="fk-document-access-connect" onClick={() => {
+        dialog.current.close();
+        navigate("/family", { state: { openFamilyInvitation: true } });
+      }}>Connect family member <ChevronRight size={21} aria-hidden="true" /></button>
+    </div> : mode === "access" && member && (permissions ? <div className="fk-document-access">
       <p className="fk-document-access-count"><strong>{chosen.length}</strong> current {chosen.length === 1 ? "document" : "documents"} for <strong>{name}</strong></p>
       {!recipient ? <>
         <h3>Choose a connected family member</h3>
@@ -173,7 +189,6 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
           setError("");
           setPermissionsToGrant(commonPermissions(person, chosen));
         }}><UserRound size={22} aria-hidden="true" /><span>{person.name}</span><ChevronRight size={20} aria-hidden="true" /></button>)}</div>
-        {!permissions.recipients.length && <p>Connect a family account to share these documents.</p>}
       </> : <form onSubmit={(event) => { event.preventDefault(); void saveAccess(); }}>
         <button type="button" className="fk-document-access-recipient" disabled={busy} onClick={() => {
           setRecipient(""); setMessage(""); setError("");
@@ -208,7 +223,7 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
       <p>Permanently remove {records.length} {records.length === 1 ? "document" : "documents"} for {name}?</p>
       <button type="submit" disabled={busy} className="fk-education-remove">Confirm removal</button>
     </form>}
-    {mode && !scope.memberId && <button type="button" disabled={busy} onClick={() => select("")}>Back</button>}
+    {mode && !scope.memberId && !noConnectedMembers && <button type="button" disabled={busy} onClick={() => select("")}>Back</button>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </dialog>;

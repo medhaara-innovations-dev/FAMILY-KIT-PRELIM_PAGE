@@ -103,3 +103,52 @@
 .fk-document-access-member > span { overflow-wrap: anywhere; min-width: 0; }
 .fk-document-access-member > svg { flex-shrink: 0; }
 .fk-document-access-member:hover { background: #e2d3f7; }
+
+.fk-access-illustration-empty { width: 180px; height: 122px; }
+.fk-access-illustration-person {
+  position: absolute;
+  left: 48px;
+  top: 22px;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 86px;
+  border: 3px solid #fff;
+  border-radius: 19px;
+  background: linear-gradient(145deg, #f7efff, #d8bdf8);
+  box-shadow: 0 6px 10px #7040bd55;
+  color: #6a2bb5;
+}
+.fk-access-illustration-question {
+  position: absolute;
+  right: 38px;
+  bottom: 16px;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  background: #f8f26a;
+  color: #4b168f;
+  font: 700 25px/1 Poppins, sans-serif;
+  box-shadow: 0 3px 7px #6b39a63d;
+}
+.fk-document-access-empty h3 { margin: 12px 0 10px; color: #c4122f; font: 500 16px/1.45 Poppins, sans-serif; }
+.fk-document-access-empty p { margin: 0 0 14px; color: #181023; font: 500 13px/1.6 Poppins, sans-serif; }
+.fk-document-access-empty .fk-document-access-connect {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #53309a, #2d0b84 35%);
+  box-shadow: inset 0 2px 5px #ffffff38;
+  color: #fff;
+  font: 500 15px/1.4 Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-document-access-connect svg { flex-shrink: 0; }
