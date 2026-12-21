@@ -12,11 +12,37 @@ const reviewFields = [
   ["weight", "Weight (kg)"], ["bloodGroup", "Blood group"], ["address", "Address"],
 ];
 
+function isExpiredInvitation(error) {
+  return error.status === 404 && error.message === "This invitation is unavailable or has expired.";
+}
+
+function UnavailableInvitation({ expired, inviterName }) {
+  return <main className="fk-recipient-invite fk-expired-invite">
+    <div className="fk-recipient-brand"><img src="/icons/familykit-192.png" alt="" />FamilyKit</div>
+    <section className="fk-expired-invite-content">
+      <div className="fk-expired-illustration" aria-hidden="true">
+        <div className="fk-expired-cloud" />
+        <div className="fk-expired-hourglass">
+          <div className="fk-expired-glass"><div className="fk-expired-sand" /></div>
+          <span className="fk-expired-cap fk-expired-cap-top" />
+          <span className="fk-expired-cap fk-expired-cap-bottom" />
+        </div>
+        <div className="fk-expired-rays"><i /><i /><i /></div>
+        <div className="fk-expired-alert">!</div>
+      </div>
+      <h1>{expired ? "This invitation has expired!" : "This invitation is unavailable."}</h1>
+      <p>This invitation link is no longer active. Ask {inviterName || "the person who invited you"} to send you a new invitation to join their family.</p>
+      <Link className="fk-expired-back" to="/" replace onClick={forgetInvitation}>Back to FamilyKit</Link>
+    </section>
+  </main>;
+}
+
 export default function FamilyInvitationPage() {
   const navigate = useNavigate();
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("token") || pendingInvitation());
   const [invitation, setInvitation] = useState(null);
   const [error, setError] = useState("");
+  const [expired, setExpired] = useState(false);
   const signedIn = Boolean(getStoredAccessToken());
   const [review, setReview] = useState(null);
   const [reviewError, setReviewError] = useState("");
@@ -39,7 +65,7 @@ export default function FamilyInvitationPage() {
         rememberInvitation(token);
         setInvitation(result);
       }
-    }).catch((cause) => { if (active) { forgetInvitation(); setError(cause.message); } });
+    }).catch((cause) => { if (active) { forgetInvitation(); setExpired(isExpiredInvitation(cause)); setError(cause.message); } });
     return () => { active = false; };
   }, [token]);
 
@@ -50,7 +76,7 @@ export default function FamilyInvitationPage() {
       if (!active) return;
       setReview(result);
       setValues(result.profile || {});
-    }).catch((failure) => { if (active) setReviewError(failure.message); });
+    }).catch((failure) => { if (active) { if (isExpiredInvitation(failure)) setExpired(true); setReviewError(failure.message); } });
     return () => { active = false; };
   }, [invitation, signedIn, token]);
 
@@ -66,6 +92,7 @@ export default function FamilyInvitationPage() {
       if (action === "accept") setAccepted(true);
       else navigate("/family", { replace: true });
     } catch (cause) {
+      if (isExpiredInvitation(cause)) setExpired(true);
       setError(cause.message);
     } finally {
       setBusy(false);
@@ -93,6 +120,8 @@ export default function FamilyInvitationPage() {
       </section>
     </main>
   );
+
+  if (expired || !token || !connectionsEnabled) return <UnavailableInvitation expired={expired} inviterName={invitation?.inviterName} />;
 
   if (token && connectionsEnabled && invitation) return (
     <main className="fk-recipient-invite">
