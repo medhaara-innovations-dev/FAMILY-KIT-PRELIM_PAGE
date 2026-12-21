@@ -74,7 +74,7 @@ const PROFILE_API_URL =
 
 const COGNITO_DOMAIN =
 
-  "https://ap-south-1aiy55ic92.auth.ap-south-1.amazoncognito.com";
+  "https://familykit-mumbai-auth-20261219.auth.ap-south-1.amazoncognito.com";
 
 
 
