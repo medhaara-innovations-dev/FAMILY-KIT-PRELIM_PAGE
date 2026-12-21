@@ -9825,6 +9825,21 @@ body {
 .fk-install-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .fk-install-actions button { min-height: 44px; cursor: pointer; }
 .fk-install-actions button:focus-visible { outline: 2px solid var(--fk-preview-purple); outline-offset: 2px; }
+.fk-install-actions button:disabled { cursor: wait; opacity: .65; }
+
+@media (max-width: 600px) {
+  .fk-install-prompt {
+    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    width: auto;
+    max-width: 360px;
+    margin-inline: auto;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px;
+  }
+  .fk-install-prompt img { width: 36px; height: 36px; }
+  .fk-install-actions button { min-height: 44px; padding-inline: 14px; }
+}
 
 html[data-motion] .fk-install-prompt { animation: fk-preview-rise 240ms var(--fk-preview-ease) backwards; }
 .fk-preview-hero {

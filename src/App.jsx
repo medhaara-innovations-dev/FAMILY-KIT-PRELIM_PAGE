@@ -2163,6 +2163,7 @@ function subscribeToNavigationLayout(listener) {
 
 function FamilyKitInstallPrompt() {
   const [installEvent, setInstallEvent] = useState(null);
+  const [installing, setInstalling] = useState(false);
   const [showAppleInstructions, setShowAppleInstructions] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -2217,11 +2218,16 @@ function FamilyKitInstallPrompt() {
   }
 
   async function install() {
+    if (!installEvent || installing) return;
+    setInstalling(true);
     try {
       await installEvent.prompt();
+      await installEvent.userChoice;
     } catch {
       // The browser may withdraw an install offer before the user acts.
     } finally {
+      setInstallEvent(null);
+      setInstalling(false);
       dismiss();
     }
   }
@@ -2237,8 +2243,8 @@ function FamilyKitInstallPrompt() {
           ? "Open FamilyKit directly from your device’s home screen."
           : "In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add."}</p>
         <div className="fk-install-actions">
-          {installEvent && <button type="button" className="fk-preview-join" onClick={install}>Install</button>}
-          <button type="button" className="fk-preview-hero-secondary" onClick={dismiss}>Not now</button>
+          {installEvent && <button type="button" className="fk-preview-join" onClick={install} disabled={installing}>Install</button>}
+          <button type="button" className="fk-preview-hero-secondary" onClick={dismiss} disabled={installing}>Not now</button>
         </div>
       </div>
     </aside>
