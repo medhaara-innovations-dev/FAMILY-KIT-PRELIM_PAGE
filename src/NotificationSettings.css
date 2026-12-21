@@ -1,4 +1,16 @@
 .fk-push .fk-settings-row[aria-checked="true"] .fk-settings-toggle { background: #2d0b84; }
+.fk-my-profile-page.fk-push { background: linear-gradient(180deg, #d0c0f5 0, #efedf1 280px); }
+.fk-push .fk-my-profile-header { justify-content: flex-start; align-items: flex-start; gap: 12px; padding: 40px 22px 6px; background: transparent; }
+.fk-push .fk-my-profile-header button { flex: 0 0 34px; height: 34px; border: 1px solid white; background: #ffffff45; color: #18151d; }
+.fk-push .fk-my-profile-header h1 { font-size: clamp(19px, 5vw, 24px); color: #18151d; }
+.fk-push .fk-my-profile-header p { margin: 5px 0 0; color: #18151d; }
+.fk-push .fk-my-profile-main { padding: 0 30px 40px; }
+.fk-push-preferences { display: grid; gap: 12px; }
+.fk-push .fk-push-preferences .fk-settings-row { width: 100%; min-height: 62px; padding: 10px 14px 10px 11px; gap: 9px; text-align: left; border: 1px solid #bdb7c8; border-radius: 13px; background: #fbf9fc; box-shadow: 0 4px 9px #36215b14; }
+.fk-push .fk-settings-row-icon { flex-basis: 40px; height: 40px; border-radius: 9px; }
+.fk-push .fk-settings-row-copy strong { font-size: 15px; color: #18151d; }
+.fk-push .fk-settings-row-copy small { font-size: 11px; color: #18151d; }
+.fk-push-feedback { padding-top: 12px; }
 .fk-push .fk-settings-row[aria-checked="true"] .fk-settings-toggle::before { transform: translateX(13px); }
 .fk-push .fk-settings-toggle { flex-shrink: 0; }
 .fk-push .fk-settings-row:enabled { cursor: pointer; }

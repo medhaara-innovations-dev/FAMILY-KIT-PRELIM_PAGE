@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import webpush from "web-push";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import { getDueEventReminders, topics } from "../reminders.js";
+import { getDueEventReminders, topics, notificationGroups } from "../reminders.js";
 import { changes, dueMessages, validEndpoint, validSubscription, validTopics } from "../delivery.js";
 import { handler } from "../index.js";
 
@@ -51,6 +51,18 @@ test("only supported endpoints, keys and preferences", () => {
   assert(!validSubscription({endpoint:"https://fcm.googleapis.com/test",keys:{auth:"aa"}}));
   assert(validTopics(device.topics));
   assert(!validTopics(["constructor"]));
+});
+
+test("the three preference groups control reminder, update and suggestion delivery", () => {
+  for (const group of Object.values(notificationGroups)) assert(validTopics(group));
+  assert.equal(dueMessages([event], { ...device, topics: notificationGroups.reminders }, now).length, 1);
+  assert.equal(dueMessages([event], { ...device, topics: notificationGroups.updates }, now).length, 0);
+  const previous = { updates: "1.0.0", suggestions: ["old"] };
+  const current = { updates: "1.0.1", suggestions: ["old", "new"] };
+  assert.deepEqual(changes(previous, current, notificationGroups.updates).map(m => m.topic), ["updates"]);
+  assert.deepEqual(changes(previous, current, notificationGroups.suggestions).map(m => m.topic), ["suggestions"]);
+  assert.deepEqual(changes(current, { ...current, suggestions: [] }, notificationGroups.suggestions), []);
+  assert.deepEqual(changes({}, current, ["updates", "suggestions"]), []);
 });
 
 test("JWT ownership, subscriptions, encrypted push, deduplication and expired endpoints", async t => {

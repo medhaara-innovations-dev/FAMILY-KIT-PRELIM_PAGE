@@ -5,6 +5,9 @@ import { hash, validEndpoint, validSubscription, validTopics, dueMessages, chang
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TableName = process.env.PUSH_TABLE;
+const eventsTable = process.env.EVENTS_TABLE || "FamilyKit-Events";
+const scansTable = process.env.SCANS_TABLE || "FamilyKit-DocumentScanner";
+const connectionsTable = process.env.CONNECTIONS_TABLE || "FamilyKit-Connections";
 const conflict = e => e.name === "ConditionalCheckFailedException";
 function projection(fields) {
   if (!fields) return {};
@@ -55,7 +58,7 @@ async function keys() {
   return cachedKeys;
 }
 
-const connection = (pk, projection) => get({ pk }, "FamilyKit-Connections", projection);
+const connection = (pk, projection) => get({ pk }, connectionsTable, projection);
 const fingerprint = values => hash(JSON.stringify(values.sort()));
 
 async function snapshot(user, selected, withEvents) {
@@ -63,11 +66,14 @@ async function snapshot(user, selected, withEvents) {
   const events = [];
   const schedule = "eventId, startDate, endDate, startTime, allDay, recurrence, kind, category, familyEvent, completed, completedOccurrences, exceptions";
   const reminders = schedule + ", reminderTime";
-  if (withEvents) events.push(...await records("FamilyKit-Events", user, reminders));
-  if (selected.includes("scans")) {
-    const scans = await records("FamilyKit-DocumentScanner", user, "documentId, scanStatus, internalKind");
-    activity.scans = scans.filter(row => !row.internalKind && ["READY","FAILED","STALLED","VALIDATION_BLOCKED"].includes(row.scanStatus))
+  if (withEvents) events.push(...await records(eventsTable, user, reminders));
+  if (selected.includes("updates") && process.env.APP_RELEASE) activity.updates = process.env.APP_RELEASE;
+  if (selected.includes("scans") || selected.includes("suggestions")) {
+    const scans = await records(scansTable, user, "documentId, scanStatus, internalKind, reviewPending");
+    if (selected.includes("scans")) activity.scans = scans.filter(row => !row.internalKind && ["READY","FAILED","STALLED","VALIDATION_BLOCKED"].includes(row.scanStatus))
       .map(row => hash(row.documentId + row.scanStatus)).sort();
+    if (selected.includes("suggestions")) activity.suggestions = scans.filter(row => !row.internalKind && row.reviewPending &&
+      ["READY", "FAILED", "STALLED", "VALIDATION_BLOCKED"].includes(row.scanStatus)).map(row => hash(row.documentId + row.scanStatus)).sort();
   }
   if (selected.some(t => ["family","connections","sharing"].includes(t))) {
     const membership = await connection("USER#" + user, "familyId, connectionFamilyIds");
@@ -83,7 +89,7 @@ async function snapshot(user, selected, withEvents) {
       peers.push(peer);
       // The calendar currently exposes one linked family's shared events.
       if (withEvents && peers.length === 1 && selected.includes("family")) {
-        const shared = await records("FamilyKit-Events", peer, schedule, true);
+        const shared = await records(eventsTable, peer, schedule, true);
         events.push(...shared.map(e => ({ ...e, shared: true, eventId: "shared-" + e.eventId })));
       }
       if (!selected.includes("sharing")) continue;

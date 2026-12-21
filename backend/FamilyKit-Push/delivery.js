@@ -36,7 +36,7 @@ export function dueMessages(events, device, now) {
 
 export function changes(previous, current, selected) {
   return Object.keys(current).filter(topic => selected.includes(topic) && previous?.[topic] &&
-    (topic === "scans" ? current.scans.some(value => !previous.scans.includes(value))
+    (["scans", "suggestions"].includes(topic) ? current[topic].some(value => !previous[topic].includes(value))
       : previous[topic] !== current[topic]))
     .map(topic => ({ topic, tag: hash(topic + previous[topic] + current[topic]) }));
 }

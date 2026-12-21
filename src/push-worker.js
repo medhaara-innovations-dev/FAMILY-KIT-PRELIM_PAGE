@@ -4,6 +4,8 @@ const notices = {
   connections: ["Your family connections have changed.", "family"],
   scans: ["A document scan has finished. Open FamilyKit to check the result.", "scanner"],
   sharing: ["Your document access has changed.", "documents"],
+  updates: ["A new FamilyKit version is available.", "settings"],
+  suggestions: ["A document needs your attention. Open FamilyKit to review it.", "documents"],
 };
 
 self.addEventListener("push", event => {

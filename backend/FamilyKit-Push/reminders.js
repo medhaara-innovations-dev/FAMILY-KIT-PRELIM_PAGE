@@ -14,6 +14,14 @@ export const topics = {
   sharing: "Document access changes",
   connections: "Family connections",
   scans: "Scan results",
+  updates: "App Updates",
+  suggestions: "Smart Suggestions",
+};
+
+export const notificationGroups = {
+  reminders: ["tasks", "events", "work", "health", "occasions", "family", "bills", "insurance", "documents", "notes"],
+  updates: ["updates"],
+  suggestions: ["suggestions"],
 };
 
 const categoryTopics = {
