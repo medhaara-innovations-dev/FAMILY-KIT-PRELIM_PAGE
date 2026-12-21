@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BellRing, ChevronLeft, History, Sparkles, Send } from "lucide-react";
+import { BellRing, ChevronLeft, History, Sparkles } from "lucide-react";
 import { getStoredSessionSubject } from "./auth/sessionManager.js";
 import { notificationGroups } from "../backend/FamilyKit-Push/reminders.js";
-import { pushSupported, getPushState, enablePush, disablePush, pushRequest, savePushTopics } from "./api/pushApi.js";
+import { pushSupported, getPushState, enablePush, disablePush, savePushTopics } from "./api/pushApi.js";
 import "./MyProfile.css";
 import "./NotificationSettings.css";
 
@@ -71,7 +71,7 @@ export default function NotificationSettings() {
   }
 
   return <div className="fk-my-profile-page fk-profile-settings-page fk-push">
-    <header className="fk-my-profile-header fk-glass-header">
+    <header className="fk-push-header">
       <button type="button" aria-label="Back to Profile & Settings" onClick={() => navigate("/my-profile")}><ChevronLeft size={22} /></button>
       <div><h1>Manage Notifications</h1><p>Select your preferred notifications</p></div>
     </header>
@@ -85,10 +85,6 @@ export default function NotificationSettings() {
         {!supported ? <p>Use the installed FamilyKit app or a supported browser over HTTPS. On iPhone, add FamilyKit to your Home Screen and open it there.</p>
           : blocked ? <p>Notifications are blocked. Allow them in your device or browser settings and reopen this screen.</p>
           : !state && !error ? <p role="status">Checking this device…</p> : null}
-        {enabled && !blocked && <button type="button" className="fk-settings-edit" disabled={busy} onClick={() => run(async () => {
-          await pushRequest("test", { endpoint: state.subscription.endpoint });
-          setMessage("Test requested. Check your notifications.");
-        })}><Send size={15} /> Send test notification</button>}
         {error && <p role="alert">{error} <button type="button" className="fk-push-retry" onClick={() => setRefresh(n => n + 1)}>Retry</button></p>}
         <span className="fk-push-status" role="status">{message}</span>
       </section>
