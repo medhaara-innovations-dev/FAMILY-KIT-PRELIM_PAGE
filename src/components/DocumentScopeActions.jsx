@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Download, Eye, Lock, Share2, Trash2, UserRound, X } from "lucide-react";
+import { ChevronRight, Download, Eye, Link2, Lock, Share2, Trash2, UsersRound, UserRound, X } from "lucide-react";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan } from "../api/documentScannerApi.js";
+import "./DocumentScopeActions.css";
 
 const accessId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
 const ACCOUNT_PROFILE = "PROFILE#SELF";
@@ -134,11 +135,21 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
     setBusy(false);
   }
 
-  return <dialog ref={dialog} className="fk-document-dialog fk-identity-actions-dialog fk-document-scope-dialog"
+  const choosingRecipient = mode === "access" && !recipient;
+
+  return <dialog ref={dialog} className={`fk-document-dialog fk-identity-actions-dialog fk-document-scope-dialog${choosingRecipient ? " fk-document-access-picker" : ""}`}
     aria-label={scope.title} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
     <button type="button" className="fk-document-close" aria-label="Close actions" disabled={busy}
       onClick={() => dialog.current.close()}><X size={18} /></button>
-    <h2>{scope.title}</h2>
+    <h2>{mode === "access" ? "Manage Access" : scope.title}</h2>
+    {choosingRecipient && <div className="fk-access-illustration" aria-hidden="true">
+      <div className="fk-access-illustration-paper">
+        <span /><span /><span />
+        <UsersRound size={45} strokeWidth={2.5} />
+      </div>
+      <div className="fk-access-illustration-link"><Link2 size={25} strokeWidth={2.8} /></div>
+      <div className="fk-access-illustration-sparks"><i /><i /><i /></div>
+    </div>}
     {!scope.memberId && <label>Family member
       <select value={member} disabled={busy} onChange={(event) => select(mode, event.target.value)}>
         <option value="">Choose a family member</option>
@@ -153,15 +164,15 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
       </button>
     </>}
     {mode === "access" && member && (permissions ? <div className="fk-document-access">
-      <p>{chosen.length} current {chosen.length === 1 ? "document" : "documents"} for {name}</p>
+      <p className="fk-document-access-count"><strong>{chosen.length}</strong> current {chosen.length === 1 ? "document" : "documents"} for <strong>{name}</strong></p>
       {!recipient ? <>
         <h3>Choose a connected family member</h3>
-        {permissions.recipients.map((person) => <button type="button" key={person.id} onClick={() => {
+        <div className="fk-document-access-members">{permissions.recipients.map((person) => <button className="fk-document-access-member" type="button" key={person.id} onClick={() => {
           setRecipient(person.id);
           setMessage("");
           setError("");
           setPermissionsToGrant(commonPermissions(person, chosen));
-        }}><UserRound size={18} /> {person.name}<ChevronRight size={17} /></button>)}
+        }}><UserRound size={22} aria-hidden="true" /><span>{person.name}</span><ChevronRight size={20} aria-hidden="true" /></button>)}</div>
         {!permissions.recipients.length && <p>Connect a family account to share these documents.</p>}
       </> : <form onSubmit={(event) => { event.preventDefault(); void saveAccess(); }}>
         <button type="button" className="fk-document-access-recipient" disabled={busy} onClick={() => {
