@@ -432,7 +432,7 @@ export default function CategoriesPage() {
   const familyFilters = buildFamilyFilters([
     ...(connectedMember ? [connectedMember] : []),
     ...managedMembers.filter(({ memberId }) => memberId !== connectedMember?.linkedMemberId),
-    ...sharedMembers.filter(({ memberId }) => memberId !== SELF_PROFILE_ID || !connectedOwnerId)
+    ...sharedMembers.filter(({ memberId, isRecipientProfile }) => !isRecipientProfile && (memberId !== SELF_PROFILE_ID || !connectedOwnerId))
       .map((member) => ({ ...member, memberId: `shared:${member.memberId}`, shared: true })),
   ]);
   const [categoryRecords, setCategoryRecords] = useState({});
@@ -444,24 +444,28 @@ export default function CategoriesPage() {
     listDependentProfiles(controller.signal).then(({ members }) => {
       if (controller.signal.aborted) return;
       setSharedMembers(members);
-      setSelectedFamily((previous) => previous.startsWith("shared:") &&
-        !members.some(({ memberId }) => previous === `shared:${memberId}`) ? "all-family" : previous);
+      setSelectedFamily((previous) => {
+        if (!previous.startsWith("shared:")) return previous;
+        const match = members.find(({ memberId }) => previous === `shared:${memberId}`);
+        return match?.isRecipientProfile ? SELF_PROFILE_ID : match ? previous : "all-family";
+      });
     }).catch(() => { if (!controller.signal.aborted) setSharedError("Unable to load shared family profiles."); });
     return () => controller.abort();
   }, [familyRetry]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const applicable = sharedMembers.filter(({ memberId }) =>
+    const applicable = sharedMembers.filter(({ memberId, isRecipientProfile }) =>
       selectedFamily === "all-family" || selectedFamily === `shared:${memberId}` ||
+      (isRecipientProfile && selectedFamily === SELF_PROFILE_ID) ||
       (memberId === SELF_PROFILE_ID && selectedFamily === connectedOwnerId));
     setSharedDocuments([]);
     setSharedDocumentsError("");
     if (!applicable.length) return;
-    Promise.allSettled(applicable.map(async ({ memberId }) => {
+    Promise.allSettled(applicable.map(async ({ memberId, isRecipientProfile }) => {
       const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
       return permitted.map(({ id, fileName, permissions, category, subcategory }) => ({
-        documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`, category, subcategory,
+        documentId: `shared:${memberId}:${id}`, fileName, memberId: isRecipientProfile ? SELF_PROFILE_ID : `shared:${memberId}`, category, subcategory,
         sharedSource: { memberId, documentId: id }, permissions,
       }));
     })).then(async (results) => {

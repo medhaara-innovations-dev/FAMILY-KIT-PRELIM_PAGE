@@ -80,7 +80,7 @@ export const listDependentProfiles = (signal) => request("/dependent-profiles", 
 // Document queries still need the full list, including this entry.
 export async function listSharedDependents(signal) {
   const { members } = await listDependentProfiles(signal);
-  return members.filter(member => member.memberId !== SELF_PROFILE_ID);
+  return members.filter(member => member.memberId !== SELF_PROFILE_ID && !member.isRecipientProfile);
 }
 export const dependentProfileAction = (action, data, signal) => request(`/dependent-profiles/${action}`, { data, signal });
 

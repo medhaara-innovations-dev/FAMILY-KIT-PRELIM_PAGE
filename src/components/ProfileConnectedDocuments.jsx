@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, ChevronDown, ChevronLeft, EllipsisVertical, Eye, EyeOff, FileText, IdCard, Landmark, ShieldCheck } from "lucide-react";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
+import { connectionsEnabled, dependentProfileAction, listDependentProfiles } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { documentCategoryAppearance } from "../CategoriesPage.jsx";
 import DocumentScopeActions from "./DocumentScopeActions.jsx";
@@ -172,17 +172,23 @@ function DocumentThumbnail({ item, obscured, sharedMemberId }) {
   </span>;
 }
 
-function useConnectedDocuments(connected) {
+function useConnectedDocuments(connected, ownProfile) {
   const [state, setState] = useState({ documents: null, error: "" });
   useEffect(() => {
-    if (!connected) return;
+    if (!connectionsEnabled || (!connected && !ownProfile)) return;
     let request;
     async function refresh() {
       request?.abort();
       request = new AbortController();
       const { signal } = request;
       try {
-        const { documents } = await dependentProfileAction("open", { memberId: SELF_PROFILE_ID }, signal);
+        const sourceIds = connected ? [SELF_PROFILE_ID] : (await listDependentProfiles(signal)).members
+          .filter(member => member.isRecipientProfile).map(member => member.memberId);
+        const results = await Promise.all(sourceIds.map(async memberId => {
+          const { documents } = await dependentProfileAction("open", { memberId }, signal);
+          return documents.map(item => ({ ...item, sharedMemberId: memberId }));
+        }));
+        const documents = results.flat();
         if (!signal.aborted) setState({ documents, error: "" });
       } catch (error) {
         if (signal.aborted) return;
@@ -196,14 +202,15 @@ function useConnectedDocuments(connected) {
       request.abort();
       window.removeEventListener("focus", refresh);
     };
-  }, [connected]);
+  }, [connected, ownProfile]);
   return state;
 }
 
 export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, memberName = "Me",
   accessEnabled = true, manageEnabled = true, sharedRecords, connected = false, profileLayout = true, onDocumentTotal }) {
   const readOnly = Array.isArray(sharedRecords);
-  const incoming = useConnectedDocuments(connected);
+  const ownProfile = accessEnabled && !readOnly && !connected && memberId === SELF_PROFILE_ID;
+  const incoming = useConnectedDocuments(connected, ownProfile);
   const { documents, error } = useDocuments(accessEnabled && !readOnly, true, true);
   const [tab, setTab] = useState(readOnly || connected ? "shared" : "mine");
   const [selection, setSelection] = useState(null);
@@ -231,9 +238,10 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const shared = readOnly || connected
     ? (received || []).map(item => ({
         ...item, documentId: item.id, sharedByName: connected ? memberName : item.sharedByName,
-        sharedMemberId: sourceMember,
+        sharedMemberId: item.sharedMemberId || sourceMember,
       }))
-    : owned.filter((item) => accessFor(grants, item).length > 0);
+    : [...owned.filter((item) => accessFor(grants, item).length > 0),
+      ...(ownProfile ? (incoming.documents || []).map(item => ({ ...item, documentId: item.id })) : [])];
   const loaded = (!connected || (received && !incoming.error)) && (readOnly || !accessEnabled || documents);
   const documentTotal = loaded
     ? new Set([...records, ...shared].map(({ documentId }) => documentId)).size : null;
@@ -245,7 +253,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const receivedTab = tab === "shared" && (connected || readOnly);
   const visible = tab === "shared" ? shared : records;
   const selectedRecords = useRef([]);
-  selectedRecords.current = visible.filter((item) => selection?.includes(item.documentId));
+  selectedRecords.current = visible.filter((item) => !item.sharedMemberId && selection?.includes(item.documentId));
 
   useEffect(() => {
     if (!selection?.length || typeof navigator.share !== "function" || !navigator.canShare) return;
@@ -341,7 +349,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   return <section className={`fk-profile-connected-docs fk-profile-records${profileLayout ? " fk-profile-records--reference" : ""}`}>
     <header className="fk-profile-records-heading">
       <h3>Connected Documents</h3>
-      {profileLayout && !receivedTab && !selection && visible.length > 0 &&
+      {profileLayout && !receivedTab && !selection && visible.some(item => !item.sharedMemberId) &&
         <button type="button" aria-label="Select documents" onClick={() => setSelection([])}>Select</button>}
     </header>
     <div className="fk-profile-document-filters" role="group" aria-label="Document ownership">
@@ -368,8 +376,8 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     {selectionError && <p role="alert">{selectionError}</p>}
     {accessEnabled && !readOnly && !documents && !error && <p role="status">Loading documents…</p>}
     {accessEnabled && error && <p role="alert">{error}</p>}
-    {receivedTab && connected && !received && <p role="status">Loading shared documents…</p>}
-    {receivedTab && connected && incoming.error && <p role="alert">{incoming.error}</p>}
+    {tab === "shared" && (connected || ownProfile) && !incoming.documents && !incoming.error && <p role="status">Loading shared documents…</p>}
+    {tab === "shared" && (connected || ownProfile) && incoming.error && <p role="alert">{incoming.error}</p>}
     {tab === "shared" && permissionState.error && <p role="alert">{permissionState.error}</p>}
     {categories.map((category, index) => {
       const records = visible.filter((item) => displayCategory(item) === category);
@@ -389,8 +397,8 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         <div className="fk-profile-record-grid">
           {records.length === 0 && <p>No documents in this category.</p>}
           {records.map((item) => profileLayout ? <ProfileDocumentTile key={item.documentId} item={item} onOpen={open}
-            sharedMemberId={item.sharedMemberId} selecting={Boolean(selection)}
-            selected={Boolean(selection?.includes(item.documentId))} onSelect={receivedTab ? undefined : toggleSelection} />
+            sharedMemberId={item.sharedMemberId} selecting={Boolean(selection) && !item.sharedMemberId}
+            selected={Boolean(selection?.includes(item.documentId))} onSelect={receivedTab || item.sharedMemberId ? undefined : toggleSelection} />
             : <button type="button" className="fk-profile-record-tile" key={item.documentId}
             onClick={(event) => open(item, event.currentTarget)}>
             <FileText size={20} aria-hidden="true" />
