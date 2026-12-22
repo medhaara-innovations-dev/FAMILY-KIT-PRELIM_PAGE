@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronRight, Download, Eye, Link2, Lock, Share2, Trash2, UsersRound, UserRound, X } from "lucide-react";
+import { ChevronRight, Download, Eye, Link2, Lock, Share2, Trash2, Pencil, UsersRound, UserRound, X } from "lucide-react";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan } from "../api/documentScannerApi.js";
 import "./DocumentScopeActions.css";
+import { actions as optionalActions, documentGrantActions } from "./documentAccess.js";
 
 const accessId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
 const ACCOUNT_PROFILE = "PROFILE#SELF";
-const optionalActions = ["download", "share"];
-
-function commonPermissions(grant, documentIds) {
+function commonPermissions(grant, files) {
   return optionalActions.filter((action) =>
-    documentIds.length > 0 && documentIds.every((id) => grant?.documentPermissions?.[id]?.includes(action)));
+    files.length > 0 && files.every(file => documentGrantActions(grant, file)?.includes(action)));
 }
 
 export default function DocumentScopeActions({ scope, profiles, canManage, onClose }) {
@@ -40,10 +39,9 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
   const chosen = eligible.map(accessId).filter((id) => available.has(id));
   const currentGrant = permissions?.recipients.find(({ id }) => id === recipient);
   const allDocumentsShared = ["view", "edit"].includes(currentGrant?.profileAccess) && currentGrant.documentAccess === "future";
-  const sharedCount = allDocumentsShared ? chosen.length
-    : ["view", "edit"].includes(currentGrant?.profileAccess) && ["selected", "existing"].includes(currentGrant.documentAccess)
-      ? chosen.filter((id) => currentGrant.documentIds?.includes(id)).length : 0;
-  const savedPermissions = commonPermissions(currentGrant, chosen);
+  const chosenFiles = (permissions?.documents || []).filter(file => chosen.includes(file.id));
+  const sharedCount = chosenFiles.filter(file => documentGrantActions(currentGrant, file) !== null).length;
+  const savedPermissions = commonPermissions(currentGrant, chosenFiles);
   const hasChanges = sharedCount < chosen.length || optionalActions.some((action) =>
     savedPermissions.includes(action) !== permissionsToGrant.includes(action));
   const canSave = permissions?.supportsDocumentActions && chosen.length > 0 && !allDocumentsShared && hasChanges;
@@ -91,13 +89,16 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
       if (!chosen.length || chosen.some((id) => !valid.has(id))) throw new Error("The documents changed. Reopen Manage Access and try again.");
       const hasProfileAccess = ["view", "edit"].includes(grant.profileAccess);
       if (hasProfileAccess && grant.documentAccess === "future") {
-        throw new Error("This recipient has access to all current and future documents. Change that permission in the family profile first.");
+        throw new Error("This recipient has future document permissions. Change them in Access & Permissions first.");
       }
       {
-        const existing = hasProfileAccess && ["selected", "existing"].includes(grant.documentAccess)
+        const categoryMode = hasProfileAccess && grant.documentAccess === "categories";
+        const existing = hasProfileAccess && ["selected", "existing", "categories"].includes(grant.documentAccess)
           ? (grant.documentIds || []).filter((id) => valid.has(id)) : [];
         const ids = revoke ? existing.filter((id) => !chosen.includes(id)) : [...new Set([...existing, ...chosen])];
         const chosenSet = new Set(chosen);
+        const excluded = (grant.excludedDocumentIds || []).filter(id => valid.has(id) && !chosenSet.has(id));
+        if (categoryMode && revoke) excluded.push(...chosen);
         const documentPermissions = Object.fromEntries(ids.map((id) =>
           [id, !revoke && chosenSet.has(id) ? permissionsToGrant : grant.documentPermissions?.[id] || []]));
         if (ids.length > 200) throw new Error("This recipient would exceed the 200-document access limit.");
@@ -109,9 +110,10 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
         if (!latest.supportsDocumentActions) throw new Error("The server needs an update before document permissions can be saved.");
         const { permissions: saved } = await dependentProfileAction("grant", {
           memberId: member, recipient, relationship: grant.relationship,
-          profileAccess: member === ACCOUNT_PROFILE && !ids.length ? "none" : grant.profileAccess === "edit" ? "edit" : "view",
-          documentAccess: ids.length ? "selected" : "none",
-          documentIds: ids, documentPermissions, expectedRevision: grant.revision,
+          profileAccess: member === ACCOUNT_PROFILE && !ids.length && !categoryMode ? "none" : grant.profileAccess === "edit" ? "edit" : "view",
+          documentAccess: categoryMode ? "categories" : ids.length ? "selected" : "none",
+          documentIds: ids, documentPermissions, categoryPermissions: categoryMode ? grant.categoryPermissions : {},
+          excludedDocumentIds: categoryMode ? [...new Set(excluded)] : [], expectedRevision: grant.revision,
         });
         setPermissions({ ...latest, recipients: latest.recipients.map((entry) =>
           entry.id === recipient ? { ...entry, ...saved } : entry) });
@@ -190,7 +192,7 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
           setRecipient(person.id);
           setMessage("");
           setError("");
-          setPermissionsToGrant(commonPermissions(person, chosen));
+          setPermissionsToGrant(commonPermissions(person, chosenFiles));
         }}><UserRound size={22} aria-hidden="true" /><span>{person.name}</span><ChevronRight size={20} aria-hidden="true" /></button>)}</div>
       </> : <form onSubmit={(event) => { event.preventDefault(); void saveAccess(); }}>
         <button type="button" className="fk-document-access-recipient" disabled={busy} onClick={() => {
@@ -200,11 +202,11 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
         {chosen.length > 1 && <p>Saving applies the same permissions to all {chosen.length} documents.</p>}
         {!chosen.length && <p>No documents in this selection are available for sharing.</p>}
         {!permissions.supportsDocumentActions && <p>Document permissions require a server update.</p>}
-        {allDocumentsShared && <p>To change access to all current and future documents, use the family profile’s access settings.</p>}
+        {allDocumentsShared && <p>Manage current and future category permissions in Profile → Access & Permissions.</p>}
         {permissions.supportsDocumentActions && !allDocumentsShared && chosen.length > 0 && <fieldset disabled={busy}>
           <legend>Document permissions</legend>
           <div className="fk-document-access-option"><Eye size={17} /> View <small>Included</small></div>
-          {[["download", "Download", Download], ["share", "Share", Share2]].map(([action, label, Icon]) =>
+          {[["download", "Download", Download], ["share", "Share", Share2], ["edit", "Edit", Pencil], ["delete", "Delete", Trash2]].map(([action, label, Icon]) =>
             <label className="fk-document-access-option" key={action}><Icon size={17} /> {label}
               <input type="checkbox" checked={permissionsToGrant.includes(action)} onChange={(event) => {
                 const checked = event.target.checked;
@@ -212,10 +214,10 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
                 setPermissionsToGrant((current) => checked ? [...current, action] : current.filter((value) => value !== action));
               }} />
             </label>)}
-          <button type="button" aria-pressed={permissionsToGrant.length === 2} onClick={() => {
+          <button type="button" aria-pressed={permissionsToGrant.length === optionalActions.length} onClick={() => {
             setMessage("");
-            setPermissionsToGrant(permissionsToGrant.length === 2 ? [] : optionalActions);
-          }}>View, download &amp; share</button>
+            setPermissionsToGrant(permissionsToGrant.length === optionalActions.length ? [] : optionalActions);
+          }}>Full Access</button>
         </fieldset>}
         {canSave && <button className="fk-document-access-save" type="submit" disabled={busy}>Save Access</button>}
         {sharedCount > 0 && !allDocumentsShared && permissions.supportsDocumentActions &&

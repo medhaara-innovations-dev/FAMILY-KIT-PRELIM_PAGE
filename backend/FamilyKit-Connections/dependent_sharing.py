@@ -14,9 +14,35 @@ from botocore.exceptions import ClientError
 
 
 PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobile", "email", "address")
-DOCUMENT_MODES = {"none", "selected", "existing", "future"}
+DOCUMENT_MODES = {"none", "selected", "existing", "future", "categories"}
 SELF_PROFILE = "PROFILE#SELF"
-DOCUMENT_ACTIONS = {"download", "share"}
+DOCUMENT_ACTIONS = {"download", "share", "edit", "delete"}
+CATEGORY_SCOPES = {"Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
+                   "Bills & Warranties", "Warranties", "Property & Home", "Health & Records",
+                   "Legal & Family", "Vehicle & Travel", "Other Documents", "Nominees"}
+
+
+def category_scope(doc):
+    category = doc.get("category")
+    subtype = doc.get("subcategory", "").strip().lower()
+    if category == "Vehicles" or (category in (None, "Other Documents") and subtype == "vehicle registration"):
+        return "Vehicle & Travel"
+    if category == "Family" and subtype in {"ration card", "rice card", "birth certificate"}:
+        return "Legal & Family"
+    if category == "Bills & Warranties" and re.search(r"\b(?:warrant(?:y|ies)|invoice|receipt)\b", subtype):
+        return "Warranties"
+    if category == "Identity & Personal" and subtype not in {
+        "aadhaar card", "aadhar card", "aadhar", "aadhaar", "birth certificate", "caste certificate",
+        "driving licence", "driving license", "income certificate", "ews certificate", "pan card", "pan",
+        "ration card", "rice card", "voter card", "voter id", "voter id card", "bank passbook", "passport", "bank accounts"
+    }:
+        return "Other Documents"
+    return category if category in CATEGORY_SCOPES else "Other Documents"
+
+
+def document_actions(grant, doc):
+    return grant.get("documentPermissions", {}).get(doc["id"],
+        grant.get("categoryPermissions", {}).get(category_scope(doc), []))
 
 
 def json_profile(item):
@@ -105,8 +131,10 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         if grant and grant["documentAccess"] == "none":
             return []
         selected = set(grant.get("documentIds", [])) if grant else set()
+        excluded = set(grant.get("excludedDocumentIds", [])) if grant else set()
         return [item for item in projected_documents(owner, member_id)
-                if not grant or grant["documentAccess"] == "future" or item["id"] in selected]
+                if not grant or (item["id"] not in excluded and (grant["documentAccess"] == "future" or item["id"] in selected
+                or (grant["documentAccess"] == "categories" and category_scope(item) in grant.get("categoryPermissions", {}))))]
 
     def activity(owner, member_id):
         audit = get(f"DEPENDENT-HISTORY#{owner}#{member_id}") or {}
@@ -182,6 +210,44 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     if not peer:
         return reply(404, {"message": "No connected family account is available."})
 
+    if route == "POST /dependent-profiles/grant" and "grants" in body:
+        grants = body["grants"]
+        if (not isinstance(grants, list) or not 1 <= len(grants) <= 50
+                or any(not isinstance(entry, dict) or "grants" in entry or not isinstance(entry.get("memberId"), str)
+                       or "expectedRevision" not in entry for entry in grants)
+                or len({entry["memberId"] for entry in grants}) != len(grants)):
+            raise ValueError("Choose valid family profiles.")
+        pending = []
+        for entry in grants:
+            result = route_request(route, entry, user, db=db, table=table, members=members, s3=s3,
+                                   photo_bucket=photo_bucket, family_record=family_record, profile=profile,
+                                   get=get, transact=lambda *items: pending.append(items), reply=reply)
+            if result["statusCode"] != 200:
+                return result
+        guard = pending[0][0]
+        if any(items[0] != guard for items in pending):
+            return reply(409, {"message": "The connection changed. Reopen access settings."})
+        adds, removes = set(), set()
+        for _, index, _ in pending:
+            update = index["Update"]
+            target = adds if update["UpdateExpression"].startswith("ADD") else removes
+            target.update(update["ExpressionAttributeValues"][":member"])
+        if adds & removes or len(adds | removes) != len(grants):
+            raise ValueError("Choose each family profile once.")
+        # A transaction may address each DynamoDB item only once. Compute the index
+        # replacement from its current value and protect it with a compare-and-swap.
+        index_key = pending[0][1]["Update"]["Key"]["pk"]
+        previous = (get(index_key) or {}).get("memberIds")
+        final = (set(previous or ()) | adds) - removes
+        index_write = {"TableName": table.name, "Key": {"pk": index_key},
+                       "UpdateExpression": "SET memberIds = :final" if final else "REMOVE memberIds",
+                       "ConditionExpression": "memberIds = :before" if previous else "attribute_not_exists(memberIds)"}
+        args = {**({":final": final} if final else {}), **({":before": previous} if previous else {})}
+        if args:
+            index_write["ExpressionAttributeValues"] = args
+        transact(guard, {"Update": index_write}, *(items[2] for items in pending))
+        return reply(200, {"saved": True})
+
     raw_id = body.get("memberId")
     if not isinstance(raw_id, str):
         raise ValueError("Choose a managed family profile.")
@@ -199,8 +265,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 "supportsDocumentActions": True,
                 "recipients": [{"id": "connected", "name": (profile(peer) or {}).get("yourName") or "Connected member",
                                 "revision": (current or {}).get("revision", ""),
-                                **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "relationship") if current and field in current}}],
-                "documents": [{k: doc[k] for k in ("id", "fileName")} for doc in document_list(user, member_id)],
+                                **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "categoryPermissions", "excludedDocumentIds", "relationship") if current and field in current}}],
+                "documents": [{k: doc[k] for k in ("id", "fileName", "category", "subcategory") if k in doc} for doc in document_list(user, member_id)],
                 "activity": activity(user, member_id),
             })
         if body.get("recipient") != "connected":
@@ -208,7 +274,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         access, mode = body.get("profileAccess"), body.get("documentAccess")
         if access not in ("none", "view", "edit") or not isinstance(mode, str) or mode not in DOCUMENT_MODES:
             raise ValueError("Choose valid access permissions.")
-        if (member_id == SELF_PROFILE or linked(family, user, member_id)) and (access == "edit" or mode not in {"none", "selected"}):
+        if (member_id == SELF_PROFILE or linked(family, user, member_id)) and (access == "edit" or mode not in {"none", "selected", "categories"}):
             raise ValueError("Choose specific account documents to share.")
         relation = body.get("relationship") or item.get("relationship") or "Family member"
         if not isinstance(relation, str) or not 1 <= len(relation.strip()) <= 80:
@@ -218,9 +284,9 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             raise ValueError("Choose valid documents.")
         if access == "none":
             mode = "none"
-        if mode in {"selected", "existing"}:
+        if mode in {"selected", "existing", "categories"}:
             available = {doc["id"] for doc in projected_documents(user, member_id)}
-            if mode == "selected" and not set(ids) <= available:
+            if mode in {"selected", "categories"} and not set(ids) <= available:
                 raise ValueError("One of the selected documents is unavailable.")
             ids = sorted(set(current["documentIds"]) & available if mode == "existing" and current
                          and current.get("documentAccess") == "existing" and not body.get("refreshSnapshot")
@@ -231,7 +297,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             ids = []
         document_permissions = body.get("documentPermissions")
         if "documentPermissions" in body:
-            if ("expectedRevision" not in body or mode not in {"none", "selected"}
+            if ("expectedRevision" not in body or mode not in {"none", "selected", "categories"}
                     or not isinstance(document_permissions, dict) or not document_permissions.keys() <= set(ids)
                     or any(not isinstance(actions, list) or len(actions) > len(DOCUMENT_ACTIONS)
                            or any(not isinstance(action, str) or action not in DOCUMENT_ACTIONS for action in actions)
@@ -240,7 +306,20 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         else:
             document_permissions = {doc_id: actions for doc_id, actions in (current or {}).get("documentPermissions", {}).items()
                                     if doc_id in ids}
-        document_permissions = {doc_id: sorted(set(actions)) for doc_id, actions in document_permissions.items() if actions}
+        document_permissions = {doc_id: sorted(set(actions)) for doc_id, actions in document_permissions.items()}
+        category_permissions = body.get("categoryPermissions", {})
+        if (not isinstance(category_permissions, dict) or not category_permissions.keys() <= CATEGORY_SCOPES
+                or any(not isinstance(level, list) or any(not isinstance(action, str) or action not in DOCUMENT_ACTIONS for action in level)
+                       for level in category_permissions.values())
+                or (mode != "categories" and category_permissions)
+                or (mode == "categories" and "expectedRevision" not in body)):
+            raise ValueError("Choose valid category permissions.")
+        if current and current.get("documentAccess") == "categories" and "categoryPermissions" not in body:
+            return reply(409, {"message": "Manage category permissions in Access & Permissions first."})
+        excluded = body.get("excludedDocumentIds", [])
+        if (not isinstance(excluded, list) or len(excluded) > 200 or any(not isinstance(value, str) for value in excluded)
+                or (excluded and (mode != "categories" or not set(excluded) <= available or set(excluded) & set(ids)))):
+            raise ValueError("Choose valid document exclusions.")
         index = f"DEPENDENT-INDEX#{peer}#{user}"
         peer_guard = {"ConditionCheck": {"TableName": table.name, "Key": {"pk": family["pk"]},
                       "ConditionExpression": "firstUser = :first AND secondUser = :second AND attribute_not_exists(supersededBy)",
@@ -249,7 +328,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                          "UpdateExpression": ("DELETE" if access == "none" else "ADD") + " memberIds :member",
                          "ExpressionAttributeValues": {":member": {member_id}}}}
         grant = {"pk": key, "familyKey": family["pk"], "profileAccess": access, "documentAccess": mode,
-                 "documentIds": ids, "documentPermissions": document_permissions,
+                 "documentIds": ids, "documentPermissions": document_permissions, "categoryPermissions": category_permissions,
+                 "excludedDocumentIds": sorted(set(excluded)),
                  "relationship": relation.strip(), "revision": str(uuid4())}
         write = {"TableName": table.name, "Item": grant}
         if "expectedRevision" in body:
@@ -263,7 +343,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 write["ExpressionAttributeValues"] = {":activeFamily": family["pk"]}
         transact(peer_guard, index_change, {"Put": write})
         return reply(200, {"permissions": {field: grant[field] for field in
-                           ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "relationship")}})
+                           ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "categoryPermissions", "excludedDocumentIds", "relationship")}})
 
     grant = get(grant_key(user, peer, member_id))
     item = shareable_profile(peer, member_id) if grant and grant.get("familyKey") == family["pk"] else None
@@ -274,7 +354,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                                        "profileAccess": "view" if member_id == SELF_PROFILE or linked(family, peer, member_id) else grant["profileAccess"],
                                        "photoUrl": profile_photo(peer, member_id, item), "updatedAt": item.get("updatedAt", "")},
                            "documents": [{**{field: doc[field] for field in ("id", "fileName", "category", "subcategory") if field in doc},
-                                          "permissions": grant.get("documentPermissions", {}).get(doc["id"], [])}
+                                          "permissions": document_actions(grant, doc)}
                                          for doc in document_list(peer, member_id, grant)],
                            "activity": [] if member_id == SELF_PROFILE else activity(peer, member_id)})
     if route == "POST /dependent-profiles/document":
@@ -307,8 +387,33 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                                              if field.get("id") == "familykit-bill-paid-date"]
             return reply(200, {"details": public_detail})
         if action != "view" and (not isinstance(action, str)
-                                 or action not in grant.get("documentPermissions", {}).get(doc["id"], [])):
+                                 or action not in document_actions(grant, doc)):
             return reply(403, {"message": "You do not have permission for this document action."})
+        if action in {"edit", "delete"}:
+            # Use the original owner service for deletion and its existing cleanup logic.
+            if not os.environ.get("PUBLIC_LAZY_ENROLLMENT"):
+                return reply(503, {"message": "Shared document changes are unavailable."})
+            source, document_id = doc["id"].split(":", 1)
+            scanner = source == "scan"
+            function = os.environ.get("SCANS_TABLE" if scanner else "UPLOADS_FUNCTION")
+            if not function:
+                return reply(503, {"message": "Shared document changes are unavailable."})
+            payload = {"expectedMemberId": member_id}
+            if action == "edit":
+                name = body.get("fileName")
+                if not isinstance(name, str) or not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name.strip()):
+                    raise ValueError("Enter a valid document name.")
+                payload["fileName"] = name.strip()
+            route = ("POST" if action == "edit" else "DELETE") + (" /scans/{documentId}" if scanner else " /documents/{documentId}")
+            if action == "edit":
+                route += "/rename"
+            event = {"routeKey": route, "pathParameters": {"documentId": document_id},
+                     "body": json.dumps(payload), "requestContext": {"authorizer": {"jwt": {"claims": {"sub": peer, "token_use": "access"}}}}}
+            result = boto3.client("lambda").invoke(FunctionName=function, Payload=json.dumps(event).encode())
+            response = json.load(result["Payload"])
+            if result.get("FunctionError") or response.get("statusCode") != 200:
+                return reply(409, {"message": "The document could not be changed. Refresh and try again."})
+            return reply(200, {"saved": True} if action == "edit" else {"deleted": True})
         url = s3.generate_presigned_url("get_object", Params={"Bucket": doc["bucket"], "Key": doc["key"],
                                        "ResponseContentDisposition": "attachment" if action == "download" else "inline"}, ExpiresIn=60)
         return reply(200, {"url": url})

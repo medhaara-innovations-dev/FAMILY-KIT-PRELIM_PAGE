@@ -70,7 +70,21 @@ def lambda_handler(event, _context):
         uid = identity((event.get("pathParameters") or {}).get("documentId", ""))
         key = {"userId": user, "documentid": uid}
         existing = documents.get_item(Key=key, ConsistentRead=True).get("Item")
+        if route == "POST /documents/{documentId}/rename":
+            data = json.loads(event.get("body") or "{}")
+            name = data.get("fileName")
+            if not existing or existing.get("deleted") or existing.get("memberId") != data.get("expectedMemberId"):
+                return response(404, {"message": "Document not found."})
+            if not isinstance(name, str) or not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name.strip()):
+                return response(400, {"message": "Enter a valid document name."})
+            documents.update_item(Key=key, UpdateExpression="SET fileName = :name",
+                                  ConditionExpression="memberId = :member AND s3Key = :object",
+                                  ExpressionAttributeValues={":name": name.strip(), ":member": existing["memberId"], ":object": existing["s3Key"]})
+            return response(200, {"saved": True})
         if route == "DELETE /documents/{documentId}":
+            expected_member = json.loads(event.get("body") or "{}").get("expectedMemberId")
+            if expected_member and (not existing or existing.get("deleted") or existing.get("memberId") != expected_member):
+                return response(404, {"message": "Document not found."})
             if not existing:
                 return response(404, {"message": "Document not found."})
             # Preserve the ID so an old completion request cannot recreate this record.

@@ -57,7 +57,7 @@ def grant(owner, ids, actions):
                    'documentIds': ids, 'documentPermissions': actions, 'expectedRevision': revision})
 
 
-owner = peer = upload_id = connection_id = scan_key = linked_member = None
+owner = peer = upload_id = connection_id = scan_key = linked_member = future_key = None
 try:
     owner, owner_sub = identity('Sharing Owner')
     peer, _ = identity('Sharing Recipient')
@@ -112,6 +112,40 @@ try:
     grant(owner, [], {})
     request('/dependent-profiles/open', peer, MEMBER, 404)
     print('Document listing, view, download, share, isolation and revocation passed.', flush=True)
+    if '--categories' in sys.argv:
+        assert linked_member, 'Use --linked with --categories.'
+        self_profile = {'memberId': 'PROFILE#SELF'}
+        all_actions = ['download', 'share', 'edit', 'delete']
+        def category_grant(profile, rules):
+            current = request('/dependent-profiles/permissions', owner, profile)['recipients'][0]
+            return {**profile, 'recipient': 'connected', 'profileAccess': 'view', 'documentAccess': 'categories',
+                    'categoryPermissions': rules, 'documentIds': [], 'documentPermissions': {},
+                    'excludedDocumentIds': [], 'expectedRevision': current['revision']}
+        request('/dependent-profiles/grant', owner, {'grants': [
+            category_grant(MEMBER, {'Identity & Personal': all_actions, 'Other Documents': all_actions}),
+            category_grant(self_profile, {'Insurance': all_actions}),
+        ]})
+        assert request('/dependent-profiles/open', peer, self_profile)['documents'] == []
+        future_id = str(uuid4())
+        future_key = {'userId': owner_sub, 'documentId': future_id}
+        future_object = f'documents/{owner_sub}/{future_id}'
+        s3.put_object(Bucket=BUCKET, Key=future_object, Body=content, ContentType='application/pdf', ExpectedBucketOwner=ACCOUNT)
+        db.Table('familykit-mumbai-scanner').put_item(Item={**future_key, **self_profile, 'objectKey': future_object,
+            'fileName': 'future.pdf', 'scanStatus': 'READY', 'category': 'Insurance', 'subcategory': 'Policy'})
+        assert {doc['id'] for doc in request('/dependent-profiles/open', peer, self_profile)['documents']} == {'scan:' + future_id}
+        for doc_id in ids:
+            request('/dependent-profiles/document', stranger, {**MEMBER, 'documentId': doc_id, 'action': 'delete'}, 404)
+            request('/dependent-profiles/document', peer, {**MEMBER, 'documentId': doc_id, 'action': 'edit', 'fileName': 'renamed.pdf'})
+        assert {doc['fileName'] for doc in request('/dependent-profiles/open', peer, MEMBER)['documents']} == {'renamed.pdf'}
+        rules = {'Identity & Personal': all_actions, 'Other Documents': all_actions}
+        request('/dependent-profiles/grant', owner, {**category_grant(MEMBER, rules), 'excludedDocumentIds': [ids[1]]})
+        request('/dependent-profiles/document', peer, {**MEMBER, 'documentId': ids[1], 'action': 'delete'}, 404)
+        request('/dependent-profiles/grant', owner, category_grant(MEMBER, rules))
+        for doc_id in ids:
+            request('/dependent-profiles/document', peer, {**MEMBER, 'documentId': doc_id, 'action': 'delete'})
+        assert request('/dependent-profiles/open', peer, MEMBER)['documents'] == []
+        request('/dependent-profiles/document', peer, {**self_profile, 'documentId': 'scan:' + future_id, 'action': 'delete'})
+        print('Atomic multi-profile categories, future sharing, rename, delete, and individual exclusions passed.', flush=True)
 finally:
     if connection_id:
         request('/family-connection/disconnect', owner, {'connectionId': connection_id})
@@ -120,6 +154,9 @@ finally:
     if scan_key:
         db.Table('familykit-mumbai-scanner').delete_item(Key=scan_key)
         s3.delete_object(Bucket=BUCKET, Key=object_key, ExpectedBucketOwner=ACCOUNT)
+    if future_key:
+        db.Table('familykit-mumbai-scanner').delete_item(Key=future_key)
+        s3.delete_object(Bucket=BUCKET, Key=future_object, ExpectedBucketOwner=ACCOUNT)
     if linked_member:
         db.Table('familykit-mumbai-family-members').delete_item(Key={'userId': owner_sub, 'memberId': linked_member})
     for email, sub in users:

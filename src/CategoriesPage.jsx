@@ -63,6 +63,7 @@ export { documentSection } from "./components/savedDocumentRoute.mjs";
 import VehicleTravelGroups from "./components/VehicleTravelGroups.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import SharedDocumentMutations from "./components/SharedDocumentMutations.jsx";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 
@@ -411,6 +412,11 @@ export default function CategoriesPage() {
   const [sharedMembers, setSharedMembers] = useState([]);
   const [sharedDocumentResults, setSharedDocuments] = useState([]);
   const [familyRetry, setFamilyRetry] = useState(0);
+  useEffect(() => {
+    const refresh = () => setFamilyRetry(value => value + 1);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    return () => window.removeEventListener(DOCUMENT_SAVED, refresh);
+  }, []);
   const connectedMember = useConnectedFamilyMember(true, familyRetry);
   const connectedOwnerId = connectedMember?.memberId;
   const sharedDocuments = sharedDocumentResults.map((item) => ({
@@ -1401,6 +1407,7 @@ export default function CategoriesPage() {
                     <div className="fk-cat-document-actions">
                       <button type="button" onClick={() => openSharedDocument(record.sharedSource)}>View shared document</button>
                     </div>
+                    <SharedDocumentMutations item={record} onChanged={action => { if (action === "delete") openSection(section?.[0], null, selectedType); }} />
                   </section> : <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
                     <h3>{record.fileName}</h3>

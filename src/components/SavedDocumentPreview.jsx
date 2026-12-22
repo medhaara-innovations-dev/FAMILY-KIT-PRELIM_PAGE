@@ -7,6 +7,7 @@ import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import SharedByRow from "./SharedByRow.jsx";
+import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 import "./IdentityDocumentPreview.css";
 
 const identityNumberActions = {
@@ -245,6 +246,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       </footer>}
       {detailsOnly && error && pages?.length > 0 && <p role="alert">{error}</p>}
       {detailsOnly && details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
+      {!profilePreview && <SharedDocumentMutations item={item} />}
     </section>;
   }
   if (identityPreview) {
@@ -282,6 +284,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         <button type="button" disabled={!canShare || busy} onClick={() => action("share")}><Share2 size={16} aria-hidden="true" /> Share</button>
       </footer>
       {error && pages?.length > 0 && <p role="alert">{error}</p>}
+      {!profilePreview && <SharedDocumentMutations item={item} />}
       <dialog ref={pageViewer} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}>
         <button type="button" aria-label="Close full screen" onClick={() => pageViewer.current?.close()}><X size={22} aria-hidden="true" /></button>
         {pages?.length ? pages.map((url, index) => <img key={url} src={url} alt={pageLabel(index)} />)
@@ -335,6 +338,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       setShown((value) => value + 4);
     }}>Show more pages</button>}
     {error && <p role="alert">{error}</p>}
+      {!profilePreview && <SharedDocumentMutations item={item} />}
     <footer className={education ? "fk-cat-document-group fk-education-viewer-actions" : "fk-cat-document-group"}>
       <div className="fk-saved-preview-summary"><strong>{item.fileName}</strong>
         {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}

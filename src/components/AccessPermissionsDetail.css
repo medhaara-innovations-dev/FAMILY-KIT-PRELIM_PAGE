@@ -32,7 +32,8 @@
   box-shadow: var(--access-shadow);
   background: #fff;
 }
-.fk-access-choices button[aria-pressed="true"] { border-color: #cfc2f4; background: #faf8ff; }
+.fk-access-choices button[aria-pressed="true"] { border-color: var(--access-purple); background: #eee5ff; }
+.fk-access-owner-summary + .fk-access-owner-summary { border-top: 1px solid var(--access-stroke); padding-top: 8px; margin-top: 8px; }
 .fk-access-choices button[aria-pressed="mixed"] { border: 1px dashed var(--access-purple); }
 .fk-access-choices strong {
   display: flex;

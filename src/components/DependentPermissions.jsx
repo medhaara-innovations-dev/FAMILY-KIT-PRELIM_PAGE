@@ -50,6 +50,11 @@ function RecipientPermissions({ recipient, documents, memberId }) {
   const [error, setError] = useState("");
   const [summary, setSummary] = useState(recipient);
 
+  if (recipient.documentAccess === "categories") return <div>
+    <strong>{recipient.name}</strong>
+    <p>Category permissions include current and future documents. Manage these in Profile → Access & Permissions.</p>
+  </div>;
+
   async function save(event) {
     event.preventDefault();
     setBusy(true);

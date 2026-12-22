@@ -9,6 +9,7 @@ import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import { DependentActivity } from "./components/DependentPermissions.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import "./FamilyMemberProfile.css";
+import { DOCUMENT_SAVED } from "./api/documentsApi.js";
 
 const editFields = [
   ["name", "Name"], ["dateOfBirth", "Date of birth", "date"], ["height", "Height (cm)"],
@@ -29,6 +30,11 @@ export default function SharedDependentProfile() {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const connectedMember = useConnectedFamilyMember();
+  useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    return () => window.removeEventListener(DOCUMENT_SAVED, refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();

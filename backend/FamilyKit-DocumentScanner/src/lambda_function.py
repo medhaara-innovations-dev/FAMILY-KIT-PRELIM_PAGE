@@ -2626,15 +2626,35 @@ def api(event):
         item = finalize(key, json.loads(event.get("body") or "{}"))
         return response(202, item) if item else response(404, {"message": "Family profile not found."})
     item = record(key)
+    if route == "POST /scans/{documentId}/rename":
+        data = json.loads(event.get("body") or "{}")
+        name = data.get("fileName")
+        if (not item or item.get("internalKind") or item.get("reviewPending")
+                or item.get("memberId") != data.get("expectedMemberId")):
+            return response(404, {"message": "Document not found."})
+        if not isinstance(name, str) or not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name.strip()):
+            raise InvalidRequest("Enter a valid document name.")
+        scans.update_item(Key=key, UpdateExpression="SET fileName = :name, revision = :revision",
+                          ConditionExpression="memberId = :member AND objectKey = :object",
+                          ExpressionAttributeValues={":name": name.strip(), ":revision": str(uuid4()),
+                                                     ":member": item["memberId"], ":object": item["objectKey"]})
+        return response(200, {"saved": True})
     if route == "DELETE /scans/{documentId}":
+        expected_member = json.loads(event.get("body") or "{}").get("expectedMemberId")
+        if expected_member and (not item or item.get("memberId") != expected_member or item.get("reviewPending")):
+            return response(404, {"message": "Document not found."})
         if item:
             if item.get("internalKind") == "receipt":
                 return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, item)})
             receipt = {**key, "internalKind": "receipt",
                        "cleanupKeys": [item["objectKey"], f"uploads/{user}/{doc}"]}
             try:
-                scans.put_item(Item=receipt, ConditionExpression="objectKey = :object",
-                               ExpressionAttributeValues={":object": item["objectKey"]})
+                condition = "objectKey = :object"
+                values = {":object": item["objectKey"]}
+                if expected_member:
+                    condition += " AND memberId = :member"
+                    values[":member"] = expected_member
+                scans.put_item(Item=receipt, ConditionExpression=condition, ExpressionAttributeValues=values)
             except scans.meta.client.exceptions.ConditionalCheckFailedException:
                 return response(409, {"message": "The document changed. Refresh before deleting it."})
             return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, receipt)})

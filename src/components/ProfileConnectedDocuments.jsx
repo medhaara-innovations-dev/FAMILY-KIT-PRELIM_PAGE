@@ -10,6 +10,8 @@ import { documentCategoryAppearance } from "../CategoriesPage.jsx";
 import DocumentScopeActions from "./DocumentScopeActions.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocuments from "./useDocuments.js";
+import { documentGrantActions } from "./documentAccess.js";
+import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 
 const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicle & Travel"];
@@ -21,10 +23,7 @@ const documentTitle = (item) => {
   return (item.education || ["Education & Career", "Education & Work"].includes(item.category)
     ? compactEducationTitle(caption) : caption) || item.fileName;
 };
-const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
-const accessFor = (grants, item) => grants.filter((grant) =>
-  ["view", "edit"].includes(grant.profileAccess) && (grant.documentAccess === "future" ||
-    (["selected", "existing"].includes(grant.documentAccess) && grant.documentIds?.includes(documentId(item)))));
+const accessFor = (grants, item) => grants.filter(grant => documentGrantActions(grant, item) !== null);
 const displayCategory = ({ category, subcategory }) => category === "Vehicles" ? "Vehicle & Travel"
   : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Legal & Family"
   : categories.includes(category) ? category : "Other Documents";
@@ -198,9 +197,11 @@ function useConnectedDocuments(connected, ownProfile) {
     }
     refresh();
     window.addEventListener("focus", refresh);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
     return () => {
       request.abort();
       window.removeEventListener("focus", refresh);
+      window.removeEventListener(DOCUMENT_SAVED, refresh);
     };
   }, [connected, ownProfile]);
   return state;
@@ -504,6 +505,7 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
       onProfile={onClose} onReplace={hasHistory && !linked && !version ? replace : undefined}
       onManage={canManage && !readOnly && !linked && !version ? () => setEditingAccess(true) : undefined}
       onRemove={!readOnly && !linked && !version && !removing ? remove : undefined} />
+    {readOnly && <SharedDocumentMutations item={{ ...item, sharedSource: { memberId, documentId: item.documentId } }} onChanged={onClose} />}
     {!profileLayout && !readOnly && !linked && !version && <div className="fk-cat-document-actions">
       {hasHistory && <button type="button" onClick={replace}>Replace original</button>}
       {canManage && <button type="button" onClick={() => setEditingAccess(true)}>Manage access</button>}
