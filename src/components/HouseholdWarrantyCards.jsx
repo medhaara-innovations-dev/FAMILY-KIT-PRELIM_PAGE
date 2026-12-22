@@ -116,9 +116,9 @@ export function WarrantyCard({ card, onOpen, onView }) {
       <button type="button" className="fk-warranty-card-receipt" onClick={onView}>
         {receipt ? "View Receipt" : "View Warranty"} <Eye size={15} aria-hidden="true" />
       </button>
-      <button type="button" className="fk-warranty-card-more" aria-label={`More actions for ${title}`} onClick={onOpen}>
+      {onOpen && <button type="button" className="fk-warranty-card-more" aria-label={`More actions for ${title}`} onClick={onOpen}>
         <Ellipsis size={22} aria-hidden="true" />
-      </button>
+      </button>}
     </div>
   </article>;
 }

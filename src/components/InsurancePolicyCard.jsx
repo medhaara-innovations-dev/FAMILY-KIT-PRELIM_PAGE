@@ -84,7 +84,8 @@ function premiumDueDay(policy, documentType, renewalCaption, today) {
 }
 
 export default function InsurancePolicyCard({ item, profileName, onViewRecords, onViewDetails }) {
-  const [detail, setDetail] = useState(null);
+  const [ownedDetail, setDetail] = useState(null);
+  const detail = item.sharedSource ? item.sharedDetails?.extracted : ownedDetail;
   const [fallback, setFallback] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -92,6 +93,7 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const panelId = useId();
 
   useEffect(() => {
+    if (item.sharedSource) return;
     const controller = new AbortController();
     scannerRequest(`/${encodeURIComponent(item.documentId)}`, { signal: controller.signal })
       .then((record) => {
@@ -122,7 +124,7 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const due = Number.isFinite(dueDay) ? calendar.format(dueDay * 86400000) : null;
   const daysUntilDue = dueDay - today;
   const portal = portals.find(([name]) => name.test(policy.insurer?.trim().replace(/\.$/, "") || ""));
-  const canPay = Boolean(!singlePremium && portal && daysUntilDue >= 0 && daysUntilDue <= 30);
+  const canPay = Boolean(!item.sharedSource && !singlePremium && portal && daysUntilDue >= 0 && daysUntilDue <= 30);
   const advisor = policyPhone(detail?.advisorContact?.mobile);
   const covered = Array.isArray(detail?.coveredMembers) ? detail.coveredMembers.filter(Boolean) : [];
   const insured = covered[0] || policy.policyholder || profileName;

@@ -33,7 +33,8 @@ function HealthCard({ memberId, profile, records, onOpen, onActions }) {
     return () => controller.abort();
   }, [memberId, savedKey]);
 
-  const values = (key) => [...new Set(details.filter((row) => row.fieldKey === key).map(({ value }) => value).filter(Boolean))];
+  const sharedRows = records.flatMap(record => record.sharedDetails?.extracted?.details || []);
+  const values = (key) => [...new Set([...details, ...sharedRows].filter((row) => row.fieldKey === key).map(({ value }) => value).filter(Boolean))];
   const date = normalizedBirthDate(profile?.dateOfBirth);
   const measure = (value, unit) => /^\d+(?:\.\d+)?$/.test(value) ? `${value} ${unit}` : value;
   const facts = [

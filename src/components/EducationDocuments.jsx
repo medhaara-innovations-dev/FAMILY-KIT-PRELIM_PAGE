@@ -432,7 +432,7 @@ function qualificationsFor(records, details) {
   const groups = new Map();
   const normalize = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   for (const item of records) {
-    const detail = details[item.documentId];
+    const detail = item.sharedDetails || details[item.documentId];
     const fields = [...(detail?.extracted?.details || []), ...(detail?.additionalFields || [])];
     const read = (pattern) => fields.find(({ label, semanticId, fieldKey, value, correctedValue, originalValue }) =>
       pattern.test(`${fieldKey || semanticId || ""} ${label || ""}`) && (value || correctedValue || originalValue));

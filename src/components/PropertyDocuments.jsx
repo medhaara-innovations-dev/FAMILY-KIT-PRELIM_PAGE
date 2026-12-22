@@ -47,7 +47,7 @@ export default function PropertyDocuments({ records, profiles, selfName, groupId
 
   const groups = new Map();
   for (const item of records) {
-    const extracted = loaded?.requestKey === requestKey ? loaded.details.get(item.documentId) : undefined;
+    const extracted = item.sharedDetails?.extracted || (loaded?.requestKey === requestKey ? loaded.details.get(item.documentId) : undefined);
     const valueOf = (key) => String(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value ?? "").trim();
     const identifier = valueOf("propertyId");
     const key = identifier && item.memberId

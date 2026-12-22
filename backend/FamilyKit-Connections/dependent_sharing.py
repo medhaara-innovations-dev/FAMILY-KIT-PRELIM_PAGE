@@ -4,6 +4,8 @@ import binascii
 from datetime import datetime, timezone
 import re
 import os
+import json
+import boto3
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -279,6 +281,30 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         if not doc:
             return reply(404, {"message": "This document is unavailable."})
         action = body.get("action", "view")
+        if action == "details":
+            if not doc["id"].startswith("scan:"):
+                return reply(200, {"details": {}})
+            scanner = os.environ.get("SCANS_TABLE")
+            if not scanner or not os.environ.get("PUBLIC_LAZY_ENROLLMENT"):
+                return reply(503, {"message": "Shared scan details are unavailable."})
+            # The active connection and document grant above authorize this exact original.
+            # Reuse the scanner's read-only public projection, including its identifier masking.
+            event = {"routeKey": "GET /scans/{documentId}",
+                     "pathParameters": {"documentId": doc["id"].split(":", 1)[1]},
+                     "requestContext": {"authorizer": {"jwt": {"claims": {"sub": peer, "token_use": "access"}}}}}
+            result = boto3.client("lambda").invoke(FunctionName=scanner, Payload=json.dumps(event).encode())
+            response = json.load(result["Payload"])
+            if result.get("FunctionError") or response.get("statusCode") != 200:
+                return reply(503, {"message": "Shared scan details are unavailable."})
+            detail = json.loads(response["body"])
+            if detail.get("reviewPending") or detail.get("memberId") != member_id:
+                return reply(404, {"message": "This document is unavailable."})
+            # Never include owner IDs, linked asset documents, reveal flags, or editing revisions.
+            allowed = ("title", "mime", "scanStatus", "createdAt", "category", "subcategory", "extracted", "education", "additionalFields")
+            public_detail = {key: detail[key] for key in allowed if key in detail}
+            public_detail["customFields"] = [field for field in detail.get("customFields", [])
+                                             if field.get("id") == "familykit-bill-paid-date"]
+            return reply(200, {"details": public_detail})
         if action != "view" and (not isinstance(action, str)
                                  or action not in grant.get("documentPermissions", {}).get(doc["id"], [])):
             return reply(403, {"message": "You do not have permission for this document action."})

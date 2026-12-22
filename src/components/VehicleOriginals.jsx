@@ -24,7 +24,7 @@ function documentName(item) {
 export function vehicleOriginalGroups(records, details) {
   const groups = new Map();
   for (const item of records.filter(isVehicleRegistration)) {
-    const extracted = details[item.documentId];
+    const extracted = item.sharedDetails?.extracted || details[item.documentId];
     const plate = registrationKey(extracted);
     const key = plate && item.memberId ? JSON.stringify([item.memberId, plate]) : item.documentId;
     const original = { ...item, documentType: extracted?.documentType };
@@ -37,7 +37,7 @@ export function vehicleOriginalGroups(records, details) {
   }
   for (const item of records) {
     if (isVehicleRegistration(item) || !item.memberId) continue;
-    const extracted = details[item.documentId];
+    const extracted = item.sharedDetails?.extracted || details[item.documentId];
     const plate = registrationKey(extracted);
     if (plate) groups.get(JSON.stringify([item.memberId, plate]))?.documents.push({ ...item, documentType: extracted?.documentType });
   }
@@ -48,7 +48,7 @@ const groupName = (card) => card.title;
 
 export default function VehicleOriginals({ records, vehicleId, onOpenGroup, profileLabel }) {
   const [loaded, setLoaded] = useState(null);
-  const requestKey = JSON.stringify(records.map(({ documentId, updatedAt }) => [documentId, updatedAt]));
+  const requestKey = JSON.stringify(records.filter(item => !item.sharedSource).map(({ documentId, updatedAt }) => [documentId, updatedAt]));
   useEffect(() => {
     const request = new AbortController();
     const ids = JSON.parse(requestKey).map(([id]) => id);

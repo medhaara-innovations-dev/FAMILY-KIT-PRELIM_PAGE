@@ -47,12 +47,13 @@ export default function BillRecordCard({ item, profileName, onView }) {
     return () => document.removeEventListener("visibilitychange", refreshDate);
   }, []);
 
-  const extracted = details?.extracted || {};
+  const displayDetails = item.sharedDetails || details;
+  const extracted = displayDetails?.extracted || {};
   const valueOf = (field) => field?.path.reduce((node, key) => node?.[key], extracted);
   const reference = findBillField(extracted, /\b(?:(?:consumer|customer|account|mobile|phone|subscriber)\s+(?:no|number|id)|service connection)\b/i);
   const dueField = findBillField(extracted, /\b(?:due date|pay(?:ment)? by|last date (?:for|of) payment|pay before)\b/i);
   const due = normalizedBirthDate(valueOf(dueField));
-  const paid = details?.customFields?.some(({ id }) => id === paidFieldId);
+  const paid = displayDetails?.customFields?.some(({ id }) => id === paidFieldId);
   const title = item.title || details?.title || details?.extracted?.title || item.fileName;
   const status = paid ? "Marked as paid" : due.length === 10
     ? `${due === today ? "Bill due today" : due < today ? "Bill overdue" : "Bill due"} · ${billDate.format(new Date(due))}` : null;

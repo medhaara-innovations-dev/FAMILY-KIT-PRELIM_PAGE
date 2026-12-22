@@ -58,6 +58,7 @@ import PropertyDocuments from "./components/PropertyDocuments.jsx";
 import VehicleOriginals, { isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
 import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
+import { reviewDocumentRows } from "./components/reviewDocumentFields.mjs";
 export { documentSection } from "./components/savedDocumentRoute.mjs";
 import VehicleTravelGroups from "./components/VehicleTravelGroups.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
@@ -463,10 +464,30 @@ export default function CategoriesPage() {
         documentId: `shared:${memberId}:${id}`, fileName, memberId: `shared:${memberId}`, category, subcategory,
         sharedSource: { memberId, documentId: id }, permissions,
       }));
-    })).then((results) => {
+    })).then(async (results) => {
       if (controller.signal.aborted) return;
-      setSharedDocuments(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
-      if (results.some((result) => result.status === "rejected")) setSharedDocumentsError("Some shared documents could not be loaded.");
+      const records = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+      let incomplete = results.some((result) => result.status === "rejected");
+      let next = 0;
+      async function loadDetails() {
+        while (next < records.length && !controller.signal.aborted) {
+          const index = next++;
+          const item = records[index];
+          if (!item.sharedSource.documentId.startsWith("scan:")) continue;
+          try {
+            const { details } = await dependentProfileAction("document", { ...item.sharedSource, action: "details" }, controller.signal);
+            records[index] = { ...item, title: details.title || details.extracted?.title || item.title,
+              documentType: details.extracted?.documentType,
+              mime: details.mime, createdAt: details.createdAt, sharedDetails: details };
+          } catch {
+            incomplete = true;
+          }
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(4, records.length) }, loadDetails));
+      if (controller.signal.aborted) return;
+      setSharedDocuments(records);
+      if (incomplete) setSharedDocumentsError("Some shared document details could not be loaded.");
     });
     return () => controller.abort();
   }, [sharedMembers, selectedFamily, connectedOwnerId]);
@@ -566,7 +587,7 @@ export default function CategoriesPage() {
   }, [insuranceDetailsKey]);
 
   const storedTypes = insuranceTypes?.key === insuranceDetailsKey ? insuranceTypes.types : null;
-  const typeOfPolicy = (item) => insurancePolicyType(item, storedTypes?.get(item.documentId));
+  const typeOfPolicy = (item) => insurancePolicyType(item, item.sharedDetails?.extracted || storedTypes?.get(item.documentId));
   const policyTypeOptions = [...new Set(insuranceDocuments.map(typeOfPolicy))].sort((a, b) => a.localeCompare(b));
   const requestedPolicyType = params.get("policyType");
   const selectedPolicyType = policyTypeOptions.includes(requestedPolicyType) ? requestedPolicyType : "";
@@ -1312,7 +1333,7 @@ export default function CategoriesPage() {
                   </>} />
                   : <p role="status">{otherDocumentsOpen ? "No documents for this profile." : "No health records for this profile."}</p>) : vehicleId && !recordId ? (
                   <VehicleOriginals vehicleId={vehicleId} profileLabel={profileLabel} onOpenGroup={openVehicleOriginals}
-                    records={selectedDocuments.filter((item) => item.scanStatus === "READY" && !item.sharedSource &&
+                    records={selectedDocuments.filter((item) => (item.scanStatus === "READY" || item.sharedDetails?.scanStatus === "READY") &&
                       (inDocumentSection(item, section[0]) || isPucDocument(item)))} />
                 ) : legalGroup && recordId ? (legalRecord ?
                   <SavedDocumentPreview key={legalRecord.documentId} item={legalRecord} title={healthDocumentName(legalRecord)}
@@ -1366,8 +1387,13 @@ export default function CategoriesPage() {
                     onDeleted={() => openSection(section?.[0], null, selectedType)} />
                   : record.sharedSource ? <section className="fk-cat-document-group fk-cat-document-detail">
                     <FileText size={32} aria-hidden="true" />
-                    <h3>{record.fileName}</h3>
+                    <h3>{record.title || record.fileName}</h3>
                     <p>{profileLabel(record.memberId)} · Shared with you</p>
+                    {record.sharedDetails?.extracted && <dl className="fk-vehicle-card-facts">
+                      {reviewDocumentRows(record.sharedDetails.extracted).map(({ path, label }) => <div key={path.join(".")}>
+                        <div><dt>{label}</dt><dd>{path.reduce((value, key) => value?.[key], record.sharedDetails.extracted)}</dd></div>
+                      </div>)}
+                    </dl>}
                     <div className="fk-cat-document-actions">
                       <button type="button" onClick={() => openSharedDocument(record.sharedSource)}>View shared document</button>
                     </div>
@@ -1471,7 +1497,7 @@ export default function CategoriesPage() {
                       ? <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />
                       : <button key={item.documentId} type="button" className="fk-cat-document-tile"
                           onClick={() => openSection(section[0], item.documentId)}>
-                          <span>{item.fileName}</span><ChevronRight size={17} aria-hidden="true" />
+                          <span>{item.title || item.fileName}</span><ChevronRight size={17} aria-hidden="true" />
                         </button>} />
                 ) : vehicleTravelOpen && !vehicleTravelTile ? (
                   <div className="fk-cat-vehicle-travel-tiles" aria-label="Vehicle and travel folders">
@@ -1565,13 +1591,13 @@ export default function CategoriesPage() {
                   if (propertyMain) return <PropertyRecordCard key={document.documentId} item={document}
                     profiles={familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                     onView={() => openSection(section[0], document.documentId)} onActions={() => setVehicleActionItem(document)} />;
-                  if (insuranceMain && document.scanStatus === "READY" && !document.reviewPending && !document.sharedSource) {
+                  if (insuranceMain && !document.reviewPending && ((!document.sharedSource && document.scanStatus === "READY") || document.sharedDetails?.extracted?.policy)) {
                     return <InsurancePolicyCard key={document.documentId} item={document}
                       profileName={familyFilters.find(({ id }) => id === document.memberId)?.name}
                       onViewRecords={() => openInsuranceOriginals(document.documentId)}
                       onViewDetails={() => openSection(section[0], document.documentId, selectedType)} />;
                   }
-                  if (vehiclesMain && document.scanStatus === "READY" && !document.sharedSource && isVehicleRegistration(document)) {
+                  if (vehiclesMain && (document.scanStatus === "READY" || document.sharedDetails?.scanStatus === "READY") && isVehicleRegistration(document)) {
                     return <VehicleRecordCard key={document.documentId} item={document}
                       profile={familyFilters.find(({ id }) => id === document.memberId)}
                       onView={(title) => openVehicleOriginals({ id: document.documentId, title })}

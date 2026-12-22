@@ -18,7 +18,7 @@ export default function PropertyRecordCard({ item, profiles, onView, onActions }
     return () => request.abort();
   }, [documentId, updatedAt, scanStatus, sharedSource]);
 
-  const rows = details?.details || [];
+  const rows = (item.sharedDetails?.extracted || details)?.details || [];
   const get = (...keys) => keys.map((key) => rows.find((row) => row.fieldKey === key && row.value)?.value).find(Boolean);
   const title = get("propertyName") || item.title || item.subcategory || item.fileName;
   const type = get("propertyType");

@@ -14,7 +14,7 @@ import "./WarrantyOriginals.css";
 
 export const warrantyProductName = householdCardTitle;
 
-const originalUrl = ({ documentId }) => downloadScan(documentId);
+const originalUrl = (item) => item.sharedSource ? sharedDocumentActionUrl(item.sharedSource, "view") : downloadScan(item.documentId);
 const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((value) =>
   /(?:application\/pdf\b|\.pdf$)/i.test(value || "")) ? "PDF" : "IMG";
 const nameOf = (item) => isInvoiceOrReceipt(item.documentType) ? item.documentType : "Warranty Receipt";

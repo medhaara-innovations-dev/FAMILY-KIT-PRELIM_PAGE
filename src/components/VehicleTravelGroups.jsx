@@ -43,7 +43,7 @@ export default function VehicleTravelGroups({ records, mode, activeId, originalI
   const Icon = vehicle ? CarFront : Plane;
   const groups = new Map();
   for (const { document, type } of records) {
-    const extracted = loaded.details.get(document.documentId);
+    const extracted = document.sharedDetails?.extracted || loaded.details.get(document.documentId);
     const valueOf = (key) => String(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value ?? "").trim();
     const registration = vehicle ? registrationKey(extracted) : "";
     const reference = vehicle ? registration : (valueOf("tripId") || valueOf("itineraryId") || valueOf("tripReference"));

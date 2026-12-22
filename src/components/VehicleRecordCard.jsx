@@ -22,6 +22,7 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
   const [details, setDetails] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
+    if (item.sharedSource) return;
     const request = new AbortController();
     scannerRequest(`/${encodeURIComponent(item.documentId)}`, { signal: request.signal })
       .then((record) => { if (!request.signal.aborted) setDetails(record.extracted); })
@@ -29,9 +30,10 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
     return () => request.abort();
   }, [item.documentId, item.updatedAt]);
 
-  const fields = Object.fromEntries((details?.details || []).map(({ fieldKey, value }) => [fieldKey, value]));
+  const extracted = item.sharedDetails?.extracted || details;
+  const fields = Object.fromEntries((extracted?.details || []).map(({ fieldKey, value }) => [fieldKey, value]));
   const { vehicleClass, registrationNumber, chassisNumber, powerUnit, fuelType, ownerName } = fields;
-  const title = vehicleRecordTitle(item, details);
+  const title = vehicleRecordTitle(item, extracted);
   const owner = ownerName || profile?.name || profile?.label;
   const expiry = normalizedBirthDate(fields.registrationValidity);
   const today = new Date();
@@ -70,8 +72,8 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
           name={profile.name || profile.label} className="fk-vehicle-card-avatar" />}
       </div>
       <button type="button" className="fk-vehicle-card-view" onClick={() => onView(title)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
-      <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${title}`} aria-haspopup="dialog"
-        onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>
+      {!item.sharedSource && <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${title}`} aria-haspopup="dialog"
+        onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>}
     </footer>
   </article>;
 }

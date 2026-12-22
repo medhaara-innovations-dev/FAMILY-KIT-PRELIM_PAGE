@@ -62,6 +62,7 @@ iam.put_role_policy(RoleName=role["RoleName"], PolicyName="MumbaiConnectionsRunt
     allow(["dynamodb:GetItem"], arn(PIN), Condition={"ForAllValues:StringEquals": {"dynamodb:Attributes": profile_fields}, "Null": {"dynamodb:Attributes": "false"}}),
     allow(["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem"], arn(MEMBERS)),
     allow(["cognito-idp:ListUsers", "cognito-idp:AdminGetUser"], f"arn:aws:cognito-idp:{REGION}:{ACCOUNT}:userpool/{POOL}"),
+    allow(["lambda:InvokeFunction"], f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:familykit-mumbai-scanner"),
     allow(["s3:GetObject"], f"arn:aws:s3:::{BUCKET}/profile-pictures/*"),
     allow(["s3:PutObject", "s3:DeleteObject"], f"arn:aws:s3:::{BUCKET}/profile-pictures/*/*/dependent-*"),
     allow(["logs:CreateLogGroup"], log), allow(["logs:CreateLogStream", "logs:PutLogEvents"], log + ":*")]))

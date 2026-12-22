@@ -118,7 +118,8 @@ export default function BillDetails({ item, profileLabel, onOpenOriginal, onDele
     return () => controller.abort();
   }, [item.documentId, ownsScan]);
 
-  const extracted = details?.extracted || {};
+  const displayDetails = item.sharedDetails || details;
+  const extracted = displayDetails?.extracted || {};
   const field = (pattern) => {
     const match = findBillField(extracted, pattern);
     return match?.path.reduce((node, key) => node?.[key], extracted);
@@ -128,7 +129,7 @@ export default function BillDetails({ item, profileLabel, onOpenOriginal, onDele
   const accountName = field(/\b(?:(?:account holder|consumer|customer|registered|subscriber) name|name of (?:the )?(?:consumer|customer))\b/i);
   const reference = field(/\b(?:(?:consumer|customer|account|mobile|phone|subscriber|service(?: connection)?) (?:no|number|id)|service connection)\b/i);
   const due = normalizedBirthDate(field(/\b(?:due date|pay(?:ment)? by|last date (?:for|of) payment|pay before)\b/i));
-  const paidDate = normalizedBirthDate(details?.customFields?.find(({ id }) => id === paidFieldId)?.value);
+  const paidDate = normalizedBirthDate(displayDetails?.customFields?.find(({ id }) => id === paidFieldId)?.value);
   const lastPaid = paidDate || normalizedBirthDate(field(/\b(?:last paid|last payment date|previous payment date)\b/i));
   const total = field(/\b(?:total bill(?: amount)?|total amount (?:due|payable)|amount due|final payable|net payable)\b/i);
   const base = field(/^(?:current (?:bill )?(?:charges|amount)|base amount|bill amount|energy charges)\b/i);
