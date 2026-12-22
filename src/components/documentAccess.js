@@ -1,9 +1,10 @@
 export const actions = ["download", "share"];
 
 export function savedAccess(grant, files) {
-  if (!["view", "edit"].includes(grant?.profileAccess) || grant.documentAccess !== "selected") return {};
+  if (!["view", "edit"].includes(grant?.profileAccess) || !["selected", "existing", "future"].includes(grant.documentAccess)) return {};
   const available = new Set(files.map(({ id }) => id));
-  return Object.fromEntries((grant.documentIds || []).filter(id => available.has(id))
+  const ids = grant.documentAccess === "future" ? [...available] : (grant.documentIds || []);
+  return Object.fromEntries(ids.filter(id => available.has(id))
     .map(id => [id, grant.documentPermissions?.[id] || []]));
 }
 

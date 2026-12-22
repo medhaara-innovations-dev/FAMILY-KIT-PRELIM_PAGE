@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound } from "lucide-react";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection, listSharedDependents } from "../api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection } from "../api/familyConnectionsApi.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { getFamilyKitProfile } from "../auth/authService.js";
@@ -32,7 +32,7 @@ const levels = [
   ["download", Download, "Download", "Can save details"],
   ["share", Share2, "Share", "Can share details"],
 ];
-const permissions = signal => dependentProfileAction("permissions", { memberId: SELF_PROFILE_ID }, signal);
+const permissions = (memberId, signal) => dependentProfileAction("permissions", { memberId }, signal);
 
 function Member({ member }) {
   const age = getBirthDetails(member.dateOfBirth)?.age;
@@ -54,7 +54,7 @@ function Switch({ label, value, disabled, onClick }) {
     className="fk-access-switch" disabled={disabled} onClick={onClick}><span /></button>;
 }
 
-function MemberAccess({ member, documentsOpen, openDocuments, grant, files, unavailable, onSaved }) {
+function MemberAccess({ member, ownerId, documentsOpen, openDocuments, grant, files, unavailable, onSaved }) {
   const self = member.memberId === SELF_PROFILE_ID;
   const connected = member.memberId === CONNECTED_PROFILE_ID;
   const { documents, error } = useDocuments(connected && Boolean(grant), true);
@@ -82,6 +82,7 @@ function MemberAccess({ member, documentsOpen, openDocuments, grant, files, unav
   else if (!connectionsEnabled) reason = "Family connections are unavailable in this build.";
   else if (!connected) reason = "Connect this family member’s account to share your records.";
   else if (unavailable || error || !grant) reason = "Access settings are unavailable. Please reopen this page.";
+  else if (grant.documentAccess === "future" && ["view", "edit"].includes(grant.profileAccess)) reason = "This profile shares all current and future documents. Use its profile access settings to change that permission.";
   else if (!documents) reason = "Loading documents…";
   else if (!ids.length) reason = "There are no documents to share yet.";
   else if (ids.some(id => !metadata.has(id))) reason = "Your documents changed. Reopen access settings to refresh.";
@@ -108,12 +109,12 @@ function MemberAccess({ member, documentsOpen, openDocuments, grant, files, unav
     setMessage("");
     try {
       await dependentProfileAction("grant", {
-        memberId: SELF_PROFILE_ID, recipient: grant.id, relationship: grant.relationship,
-        profileAccess: documentIds.length ? "view" : "none",
+        memberId: ownerId, recipient: grant.id, relationship: grant.relationship,
+        profileAccess: grant.profileAccess === "edit" ? "edit" : documentIds.length || (grant.profileAccess === "view" && ownerId !== SELF_PROFILE_ID) ? "view" : "none",
         documentAccess: documentIds.length ? "selected" : "none",
         documentIds, documentPermissions: draft, expectedRevision: grant.revision,
       });
-      const updated = await permissions();
+      const updated = await permissions(ownerId);
       onSaved(updated);
       setMessage("Access changes saved.");
     } catch (failure) {
@@ -203,44 +204,59 @@ export function AccessPermissionsPage() {
     const controller = new AbortController();
     const { signal } = controller;
     async function load() {
-      const [profile, managed, { connection }, shared] = await Promise.all([
+      const [profile, managed, { connection }] = await Promise.all([
         getValidAccessToken().then(getFamilyKitProfile), getFamilyMembers(signal),
         connectionsEnabled ? familyConnection(signal) : { connection: null },
-        connectionsEnabled ? listSharedDependents(signal).catch(() => []) : [],
       ]);
-      const access = connection ? await permissions(signal).catch(() => null) : null;
       if (signal.aborted) return;
-      const members = [{ memberId: SELF_PROFILE_ID, name: profile.yourName || "Me",
-        relationship: "Me", dateOfBirth: profile.dateOfBirth }];
+      const self = { memberId: SELF_PROFILE_ID, name: profile.yourName || "Me",
+        relationship: "Me", dateOfBirth: profile.dateOfBirth };
+      let connected = null;
       if (connection) {
         const linked = managed.find(item => item.memberId === connection.linkedMemberId);
-        members.push({ ...linked, ...connection, memberId: CONNECTED_PROFILE_ID, photoUrl: connection.photoUrl || null });
+        connected = { ...linked, ...connection, memberId: CONNECTED_PROFILE_ID, photoUrl: connection.photoUrl || null };
       }
-      members.push(...managed.filter(item => item.memberId !== connection?.linkedMemberId));
-      for (const item of shared) {
-        if (!members.some(member => member.memberId === item.memberId)) {
-          members.push({ ...item, photoUrl: item.photoUrl || null });
-        }
-      }
-      setFamily({ name: profile.familyName?.trim() || "", members });
-      setData(access);
+      const dependents = managed.filter(item => item.memberId !== connection?.linkedMemberId);
+      setFamily({ name: profile.familyName?.trim() || "", self, dependents, connected });
     }
     load().catch(() => { if (!signal.aborted) setError("Unable to load family members. Please try again."); });
     return () => controller.abort();
   }, []);
 
-  const member = family?.members.find(item => item.memberId === state?.memberId);
-  const grant = data?.recipients.find(item => item.id === CONNECTED_PROFILE_ID);
-  const count = family?.members.length;
-  const countText = count + (count === 1 ? " member" : " members");
+  const members = family ? [family.self, ...family.dependents, ...(family.connected ? [family.connected] : [])] : [];
+  const owner = members.find(item => item.memberId === state?.ownerId);
+  const ownerId = owner?.memberId === CONNECTED_PROFILE_ID ? owner.linkedMemberId : owner?.memberId;
+  const member = state?.recipientId === CONNECTED_PROFILE_ID && owner ? family?.connected : null;
+  const access = data?.ownerId === ownerId ? data?.access : null;
+  const grant = access?.recipients.find(item => item.id === CONNECTED_PROFILE_ID);
+  const count = members.length;
   const documentsOpen = Boolean(state?.documents);
   const open = next => navigate("/access-permissions", { state: next });
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [state]);
 
-  function status(item) {
-    if (item.memberId === SELF_PROFILE_ID) return "Full Access";
-    if (item.memberId !== CONNECTED_PROFILE_ID) return "No Access";
-    return grant ? accessLabel(grant, data.documents) : "Unavailable";
+  useEffect(() => {
+    if (!owner || !family?.connected) return;
+    const controller = new AbortController();
+    setData(null);
+    if (!ownerId) {
+      setData({ ownerId, access: { supportsDocumentActions: true, documents: [], recipients: [{ id: CONNECTED_PROFILE_ID }] } });
+      return () => controller.abort();
+    }
+    permissions(ownerId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setData({ ownerId, access: result });
+    }).catch(() => {
+      if (!controller.signal.aborted) setData({ ownerId, access: null });
+    });
+    return () => controller.abort();
+  }, [owner?.memberId, ownerId, family?.connected]);
+
+  function ownerGroup(title, items) {
+    return <section className="fk-access-owner-group">
+      <div className="fk-access-heading"><h2>{title}</h2><small>{items.length}</small></div>
+      {items.length ? items.map(item => <button type="button" className="fk-access-person" key={item.memberId}
+        onClick={() => open({ ownerId: item.memberId })}><Member member={item} /><ChevronRight size={18} aria-hidden="true" /></button>)
+        : <p className="fk-access-empty-group">No {title.toLowerCase()} yet.</p>}
+    </section>;
   }
   return <main className="fk-access-page">
     <div className={member ? "fk-access-panel fk-access-detail" : "fk-access-panel"}>
@@ -248,14 +264,24 @@ export function AccessPermissionsPage() {
         <button aria-label="Back" onClick={() => member || window.history.state?.idx
           ? navigate(-1) : navigate("/my-profile", { replace: true })}><ChevronLeft size={18} /></button>
         <h1>{member ? member.name + "’s Access" : "Access & permissions"}</h1>
-        <p>{member ? "Select the categories you’d like to share with " + member.name + "."
-          : "Manage who can view, download and share your records."}</p>
+        <p>{member ? `Select the categories of ${owner.memberId === SELF_PROFILE_ID ? "your" : owner.name + "’s"} documents you’d like to share with ${member.name}.`
+          : owner ? "Who would you like to share these documents with?" : "Whose documents would you like to share?"}</p>
       </header>
       {error ? <p role="alert">{error}</p> : !family ? <p role="status">Loading family members…</p> :
-        member ? <MemberAccess key={member.memberId} member={member} documentsOpen={documentsOpen}
-          openDocuments={() => open({ ...state, documents: true })} grant={grant} files={data?.documents || []}
-          unavailable={!data?.supportsDocumentActions} onSaved={setData} /> :
-        <>
+        member ? data?.ownerId !== ownerId || !data ? <p role="status">Loading access settings…</p> :
+          <MemberAccess key={`${ownerId}:${member.memberId}`} member={member} ownerId={ownerId} documentsOpen={documentsOpen}
+          openDocuments={() => open({ ...state, documents: true })} grant={grant} files={access?.documents || []}
+          unavailable={!access?.supportsDocumentActions} onSaved={result => setData({ ownerId, access: result })} /> : owner ?
+        <div className="fk-access-list">
+          <div className="fk-access-heading"><h2>Selected document profile</h2></div>
+          <div className="fk-access-person"><Member member={owner} /></div>
+          <div className="fk-access-heading"><h2>Connected Family Profiles</h2></div>
+          {family.connected ? <button type="button" className="fk-access-person" onClick={() => open({ ownerId: owner.memberId, recipientId: CONNECTED_PROFILE_ID })}>
+            <Member member={family.connected} />
+            {grant && <span className="fk-access-status" data-status={accessLabel(grant, access.documents)}>{accessLabel(grant, access.documents)}</span>}
+            <ChevronRight size={18} aria-hidden="true" />
+          </button> : <><p>No family members connected yet.</p><button type="button" className="fk-access-person" onClick={() => navigate("/family?view=list", { state: { openFamilyInvitation: true } })}>Connect family member <ChevronRight size={18} /></button></>}
+        </div> : <>
           <button className="fk-access-family" onClick={() => navigate("/family?view=list")}>
             <span className="fk-access-avatar"><UsersRound size={27} fill="currentColor" strokeWidth={1} /></span>
             <span className="fk-access-identity">
@@ -265,12 +291,9 @@ export function AccessPermissionsPage() {
             <ChevronRight size={19} aria-hidden="true" />
           </button>
           <div className="fk-access-list">
-            <div className="fk-access-heading"><h2>Family Members</h2><small>{countText}</small></div>
-            {family.members.map(item => <button className="fk-access-person" key={item.memberId}
-              onClick={() => open({ memberId: item.memberId })}>
-              <Member member={item} />
-              <span className="fk-access-status" data-status={status(item)}>{status(item)}</span>
-            </button>)}
+            {ownerGroup("My Profile", [family.self])}
+            {ownerGroup("Dependent Family Profiles", family.dependents)}
+            {ownerGroup("Connected Family Profiles", family.connected ? [family.connected] : [])}
           </div>
         </>}
     </div>

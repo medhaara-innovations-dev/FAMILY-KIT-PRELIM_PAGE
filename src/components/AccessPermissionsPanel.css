@@ -113,6 +113,9 @@
 .fk-access-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .fk-access-heading h2 { font-size: clamp(14px, 4vw, 17px); font-weight: 500; line-height: 1.4; }
 .fk-access-list .fk-access-heading { padding-inline: 2%; }
+.fk-access-owner-group { display: grid; gap: 7px; margin-bottom: 10px; }
+.fk-access-owner-group .fk-access-person > svg:last-child { color: var(--access-purple); flex-shrink: 0; }
+.fk-access-empty-group { color: var(--access-muted); padding: 8px 12px; }
 @media (prefers-reduced-motion: no-preference) {
   .fk-access-panel button:not(:disabled):active { transform: scale(.985); }
   .fk-access-panel button, .fk-access-switch span { transition: transform .18s ease, background-color .18s ease; }
