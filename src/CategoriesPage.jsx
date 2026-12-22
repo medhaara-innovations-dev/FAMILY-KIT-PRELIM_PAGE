@@ -965,6 +965,9 @@ export default function CategoriesPage() {
   const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !mainCategory && !recordId && !showingAttention &&
     !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
     !memberOriginalsOpen && !propertyGroupId && !vehicleTravelGroupId && !legalGroup);
+  const categoryScopeMenu = documentsOpen && section && (mainCategory || educationJourney) && !recordId && !showingAttention &&
+    !billHistoryOpen && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId && !memberOriginalsOpen &&
+    !propertyGroupId && !vehicleTravelGroupId && !legalGroup && !vehicleId;
 
   function openSubcategoryActions() {
     const records = (documents || []).filter((item) => {
@@ -1010,6 +1013,8 @@ export default function CategoriesPage() {
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
+              {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
+                aria-haspopup="dialog" onClick={openSubcategoryActions}><Ellipsis size={20} aria-hidden="true" /></button>}
               {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
@@ -1667,7 +1672,7 @@ export default function CategoriesPage() {
 
       <FamilyBottomNav active="category" hideNavigation={Boolean(vehicleTravelGroupId || folderOriginalsOpen || legalGroup || propertyGroupId || (billsMain && recordId))} />
       {documentScope && <DocumentScopeActions scope={documentScope} profiles={familyFilters}
-        selectedFamily={selectedFamily} canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
+        canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
       {legalActionsOpen && legalActionRecords?.length > 0 && <VehicleRecordActions
         item={legalActionRecords.length === 1 ? legalActionRecords[0] : undefined}
         records={legalActionRecords.length > 1 ? legalActionRecords : undefined} documentLabel="Legal document"

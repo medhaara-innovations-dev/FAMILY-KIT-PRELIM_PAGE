@@ -15,15 +15,10 @@ function commonPermissions(grant, documentIds) {
     documentIds.length > 0 && documentIds.every((id) => grant?.documentPermissions?.[id]?.includes(action)));
 }
 
-export default function DocumentScopeActions({ scope, profiles, selectedFamily, canManage, onClose }) {
+export default function DocumentScopeActions({ scope, profiles, canManage, onClose }) {
   const navigate = useNavigate();
   const dialog = useRef(null);
-  const [member, setMember] = useState(() => {
-    if (scope.memberId) return scope.memberId;
-    if (selectedFamily !== "all-family") return selectedFamily;
-    const owners = [...new Set(scope.records.map((item) => item.memberId))];
-    return owners.length === 1 ? owners[0] : "";
-  });
+  const [member, setMember] = useState(scope.memberId || "");
   const [mode, setMode] = useState(scope.memberId ? "access" : "");
   const [permissions, setPermissions] = useState(null);
   const [recipient, setRecipient] = useState("");
@@ -32,8 +27,15 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
   const [removed, setRemoved] = useState([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const records = scope.records.filter((item) => item.memberId === member && !removed.includes(accessId(item)));
+  const ownedRecords = scope.records.filter((item) => !item.sharedSource && !item.reviewPending && !removed.includes(accessId(item)));
+  const records = ownedRecords.filter((item) => item.memberId === member);
   const eligible = records.filter(canManage);
+  const shareableRecords = ownedRecords.filter(canManage);
+  const choosingOwner = Boolean(mode && !member);
+  const ownerRecords = mode === "access" ? shareableRecords : ownedRecords;
+  const ownerChoices = profiles.map((profile) => ({ ...profile,
+    count: ownerRecords.filter((item) => item.memberId === profile.id).length,
+  })).filter(({ count }) => count > 0);
   const available = new Set(permissions?.documents.map(({ id }) => id));
   const chosen = eligible.map(accessId).filter((id) => available.has(id));
   const currentGrant = permissions?.recipients.find(({ id }) => id === recipient);
@@ -140,14 +142,14 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
     setBusy(false);
   }
 
-  const choosingRecipient = mode === "access" && !recipient;
+  const choosingRecipient = mode === "access" && Boolean(member) && !recipient;
   const noConnectedMembers = choosingRecipient && permissions?.recipients.length === 0;
 
   return <dialog ref={dialog} className={`fk-document-dialog fk-identity-actions-dialog fk-document-scope-dialog${choosingRecipient ? " fk-document-access-picker" : ""}`}
     aria-label={scope.title} onClose={onClose} onCancel={(event) => { if (busy) event.preventDefault(); }}>
     <button type="button" className="fk-document-close" aria-label="Close actions" disabled={busy}
       onClick={() => dialog.current.close()}><X size={18} /></button>
-    <h2>{mode === "access" ? "Manage Access" : scope.title}</h2>
+    <h2>{mode === "access" ? "Manage Access" : mode === "remove" ? "Remove Documents" : scope.title}</h2>
     {choosingRecipient && <div className={`fk-access-illustration${noConnectedMembers ? " fk-access-illustration-empty" : ""}`} aria-hidden="true">
       {noConnectedMembers ? <>
         <div className="fk-access-illustration-person"><UserRound size={58} strokeWidth={1.6} fill="currentColor" /></div>
@@ -159,19 +161,20 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
       <div className="fk-access-illustration-link"><Link2 size={25} strokeWidth={2.8} /></div></>}
       <div className="fk-access-illustration-sparks"><i /><i /><i /></div>
     </div>}
-    {!scope.memberId && !noConnectedMembers && <label>Family member
-      <select value={member} disabled={busy} onChange={(event) => select(mode, event.target.value)}>
-        <option value="">Choose a family member</option>
-        {profiles.filter(({ id }) => scope.records.some((item) => item.memberId === id))
-          .map(({ id, name: label, label: relationship }) => <option key={id} value={id}>{label || relationship}</option>)}
-      </select>
-    </label>}
     {!mode && <>
-      <button type="button" disabled={!eligible.length} onClick={() => select("access")}><Lock size={17} /> Manage Access</button>
-      <button type="button" disabled={!records.length} className="fk-education-remove" onClick={() => select("remove")}>
-        <Trash2 size={17} /> Remove {records.length || ""} {records.length === 1 ? "document" : "documents"}
+      <button type="button" onClick={() => select("access", "")}><Lock size={17} /> Manage Access</button>
+      <button type="button" className="fk-education-remove" onClick={() => select("remove", "")}>
+        <Trash2 size={17} /> Remove Documents
       </button>
     </>}
+    {choosingOwner && <div className="fk-document-owner-picker">
+      <h3>{mode === "access" ? "Whose documents would you like to give access to?" : "Whose documents would you like to remove?"}</h3>
+      <div className="fk-document-access-members">{ownerChoices.map((owner) => <button type="button" className="fk-document-access-member" key={owner.id} disabled={busy}
+        onClick={() => select(mode, owner.id)}><UserRound size={20} aria-hidden="true" />
+        <span>{owner.name || owner.label}<small>{owner.count} {owner.count === 1 ? "document" : "documents"}</small></span><ChevronRight size={20} aria-hidden="true" />
+      </button>)}</div>
+      {!ownerChoices.length && <p role="status">{mode === "access" ? "No documents are available for sharing in this section." : "No documents are available to remove in this section."}</p>}
+    </div>}
     {noConnectedMembers ? <div className="fk-document-access-empty">
       <h3>No family members connected yet</h3>
       <p>Add family members to manage their profiles and stay connected on FamilyKit.</p>
@@ -221,9 +224,10 @@ export default function DocumentScopeActions({ scope, profiles, selectedFamily, 
     </div> : !error && <p role="status">{eligible.length ? "Loading permissions…" : "Access cannot be managed for these documents."}</p>)}
     {mode === "remove" && records.length > 0 && <form onSubmit={remove}>
       <p>Permanently remove {records.length} {records.length === 1 ? "document" : "documents"} for {name}?</p>
+      <ul className="fk-document-removal-list">{records.map((item) => <li key={accessId(item)}>{item.title || item.fileName || item.subcategory || "Document"}</li>)}</ul>
       <button type="submit" disabled={busy} className="fk-education-remove">Confirm removal</button>
     </form>}
-    {mode && !scope.memberId && !noConnectedMembers && <button type="button" disabled={busy} onClick={() => select("")}>Back</button>}
+    {mode && !scope.memberId && <button type="button" disabled={busy} onClick={() => select(member ? mode : "", "")}>Back</button>}
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
   </dialog>;

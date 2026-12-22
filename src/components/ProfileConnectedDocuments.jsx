@@ -503,7 +503,7 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
     </div>}
     {editingAccess && <DocumentScopeActions
       scope={{ title: "Manage Access", memberId, records: [item] }}
-      profiles={[{ id: memberId, name: memberName }]} selectedFamily={memberId}
+      profiles={[{ id: memberId, name: memberName }]}
       canManage={() => canManage && !readOnly && !linked && !version}
       onClose={() => {
         setEditingAccess(false);

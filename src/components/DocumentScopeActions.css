@@ -104,6 +104,12 @@
 .fk-document-access-member > svg { flex-shrink: 0; }
 .fk-document-access-member:hover { background: #e2d3f7; }
 
+.fk-document-owner-picker h3 { margin: 8px 0 16px; font: 600 15px/1.5 Poppins, sans-serif; color: var(--ink, #181023); }
+.fk-document-owner-picker .fk-document-access-member > span { flex: 1; display: grid; gap: 3px; }
+.fk-document-owner-picker .fk-document-access-member small { font-size: 12px; font-weight: 400; color: #665d73; }
+.fk-document-removal-list { margin: 0 0 8px; padding: 10px 12px 10px 30px; max-height: 180px; overflow: auto; border-radius: 10px; background: #f4effa; text-align: left; }
+.fk-document-removal-list li { padding: 4px 0; overflow-wrap: anywhere; }
+
 .fk-access-illustration-empty { width: 180px; height: 122px; }
 .fk-access-illustration-person {
   position: absolute;
