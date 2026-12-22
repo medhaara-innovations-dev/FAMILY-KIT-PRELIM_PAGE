@@ -102,7 +102,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, profileError, onRetryProfiles }) {
   const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -328,6 +328,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
 
   function selectMember(id) {
     setMemberId(id);
+    setChoosingAadhaarProfile(true);
     setResolution(null);
     setLinks((current) => current?.filter((value) => value !== id) ?? null);
 
@@ -577,7 +578,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
                     if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
+                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: profile.isConnected || restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
             ))}
@@ -622,10 +623,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </div>
           </div>
         ))}
-        {!suggestedProfile && !matchedProfile && <label>Family profile<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
+        <label>Family profile<select disabled={busy || !profilesReady} value={memberId} onChange={(event) => selectMember(event.target.value)}>
           <option value="">Choose a family profile</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>}
+        </select></label>
+        {!profilesReady && !profileError && <p role="status">Loading family profiles…</p>}
+        {profileError && <p role="alert">{profileError}</p>}
+        {profileError && onRetryProfiles && <button type="button" className="fk-review-secondary" disabled={busy} onClick={onRetryProfiles}>Refresh family profiles</button>}
         <div className="fk-aadhaar-review-columns">
         <label>Category<select disabled={Boolean(detail?.education) || isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
