@@ -48,6 +48,7 @@ import { deleteScan, downloadScan } from "./api/documentScannerApi.js";
 import ScannedDocumentCard from "./components/ScannedDocumentCard.jsx";
 import InsurancePolicyCard from "./components/InsurancePolicyCard.jsx";
 import { insurancePolicyType, unknownPolicyType } from "./components/insurancePolicyTypes.mjs";
+import { insuranceCardDisplay } from "./components/insuranceCompanyDisplay.mjs";
 import BillRecordCard from "./components/BillRecordCard.jsx";
 import BillDetails from "./components/BillDetails.jsx";
 import BillPaymentHistory from "./components/BillPaymentHistory.jsx";
@@ -335,7 +336,7 @@ export default function CategoriesPage() {
   const originalsMemberId = healthMain || memberDocumentsOpen ? params.get(originalsMemberParam) : null;
   const memberOriginalsOpen = originalsMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
-  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile) || section?.[0] === identitySection;
+  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile) || section?.[0] === identitySection || insuranceDocumentsOpen;
   const [selfProfile, setSelfProfile] = useState(null);
   useEffect(() => {
     if (!loadSelfProfile) return;
@@ -1566,27 +1567,33 @@ export default function CategoriesPage() {
                     selfName={selfProfile?.yourName} onOpen={openMemberOriginals} />
                 ) : insuranceDocumentsOpen ? (
                   <div className="fk-insurance-library">
-                    {insuranceCards.map(({ card, plan, type, number, insured, documents: originals }) => (
-                      <article key={card.id} className="fk-insurance-library-card">
+                    {insuranceCards.map(({ card, type, documents: originals }) => {
+                      const item = originals[0];
+                      const policy = item.sharedDetails?.extracted?.policy || storedTypes?.get(item.documentId)?.policy || item.policy;
+                      const profileName = card.device.memberId === SELF_PROFILE_ID ? selfProfile?.yourName
+                        : familyFilters.find(({ id }) => id === card.device.memberId)?.name;
+                      const display = insuranceCardDisplay({ policy, type, profileName });
+                      return <article key={card.id} className="fk-insurance-library-card">
                         <header>
                           <span className="fk-insurance-library-icon"><HandHeart size={20} aria-hidden="true" /></span>
-                          <div>
-                            <h3>{card.title}</h3>
-                            {plan && plan !== card.title && <p>{plan}</p>}
-                            {type !== unknownPolicyType && <small>{type}</small>}
+                          <div className="fk-insurance-library-heading">
+                            <small>{display.category}</small>
+                            <h3>{display.company}</h3>
                           </div>
                         </header>
-                        <p>{[insured || familyFilters.find(({ id }) => id === card.device.memberId)?.name ||
-                          (card.device.memberId ? profileLabel(card.device.memberId) : ""), number.length > 4 ? `•••• ${number.slice(-4)}` : ""]
-                          .filter(Boolean).join(" · ")}</p>
+                        <dl className="fk-insurance-library-details">
+                          <div className="fk-insurance-library-plan"><dt>Plan Name</dt><dd>{display.plan}</dd></div>
+                          <div><dt>Policy Number</dt><dd>{display.number}</dd></div>
+                          <div><dt>Policy Holder</dt><dd>{display.holder}</dd></div>
+                        </dl>
                         <footer>
                           <button type="button" onClick={() => openInsuranceOriginals(card.id)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
                           {originals.some((item) => !item.sharedSource) && <button type="button" aria-label="More document actions"
                             aria-haspopup="dialog" onClick={() => setInsuranceActionRecords(originals.filter((item) => !item.sharedSource))}>
                             <Ellipsis size={20} aria-hidden="true" /></button>}
                         </footer>
-                      </article>
-                    ))}
+                      </article>;
+                    })}
                     {sectionDocuments.filter((item) => item.reviewPending).map((item) =>
                       <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />)}
                   </div>
