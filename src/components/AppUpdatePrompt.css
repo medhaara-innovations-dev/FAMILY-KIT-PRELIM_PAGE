@@ -1,0 +1,29 @@
+.fk-app-update {
+  position: fixed;
+  z-index: 1000;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  inset-block-start: max(16px, env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  width: min(360px, calc(100% - 32px));
+  padding: 16px;
+  box-sizing: border-box;
+  color: #19181a;
+  background: #fdfaff;
+  border: 1px solid #e4dcf8;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #2d0b8430;
+  text-align: left;
+}
+.fk-app-update img { border-radius: 10px; }
+.fk-app-update h2 { margin: 0; font: 600 1rem/1.4 Poppins, sans-serif; }
+.fk-app-update p { margin: 5px 0 12px; font: 500 .875rem/1.5 Mulish, sans-serif; }
+.fk-app-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fk-app-update-actions button { min-height: 44px; padding: 8px 16px; border-radius: 24px; border: 1px solid #35118b; font: 600 .875rem Poppins, sans-serif; cursor: pointer; background: #35118b; color: white; }
+.fk-app-update-actions button + button { background: white; color: #35118b; }
+.fk-app-update-actions button:disabled { opacity: .65; cursor: wait; }
+.fk-app-update-actions button:focus-visible { outline: 2px solid #7f5bd2; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .fk-app-update { inset-inline: 16px; width: auto; max-width: 360px; margin-inline: auto; }
+}

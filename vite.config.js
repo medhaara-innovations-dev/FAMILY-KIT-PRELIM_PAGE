@@ -1,11 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const appRoutes = [...readFileSync(new URL('./src/main.jsx', import.meta.url), 'utf8').matchAll(/<Route\s+path="([^"]+)"/g)]
   .map(([, path]) => path).filter(path => path !== '*');
+const buildVersion = randomUUID();
 
 function routeEntrypoints() {
   return {
@@ -47,11 +48,14 @@ function familyKitServiceWorker() {
         fileName: "service-worker.js",
         source: `const CACHE = "familykit-shell-${version}";\nconst ASSETS = ${JSON.stringify(assets)};\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`,
       });
+      this.emitFile({ type: "asset", fileName: "app-version.json",
+        source: JSON.stringify({ version: buildVersion }) });
     },
   };
 }
 
 export default defineConfig({
+  define: { __FK_BUILD_VERSION__: JSON.stringify(buildVersion) },
   plugins: [react(), familyKitServiceWorker(), routeEntrypoints()],
   server: {
     proxy: {

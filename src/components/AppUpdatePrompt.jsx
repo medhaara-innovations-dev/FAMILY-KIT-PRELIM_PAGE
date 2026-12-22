@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from "react";
+import "./AppUpdatePrompt.css";
+
+const CHECK_INTERVAL = 60_000;
+const REMIND_INTERVAL = 10 * 60_000;
+
+export default function AppUpdatePrompt() {
+  const [version, setVersion] = useState(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState("");
+  const registration = useRef(null);
+  const remindTimer = useRef(null);
+
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    let active = true;
+    let checking = false;
+    const controller = new AbortController();
+    const workers = window.isSecureContext && navigator.serviceWorker;
+
+    async function check() {
+      if (!active || checking || document.visibilityState === "hidden" || !navigator.onLine) return;
+      checking = true;
+      try {
+        const response = await fetch(`/app-version.json?t=${Date.now()}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const manifest = await response.json();
+        if (!active || typeof manifest.version !== "string" || !/^[a-f0-9-]{36}$/.test(manifest.version)) return;
+        setVersion(manifest.version === __FK_BUILD_VERSION__ ? null : manifest.version);
+        if (manifest.version !== __FK_BUILD_VERSION__) registration.current?.update().catch(() => {});
+      } catch {
+        // The existing app remains usable when the network or deployment is temporarily unavailable.
+      } finally {
+        checking = false;
+      }
+    }
+
+    if (workers) {
+      workers.register("/service-worker.js", { updateViaCache: "none" }).then(result => {
+        if (!active) return;
+        registration.current = result;
+        result.update().catch(() => {});
+      }).catch(() => {});
+    }
+    check();
+    const interval = window.setInterval(check, CHECK_INTERVAL);
+    window.addEventListener("online", check);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(interval);
+      window.clearTimeout(remindTimer.current);
+      window.removeEventListener("online", check);
+      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+
+  async function updateNow() {
+    if (updating) return;
+    if (!navigator.onLine) {
+      setError("Connect to the internet to update FamilyKit.");
+      return;
+    }
+    setError("");
+    setUpdating(true);
+    const worker = registration.current?.waiting;
+    if (worker) {
+      await new Promise(resolve => {
+        const workers = navigator.serviceWorker;
+        const finish = () => {
+          window.clearTimeout(timeout);
+          workers.removeEventListener("controllerchange", finish);
+          resolve();
+        };
+        const timeout = window.setTimeout(finish, 8000);
+        workers.addEventListener("controllerchange", finish);
+        try { worker.postMessage({ type: "familykit-activate-update" }); }
+        catch { finish(); }
+      });
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("_fk_update", version);
+    window.location.replace(url.href);
+  }
+
+  if (!version || dismissed) return null;
+  return <aside className="fk-app-update" aria-labelledby="fk-update-title" role="status">
+    <img src="/icons/familykit-192.png" width="40" height="40" alt="" />
+    <div>
+      <h2 id="fk-update-title">FamilyKit update available</h2>
+      <p>Save any work in progress, then update to the latest version.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="fk-app-update-actions">
+        <button type="button" onClick={updateNow} disabled={updating}>{updating ? "Updating…" : "Update Now"}</button>
+        <button type="button" disabled={updating} onClick={() => {
+          setDismissed(true);
+          remindTimer.current = window.setTimeout(() => setDismissed(false), REMIND_INTERVAL);
+        }}>Later</button>
+      </div>
+    </div>
+  </aside>;
+}

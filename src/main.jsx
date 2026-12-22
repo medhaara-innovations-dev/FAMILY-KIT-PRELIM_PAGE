@@ -37,6 +37,7 @@ import VoiceSearchPage from "./VoiceSearchPage.jsx";
 import SmartSuggestionsPage from "./SmartSuggestionsPage.jsx";
 import NotificationsPage from "./NotificationsPage.jsx";
 import { AccessPermissionsPage } from "./components/AccessPermissionsPanel.jsx";
+import AppUpdatePrompt from "./components/AppUpdatePrompt.jsx";
 import ReferFamilyPage, { ReferFamilyHistoryPage } from "./ReferFamilyPage.jsx";
 
 // Important Contacts integration
@@ -47,12 +48,10 @@ import "./AppScreenBackground.css";
 import "./components/GlassHeader.css";
 import "./responsive.css";
 
-if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
-      console.warn("FamilyKit offline support could not start.", error);
-    });
-  }, { once: true });
+const launchUrl = new URL(window.location.href);
+if (launchUrl.searchParams.has("_fk_update")) {
+  launchUrl.searchParams.delete("_fk_update");
+  window.history.replaceState(window.history.state, "", launchUrl);
 }
 
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
@@ -97,6 +96,7 @@ function LandingRoute() {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
+      <AppUpdatePrompt />
       <InstalledPinGate>
       <SessionRefresh />
       <PushSession />

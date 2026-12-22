@@ -1,0 +1,81 @@
+const assert = require('node:assert/strict');
+const { execSync } = require('node:child_process');
+const { readFileSync, readdirSync, statSync } = require('node:fs');
+const { join } = require('node:path');
+const { createServer } = require('node:http');
+const { chromium } = require(process.env.FAMILYKIT_PLAYWRIGHT || 'playwright-core');
+
+function snapshot(directory = 'dist', root = directory, files = new Map()) {
+  for (const name of readdirSync(directory)) {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) snapshot(path, root, files);
+    else files.set('/' + path.slice(root.length + 1).replaceAll('\\', '/'), readFileSync(path));
+  }
+  return files;
+}
+
+const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', json: 'application/json', png: 'image/png' };
+async function run() {
+  execSync('npm run build', { stdio: 'ignore' });
+  let files = snapshot();
+  const oldVersion = JSON.parse(files.get('/app-version.json')).version;
+  const server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    const file = files.has(path) ? path : `${path.replace(/\/$/, '')}/index.html`;
+    const body = files.get(file);
+    response.writeHead(body ? 200 : 404, {
+      'Content-Type': types[file.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store',
+    });
+    response.end(body || 'Not Found');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.FAMILYKIT_CHROME, headless: true });
+    const pages = [];
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const context = await browser.newContext({ viewport });
+      await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+      const page = await context.newPage();
+      if (viewport.width === 390) {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'display-mode', value: 'standalone' }] });
+      }
+      await page.goto(`${origin}/login?test=preserved`);
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.evaluate(() => sessionStorage.setItem('update-test', 'preserved'));
+      assert.equal(await page.getByRole('button', { name: 'Update Now' }).count(), 0);
+      pages.push(page);
+    }
+    execSync('npm run build', { stdio: 'ignore' });
+    files = snapshot();
+    const newVersion = JSON.parse(files.get('/app-version.json')).version;
+    assert.notEqual(oldVersion, newVersion);
+    for (const page of pages) {
+      await page.bringToFront();
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      const update = page.getByRole('button', { name: 'Update Now' });
+      await update.waitFor({ timeout: 15000 });
+      const box = await page.locator('.fk-app-update').boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
+      await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+      await page.context().setOffline(true);
+      await update.click();
+      await page.getByText('Connect to the internet to update FamilyKit.').waitFor();
+      await page.context().setOffline(false);
+      await Promise.all([page.waitForNavigation(), update.click()]);
+      await page.waitForFunction(() => !location.search.includes('_fk_update'));
+      assert.equal(new URL(page.url()).searchParams.get('test'), 'preserved');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('update-test')), 'preserved');
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.waitForTimeout(300);
+      assert.equal(await update.count(), 0);
+      console.log(`Passed update from old to new production build at ${page.viewportSize().width}px`);
+    }
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

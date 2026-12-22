@@ -11,7 +11,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(
     keys.filter((key) => key.startsWith("familykit-shell-") && key !== CACHE)
       .map((key) => caches.delete(key))
-  )));
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "familykit-activate-update") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("fetch", (event) => {
@@ -20,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(async response => {
+    event.respondWith(fetch(request, { cache: "no-store" }).then(async response => {
       if (response.status === 404 && appRoutePatterns.some(pattern => pattern.test(url.pathname))) {
         const shell = await fetch('/index.html', { cache: 'no-store' });
         if (shell.ok && shell.headers.get('content-type')?.includes('text/html')) return shell;

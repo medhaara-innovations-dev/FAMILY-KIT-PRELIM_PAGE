@@ -32,7 +32,7 @@ function remember(user, topics) {
 }
 
 async function readState() {
-  const registration = await navigator.serviceWorker.register("/service-worker.js");
+  const registration = await navigator.serviceWorker.register("/service-worker.js", { updateViaCache: "none" });
   if (!registration.active) await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
   const result = await pushRequest("status", { endpoint: subscription?.endpoint });
