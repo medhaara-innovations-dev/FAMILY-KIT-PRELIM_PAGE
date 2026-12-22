@@ -4,7 +4,9 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
-import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
+import { connectionsEnabled, listDependentProfiles, dependentProfileAction, sharedDocumentActionUrl } from "./api/familyConnectionsApi.js";
+import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
+import { documentSection } from "./components/savedDocumentRoute.mjs";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
@@ -66,7 +68,7 @@ function buildNomineeCards(groups, profiles) {
     const matches = new Set([...profilesByName].flatMap(([key, candidates]) =>
       nameKeysMatch(groupName, key) ? candidates : []));
     const profile = matches.size === 1 ? matches.values().next().value : null;
-    const id = profile ? `${profile.isShared ? "shared" : "profile"}:${profile.memberId}` : `group:${index}`;
+      const id = profile ? `${profile.isShared ? "shared" : "profile"}:${profile.memberId}` : `group:${index}`;
     const card = cards.get(id) || {
       name: group.name, displayName: profile?.name || group.name, profile,
       names: new Set(), records: new Map(),
@@ -112,11 +114,14 @@ function NomineeDocument({ record, profileLabel, onDeleted }) {
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
+    if (record.sharedItem) return;
     scannerRequest(`/${encodeURIComponent(record.documentId)}`, { signal: controller.signal })
       .then((result) => { if (!controller.signal.aborted) setItem(result); })
       .catch(() => { if (!controller.signal.aborted) setError("Could not open this record."); });
     return () => controller.abort();
-  }, [record.documentId]);
+  }, [record.documentId, record.sharedItem]);
+  if (record.sharedItem) return <SavedDocumentPreview item={record.sharedItem} title={record.title}
+    profileLabel={profileLabel} originalUrl={item => sharedDocumentActionUrl(item.sharedSource, "view")} />;
   if (error) return <p role="alert">{error}</p>;
   if (!item) return <p role="status">Loading document…</p>;
   return <SavedDocumentPreview item={item} title={record.title} profileLabel={profileLabel} onDeleted={onDeleted} />;
@@ -146,15 +151,17 @@ function NomineeRecord({ record, summaryRelationship, onView, onActions }) {
   const [detail, setDetail] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
+    if (record.sharedItem) return;
     scannerRequest(`/${encodeURIComponent(record.documentId)}`, { signal: controller.signal })
       .then((result) => { if (!controller.signal.aborted) setDetail(result); })
       .catch(() => {});
     return () => controller.abort();
-  }, [record.documentId]);
+  }, [record.documentId, record.sharedItem]);
 
-  const policy = detail?.extracted?.policy;
-  const sumInsuredCaption = detail?.extracted?.policyCaptions?.sumInsured;
-  const people = detail?.extracted?.nominees;
+  const effectiveDetail = record.sharedItem?.sharedDetails || detail;
+  const policy = effectiveDetail?.extracted?.policy;
+  const sumInsuredCaption = effectiveDetail?.extracted?.policyCaptions?.sumInsured;
+  const people = effectiveDetail?.extracted?.nominees;
   const matching = Array.isArray(people) ? people.filter(({ name }) => record.nomineeNames.has(nomineeNameKey(name))) : [];
   const shares = [...new Set(matching.map(({ share }) => nomineeSharePercentage(share)).filter(Boolean))];
   const share = nomineeSharePercentage(record.share) || (shares.length === 1 ? shares[0] : null);
@@ -173,7 +180,7 @@ function NomineeRecord({ record, summaryRelationship, onView, onActions }) {
       </div>
     </div>
     {(showRelationship || policy?.policyNumber) && <div className="fk-nominee-record-facts">
-      {policy?.policyNumber && <div><small>{detail.extracted.policyCaptions?.policyNumber || "Policy No."}</small>
+      {policy?.policyNumber && <div><small>{effectiveDetail.extracted.policyCaptions?.policyNumber || "Policy No."}</small>
         <span>{policy.policyNumber}</span></div>}
       {showRelationship && <div><small>Relationship on policy</small><span>{relationship}</span></div>}
     </div>}
@@ -184,8 +191,8 @@ function NomineeRecord({ record, summaryRelationship, onView, onActions }) {
     </div>}
     <div className="fk-nominee-record-actions">
       <button type="button" onClick={() => onView(record.documentId)}>View Record <Eye size={15} aria-hidden="true" /></button>
-      <button type="button" aria-label={`More actions for ${record.title}`} aria-haspopup="dialog"
-        onClick={() => onActions(item)}><Ellipsis size={19} /></button>
+      {!record.sharedItem && <button type="button" aria-label={`More actions for ${record.title}`} aria-haspopup="dialog"
+        onClick={() => onActions(item)}><Ellipsis size={19} /></button>}
     </div>
   </article>;
 }
@@ -198,6 +205,7 @@ export default function NomineesPage() {
   const [nominees, setNominees] = useState(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [sharedError, setSharedError] = useState("");
   const [members, setMembers] = useState([]);
   const [sharedMembers, setSharedMembers] = useState([]);
   const connectedMember = useConnectedFamilyMember();
@@ -212,15 +220,16 @@ export default function NomineesPage() {
     const controller = new AbortController();
     getFamilyMembers(controller.signal).then((records) => { if (active) setMembers(records); }).catch(() => {});
     if (connectionsEnabled) {
-      listSharedDependents(controller.signal).then((records) => {
+      setSharedError("");
+      listDependentProfiles(controller.signal).then(({ members: records }) => {
         if (active) setSharedMembers(records);
-      }).catch(() => {});
+      }).catch(() => { if (active) { setSharedMembers([]); setSharedError("Unable to load shared family profiles."); } });
     }
     getValidAccessToken().then(getFamilyKitProfile).then((profile) => {
       if (active) setSelfName(profile.yourName || "");
     }).catch(() => {});
     return () => { active = false; controller.abort(); };
-  }, []);
+  }, [refresh]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -230,17 +239,35 @@ export default function NomineesPage() {
     Promise.all([
       listPolicyNominees(controller.signal),
       scoped ? scannerRequest("", { signal: controller.signal }) : null,
-    ]).then(([records, scans]) => {
+      Promise.allSettled(sharedMembers.map(async member => {
+        const memberId = member.memberId;
+        const profileId = member.isRecipientProfile ? SELF_PROFILE_ID : memberId === SELF_PROFILE_ID && connectedMember
+          ? connectedMember.memberId : `shared:${memberId}`;
+        if (family !== "all-family" && family !== profileId) return [];
+        const { documents } = await dependentProfileAction("open", { memberId }, controller.signal);
+        const items = documents.filter(doc => doc.id.startsWith("scan:") && documentSection(doc) === "Insurance");
+        const records = [];
+        for (const doc of items) {
+          const sharedSource = { memberId, documentId: doc.id };
+          const { details } = await dependentProfileAction("document", { ...sharedSource, action: "details" }, controller.signal);
+          records.push({ ...doc, documentId: `shared:${memberId}:${doc.id}`, sharedSource,
+            mime: details.mime, sharedDetails: details });
+        }
+        return records;
+      })),
+    ]).then(([records, scans, shared]) => {
       if (controller.signal.aborted) return;
+      const sharedGroups = sharedNomineeGroups(shared.flatMap(result => result.status === "fulfilled" ? result.value : []));
+      if (shared.some(result => result.status === "rejected")) setSharedError("Some shared insurance records could not be loaded.");
       if (!scans) {
-        setNominees(records);
+        setNominees([...records, ...sharedGroups]);
         return;
       }
       const ids = new Set(scans.documents.filter(({ memberId }) => (memberId || SELF_PROFILE_ID) === family)
         .map(({ documentId }) => documentId));
-      setNominees(records.map((group) => ({
+      setNominees([...records.map((group) => ({
         ...group, policies: group.policies.filter(({ documentId }) => ids.has(documentId)),
-      })).filter(({ policies }) => policies.length));
+      })).filter(({ policies }) => policies.length), ...sharedGroups]);
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.message);
     });
@@ -250,12 +277,12 @@ export default function NomineesPage() {
       controller.abort();
       window.removeEventListener(DOCUMENT_SAVED, reload);
     };
-  }, [family, refresh]);
+  }, [family, refresh, sharedMembers, connectedMember]);
 
   const query = search.trim().toLowerCase();
   const profiles = [{ memberId: SELF_PROFILE_ID, name: selfName, relationship: "Me" },
     ...(connectedMember ? [connectedMember] : []),
-    ...sharedMembers.map((member) => ({ ...member, isShared: true })),
+    ...sharedMembers.filter(member => member.memberId !== SELF_PROFILE_ID && !member.isRecipientProfile).map((member) => ({ ...member, isShared: true })),
     ...members.filter(({ memberId }) => memberId && memberId !== SELF_PROFILE_ID
       && memberId !== connectedMember?.linkedMemberId)];
   const cards = nominees && buildNomineeCards(nominees, profiles);
@@ -269,20 +296,24 @@ export default function NomineesPage() {
         memberId,
         label: relationship || name,
         photoUrl: connectedMember?.linkedMemberId === memberId ? connectedMember.photoUrl || null : undefined,
-      }))];
+      })),
+    ...(connectedMember && !members.some(member => member.memberId === connectedMember.memberId)
+      ? [{ memberId: connectedMember.memberId, label: connectedMember.relationship || connectedMember.name, photoUrl: connectedMember.photoUrl }] : []),
+    ...sharedMembers.filter(member => member.memberId !== SELF_PROFILE_ID && !member.isRecipientProfile)
+      .map(member => ({ memberId: `shared:${member.memberId}`, label: member.relationship || member.name, photoUrl: member.photoUrl }))];
   const populated = Boolean(nominees?.length);
   const selectedLabel = filters.find(({ memberId }) => memberId === family)?.label || "All Family";
   const nomineeId = params.get("nominee");
-  const nomineeName = nomineeNameKey(state?.nomineeName);
+  const nomineeName = nomineeNameKey(params.get("name") || state?.nomineeName);
   const selected = cards?.find(({ names, policies }) => (!nomineeName || names.has(nomineeName))
     && policies.some(({ documentId }) => documentId === nomineeId));
   const record = selected?.policies.find(({ documentId }) => documentId === params.get("record"));
   const openNominee = ({ name, policies }) => {
     setSearchOpen(false);
     setSearch("");
-    setParams({ nominee: policies[0].documentId }, { state: { ...state, nomineeName: nomineeNameKey(name) } });
+    setParams({ nominee: policies[0].documentId, name: nomineeNameKey(name) }, { state });
   };
-  const openRecord = (id) => setParams({ nominee: nomineeId, ...(id && { record: id }) }, { state });
+  const openRecord = (id) => setParams({ nominee: nomineeId, ...(nomineeName && { name: nomineeName }), ...(id && { record: id }) }, { state });
 
   return <main className={`fk-cat-page fk-cat-page--documents fk-cat-page--nominees${empty ? " fk-cat-page--nominees-empty" : ""}${populated ? " fk-cat-page--nominees-filled" : ""}`}>
     <div className="fk-cat-container">
@@ -324,6 +355,7 @@ export default function NomineesPage() {
         </section>}
       </div>
       <section className="fk-cat-content" aria-label="Policy nominees">
+        {sharedError && <p role="alert">{sharedError} <button type="button" onClick={() => setRefresh(current => current + 1)}>Retry</button></p>}
         {record ? <NomineeDocument key={record.documentId} record={record}
           profileLabel={selected.displayName} onDeleted={() => openRecord(null)} />
           : selected ? <div className="fk-nominee-profile">

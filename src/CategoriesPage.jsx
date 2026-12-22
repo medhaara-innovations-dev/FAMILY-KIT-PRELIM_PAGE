@@ -37,6 +37,7 @@ import {
 import { ImportantContactsIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
 import useDocuments from "./components/useDocuments.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
+import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
@@ -629,7 +630,9 @@ export default function CategoriesPage() {
     }
     const records = categoryRecords[category.route];
     if (!records) return records;
-    if (category.route === "/important-contacts" || category.route === "/nominees") return records.length;
+    if (category.route === "/nominees") return new Set([...records, ...sharedNomineeGroups(sharedDocuments)]
+      .map(({ name }) => name.normalize("NFKC").trim().toLowerCase())).size;
+    if (category.route === "/important-contacts") return records.length;
     const matchingRecords = category.route === "/events" && otherFamilySelected ? records.filter(({ familyEvent }) => familyEvent === true)
       : selectedFamily === "all-family" ? records : records.filter(
       ({ memberId }) => (memberId || SELF_PROFILE_ID) === selectedFamily
