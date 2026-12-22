@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound } from "lucide-react";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection } from "../api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection, listSharedDependents } from "../api/familyConnectionsApi.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { getFamilyKitProfile } from "../auth/authService.js";
@@ -13,7 +13,7 @@ import { getBirthDetails } from "./MobileProfileDetails.jsx";
 import ConnectedProfileSharing from "./ConnectedProfileSharing.jsx";
 import { isInvoiceOrReceipt, isWarranty } from "./HouseholdWarrantyCards.jsx";
 import useDocuments from "./useDocuments.js";
-import { accessChanged, accessLabel, actions, savedAccess, setAction, toggleFiles } from "./documentAccess.js";
+import { accessChanged, actions, savedAccess, setAction, toggleFiles } from "./documentAccess.js";
 import "./AccessPermissionsPanel.css";
 import "./AccessPermissionsDetail.css";
 
@@ -52,6 +52,42 @@ function Member({ member }) {
 function Switch({ label, value, disabled, onClick }) {
   return <button type="button" role="checkbox" aria-label={label} aria-checked={value}
     className="fk-access-switch" disabled={disabled} onClick={onClick}><span /></button>;
+}
+
+function ConnectedAccountSelection({ owner, connected, onContinue, onConnect }) {
+  const [selected, setSelected] = useState(false);
+  const ownerType = owner.memberId === SELF_PROFILE_ID ? "Self Account"
+    : owner.memberId === CONNECTED_PROFILE_ID ? "Connected Independent Account" : "My Dependent Profile";
+  const ownerRelationship = owner.memberId === SELF_PROFILE_ID ? "Self" : familyRelationshipLabel(owner) || "Family member";
+
+  return <>
+    <section className="fk-connected-selection-summary">
+      <p>Sharing records of</p>
+      <h2>{owner.name}</h2>
+      <span>{ownerRelationship} · {ownerType}</span>
+    </section>
+    <section className="fk-connected-selection-list">
+      <h2>Connected Family Accounts</h2>
+      <p>Only independently managed connected accounts are shown.</p>
+      {connected ? <label className="fk-access-person fk-connected-selection-card" data-selected={selected}>
+        <ProfileAvatar className="fk-access-avatar" name={connected.name} memberId={connected.memberId} connectedPhotoUrl={connected.photoUrl}>
+          <UserRound aria-hidden="true" size="76%" fill="currentColor" strokeWidth={1} />
+        </ProfileAvatar>
+        <span className="fk-access-identity"><strong>{connected.name}</strong>
+          <small>{familyRelationshipLabel(connected) || "Family member"} · Connected Independent Account</small>
+          <span className="fk-connected-selection-badge">Connected</span>
+        </span>
+        <input type="checkbox" checked={selected} aria-label={`Select ${connected.name}`} onChange={event => setSelected(event.target.checked)} />
+      </label> : <div className="fk-connected-selection-empty">
+        <p>No family members connected yet.</p>
+        <button type="button" onClick={onConnect}>Connect family member <ChevronRight size={18} aria-hidden="true" /></button>
+      </div>}
+    </section>
+    <div className="fk-access-selection-footer fk-connected-selection-footer">
+      <span>{connected && selected ? 1 : 0} {connected && selected ? "account" : "accounts"} selected</span>
+      <button type="button" disabled={!connected || !selected} onClick={onContinue}>Continue <ChevronRight size={17} aria-hidden="true" /></button>
+    </div>
+  </>;
 }
 
 function MemberAccess({ member, ownerId, documentsOpen, openDocuments, grant, files, unavailable, onSaved }) {
@@ -200,13 +236,16 @@ export function AccessPermissionsPage() {
   const [family, setFamily] = useState(null);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [selectedProfiles, setSelectedProfiles] = useState([]);
+  const { documents: ownedDocuments, error: documentsError } = useDocuments(!state?.ownerId, true);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     async function load() {
-      const [profile, managed, { connection }] = await Promise.all([
+      const [profile, managed, { connection }, shared] = await Promise.all([
         getValidAccessToken().then(getFamilyKitProfile), getFamilyMembers(signal),
         connectionsEnabled ? familyConnection(signal) : { connection: null },
+        connectionsEnabled ? listSharedDependents(signal) : [],
       ]);
       if (signal.aborted) return;
       const self = { memberId: SELF_PROFILE_ID, name: profile.yourName || "Me",
@@ -217,7 +256,7 @@ export function AccessPermissionsPage() {
         connected = { ...linked, ...connection, memberId: CONNECTED_PROFILE_ID, photoUrl: connection.photoUrl || null };
       }
       const dependents = managed.filter(item => item.memberId !== connection?.linkedMemberId);
-      setFamily({ name: profile.familyName?.trim() || "", self, dependents, connected });
+      setFamily({ name: profile.familyName?.trim() || "", self, dependents, connected, shared });
     }
     load().catch(() => { if (!signal.aborted) setError("Unable to load family members. Please try again."); });
     return () => controller.abort();
@@ -229,7 +268,19 @@ export function AccessPermissionsPage() {
   const member = state?.recipientId === CONNECTED_PROFILE_ID && owner ? family?.connected : null;
   const access = data?.ownerId === ownerId ? data?.access : null;
   const grant = access?.recipients.find(item => item.id === CONNECTED_PROFILE_ID);
-  const count = members.length;
+  const rows = family ? [
+    { ...family.self, accountType: "Self Account", accountDescription: "Your own account" },
+    ...family.dependents.map(item => ({ ...item, accountType: "Dependent Profile", accountDescription: "Managed by you" })),
+    ...(family.connected ? [{ ...family.connected, accountType: "Connected Independent Account", accountDescription: "Independently managed" }] : []),
+    ...family.shared.map(item => ({ ...item, memberId: `shared:${item.memberId}`, accountType: "Shared Dependent Profile", accountDescription: `Managed by ${family.connected?.name || "a connected family member"}`, shared: true })),
+  ] : [];
+  const count = rows.length;
+  const selectable = new Set(rows.filter(item => {
+    const filingId = item.memberId === CONNECTED_PROFILE_ID ? item.linkedMemberId : item.memberId;
+    return !item.shared && Boolean(filingId) && ownedDocuments?.some(doc =>
+      !doc.sharedSource && !doc.reviewPending && doc.memberId === filingId);
+  }).map(item => item.memberId));
+  const selected = selectedProfiles.filter(id => selectable.has(id));
   const documentsOpen = Boolean(state?.documents);
   const open = next => navigate("/access-permissions", { state: next });
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [state]);
@@ -250,50 +301,55 @@ export function AccessPermissionsPage() {
     return () => controller.abort();
   }, [owner?.memberId, ownerId, family?.connected]);
 
-  function ownerGroup(title, items) {
-    return <section className="fk-access-owner-group">
-      <div className="fk-access-heading"><h2>{title}</h2><small>{items.length}</small></div>
-      {items.length ? items.map(item => <button type="button" className="fk-access-person" key={item.memberId}
-        onClick={() => open({ ownerId: item.memberId })}><Member member={item} /><ChevronRight size={18} aria-hidden="true" /></button>)
-        : <p className="fk-access-empty-group">No {title.toLowerCase()} yet.</p>}
-    </section>;
-  }
   return <main className="fk-access-page">
-    <div className={member ? "fk-access-panel fk-access-detail" : "fk-access-panel"}>
+    <div className={member ? "fk-access-panel fk-access-detail" : owner ? "fk-access-panel fk-connected-selection" : "fk-access-panel fk-access-first"}>
       <header>
         <button aria-label="Back" onClick={() => member || window.history.state?.idx
           ? navigate(-1) : navigate("/my-profile", { replace: true })}><ChevronLeft size={18} /></button>
-        <h1>{member ? member.name + "’s Access" : "Access & permissions"}</h1>
+        <h1>{member ? member.name + "’s Access" : owner ? "Select Connected Account" : "Access & Permissions"}</h1>
         <p>{member ? `Select the categories of ${owner.memberId === SELF_PROFILE_ID ? "your" : owner.name + "’s"} documents you’d like to share with ${member.name}.`
-          : owner ? "Who would you like to share these documents with?" : "Whose documents would you like to share?"}</p>
+          : owner ? "Choose a connected family account to share the selected member’s records with." : "Manage who can view, download and share your and your family records."}</p>
       </header>
       {error ? <p role="alert">{error}</p> : !family ? <p role="status">Loading family members…</p> :
         member ? data?.ownerId !== ownerId || !data ? <p role="status">Loading access settings…</p> :
           <MemberAccess key={`${ownerId}:${member.memberId}`} member={member} ownerId={ownerId} documentsOpen={documentsOpen}
           openDocuments={() => open({ ...state, documents: true })} grant={grant} files={access?.documents || []}
           unavailable={!access?.supportsDocumentActions} onSaved={result => setData({ ownerId, access: result })} /> : owner ?
-        <div className="fk-access-list">
-          <div className="fk-access-heading"><h2>Selected document profile</h2></div>
-          <div className="fk-access-person"><Member member={owner} /></div>
-          <div className="fk-access-heading"><h2>Connected Family Profiles</h2></div>
-          {family.connected ? <button type="button" className="fk-access-person" onClick={() => open({ ownerId: owner.memberId, recipientId: CONNECTED_PROFILE_ID })}>
-            <Member member={family.connected} />
-            {grant && <span className="fk-access-status" data-status={accessLabel(grant, access.documents)}>{accessLabel(grant, access.documents)}</span>}
-            <ChevronRight size={18} aria-hidden="true" />
-          </button> : <><p>No family members connected yet.</p><button type="button" className="fk-access-person" onClick={() => navigate("/family?view=list", { state: { openFamilyInvitation: true } })}>Connect family member <ChevronRight size={18} /></button></>}
-        </div> : <>
+        <ConnectedAccountSelection key={owner.memberId} owner={owner} connected={family.connected}
+          onContinue={() => open({ ownerId: owner.memberId, recipientId: CONNECTED_PROFILE_ID })}
+          onConnect={() => navigate("/family?view=list", { state: { openFamilyInvitation: true } })} /> : <>
           <button className="fk-access-family" onClick={() => navigate("/family?view=list")}>
             <span className="fk-access-avatar"><UsersRound size={27} fill="currentColor" strokeWidth={1} /></span>
             <span className="fk-access-identity">
               <strong>{family.name ? family.name.replace(/\s+family$/i, "") + " Family" : "My Family"}</strong>
-              <small>{count} {count === 1 ? "Member" : "Members"}</small>
+              <small>Existing family profiles in your account</small>
             </span>
-            <ChevronRight size={19} aria-hidden="true" />
+            <span className="fk-access-profile-count">{count} {count === 1 ? "Profile" : "Profiles"}</span>
           </button>
-          <div className="fk-access-list">
-            {ownerGroup("My Profile", [family.self])}
-            {ownerGroup("Dependent Family Profiles", family.dependents)}
-            {ownerGroup("Connected Family Profiles", family.connected ? [family.connected] : [])}
+          <section className="fk-access-list fk-access-profile-selection">
+            <h2>Existing Family Members in Your Account</h2>
+            <p>Select the family members whose records you want to share.</p>
+            {documentsError && <p role="alert">Unable to verify which documents you own. Reopen this page to try again.</p>}
+            {!ownedDocuments && !documentsError && <p role="status">Checking available documents…</p>}
+            {rows.map(item => <label className="fk-access-person fk-access-select-profile" key={item.memberId} data-selected={selected.includes(item.memberId)}>
+              <input type="checkbox" checked={selected.includes(item.memberId)} disabled={!selectable.has(item.memberId)}
+                aria-label={`Select ${item.name}`} onChange={event => setSelectedProfiles(current => event.target.checked
+                  ? [...new Set([...current, item.memberId])] : current.filter(id => id !== item.memberId))} />
+              <ProfileAvatar className="fk-access-avatar" name={item.name} memberId={item.memberId} connectedPhotoUrl={item.photoUrl}>
+                <UserRound aria-hidden="true" size="76%" fill="currentColor" strokeWidth={1} />
+              </ProfileAvatar>
+              <span className="fk-access-identity"><strong>{item.name}</strong>
+                <small><span>{item.memberId === SELF_PROFILE_ID ? "Self" : familyRelationshipLabel(item) || "Family member"}</span> {item.accountType}</small>
+                <small>{item.accountDescription}</small>
+                {ownedDocuments && !selectable.has(item.memberId) && <small>{item.shared ? "Shared access is controlled by the owner" : "No documents available to share"}</small>}
+              </span>
+              {item.memberId === SELF_PROFILE_ID && <span className="fk-access-status" data-status="Full Access">Self</span>}
+            </label>)}
+          </section>
+          <div className="fk-access-selection-footer">
+            <span>{selected.length} {selected.length === 1 ? "profile" : "profiles"} selected</span>
+            <button type="button" disabled={selected.length !== 1} onClick={() => open({ ownerId: selected[0] })}>Continue <ChevronRight size={17} aria-hidden="true" /></button>
+            {selected.length > 1 && <p>Select one profile to continue with the existing permissions screen.</p>}
           </div>
         </>}
     </div>
