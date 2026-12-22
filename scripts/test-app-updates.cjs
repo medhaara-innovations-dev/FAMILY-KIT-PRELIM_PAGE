@@ -18,11 +18,15 @@ const types = { js: 'text/javascript', css: 'text/css', html: 'text/html', json:
 async function run() {
   execSync('npm run build', { stdio: 'ignore' });
   let files = snapshot();
+  const previousFiles = files;
+  let delayCanonical = false;
   const oldVersion = JSON.parse(files.get('/app-version.json')).version;
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
     const file = files.has(path) ? path : `${path.replace(/\/$/, '')}/index.html`;
-    const body = files.get(file);
+    // Simulate an edge cache that retains route-specific HTML after a new release.
+    const body = file === '/login/index.html' || (delayCanonical && file === '/index.html')
+      ? previousFiles.get(file) : files.get(file);
     response.writeHead(body ? 200 : 404, {
       'Content-Type': types[file.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store',
     });
@@ -64,6 +68,10 @@ async function run() {
       await update.click();
       await page.getByText('Connect to the internet to update FamilyKit.').waitFor();
       await page.context().setOffline(false);
+      delayCanonical = true;
+      await update.click();
+      await page.getByText('The update is still being published. Please try again shortly.').waitFor();
+      delayCanonical = false;
       await Promise.all([page.waitForNavigation(), update.click()]);
       await page.waitForFunction(() => !location.search.includes('_fk_update'));
       assert.equal(new URL(page.url()).searchParams.get('test'), 'preserved');
@@ -71,6 +79,8 @@ async function run() {
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
       await page.waitForTimeout(300);
       assert.equal(await update.count(), 0);
+      await page.reload();
+      await page.waitForFunction(version => document.querySelector('meta[name="familykit-build"]')?.content === version, newVersion);
       console.log(`Passed update from old to new production build at ${page.viewportSize().width}px`);
     }
   } finally {

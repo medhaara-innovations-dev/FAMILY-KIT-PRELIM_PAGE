@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { registerFamilyKitWorker } from "../api/serviceWorkerRegistration.js";
 import "./AppUpdatePrompt.css";
 
 const CHECK_INTERVAL = 60_000;
@@ -39,7 +40,7 @@ export default function AppUpdatePrompt() {
     }
 
     if (workers) {
-      workers.register("/service-worker.js", { updateViaCache: "none" }).then(result => {
+      registerFamilyKitWorker().then(result => {
         if (!active) return;
         registration.current = result;
         result.update().catch(() => {});
@@ -69,6 +70,18 @@ export default function AppUpdatePrompt() {
     }
     setError("");
     setUpdating(true);
+    // The release marker and HTML can be published at different times by the CDN.
+    try {
+      const response = await fetch("/index.html", { cache: "no-store" });
+      const shell = new DOMParser().parseFromString(await response.text(), "text/html");
+      if (!response.ok || shell.querySelector('meta[name="familykit-build"]')?.content !== version) {
+        throw new Error("The update is still being published. Please try again shortly.");
+      }
+    } catch (failure) {
+      setError(failure.message || "Unable to check the new version. Try again shortly.");
+      setUpdating(false);
+      return;
+    }
     const worker = registration.current?.waiting;
     if (worker) {
       await new Promise(resolve => {
@@ -84,7 +97,12 @@ export default function AppUpdatePrompt() {
         catch { finish(); }
       });
     }
-    const url = new URL(window.location.href);
+    let url = new URL(window.location.href);
+    url.searchParams.delete("_fk_update");
+    try {
+      sessionStorage.setItem("familykit_update_return_path", url.pathname + url.search + url.hash);
+      url = new URL("/index.html", window.location.origin);
+    } catch { /* Reload the current route if session storage is unavailable. */ }
     url.searchParams.set("_fk_update", version);
     window.location.replace(url.href);
   }

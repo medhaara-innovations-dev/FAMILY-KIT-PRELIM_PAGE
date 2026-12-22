@@ -50,8 +50,20 @@ import "./responsive.css";
 
 const launchUrl = new URL(window.location.href);
 if (launchUrl.searchParams.has("_fk_update")) {
-  launchUrl.searchParams.delete("_fk_update");
-  window.history.replaceState(window.history.state, "", launchUrl);
+  // An accepted update loads the canonical HTML, then restores the original in-app route.
+  if (launchUrl.pathname === "/index.html") {
+    try {
+      const saved = sessionStorage.getItem("familykit_update_return_path");
+      sessionStorage.removeItem("familykit_update_return_path");
+      const target = saved && new URL(saved, window.location.origin);
+      if (target && target.origin === window.location.origin && target.pathname !== "/index.html") {
+        window.history.replaceState(window.history.state, "", target);
+      } else window.history.replaceState(window.history.state, "", "/");
+    } catch { window.history.replaceState(window.history.state, "", "/"); }
+  } else {
+    launchUrl.searchParams.delete("_fk_update");
+    window.history.replaceState(window.history.state, "", launchUrl);
+  }
 }
 
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;

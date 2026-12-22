@@ -24,6 +24,9 @@ function routeEntrypoints() {
 function familyKitServiceWorker() {
   return {
     name: "familykit-service-worker",
+    transformIndexHtml() {
+      return [{ tag: "meta", attrs: { name: "familykit-build", content: buildVersion }, injectTo: "head" }];
+    },
     configureServer(server) {
       server.middlewares.use("/service-worker.js", (_request, response) => {
         response.setHeader("Content-Type", "application/javascript");

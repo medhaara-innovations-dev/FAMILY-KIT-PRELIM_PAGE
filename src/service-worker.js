@@ -24,13 +24,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request, { cache: "no-store" }).then(async response => {
-      if (response.status === 404 && appRoutePatterns.some(pattern => pattern.test(url.pathname))) {
-        const shell = await fetch('/index.html', { cache: 'no-store' });
-        if (shell.ok && shell.headers.get('content-type')?.includes('text/html')) return shell;
+    event.respondWith((async () => {
+      if (appRoutePatterns.some(pattern => pattern.test(url.pathname))) {
+        // Every route loads the same current shell, even if the CDN still has an older route-specific HTML file.
+        try {
+          const shell = await fetch('/index.html', { cache: 'no-store' });
+          if (shell.ok && shell.headers.get('content-type')?.includes('text/html')) return shell;
+        } catch { /* Retry the requested route before showing the offline page. */ }
       }
-      return response;
-    }).catch(async () => {
+      return fetch(request, { cache: 'no-store' });
+    })().catch(async () => {
       const cache = await caches.open(CACHE);
       return (await cache.match(offlinePage)) || Response.error();
     }));

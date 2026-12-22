@@ -1,5 +1,6 @@
 import { authenticatedFetch, getStoredSessionSubject } from "../auth/sessionManager.js";
 import { eventsApiBase } from "./eventsApi.js";
+import { registerFamilyKitWorker } from "./serviceWorkerRegistration.js";
 
 export const pushSupported = () => window.isSecureContext && "serviceWorker" in navigator &&
   "PushManager" in window && "Notification" in window;
@@ -32,7 +33,7 @@ function remember(user, topics) {
 }
 
 async function readState() {
-  const registration = await navigator.serviceWorker.register("/service-worker.js", { updateViaCache: "none" });
+  const registration = await registerFamilyKitWorker();
   if (!registration.active) await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
   const result = await pushRequest("status", { endpoint: subscription?.endpoint });
