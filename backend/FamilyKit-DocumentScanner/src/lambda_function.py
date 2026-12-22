@@ -1565,6 +1565,68 @@ def scanner_transaction(*actions):
     } for kind, params in actions])
 
 
+def blob_key(checksum):
+    return key_for(f"_blob#{checksum}", "content")
+
+
+def release_blob(item):
+    """Release a record reference atomically with its receipt; archived versions retain theirs."""
+    if not item.get("blobHash"):
+        return [], [item["objectKey"]]
+    key = blob_key(item["blobHash"])
+    blob = record(key)
+    if not blob or blob["objectKey"] != item["objectKey"] or blob["refCount"] < 1:
+        raise InvalidRequest("The original file reference requires repair.")
+    condition = "objectKey = :object AND refCount = :count"
+    values = {":object": blob["objectKey"], ":count": blob["refCount"]}
+    if blob["refCount"] == 1:
+        return [("Delete", {"Key": key, "ConditionExpression": condition,
+                            "ExpressionAttributeValues": values})], [blob["objectKey"]]
+    return [("Put", {"Item": {**blob, "refCount": blob["refCount"] - 1},
+                      "ConditionExpression": condition, "ExpressionAttributeValues": values})], []
+
+
+def store_shared_original(item):
+    """Commit the document and its exact-byte storage reference in one transaction."""
+    checksum = item["fileSha256"]
+    key = blob_key(checksum)
+    original = item["objectKey"]
+    for _ in range(5):
+        prior = record(key_for(item["userId"], item["documentId"]))
+        if prior:
+            if prior.get("internalKind"):
+                raise InvalidRequest("This upload has already been closed.")
+            return prior
+        blob = record(key)
+        saved = {**item, "blobHash": checksum}
+        if blob:
+            saved["objectKey"] = blob["objectKey"]
+            if original != saved["objectKey"]:
+                saved["unusedObjectKey"] = original
+            write = {"Item": {**blob, "refCount": blob["refCount"] + 1},
+                     "ConditionExpression": "objectKey = :object AND refCount = :count",
+                     "ExpressionAttributeValues": {":object": blob["objectKey"], ":count": blob["refCount"]}}
+        else:
+            write = {"Item": {**key, "internalKind": "blob", "objectKey": original, "refCount": 1},
+                     "ConditionExpression": "attribute_not_exists(documentId)"}
+        try:
+            scanner_transaction(("Put", write), ("Put", {"Item": saved,
+                                "ConditionExpression": "attribute_not_exists(documentId)"}))
+            return saved
+        except transaction_client.exceptions.TransactionCanceledException:
+            continue
+    raise InvalidRequest("The upload is busy. Retry to finish saving it.")
+
+
+def cleanup_unused_original(item):
+    unused = item.get("unusedObjectKey")
+    if unused and unused != item.get("objectKey"):
+        try:
+            s3.delete_object(Bucket=bucket, Key=unused)
+        except (ClientError, BotoCoreError):
+            logger.warning("Duplicate upload cleanup is pending")
+
+
 def cleanup_receipt(key, item):
     """Objects in a receipt are no longer referenced by a visible record."""
     try:
@@ -1939,8 +2001,11 @@ def finish_duplicate_review(key, item, data, values):
         incoming.pop(field, None)
     if ":failed" in values:
         incoming["scanStatus"] = values[":failed"]
+    blob_writes = []
     if target or action == "cancel":
-        cleanup_keys = [] if target else [item["objectKey"]]
+        blob_writes, cleanup_keys = ([], []) if target else release_blob(item)
+        if item.get("unusedObjectKey"):
+            cleanup_keys.append(item["unusedObjectKey"])
         cleanup_keys.append(f"uploads/{user}/{key['documentId']}")
         receipt = {**key, "internalKind": "receipt", "cleanupKeys": cleanup_keys}
         if target:
@@ -1950,7 +2015,7 @@ def finish_duplicate_review(key, item, data, values):
         draft_write["Item"] = incoming
     if action != "cancel" and "customFields" in data:
         incoming["customFields"] = validate_custom_fields(data["customFields"])
-    actions = [("Put", guard_write), ("Put", draft_write)]
+    actions = [("Put", guard_write), ("Put", draft_write), *blob_writes]
     if action != "cancel":
         extracted = incoming.get("extracted") or {}
         products = household_extraction.link_products(extracted)
@@ -1984,7 +2049,7 @@ def finish_duplicate_review(key, item, data, values):
         if incoming.get("customFields"):
             replacement["customFields"] = validate_custom_fields(
                 target.get("customFields", []) + incoming["customFields"])
-        for field in ("fileName", "mime", "objectKey", "fileSha256", "scanStatus", "extracted", "aadhaarNumber",
+        for field in ("fileName", "mime", "objectKey", "fileSha256", "blobHash", "unusedObjectKey", "scanStatus", "extracted", "aadhaarNumber",
                       "extractionMetadata", "reviewMetadata", "originalExtractedPeople", "startedAt", "finishedAt", "validation",
                       "pilotEvidence", "additionalFields", "extractionOutcome", "candidateSnapshot", "additionalCorrections", "extractionRun",
                       "classification", "policyDetailsCache", "policyDetailsLease", "householdLinks"):
@@ -2418,6 +2483,7 @@ def finalize(key, data):
     if prior:
         if prior.get("internalKind"):
             raise InvalidRequest("This upload has already been closed.")
+        cleanup_unused_original(prior)
         return public(prior)
     mime, member = data.get("mime"), data.get("memberId")
     filename = safe_text(data.get("fileName"))
@@ -2475,6 +2541,10 @@ def finalize(key, data):
         item["reviewPending"] = True
         if auto_assign:
             item["autoAssign"] = True
+    if os.environ.get("SHARED_SCAN_STORAGE") == "1":
+        item = store_shared_original(item)
+        cleanup_unused_original(item)
+        return public(item)
     try:
         scans.put_item(Item=item, ConditionExpression="attribute_not_exists(documentId)")
     except ClientError as exc:
@@ -2646,16 +2716,23 @@ def api(event):
         if item:
             if item.get("internalKind") == "receipt":
                 return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, item)})
+            blob_writes, cleanup_keys = release_blob(item)
+            if item.get("unusedObjectKey"):
+                cleanup_keys.append(item["unusedObjectKey"])
             receipt = {**key, "internalKind": "receipt",
-                       "cleanupKeys": [item["objectKey"], f"uploads/{user}/{doc}"]}
+                       "cleanupKeys": [*cleanup_keys, f"uploads/{user}/{doc}"]}
             try:
                 condition = "objectKey = :object"
                 values = {":object": item["objectKey"]}
                 if expected_member:
                     condition += " AND memberId = :member"
                     values[":member"] = expected_member
-                scans.put_item(Item=receipt, ConditionExpression=condition, ExpressionAttributeValues=values)
-            except scans.meta.client.exceptions.ConditionalCheckFailedException:
+                if blob_writes:
+                    scanner_transaction(*blob_writes, ("Put", {"Item": receipt, "ConditionExpression": condition,
+                                                               "ExpressionAttributeValues": values}))
+                else:
+                    scans.put_item(Item=receipt, ConditionExpression=condition, ExpressionAttributeValues=values)
+            except (scans.meta.client.exceptions.ConditionalCheckFailedException, transaction_client.exceptions.TransactionCanceledException):
                 return response(409, {"message": "The document changed. Refresh before deleting it."})
             return response(200, {"deleted": True, "cleanupPending": cleanup_receipt(key, receipt)})
         return response(200, {"deleted": True})
@@ -2738,7 +2815,10 @@ def api(event):
                     or archive.get("versionOf") != doc):
                 return response(404, {"message": "Document version not found."})
             object_key = archive.get("snapshot", {}).get("objectKey")
-            if not isinstance(object_key, str) or not object_key.startswith(f"documents/{user}/"):
+            snapshot = archive.get("snapshot", {})
+            blob = record(blob_key(snapshot["blobHash"])) if snapshot.get("blobHash") else None
+            if not isinstance(object_key, str) or not (object_key.startswith(f"documents/{user}/") or
+                    (blob and blob.get("objectKey") == object_key)):
                 return response(404, {"message": "Document version not found."})
         url = s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": object_key,
             "ResponseContentType": "application/octet-stream", "ResponseContentDisposition": "attachment"}, ExpiresIn=60)

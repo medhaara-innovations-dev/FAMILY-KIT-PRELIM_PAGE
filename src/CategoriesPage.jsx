@@ -335,7 +335,7 @@ export default function CategoriesPage() {
   const originalsMemberId = healthMain || memberDocumentsOpen ? params.get(originalsMemberParam) : null;
   const memberOriginalsOpen = originalsMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
-  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile);
+  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile) || section?.[0] === identitySection;
   const [selfProfile, setSelfProfile] = useState(null);
   useEffect(() => {
     if (!loadSelfProfile) return;
@@ -424,7 +424,8 @@ export default function CategoriesPage() {
     ...item,
     memberId: item.sharedSource.memberId === SELF_PROFILE_ID && connectedOwnerId ? connectedOwnerId : item.memberId,
     sharedByName: connectedMember?.name,
-  }));
+  })).filter(item => !(item.duplicateOf || []).some(id => (documents || []).some(owned =>
+    owned.documentId === id && owned.memberId === item.memberId && !owned.reviewPending)));
   const educationOpen = section?.[0] === "Education & Career";
   const educationProfileIds = educationOpen
     ? new Set([...(documents || []), ...sharedDocuments]
@@ -471,9 +472,9 @@ export default function CategoriesPage() {
     if (!applicable.length) return;
     Promise.allSettled(applicable.map(async ({ memberId, isRecipientProfile }) => {
       const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
-      return permitted.map(({ id, fileName, permissions, category, subcategory }) => ({
+      return permitted.map(({ id, fileName, permissions, category, subcategory, duplicateOf }) => ({
         documentId: `shared:${memberId}:${id}`, fileName, memberId: isRecipientProfile ? SELF_PROFILE_ID : `shared:${memberId}`, category, subcategory,
-        sharedSource: { memberId, documentId: id }, permissions,
+        sharedSource: { memberId, documentId: id }, permissions, duplicateOf,
       }));
     })).then(async (results) => {
       if (controller.signal.aborted) return;
@@ -1377,7 +1378,7 @@ export default function CategoriesPage() {
                     }, { state })}
                     onOpenOriginal={() => record.sharedSource ? openSharedDocument(record.sharedSource) : openDocument(record.documentId)}
                     onDeleted={() => openSection(section[0])} />
-                  : identityOpen ? <IdentityDocumentList key={record.documentId} records={[record]} profiles={familyFilters}
+                  : identityOpen ? <IdentityDocumentList key={record.documentId} records={[record]} profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                     documentType={selectedType || identityType(record) || record.fileName} cardPreview
                     canManage={canManageDocument} onProfile={openDocumentProfile}
                     onRemoved={() => openSection(identitySection, null, selectedType)} />
@@ -1475,6 +1476,7 @@ export default function CategoriesPage() {
                   <EducationDocuments key={educationMemberId || selectedFamily}
                     journey={educationJourney}
                     selectedMember={educationMemberId} onSelectMember={selectEducationMember}
+                    onAllFamily={() => { selectEducationMember(null); setSelectedFamily("all-family"); }}
                     onManage={(item) => canManageDocument(item) && openDocumentProfile(item, true)}
                     onManageRecords={(items) => setDocumentScope({ title: "Manage Access", memberId: items[0].memberId, records: items })}
                     canManage={canManageDocument}
@@ -1556,7 +1558,7 @@ export default function CategoriesPage() {
                   renderLegalGroups(sectionDocuments, "Legal document groups")
                 ) : selectedType ? (
                   <IdentityDocumentList key={`${selectedType}:${selectedFamily}`} records={sectionDocuments}
-                    profiles={familyFilters} documentType={selectedType} cardPreview={identityOpen}
+                    profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)} documentType={selectedType} cardPreview={identityOpen}
                     onPreview={(item) => openSection(section[0], item.documentId, selectedType)}
                     onReplace={openUpload} canManage={canManageDocument} onProfile={openDocumentProfile} />
                 ) : memberDocumentsOpen ? (

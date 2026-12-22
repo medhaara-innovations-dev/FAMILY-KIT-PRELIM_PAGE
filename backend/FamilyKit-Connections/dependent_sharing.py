@@ -113,7 +113,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             if source == "upload":
                 fields += ", deleted"
             else:
-                fields += ", reviewPending, #category, #subcategory"
+                fields += ", reviewPending, #category, #subcategory, blobHash"
                 names = {"#category": "category", "#subcategory": "subcategory"}
             for item in query(db.Table(name), Key("userId").eq(owner), fields, names):
                 if item.get("memberId") != member_id or item.get("deleted") or item.get("reviewPending"):
@@ -121,7 +121,13 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 doc_id = item[id_field]
                 object_key = item.get(path_field)
                 if object_key != f"documents/{owner}/{doc_id}":
-                    continue
+                    checksum = item.get("blobHash") if source == "scan" else None
+                    if not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                        continue
+                    blob = db.Table(name).get_item(Key={"userId": f"_blob#{checksum}", "documentId": "content"},
+                                                  ConsistentRead=True).get("Item") or {}
+                    if blob.get("objectKey") != object_key or not object_key or blob.get("refCount", 0) < 1:
+                        continue
                 yield {"id": f"{source}:{doc_id}", "fileName": item["fileName"],
                        **{field: item[field] for field in ("category", "subcategory")
                           if isinstance(item.get(field), str) and item[field]},
@@ -350,12 +356,51 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     if not item or grant.get("profileAccess") not in ("view", "edit"):
         return reply(404, {"message": "This shared profile is unavailable."})
     if route == "POST /dependent-profiles/open":
+        permitted = document_list(peer, member_id, grant)
+        duplicates = {}
+        # Compare only documents already authorized by this grant with the caller's own saved scans.
+        # Return record IDs, never full PAN numbers or file hashes.
+        if os.environ.get("PUBLIC_LAZY_ENROLLMENT") and os.environ.get("SCANS_TABLE"):
+            scan_table = db.Table(os.environ["SCANS_TABLE"])
+            def identity_keys(row):
+                if row.get("reviewPending") or row.get("scanStatus") != "READY" or row.get("internalKind"):
+                    return []
+                keys = []
+                checksum = row.get("fileSha256")
+                if isinstance(checksum, str) and re.fullmatch(r"[a-f0-9]{64}", checksum):
+                    keys.append(("bytes", checksum))
+                extracted = row.get("extracted") or {}
+                if extracted.get("documentType") == "PAN Card":
+                    for field in extracted.get("details", []):
+                        if not isinstance(field, dict) or str(field.get("fieldKey") or field.get("label") or "").lower() != "pan number":
+                            continue
+                        number = re.sub(r"\s+", "", str(field.get("value", ""))).upper()
+                        if re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", number):
+                            keys.append(("pan", number))
+                elif extracted.get("documentType") == "Aadhaar Card" and re.fullmatch(r"[0-9]{12}", row.get("aadhaarNumber") or ""):
+                    keys.append(("aadhaar", row["aadhaarNumber"]))
+                return keys
+
+            own_by_key = {}
+            for own in query(scan_table, Key("userId").eq(user)):
+                for identity in identity_keys(own):
+                    own_by_key.setdefault(identity, set()).add(own["documentId"])
+            for doc in permitted:
+                if not doc["id"].startswith("scan:"):
+                    continue
+                original = scan_table.get_item(Key={"userId": peer, "documentId": doc["id"].split(":", 1)[1]},
+                                               ConsistentRead=True).get("Item") or {}
+                if original.get("memberId") == member_id:
+                    ids = sorted({id for identity in identity_keys(original) for id in own_by_key.get(identity, ())})
+                    if ids:
+                        duplicates[doc["id"]] = ids
         return reply(200, {"member": {**json_profile(item), "memberId": member_id, "relationship": relationship_for(member_id, grant),
                                        "profileAccess": "view" if member_id == SELF_PROFILE or linked(family, peer, member_id) else grant["profileAccess"],
                                        "photoUrl": profile_photo(peer, member_id, item), "updatedAt": item.get("updatedAt", "")},
                            "documents": [{**{field: doc[field] for field in ("id", "fileName", "category", "subcategory") if field in doc},
-                                          "permissions": document_actions(grant, doc)}
-                                         for doc in document_list(peer, member_id, grant)],
+                                          "permissions": document_actions(grant, doc),
+                                          **({"duplicateOf": duplicates[doc["id"]]} if doc["id"] in duplicates else {})}
+                                         for doc in permitted],
                            "activity": [] if member_id == SELF_PROFILE else activity(peer, member_id)})
     if route == "POST /dependent-profiles/document":
         doc = next((doc for doc in document_list(peer, member_id, grant) if doc["id"] == body.get("documentId")), None)

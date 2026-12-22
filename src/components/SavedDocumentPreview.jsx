@@ -22,20 +22,16 @@ function IdentityNumberCaption({ item, title }) {
   const aadhaar = title === "Aadhaar Card";
   const action = identityNumberActions[title];
   const { documentId, scanStatus, sharedSource, reviewPending } = item;
-  const canRead = scanStatus === "READY" && !sharedSource && !reviewPending && (aadhaar || Boolean(action));
+  const canRead = scanStatus === "READY" && !sharedSource && !reviewPending && Boolean(action);
 
   useEffect(() => {
     if (!canRead) return;
     const controller = new AbortController();
     const path = `/${encodeURIComponent(documentId)}`;
-    const response = aadhaar
-      ? scannerRequest(`${path}/aadhaar/reveal`, { method: "POST", signal: controller.signal })
-      : scannerRequest(`${path}/review`, { data: { action }, signal: controller.signal });
+    const response = scannerRequest(`${path}/review`, { data: { action }, signal: controller.signal });
     response.then(({ number: value }) => {
       if (controller.signal.aborted || typeof value !== "string") return;
-      if (aadhaar) {
-        if (/^\d{12}$/.test(value)) setNumber(value.match(/.{4}/g).join(" "));
-      } else if (value && !/[*•]/.test(value)) {
+      if (value && !/[*•]/.test(value)) {
         setNumber(value);
       }
     }).catch(() => {
@@ -44,8 +40,8 @@ function IdentityNumberCaption({ item, title }) {
     return () => controller.abort();
   }, [action, aadhaar, canRead, documentId]);
 
-  const suffix = item.identitySummary?.identifierSuffix;
-  const masked = /^[A-Za-z0-9]{1,4}$/.test(suffix || "")
+  const suffix = item.identitySummary?.identifierSuffix || (aadhaar ? item.sharedDetails?.extracted?.aadhaar?.lastFourDigits : null);
+  const masked = (aadhaar ? /^\d{4}$/ : /^[A-Za-z0-9]{1,4}$/).test(suffix || "")
     ? `${aadhaar ? "•••• ••••" : "••••"} ${suffix}` : "";
   const displayedNumber = (canRead && number) || masked;
   return <span>{title}{displayedNumber && `: ${displayedNumber}`}</span>;
@@ -250,12 +246,12 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     </section>;
   }
   if (identityPreview) {
-    const name = identityProfile?.name || holder || identityProfile?.label || item.fileName;
+    const name = identityProfile?.name || holder || item.sharedDetails?.extracted?.aadhaar?.fullName || item.fileName;
     const pageLabel = (index) => total === 2 ? (index === 0 ? "Front" : "Back") : `Page ${index + 1}`;
     return <section className="fk-identity-preview" aria-label={title}>
       <header className="fk-identity-preview-header">
-        <ProfileAvatar memberId={item.memberId}
-          connectedPhotoUrl={item.sharedSource ? identityProfile?.connectedPhotoUrl ?? null : identityProfile?.connectedPhotoUrl}
+        <ProfileAvatar memberId={identityProfile?.id || item.memberId}
+          connectedPhotoUrl={item.sharedSource && !identityProfile ? null : identityProfile?.connectedPhotoUrl}
           name={name} className="fk-identity-preview-avatar">{name.trim().charAt(0).toUpperCase()}</ProfileAvatar>
         <div>
           <h3>{name}</h3>
@@ -263,7 +259,6 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
             {identityProfile?.label && <span className="fk-cat-identity-record-relationship">{identityProfile.label}</span>}
             <IdentityNumberCaption key={`${item.documentId}:${title}`} item={item} title={title} />
           </p>
-          {item.sharedSource && <small>Shared with you</small>}
         </div>
         <button type="button" className="fk-cat-identity-menu-button" aria-label={`More actions for ${title}`}
           onClick={onIdentityActions}><EllipsisVertical size={20} aria-hidden="true" /></button>

@@ -85,7 +85,7 @@ function CertificateTile({ item, selected, selecting, toggle, open, originalUrl,
   </article>;
 }
 
-function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated,
+function EducationGallery({ profile, profiles, records, related, career, originalUrl, onProfile, onDelete, onClose, onChangeMember, onRelated, onAllFamily,
   initialSelection = null, onManage, canManage, showHistory = false, identityStyle = false }) {
   const gallery = useRef(null);
   const viewer = useRef(null);
@@ -258,11 +258,21 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       </>}
       {error && <p role="alert">{error}</p>}
     </dialog>
-    <div className="fk-education-filters">
-      <small>View Records of</small>
-      <div className="fk-education-filter-row" role="group" aria-label="Family profiles">
-        {profiles.map((person) => <button key={person.id} type="button" aria-pressed={profile.id === person.id}
-          onClick={() => onChangeMember(person.id)}>{person.label}</button>)}
+    <div className="fk-cat-filter-section fk-education-filters">
+      <p className="fk-cat-filter-label">View Records of</p>
+      <div className="fk-cat-filter-scroll" role="group" aria-label="Family profiles">
+        <button type="button" className="fk-cat-filter" aria-pressed={false} onClick={onAllFamily}>All Family</button>
+        {profiles.map((person) => <button key={person.id} type="button"
+          className={`fk-cat-filter${profile.id === person.id ? " fk-cat-filter-active" : ""}`}
+          aria-pressed={profile.id === person.id} onClick={() => onChangeMember(person.id)}>
+          <span className="fk-cat-radio" aria-hidden="true">
+            <ProfileAvatar memberId={person.id} connectedPhotoUrl={person.connectedPhotoUrl}
+              name={person.connectedPhotoUrl !== undefined ? person.name : undefined} className="fk-cat-filter-avatar">
+              {person.connectedPhotoUrl === undefined ? <span /> : null}
+            </ProfileAvatar>
+          </span>
+          <span>{person.label}</span>
+        </button>)}
       </div>
     </div>
     <div className="fk-education-summary">
@@ -484,7 +494,7 @@ function qualificationsFor(records, details) {
   return [...groups.values()].sort((a, b) => b.rank - a.rank || (b.year || "").localeCompare(a.year || ""));
 }
 
-function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage, selectedMember, onSelectMember }) {
+function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage, selectedMember, onSelectMember, onAllFamily }) {
   const [gallery, setGallery] = useState(null);
   const [actionCard, setActionCard] = useState(null);
   const [choosingOriginal, setChoosingOriginal] = useState(false);
@@ -538,6 +548,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
       initialSelection={gallery.selection}
       originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage}
       showHistory onClose={() => setGallery(null)}
+      onAllFamily={() => { setGallery(null); onAllFamily(); }}
       onChangeMember={(id) => { setGallery(null); onSelectMember(id); }}
       onRelated={() => setGallery({ ...gallery, related: !gallery.related })} />;
   }
@@ -663,7 +674,7 @@ export default function EducationDocuments(props) {
   return props.journey ? <EducationJourney {...props} /> : <EducationRecords {...props} />;
 }
 
-function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage }) {
+function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage, onAllFamily }) {
   const [expanded, setExpanded] = useState({});
   const [gallery, setGallery] = useState(null);
   const group = (id, career) => records.filter((item) => item.memberId === id && isCareer(item) === career);
@@ -672,6 +683,7 @@ function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete,
       records={group(profile.id, gallery.career)} related={group(profile.id, !gallery.career)} career={gallery.career}
       identityStyle
       originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage} onClose={() => setGallery(null)}
+      onAllFamily={() => { setGallery(null); onAllFamily(); }}
       onChangeMember={(member) => setGallery({ ...gallery, member })}
       onRelated={() => setGallery({ ...gallery, career: !gallery.career })} />;
   return <>

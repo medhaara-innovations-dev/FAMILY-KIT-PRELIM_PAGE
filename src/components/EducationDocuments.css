@@ -229,7 +229,7 @@
 .fk-education-summary > div { flex: 1; display: grid; min-width: 0; }
 .fk-education-summary img { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; }
 .fk-education-bar { flex-wrap: wrap; margin-block: 12px; }
-.fk-education-gallery button:not(.fk-document-primary):not(.fk-education-tile):not(.fk-cat-document-tile):not(.fk-identity-preview-actions button),
+.fk-education-gallery button:not(.fk-document-primary):not(.fk-education-tile):not(.fk-cat-document-tile):not(.fk-identity-preview-actions button):not(.fk-cat-filter),
 .fk-education-header button,
 .fk-education-member > button[aria-expanded] {
   border: 1px solid var(--line);
@@ -340,15 +340,8 @@
   font-size: clamp(14px, 4vw, 20px);
   white-space: nowrap;
 }
-.fk-education-filters { display: grid; gap: 6px; }
-.fk-education-filter-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
-.fk-education-gallery .fk-education-filter-row button {
-  flex: none;
-  min-height: 36px;
-  background: var(--bg);
-  color: var(--ink);
-}
-.fk-education-gallery .fk-education-filter-row button[aria-pressed="true"] { border-color: var(--fk-primary); }
+.fk-education-filters .fk-cat-filter-label { padding-inline: 0; }
+.fk-education-filters .fk-cat-filter-scroll { padding-inline: 0; }
 .fk-education-summary { justify-content: space-between; }
 .fk-education-summary strong { font: 500 13px/1.4 Poppins, sans-serif; }
 .fk-education-grid { grid-template-columns: minmax(0, 1fr); }

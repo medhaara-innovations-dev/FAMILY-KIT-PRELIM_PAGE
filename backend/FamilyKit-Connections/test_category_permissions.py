@@ -69,6 +69,24 @@ class CategoryPermissionTests(unittest.TestCase):
         status, _ = self.call("POST /dependent-profiles/document", {"memberId": SELF_PROFILE, "documentId": "scan:first", "action": "share"}, self.peer)
         self.assertEqual(status, 403)
 
+    def test_shared_pan_matches_own_record_without_returning_number(self):
+        request = self.grant_request()
+        request["categoryPermissions"] = {"Identity & Personal": []}
+        status, _ = self.call("POST /dependent-profiles/grant", request)
+        self.assertEqual(status, 200)
+        grant = self.transactions[-1][-1]["Put"]["Item"]
+        self.rows[grant["pk"]] = grant
+        self.add_document("Identity & Personal", "peer-pan")
+        extracted = {"documentType": "PAN Card", "details": [{"fieldKey": "pan number", "value": "ABCDE1234F"}]}
+        self.documents[0].update(scanStatus="READY", extracted=extracted, subcategory="PAN Card")
+        own = {"documentId": "own-pan", "memberId": SELF_PROFILE, "scanStatus": "READY", "extracted": extracted}
+        self.scans.query.side_effect = lambda **kwargs: {"Items": [own] if "ProjectionExpression" not in kwargs else self.documents}
+        self.scans.get_item.return_value = {"Item": self.documents[0]}
+        status, result = self.call("POST /dependent-profiles/open", {"memberId": SELF_PROFILE}, self.peer)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["documents"][0]["duplicateOf"], ["own-pan"])
+        self.assertNotIn("ABCDE1234F", json.dumps(result))
+
     def test_atomic_multi_member_grant_and_conflict(self):
         status, _ = self.call("POST /dependent-profiles/grant", {"grants": [self.grant_request(), self.grant_request(self.child)]})
         self.assertEqual(status, 200)
