@@ -237,9 +237,14 @@ export default function SignupPage() {
           );
 
           setError(
-            err?.message ||
+            err?.message?.includes("An account already exists with this email")
+              ? "An account already exists with this email."
+              : err?.message ||
               "Unable to sign up with Google."
           );
+
+          clearFamilyKitSession();
+          setAccessToken(null);
 
           window.history.replaceState(
             {},

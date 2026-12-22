@@ -183,6 +183,37 @@ class RegistrationUnavailable(Exception):
     pass
 
 
+EXISTING_EMAIL_MESSAGE = "An account already exists with this email."
+
+
+def another_account_exists(email, exclude_sub=None, exclude_username=None):
+    if not email:
+        raise RuntimeError("Unable to verify your email address.")
+    email = email.strip().lower()
+    request = {"UserPoolId": USER_POOL_ID, "Filter": 'email = ' + json.dumps(email)}
+    for page in cognito.get_paginator("list_users").paginate(**request):
+        for user in page.get("Users", []):
+            attrs = {a["Name"]: a["Value"] for a in user.get("Attributes", [])}
+            if (attrs.get("email", "").strip().lower() == email
+                    and user.get("Username") != exclude_username
+                    and attrs.get("sub") != exclude_sub):
+                return True
+    return False
+
+
+def guard_federated_registration(event, user_id):
+    claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+    username = claims.get("username") or claims.get("cognito:username")
+    if not username or not username.lower().startswith("google_"):
+        return
+    identity = cognito.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
+    attrs = {a["Name"]: a["Value"] for a in identity.get("UserAttributes", [])}
+    if not identity.get("Enabled") or attrs.get("sub") != user_id or attrs.get("email_verified") != "true":
+        raise RegistrationUnavailable("Unable to verify your Google email address.")
+    if another_account_exists(attrs.get("email"), exclude_sub=user_id, exclude_username=username):
+        raise RegistrationUnavailable(EXISTING_EMAIL_MESSAGE)
+
+
 def verify_pin(user_id, pin):
     try:
         validate_pin(pin)
@@ -532,6 +563,7 @@ def handle_create_pin_api(event):
     family_name = body.get("familyName")
 
     try:
+        guard_federated_registration(event, user_id)
         create_pin(user_id, pin, your_name, family_name,
                    registration=True, invitation=body.get("invitation"), mobile=body.get("mobile"),
                    claims=event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {}))
@@ -590,6 +622,12 @@ def handle_registration_status_api(event):
     registration_complete = bool(
         result.get("Item")
     )
+
+    if not registration_complete:
+        try:
+            guard_federated_registration(event, user_id)
+        except RegistrationUnavailable as error:
+            return api_response(409, {"success": False, "message": str(error)})
 
     return api_response(
         200,
@@ -1345,6 +1383,14 @@ def lambda_handler(
     event,
     context
 ):
+
+    if event.get("triggerSource") == "PreSignUp_ExternalProvider":
+        if another_account_exists(event.get("request", {}).get("userAttributes", {}).get("email"),
+                                  exclude_username=event.get("userName")):
+            raise RuntimeError(EXISTING_EMAIL_MESSAGE)
+        return event
+    if event.get("triggerSource", "").startswith("PreSignUp_"):
+        return event
 
     try:
 
