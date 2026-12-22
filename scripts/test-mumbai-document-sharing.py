@@ -1,6 +1,7 @@
 """Verify document-level grants using isolated synthetic accounts and files."""
 import io
 import secrets
+import sys
 from uuid import uuid4
 
 import boto3
@@ -56,7 +57,7 @@ def grant(owner, ids, actions):
                    'documentIds': ids, 'documentPermissions': actions, 'expectedRevision': revision})
 
 
-owner = peer = upload_id = connection_id = scan_key = None
+owner = peer = upload_id = connection_id = scan_key = linked_member = None
 try:
     owner, owner_sub = identity('Sharing Owner')
     peer, _ = identity('Sharing Recipient')
@@ -64,6 +65,12 @@ try:
     invitation = request('/invitations', owner, {'relationship': 'Brother', 'reverseRelationship': 'Sister'}, 201)
     request('/invitations/accept', peer, {'token': invitation['token']})
     connection_id = request('/family-connection', owner)['connection']['connectionId']
+    if '--linked' in sys.argv:
+        linked_member = request('/family-connection/link-profile', owner, {'createForDocuments': True})['memberId']
+        assert request('/family-connection/link-profile', owner, {'createForDocuments': True})['memberId'] == linked_member
+        assert request('/family-connection', owner)['connection']['linkedMemberId'] == linked_member
+        assert request('/family-connection/link-profile', stranger, {'createForDocuments': True}, 409)
+        MEMBER = {'memberId': linked_member}
     writer = PdfWriter()
     writer.add_blank_page(width=200, height=200)
     buffer = io.BytesIO()
@@ -113,6 +120,8 @@ finally:
     if scan_key:
         db.Table('familykit-mumbai-scanner').delete_item(Key=scan_key)
         s3.delete_object(Bucket=BUCKET, Key=object_key, ExpectedBucketOwner=ACCOUNT)
+    if linked_member:
+        db.Table('familykit-mumbai-family-members').delete_item(Key={'userId': owner_sub, 'memberId': linked_member})
     for email, sub in users:
         cognito.admin_delete_user(UserPoolId=POOL, Username=email)
         db.Table('familykit-mumbai-auth-20261219-pin').delete_item(Key={'userId': sub})

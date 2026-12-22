@@ -63,7 +63,10 @@ def owned_rows(table):
 
 
 users = matching_users(sc, source_pool)
-assert len(users) == 1 and users[0]["Enabled"] and users[0]["UserStatus"] == "CONFIRMED"
+assert len(users) == 1 and users[0]["Enabled"]
+assert users[0]["UserStatus"] == "CONFIRMED" or (
+    users[0]["UserStatus"] == "EXTERNAL_PROVIDER" and users[0]["Username"].lower().startswith("google_")
+), "Source identity must be confirmed or a verified Google identity."
 attrs = {a["Name"]: a["Value"] for a in users[0]["Attributes"]}
 assert attrs["email_verified"] == "true" and attrs["email"].lower() == email
 old = attrs["sub"]

@@ -185,7 +185,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
     member_id = SELF_PROFILE if raw_id == SELF_PROFILE else str(UUID(raw_id))
     if route in {"POST /dependent-profiles/permissions", "POST /dependent-profiles/grant"}:
         item = shareable_profile(user, member_id)
-        if not item or linked(family, user, member_id):
+        if not item:
             return reply(404, {"message": "This managed profile is unavailable."})
         key = grant_key(peer, user, member_id)
         current = get(key)
@@ -205,7 +205,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         access, mode = body.get("profileAccess"), body.get("documentAccess")
         if access not in ("none", "view", "edit") or not isinstance(mode, str) or mode not in DOCUMENT_MODES:
             raise ValueError("Choose valid access permissions.")
-        if member_id == SELF_PROFILE and (access == "edit" or mode not in {"none", "selected"}):
+        if (member_id == SELF_PROFILE or linked(family, user, member_id)) and (access == "edit" or mode not in {"none", "selected"}):
             raise ValueError("Choose specific account documents to share.")
         relation = body.get("relationship") or item.get("relationship") or "Family member"
         if not isinstance(relation, str) or not 1 <= len(relation.strip()) <= 80:

@@ -3,6 +3,7 @@ import { ArrowLeftRight, FileText, Image, ScanLine, X } from "lucide-react";
 import { getFamilyKitProfile } from "../auth/authService.js";
 import { getValidAccessToken } from "../auth/sessionManager.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
+import { connectionsEnabled, familyConnection, prepareConnectedDocumentProfile } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { DOCUMENT_SAVED, saveDocument, uploadDocument } from "../api/documentsApi.js";
 import { completeScan, scannerAvailable, scanFileMime, stageScan } from "../api/documentScannerApi.js";
@@ -54,7 +55,28 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
 
   useEffect(() => {
     const controller = new AbortController();
-    getFamilyMembers(controller.signal).then((profiles) => {
+    async function loadProfiles() {
+      let connection = null;
+      if (connectionsEnabled) {
+        try {
+          ({ connection } = await familyConnection(controller.signal));
+          if (connection && !connection.linkedMemberId) {
+            const { memberId } = await prepareConnectedDocumentProfile(controller.signal);
+            connection = { ...connection, linkedMemberId: memberId };
+          }
+        } catch (failure) {
+          if (controller.signal.aborted) throw failure;
+          setError("Could not load the connected family profile. Other profiles are still available.");
+        }
+      }
+      const profiles = await getFamilyMembers(controller.signal);
+      if (connection) {
+        const index = profiles.findIndex((profile) => profile.memberId === connection.linkedMemberId);
+        if (index >= 0) profiles[index] = { ...profiles[index], name: connection.name, dateOfBirth: connection.dateOfBirth || profiles[index].dateOfBirth };
+      }
+      return profiles;
+    }
+    loadProfiles().then((profiles) => {
       if (!controller.signal.aborted) setMembers(profiles);
     }).catch(() => {
       if (!controller.signal.aborted) setError("Could not load family profiles.");

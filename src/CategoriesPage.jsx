@@ -731,8 +731,7 @@ export default function CategoriesPage() {
   }
 
   const canManageDocument = (item) => connectionsEnabled && !item.sharedSource &&
-    (item.memberId === SELF_PROFILE_ID || managedMembers.some(({ memberId }) => memberId === item.memberId)) &&
-    item.memberId !== connectedMember?.linkedMemberId;
+    (item.memberId === SELF_PROFILE_ID || managedMembers.some(({ memberId }) => memberId === item.memberId));
   const documentAccessAction = (item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined;
 
   function openDocumentProfile(item, manageDocumentAccess = false) {

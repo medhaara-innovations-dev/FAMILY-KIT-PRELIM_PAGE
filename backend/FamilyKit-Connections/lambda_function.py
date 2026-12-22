@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -522,11 +522,41 @@ def lambda_handler(event, _context):
             return reply(200, {"mySharedProfileFields": unique_fields})
         if route == "POST /family-connection/link-profile":
             family = family_record(user)
-            if not family or not family.get("secondUser"):
+            if not family or not family.get("secondUser") or family.get("supersededBy") or user not in (family["firstUser"], family["secondUser"]):
                 return reply(409, {"message": "Connect an account before linking a profile."})
-            profile_item = managed_profile(user, body.get("memberId"))
             first = family["firstUser"] == user
             field = "linkedMemberId" if first else "secondLinkedMemberId"
+            if body.get("createForDocuments") is True:
+                if family.get(field):
+                    return reply(200, {"linked": True, "memberId": family[field]})
+                other = family["secondUser"] if first else family["firstUser"]
+                other_profile = profile(other)
+                if not other_profile:
+                    return reply(409, {"message": "Connected profile is unavailable."})
+                relationship = family["relationship"] if first else family["reverseRelationship"]
+                linked = auto_link_profile(user, other, family, relationship, first)
+                if linked:
+                    return reply(200, {"linked": True, "memberId": linked})
+                member_id = str(uuid4())
+                stamp = datetime.now(timezone.utc).isoformat()
+                try:
+                    transact(update(family["pk"], f"SET {field} = :member",
+                                    f"firstUser = :first AND secondUser = :second AND attribute_not_exists({field}) AND attribute_not_exists(supersededBy)",
+                                    {":member": member_id, ":first": family["firstUser"], ":second": family["secondUser"]}),
+                             {"Update": {"TableName": members.name, "Key": {"userId": user, "memberId": member_id},
+                                         "UpdateExpression": "SET #name = :name, relationship = :relation, createdAt = :stamp, updatedAt = :stamp",
+                                         "ConditionExpression": "attribute_not_exists(memberId)",
+                                         "ExpressionAttributeNames": {"#name": "name"},
+                                         "ExpressionAttributeValues": {":name": other_profile.get("yourName") or "Family member", ":relation": relationship, ":stamp": stamp}}})
+                except ClientError as error:
+                    if error.response["Error"]["Code"] != "TransactionCanceledException":
+                        raise
+                    current = get(family["pk"]) or {}
+                    if current.get("supersededBy") or user not in (current.get("firstUser"), current.get("secondUser")) or not current.get(field):
+                        raise
+                    member_id = current[field]
+                return reply(200, {"linked": True, "memberId": member_id})
+            profile_item = managed_profile(user, body.get("memberId"))
             transact(update(family["pk"], f"SET {field} = :member",
                             "firstUser = :first AND secondUser = :second AND "
                             f"(attribute_not_exists({field}) OR {field} = :member)",

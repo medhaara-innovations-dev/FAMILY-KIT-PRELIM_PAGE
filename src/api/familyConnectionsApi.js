@@ -53,6 +53,7 @@ export const previewInvitation = (token) => request("/invitations/preview", { da
 export const updateInvitation = (action, token, details) => request(`/invitations/${action}`, { data: { token, ...details } });
 export const updateConnectionProfileSharing = (fields) => request("/family-connection/profile-sharing", { data: { fields } });
 export const linkConnectionProfile = (memberId) => request("/family-connection/link-profile", { data: { memberId } });
+export const prepareConnectedDocumentProfile = (signal) => request("/family-connection/link-profile", { data: { createForDocuments: true }, signal });
 export const disconnectFamilyMember = (connectionId) => request("/family-connection/disconnect", { data: { connectionId } });
 
 export async function checkSignupAccess() {
