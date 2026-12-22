@@ -18,7 +18,8 @@ const editFields = [
 ];
 
 export default function SharedDependentProfile() {
-  const { memberId } = useParams();
+  const routeSearch = useLocation().search;
+  const memberId = useParams().memberId || new URLSearchParams(routeSearch).get("memberId");
   const navigate = useNavigate();
   const profileActions = useRef(null);
   const { state } = useLocation();

@@ -748,7 +748,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <div className="fk-review-footer-actions">
           <button type="button" className="fk-document-primary" disabled={busy} onClick={() => {
             const query = new URLSearchParams({ "profile-document": sharedDuplicate.documentId });
-            void discardAndNavigate(`/family/shared/${encodeURIComponent(sharedDuplicate.memberId)}?${query}`);
+            void discardAndNavigate(`/family/shared?memberId=${encodeURIComponent(sharedDuplicate.memberId)}&${query}`);
           }}>View shared document</button>
           <button type="button" className="fk-review-secondary" disabled={busy} onClick={() => {
             setSharedCopyApproved(true);

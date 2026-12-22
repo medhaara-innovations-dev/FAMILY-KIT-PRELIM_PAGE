@@ -22,7 +22,8 @@ export default function NotesEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const fromCategories = location.state?.fromCategories === true;
-  const { noteId } = useParams();
+  const routeSearch = useLocation().search;
+  const noteId = useParams().noteId || new URLSearchParams(routeSearch).get("noteId");
 
   const isEditing = Boolean(noteId);
 

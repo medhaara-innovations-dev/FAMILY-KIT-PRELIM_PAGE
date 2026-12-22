@@ -773,10 +773,10 @@ export default function CategoriesPage() {
     if (item.memberId === SELF_PROFILE_ID) {
       navigate("/my-profile", { state: { readOnly: true } });
     } else if (item.sharedSource) {
-      navigate(`/family/shared/${encodeURIComponent(item.sharedSource.memberId)}`);
+      navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`);
     } else {
       const id = item.memberId === connectedMember?.linkedMemberId ? CONNECTED_PROFILE_ID : item.memberId;
-      navigate(`/family/${encodeURIComponent(id)}`);
+      navigate(`/family/profile?memberId=${encodeURIComponent(id)}`);
     }
   }
 

@@ -625,8 +625,8 @@ export default function MyFamilyPage() {
                   member={member}
                   onOpen={() => member.id === "me"
                     ? navigate("/my-profile", { state: { readOnly: true } })
-                    : navigate(member.isShared ? `/family/shared/${encodeURIComponent(member.memberId)}`
-                      : `/family/${encodeURIComponent(member.id)}`, { state: { fromHome: true } })}
+                    : navigate(member.isShared ? `/family/shared?memberId=${encodeURIComponent(member.memberId)}`
+                      : `/family/profile?memberId=${encodeURIComponent(member.id)}`, { state: { fromHome: true } })}
                 />
               ))}
 

@@ -336,7 +336,7 @@ export default function NomineesPage() {
                 </span>
                 {selected.profile && <button type="button" className="fk-nominee-chevron" aria-label="Open family profile"
                   onClick={() => navigate(selected.profile.memberId === SELF_PROFILE_ID ? "/my-profile"
-                    : `/family/${selected.profile.isShared ? "shared/" : ""}${encodeURIComponent(selected.profile.memberId)}`,
+                    : `/family/${selected.profile.isShared ? "shared" : "profile"}?memberId=${encodeURIComponent(selected.profile.memberId)}`,
                   { state: { readOnly: true } })}>
                   <ChevronRight size={17} aria-hidden="true" />
                 </button>}
@@ -399,7 +399,7 @@ export default function NomineesPage() {
         }
       }}
       onManage={(item) => item.memberId && item.memberId !== SELF_PROFILE_ID
-        ? () => navigate(`/family/${encodeURIComponent(item.memberId)}`, { state: { manageDocumentAccess: true } })
+        ? () => navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`, { state: { manageDocumentAccess: true } })
         : undefined} />}
     <FamilyBottomNav active="category" hideNavigation={populated || Boolean(nomineeId)} />
   </main>;

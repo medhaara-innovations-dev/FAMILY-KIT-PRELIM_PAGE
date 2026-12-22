@@ -110,6 +110,8 @@ createRoot(document.getElementById("root")).render(
         <Route path="/invite" element={<FamilyInvitationPage />} />
         <Route path="/family" element={<FamilyMembersPage />} />
         <Route path="/family/add" element={<AddFamilyMemberPage />} />
+        <Route path="/family/profile" element={<FamilyMemberProfile />} />
+        <Route path="/family/shared" element={<SharedDependentProfile />} />
         <Route path="/family/shared/:memberId" element={<SharedDependentProfile />} />
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
@@ -124,11 +126,15 @@ createRoot(document.getElementById("root")).render(
         <Route path="/events" element={<EventsCalendarPage />} />
         <Route path="/diary" element={<DiaryPage />} />
         <Route path="/diary/new" element={<DiaryEditorPage />} />
+        <Route path="/diary/entry" element={<DiaryEditorPage />} />
+        <Route path="/diary/entry/edit" element={<DiaryEditorPage />} />
         <Route path="/diary/:entryId" element={<DiaryEditorPage />} />
         <Route path="/diary/:entryId/edit" element={<DiaryEditorPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/notes/new" element={<NotesEditorPage />} />
         <Route path="/notes/details" element={<NotesDetailsPage />} />
+        <Route path="/notes/record" element={<NotesViewPage />} />
+        <Route path="/notes/record/edit" element={<NotesEditorPage />} />
         <Route path="/notes/:noteId/edit" element={<NotesEditorPage />} />
         <Route path="/notes/:noteId" element={<NotesViewPage />} />
         <Route path="/search" element={<SearchPage />} />

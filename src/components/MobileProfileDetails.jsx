@@ -72,13 +72,15 @@ export function MobileProfileActions({ mobile, profile = {}, canShare = true, do
 
   async function shareProfile() {
     setShareStatus("");
-    const url = window.location.origin + window.location.pathname;
+    const url = new URL(window.location.pathname, window.location.origin);
+    const memberId = new URLSearchParams(window.location.search).get("memberId");
+    if (memberId) url.searchParams.set("memberId", memberId);
     try {
       if (navigator.share) {
-        await navigator.share({ title: "FamilyKit profile", url });
+        await navigator.share({ title: "FamilyKit profile", url: url.href });
         return;
       }
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url.href);
       setShareStatus("Profile link copied.");
     } catch (error) {
       if (error.name !== "AbortError") setShareStatus("Unable to share the profile link.");

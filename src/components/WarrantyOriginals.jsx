@@ -45,9 +45,9 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
 
   function openProfile() {
     menu.current.close();
-    if (item.sharedSource) navigate(`/family/shared/${encodeURIComponent(item.sharedSource.memberId)}`);
+    if (item.sharedSource) navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`);
     else if (item.memberId === SELF_PROFILE_ID) navigate("/my-profile", { state: { readOnly: true } });
-    else navigate(`/family/${encodeURIComponent(item.memberId)}`);
+    else navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`);
   }
 
   async function remove() {

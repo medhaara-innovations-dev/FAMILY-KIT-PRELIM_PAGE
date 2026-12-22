@@ -111,7 +111,8 @@ export default function FamilyMemberProfile() {
   const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
   const backLabel = fromHome ? "Back to Home" : "Back to My Family";
 
-  const { memberId } = useParams();
+  const routeSearch = useLocation().search;
+  const memberId = useParams().memberId || new URLSearchParams(routeSearch).get("memberId");
   const [linkedProfile, setLinkedProfile] = useState(null);
   const isConnectedProfile = memberId === CONNECTED_PROFILE_ID || linkedProfile?.linkedMemberId === memberId;
 
@@ -788,7 +789,7 @@ export default function FamilyMemberProfile() {
 
               {error}
               {editing && duplicateMatch && (
-                <> <Link to={`/family/${encodeURIComponent(duplicateMatch.memberId)}`}>Open existing profile</Link></>
+                <> <Link to={`/family/profile?memberId=${encodeURIComponent(duplicateMatch.memberId)}`}>Open existing profile</Link></>
               )}
 
             </p>

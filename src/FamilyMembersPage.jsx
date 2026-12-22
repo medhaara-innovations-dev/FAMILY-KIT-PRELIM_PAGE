@@ -192,9 +192,9 @@ export default function FamilyMembersPage() {
     setSearchParams(next, { replace: true, state });
   }
 
-  const openMember = (memberId) => navigate(`/family/${encodeURIComponent(memberId)}`, { state: { familyView } });
+  const openMember = (memberId) => navigate(`/family/profile?memberId=${encodeURIComponent(memberId)}`, { state: { familyView } });
   const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true, familyView } });
-  const openSharedMember = (memberId) => navigate(`/family/shared/${encodeURIComponent(memberId)}`, { state: { familyView } });
+  const openSharedMember = (memberId) => navigate(`/family/shared?memberId=${encodeURIComponent(memberId)}`, { state: { familyView } });
 
   // =====================================================
   // PHONE

@@ -66,7 +66,7 @@ export default function NotesDetailsPage() {
   // =====================================================
 
   const editorPath = isEditing
-    ? `/notes/${encodeURIComponent(noteId)}/edit`
+    ? `/notes/record/edit?noteId=${encodeURIComponent(noteId)}`
     : "/notes/new";
 
   const returnToEditor = () => {

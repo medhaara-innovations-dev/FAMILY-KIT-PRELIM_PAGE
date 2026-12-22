@@ -211,7 +211,7 @@ export default function NotesPage() {
     if (!note.noteId) return;
 
     navigate(
-      `/notes/${encodeURIComponent(note.noteId)}`,
+      `/notes/record?noteId=${encodeURIComponent(note.noteId)}`,
       { state: { fromCategories } }
     );
   };
