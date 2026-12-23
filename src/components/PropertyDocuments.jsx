@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Houses } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
-import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
 import WarrantyOriginals from "./WarrantyOriginals.jsx";
 import VehicleRecordActions from "./VehicleRecordActions.jsx";
 import "./PropertyDocuments.css";
@@ -107,8 +107,8 @@ export default function PropertyDocuments({ records, profiles, selfName, groupId
   const available = (active ? [active] : originals).map(({ item }) => item)
     .filter((item) => !item.sharedSource && !item.reviewPending);
   return <>
-    {active ? <SavedDocumentPreview key={active.item.documentId} item={active.item} title={active.name}
-      originalUrl={originalUrl} originalPageViewer /> :
+    {active ? <FullDocumentViewer key={active.item.documentId} item={active.item} title={active.name}
+      originalUrl={originalUrl} onClose={() => onOpen(groupId)} /> :
     <WarrantyOriginals key={key} variant="fk-property-originals" resultsLabel={owner ? `${owner} Documents` : "Uploaded Originals"}
     group={{ card: { title: title || originals[0].name }, documents: originals.map(({ item, name }) =>
       ({ ...item, propertyDocumentName: name })) }}

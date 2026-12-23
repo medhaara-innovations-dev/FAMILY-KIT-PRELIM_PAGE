@@ -697,6 +697,25 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertIn({"fieldKey": "marksObtained", "label": "Grand Total", "value": "943"}, extracted["details"])
         self.assertEqual(code["education_extraction"].field_values(extracted)["grade"], "A")
 
+    def test_ssc_recovers_only_available_printed_birth_date(self):
+        code = scanner(Storage())
+        for kind, qualification in (("SSC Certificate", "SSC"), ("Marks Memo", "Class X")):
+            for recovery, expected in (
+                ({"dateOfBirth": "2007-06-09", "printedDate": "09/06/2007", "label": "D.O.B."}, "2007-06-09"),
+                ({"dateOfBirth": "2008-11-23", "printedDate": "23-Nov-2008", "label": "Date of Birth"}, "2008-11-23"),
+                ({"dateOfBirth": None, "printedDate": None}, None),
+                ({"dateOfBirth": "2007-06-09", "printedDate": "10/06/2007"}, None),
+                ({"dateOfBirth": "2007-06-09", "printedDate": "June 2007"}, None),
+            ):
+                with self.subTest(kind=kind, recovery=recovery):
+                    first = {"documentType": kind, "fields": {"studentName": "Fixture Learner", "qualification": qualification}}
+                    responses = {"education_extraction": first, "education_ssc_birth_date_recovery": recovery,
+                                 "education_branch_recovery": {}, "education_marks_recovery": {}}
+                    with patch.dict(code, {"read_extraction": lambda *args: responses[args[-1]]}):
+                        extracted = code["extract_academic_document"]({})
+                    self.assertEqual(code["education_extraction"].field_values(extracted).get("dateOfBirth"), expected)
+                    self.assertEqual(code["education_extraction"].filing_suggestion(extracted)["subject"]["dateOfBirth"], expected)
+
     def test_education_recovers_printed_degree_branch(self):
         code = scanner(Storage())
         first = {"documentType": "Marks Memo", "fields": {

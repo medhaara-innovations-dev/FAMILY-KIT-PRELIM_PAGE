@@ -788,6 +788,21 @@ def extract_academic_document(media):
     if not extracted:
         return extracted
     fields = education_extraction.field_values(extracted)
+    if education_extraction.is_class_ten(extracted["documentType"], fields.get("qualification")) and not fields.get("dateOfBirth"):
+        try:
+            birth = read_extraction(bedrock_field_retry, media, education_extraction.SSC_BIRTH_DATE_RECOVERY_PROMPT,
+                                    512, "education_ssc_birth_date_recovery")
+        except ExtractionError:
+            pass
+        else:
+            if birth_date := education_extraction.recovered_birth_date(birth):
+                labels = academic.get("fieldLabels")
+                raw_fields = academic.get("fields")
+                academic = {**academic, "fields": {**(raw_fields if isinstance(raw_fields, dict) else {}), "dateOfBirth": birth_date},
+                            "fieldLabels": {**(labels if isinstance(labels, dict) else {}),
+                                            "dateOfBirth": birth.get("label")}}
+                extracted = education_extraction.extract(academic)
+                fields = education_extraction.field_values(extracted)
     if (fields.get("qualification") and not fields.get("specialization")
             and extracted["documentType"] in {education_extraction.MARKS, "Provisional Certificate", "Original Degree"}):
         try:

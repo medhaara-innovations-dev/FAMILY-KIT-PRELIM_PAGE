@@ -4,7 +4,7 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { registrationKey } from "./VehicleOriginals.jsx";
 import WarrantyOriginals from "./WarrantyOriginals.jsx";
-import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
 
 const groupTitle = (card) => card.title;
 const originalTitle = (item) => item.originalTitle;
@@ -75,8 +75,8 @@ export default function VehicleTravelGroups({ records, mode, activeId, originalI
   const active = entries.find(({ documents }) => documents.some(({ documentId }) => documentId === activeId));
   if (originalId) {
     const original = active?.documents.find(({ documentId }) => documentId === originalId);
-    return original ? <SavedDocumentPreview key={original.documentId} item={original} title={originalTitle(original)}
-      originalUrl={originalUrl} originalPageViewer />
+    return original ? <FullDocumentViewer key={original.documentId} item={original} title={originalTitle(original)}
+      originalUrl={originalUrl} onClose={() => onOpen(active.card)} />
       : <p role="status">This document is unavailable for the selected group.</p>;
   }
   if (activeId) {

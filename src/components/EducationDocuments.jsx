@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Download, Eye, FileText, GraduationCap, Lock, MoreVertical, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
-import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import SavedDocumentPreview, { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
+import ScanDetails from "./ScanDetails.jsx";
 import SharedByRow from "./SharedByRow.jsx";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
@@ -96,6 +97,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const [choosingRemoval, setChoosingRemoval] = useState(false);
   const [menuItemId, setMenuItemId] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [extractedDetails, setExtractedDetails] = useState(null);
   const [shareFiles, setShareFiles] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -240,6 +242,13 @@ function EducationGallery({ profile, profiles, records, related, career, origina
         onProfile({ memberId: profile.id, sharedSource: sharedActionItem?.sharedSource });
       }}><UserRound size={18} /> View Profile</button>
       {sharedActionItem ? <SharedByRow name={sharedActionItem.sharedByName} /> : <>
+      {identityStyle && actionItem?.scanStatus === "READY" && <button type="button" disabled={busy} onClick={async () => {
+        try {
+          const details = await scannerRequest(`/${encodeURIComponent(actionItem.documentId)}`);
+          galleryActions.current?.close();
+          setExtractedDetails(details);
+        } catch (failure) { setError(failure.message); }
+      }}><FileText size={18} /> Extracted details</button>}
       {identityStyle && !actionItem?.sharedSource && actionItem?.editableEducationFields?.length > 0 &&
         <button type="button" onClick={() => { galleryActions.current?.close(); setEditing(actionItem); }}>
           <Pencil size={18} /> Edit Details
@@ -311,7 +320,9 @@ function EducationGallery({ profile, profiles, records, related, career, origina
       {files && !canShare && <small>File sharing is unavailable on this device.</small>}
     </footer>}
     {error && <p role="alert">{error}</p>}
-    {activeItem && <dialog ref={viewer} className="fk-document-dialog fk-education-viewer" aria-label={nameOf(activeItem)}
+    {activeItem && identityStyle && !showHistory && <FullDocumentViewer key={active} item={activeItem} title={nameOf(activeItem)}
+      originalUrl={originalUrl} onClose={() => setActive(null)} />}
+    {activeItem && (!identityStyle || showHistory) && <dialog ref={viewer} className="fk-document-dialog fk-education-viewer" aria-label={nameOf(activeItem)}
       onClose={() => { setActive(null); setActionsOpen(false); }}>
       <header className="fk-education-header">
         <button type="button" aria-label="Close document" onClick={() => viewer.current?.close()}><X size={20} /></button>
@@ -336,6 +347,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
         <EducationVersionHistory key={active} item={activeItem} />}
     </dialog>}
     {editing && <EducationDetailsEditor key={editing.documentId} item={editing} onClose={() => setEditing(null)} />}
+    {extractedDetails && <ScanDetails document={extractedDetails} onClose={() => setExtractedDetails(null)} />}
   </section>;
 }
 

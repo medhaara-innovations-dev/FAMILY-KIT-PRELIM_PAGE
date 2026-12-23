@@ -53,10 +53,14 @@ function formatProfileAddress({ street, state, city, pinCode }) {
 
 function displayProfileAddress(address = "") {
   const clean = (value) => value.split(/[\r\n]+|,/).map(part => part.trim()).filter(Boolean).join(", ");
-  const match = address.trim().match(/^([\s\S]*?)\s+State:\s*([\s\S]*?)\s+City:\s*([\s\S]*?)\s+PIN code:\s*([\s\S]*)$/i);
-  if (!match) return clean(address);
-  const [, street, state, city, pinCode] = match;
-  return [street, city, state, pinCode ? `PIN ${pinCode.trim()}` : ""].map(clean).filter(Boolean).join(", ");
+  const parts = address.split(/\b(State|City|PIN\s*code)\s*:\s*/i);
+  const street = parts[0];
+  const fields = {};
+  for (let index = 1; index < parts.length; index += 2) {
+    fields[parts[index].toLowerCase().replace(/\s/g, "")] = parts[index + 1];
+  }
+  return [street, fields.city, fields.state, fields.pincode]
+    .filter(Boolean).map(clean).filter(Boolean).join(", ");
 }
 
 export default function MyProfile() {

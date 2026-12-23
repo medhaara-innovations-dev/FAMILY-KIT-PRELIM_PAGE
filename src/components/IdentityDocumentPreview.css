@@ -125,6 +125,18 @@
   border-radius: 10px;
   background: var(--bg);
 }
+.fk-full-document-pages { display: grid; gap: 12px; }
+.fk-full-document-pages > img { margin: 0 auto; border-radius: 0; object-fit: contain; }
+.fk-full-document-pages > p { text-align: center; }
+.fk-document-image-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.fk-document-image-open img { display: block; max-width: 100%; height: auto; margin: auto; }
 @media (prefers-reduced-motion: no-preference) {
   .fk-identity-preview-record,
   .fk-identity-preview-image img,

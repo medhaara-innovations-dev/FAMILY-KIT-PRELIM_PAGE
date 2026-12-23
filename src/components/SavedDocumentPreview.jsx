@@ -52,7 +52,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   profilePreview = false, allowShare = canUseDocumentAction(item, "share"),
   allowDownload = canUseDocumentAction(item, "download"), sharedActionUrl,
   profileActions = false, onRemove,
-  identityProfile, onIdentityActions, originalPageViewer = false, detailsOnly = false }) {
+  identityProfile, onIdentityActions, originalPageViewer = false, detailsOnly = false, documentOnly = false }) {
   const identityPreview = Boolean(onIdentityActions);
   const [pages, setPages] = useState(null);
   const [original, setOriginal] = useState(null);
@@ -63,12 +63,12 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
   const [activePage, setActivePage] = useState(0);
+  const [fullScreen, setFullScreen] = useState(false);
   const viewerPage = originalPageViewer ? activePage : 0;
   const touchStart = useRef(null);
   const originalUrlRef = useRef(originalUrl);
   originalUrlRef.current = originalUrl;
   const actions = useRef(null);
-  const pageViewer = useRef(null);
   const checkedShare = useRef(null);
   useEffect(() => {
     if (actionsOpen && actions.current && !actions.current.open) actions.current.showModal();
@@ -83,7 +83,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     const controller = new AbortController();
     let url;
     async function load() {
-      const signedUrl = originalUrlRef.current ? await originalUrlRef.current(item) : await downloadScan(item.documentId);
+      const signedUrl = originalUrlRef.current ? await originalUrlRef.current(item)
+        : item.sharedSource ? await sharedDocumentActionUrl(item.sharedSource, "view") : await downloadScan(item.documentId);
       if (controller.signal.aborted) return;
       const response = await fetch(signedUrl, { signal: controller.signal, cache: "no-store" });
       if (!response.ok) throw new Error("The original could not be opened.");
@@ -92,7 +93,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         : /\.png$/i.test(item.fileName) ? "image/png" : /\.jpe?g$/i.test(item.fileName) ? "image/jpeg" : "";
       const mime = [item.mime, item.contentType, inferred, blob.type]
         .find((type) => ["application/pdf", "image/jpeg", "image/png"].includes(type) ||
-          (originalPageViewer && /^image\/(?:webp|gif|avif|bmp)$/.test(type)));
+          ((originalPageViewer || documentOnly) && /^image\/(?:webp|gif|avif|bmp)$/.test(type)));
       const file = new File([blob], item.fileName, { type: mime });
       if (controller.signal.aborted) return;
       setOriginal(file);
@@ -105,10 +106,10 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       } else throw new Error("This file type cannot be previewed.");
     }
     load().catch(() => {
-      if (!controller.signal.aborted) setError("Preview unavailable. You can download the original.");
+      if (!controller.signal.aborted) setError(documentOnly ? "Unable to open the document." : "Preview unavailable. You can download the original.");
     });
     return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [item.documentId, item.fileName, item.mime, item.contentType, item.sharedSource?.memberId, education, originalPageViewer]);
+  }, [item.documentId, item.fileName, item.mime, item.contentType, item.sharedSource?.memberId, education, originalPageViewer, documentOnly]);
 
   useEffect(() => {
     if (!original || original.type !== "application/pdf") return;
@@ -131,9 +132,9 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
       setImageScan(captured);
       setTotal(pdf.numPages);
-      const visiblePages = education ? pdf.numPages : profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
-      const firstPage = originalPageViewer ? viewerPage + 1 : 1;
-      const lastPage = originalPageViewer ? firstPage : visiblePages;
+      const visiblePages = education || documentOnly ? pdf.numPages : profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
+      const firstPage = originalPageViewer && !documentOnly ? viewerPage + 1 : 1;
+      const lastPage = originalPageViewer && !documentOnly ? firstPage : visiblePages;
       for (let index = firstPage; index <= lastPage; index += 1) {
         const page = await pdf.getPage(index);
         if (stopped) return;
@@ -148,19 +149,19 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         if (stopped) return;
         if (!image) throw new Error("Page preview unavailable.");
         urls.push(URL.createObjectURL(image));
-        if (education || identityPreview) setPages([...urls]);
+        if (education || identityPreview || documentOnly) setPages([...urls]);
         page.cleanup();
       }
       if (!stopped) setPages([...urls]);
     }
-    render().catch(() => { if (!stopped) setError("Preview unavailable. You can download the original."); });
+    render().catch(() => { if (!stopped) setError(documentOnly ? "Unable to open every page of the document." : "Preview unavailable. You can download the original."); });
     return () => {
       stopped = true;
       rendering?.cancel();
       task?.destroy().catch(() => {});
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [original, shown, item.fileName, education, profilePreview, identityPreview, originalPageViewer, viewerPage]);
+  }, [original, shown, item.fileName, education, profilePreview, identityPreview, originalPageViewer, viewerPage, documentOnly]);
 
   async function action(kind) {
     if (busy) return;
@@ -207,6 +208,18 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const currentPage = Math.min(activePage, Math.max(0, (pages?.length || 1) - 1));
   const changePage = (direction) =>
     setActivePage(Math.max(0, Math.min(currentPage + direction, (pages?.length || 1) - 1)));
+  function fullScreenViewer() {
+    return fullScreen && <FullDocumentViewer item={item} title={title} originalUrl={originalUrl} onClose={() => setFullScreen(false)} />;
+  }
+  function openPage(url, label) {
+    return <button type="button" className="fk-document-image-open" aria-label={`Open ${title} full screen`} onClick={() => setFullScreen(true)}>
+      <img src={url} alt={label} />
+    </button>;
+  }
+  if (documentOnly) return <section className="fk-full-document-pages" aria-label={title}>
+    {pages?.map((url, index) => <img key={url} src={url} alt={`${title}, page ${index + 1}`} />)}
+    {error ? <p role="alert">{error}</p> : (!pages?.length || pages.length < total) && <p role="status">Loading document pages…</p>}
+  </section>;
   if (originalPageViewer) {
     function showPage(index) {
       setPages(null);
@@ -215,7 +228,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     }
     return <section className="fk-original-page-viewer" aria-label={title}>
       <div className="fk-original-page-frame">
-        {pages?.[0] ? <img src={pages[0]} alt={`${title}, page ${activePage + 1}`} />
+        {pages?.[0] ? openPage(pages[0], `${title}, page ${activePage + 1}`)
           : <p role="status">{error || "Loading preview…"}</p>}
       </div>
       {total > 1 && <nav className="fk-identity-preview-pager" aria-label="Document pages">
@@ -243,11 +256,11 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       {detailsOnly && error && pages?.length > 0 && <p role="alert">{error}</p>}
       {detailsOnly && details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
       {!profilePreview && <SharedDocumentMutations item={item} />}
+      {fullScreenViewer()}
     </section>;
   }
   if (identityPreview) {
     const name = identityProfile?.name || holder || item.sharedDetails?.extracted?.aadhaar?.fullName || item.fileName;
-    const pageLabel = (index) => total === 2 ? (index === 0 ? "Front" : "Back") : `Page ${index + 1}`;
     return <section className="fk-identity-preview" aria-label={title}>
       <header className="fk-identity-preview-header">
         <ProfileAvatar memberId={identityProfile?.id || item.memberId}
@@ -266,12 +279,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       <div className="fk-identity-preview-frame">
         {pages?.length ? <button type="button" className="fk-identity-preview-image"
           aria-label={`Open ${title} full screen`}
-          onClick={() => {
-            if (total > shown) { setPages(null); setShown(total); }
-            const viewer = pageViewer.current;
-            viewer?.showModal();
-            viewer?.scrollTo(0, 0);
-          }}><img src={pages[0]} alt={`Preview of ${title}`} /></button>
+          onClick={() => setFullScreen(true)}><img src={pages[0]} alt={`Preview of ${title}`} /></button>
           : <p role="status">{error || "Loading preview…"}</p>}
       </div>
       <footer className="fk-identity-preview-actions">
@@ -280,11 +288,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       </footer>
       {error && pages?.length > 0 && <p role="alert">{error}</p>}
       {!profilePreview && <SharedDocumentMutations item={item} />}
-      <dialog ref={pageViewer} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}>
-        <button type="button" aria-label="Close full screen" onClick={() => pageViewer.current?.close()}><X size={22} aria-hidden="true" /></button>
-        {pages?.length ? pages.map((url, index) => <img key={url} src={url} alt={pageLabel(index)} />)
-          : <p role="status">{error || "Loading pages…"}</p>}
-      </dialog>
+      {fullScreenViewer()}
     </section>;
   }
   return <section className="fk-cat-document-groups fk-saved-preview" aria-label="Uploaded document pages">
@@ -308,7 +312,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         const dx = clientX - start[0];
         if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(clientY - start[1])) changePage(dx < 0 ? 1 : -1);
       }}>
-        <img src={pages[currentPage]} alt={`Document page ${currentPage + 1}`} />
+        {openPage(pages[currentPage], `Document page ${currentPage + 1}`)}
       </div>
       <nav className="fk-education-page-picker" aria-label="Image pages">
         {total > 1 && <button type="button" aria-label="Previous page" disabled={currentPage === 0}
@@ -325,7 +329,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         : education || profilePreview ? `Page ${index + 1}` : title;
       return <article key={url} className="fk-cat-document-group">
         <strong>{label}</strong>
-        <img src={url} alt={label} />
+        {openPage(url, label)}
       </article>;
     })}
     {(!education && imageScan || profilePreview) && pages && shown < total && <button type="button" className="fk-document-primary" onClick={() => {
@@ -360,6 +364,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       <SavedCustomDocumentFields key={details.documentId} document={details} />
       <button type="button" className="fk-document-primary" onClick={() => setDetails(null)}>Close details</button>
     </div> : <ScanDetails document={details} onClose={() => setDetails(null)} />)}
+    {fullScreenViewer()}
     <dialog ref={actions} className="fk-document-dialog fk-identity-actions-dialog" aria-label="More actions"
       onCancel={(event) => event.stopPropagation()} onClose={onActionsClose}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => actions.current?.close()}><X size={18} aria-hidden="true" /></button>
@@ -396,4 +401,17 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       </>}
     </dialog>
   </section>;
+}
+
+export function FullDocumentViewer({ item, title, originalUrl, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+  }, []);
+  return <dialog ref={dialog} className="fk-identity-preview-fullscreen" aria-label={`${title} original pages`}
+    onCancel={(event) => event.stopPropagation()} onClose={onClose}>
+    <button type="button" aria-label="Close full screen" onClick={() => dialog.current?.close()}><X size={22} aria-hidden="true" /></button>
+    <SavedDocumentPreview item={item} title={title} originalUrl={originalUrl} documentOnly />
+  </dialog>;
 }

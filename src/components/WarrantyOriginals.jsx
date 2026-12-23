@@ -1,12 +1,13 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Circle, Download, EllipsisVertical, Lock, RefreshCw, Share2, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Download, EllipsisVertical, FileText, Lock, RefreshCw, Share2, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
+import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { deleteDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
-import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
+import ScanDetails from "./ScanDetails.jsx";
 import SharedByRow from "./SharedByRow.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import { originalShareFile } from "./originalShareFile.mjs";
@@ -30,6 +31,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
   const [brokenPreview, setBrokenPreview] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [details, setDetails] = useState(null);
   const shareFile = useRef(null);
   const thumbnail = preview?.urls[0];
   const count = preview?.count || item.pageCount;
@@ -146,6 +148,15 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
       <h2>More Actions</h2>
       {(item.sharedSource || item.memberId) && <button type="button" onClick={openProfile}><UserRound size={18} /> View Profile</button>}
       {item.sharedSource ? <SharedByRow name={item.sharedByName} /> : <>
+        {item.scanStatus === "READY" && <button type="button" disabled={actionBusy} onClick={async () => {
+          setActionBusy(true);
+          setActionError("");
+          try {
+            setDetails(await scannerRequest(`/${encodeURIComponent(item.documentId)}`));
+            menu.current?.close();
+          } catch (error) { setActionError(error.message); }
+          finally { setActionBusy(false); }
+        }}><FileText size={18} /> Extracted details</button>}
         <button type="button" disabled={actionBusy || !selectable || item.scanStatus !== "READY"} onClick={() => {
           menu.current.close();
           const { documentId, memberId, fileName } = item;
@@ -161,6 +172,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
       {actionError && <p role="alert">{actionError}</p>}
     </dialog>
     {actionError && <small role="status">{actionError}</small>}
+    {details && <ScanDetails document={details} onClose={() => setDetails(null)} />}
   </article>;
 }
 
@@ -175,17 +187,12 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
   const [prepared, setPrepared] = useState(null);
   const [error, setError] = useState("");
   const [waitingToShare, setWaitingToShare] = useState(false);
-  const viewer = useRef(null);
   const documents = group.documents.filter((item) => !removed.includes(item.documentId));
   const chosen = documents.filter((item) => selected.includes(item.documentId));
   const selectedRef = useRef(chosen);
   selectedRef.current = chosen;
   const recordCount = useRef((id, count) => setCounts((previous) =>
     previous[id] === count ? previous : { ...previous, [id]: count }));
-
-  useEffect(() => {
-    if (active && !viewer.current.open) viewer.current.showModal();
-  }, [active]);
 
   useEffect(() => {
     if (!selected.length) return;
@@ -282,13 +289,7 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
           : "Sharing is subject to document permissions."}
       </small>}
     </div>}
-    <dialog ref={viewer} className="fk-document-dialog fk-warranty-original-viewer"
-      aria-label={active ? documentName(active) : "Document preview"} onClose={() => setActive(null)}>
-      {active && <>
-        <button type="button" className="fk-document-close" aria-label="Close original" onClick={() => viewer.current.close()}><X size={17} /></button>
-        <SavedDocumentPreview key={active.documentId} item={active} title={documentName(active)} profilePreview
-          originalUrl={() => getOriginalUrl(active)} />
-      </>}
-    </dialog>
+    {active && <FullDocumentViewer key={active.documentId} item={active} title={documentName(active)}
+      originalUrl={getOriginalUrl} onClose={() => setActive(null)} />}
   </section>;
 }

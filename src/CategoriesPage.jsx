@@ -40,7 +40,7 @@ import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/docu
 import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
-import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
+import SavedDocumentPreview, { FullDocumentViewer } from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
 import WarrantyOriginals, { warrantyProductName } from "./components/WarrantyOriginals.jsx";
 import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
@@ -1325,8 +1325,8 @@ export default function CategoriesPage() {
                   onManage={documentAccessAction}
                   GroupIcon={HandHeart} variant="fk-insurance-originals" otherGroupLabel="Insurance Records" longPress />
                   : <p role="status">This insurance record is unavailable.</p>) : folderRecordOpen ? (folderRecord ?
-                  <SavedDocumentPreview key={folderRecord.documentId} item={folderRecord} title={healthDocumentName(folderRecord)}
-                    originalUrl={healthOriginalUrl} originalPageViewer />
+                  <FullDocumentViewer key={folderRecord.documentId} item={folderRecord} title={healthDocumentName(folderRecord)}
+                    originalUrl={healthOriginalUrl} onClose={goBack} />
                   : <p role="status">This document is unavailable for the selected profile.</p>
                 ) : memberOriginalsOpen ? (memberOriginalGroup ? <WarrantyOriginals key={`${originalsMemberParam}:${originalsMemberId}`}
                   group={memberOriginalGroup} others={folderOriginalsOpen ? [] : memberOriginalGroups.filter((group) => group !== memberOriginalGroup)}
@@ -1351,8 +1351,8 @@ export default function CategoriesPage() {
                     records={selectedDocuments.filter((item) => (item.scanStatus === "READY" || item.sharedDetails?.scanStatus === "READY") &&
                       (inDocumentSection(item, section[0]) || isPucDocument(item)))} />
                 ) : legalGroup && recordId ? (legalRecord ?
-                  <SavedDocumentPreview key={legalRecord.documentId} item={legalRecord} title={healthDocumentName(legalRecord)}
-                    originalUrl={healthOriginalUrl} originalPageViewer />
+                  <FullDocumentViewer key={legalRecord.documentId} item={legalRecord} title={healthDocumentName(legalRecord)}
+                    originalUrl={healthOriginalUrl} onClose={goBack} />
                   : <p role="status">This document is unavailable for the selected profile.</p>
                 ) : recordId ? (record ? (
                   billsMain ? <BillDetails key={record.documentId} item={record} profileLabel={profileLabel(record.memberId)}
