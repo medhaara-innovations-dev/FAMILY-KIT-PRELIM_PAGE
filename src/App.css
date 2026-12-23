@@ -1,11 +1,9 @@
 @import url("https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap");
 
-@import url("https://fonts.googleapis.com/css2?family=Mulish:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap");
-
 @font-face {
   font-family: "Poppins";
   src: url("./assets/fonts/Poppins-Medium.ttf") format("truetype");
-  font-weight: 600;
+  font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
@@ -61,6 +59,19 @@ a {
   font:inherit;
 }
 button { cursor:pointer; }
+:where(input, select, textarea) { font-family: inherit; }
+:where(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--fk-primary); }
+:where(button, a, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--fk-primary);
+  outline-offset: 2px;
+}
+:where(button:not([class])) {
+  background: var(--lavender);
+  color: var(--fk-primary);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+:where(button):disabled { cursor: default; }
 img { max-width:100%; display:block; }
 .familykit-app { min-height:100vh; overflow-x:hidden; background:var(--bg); }
 h1,h2,h3,h4,.brand-name,.footer-brand-name { font-family:"Poppins", sans-serif; }

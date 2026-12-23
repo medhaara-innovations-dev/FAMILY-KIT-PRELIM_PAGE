@@ -649,6 +649,28 @@
   width: 100%;
   font: inherit;
 }
+.fk-family-invitation-controls :is(select, input[readonly]) {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--fk-focus);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.fk-family-invitation-controls input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  justify-self: start;
+}
+.fk-family-invitation-controls button[type="submit"] {
+  background: var(--fk-primary);
+  color: white;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.fk-family-invitation-controls button[type="submit"]:disabled { opacity: .6; }
 .fk-family-member-info .fk-family-status {
   display: flex;
   align-items: center;
