@@ -11204,9 +11204,16 @@ html[data-motion] .fk-preview-announcement-track { animation: fk-preview-ticker 
 
 @media (hover: hover) {
   .fk-preview-links > a:not(.fk-preview-join):hover { color: var(--fk-preview-purple); }
-  .fk-preview-login:hover { background: #ebe6f7; }
+  .fk-landing-nav-preview :is(.fk-preview-login, .fk-preview-hero-secondary):hover {
+    border-color: var(--yellow);
+    background: var(--yellow);
+    color: var(--fk-preview-purple);
+  }
   .fk-preview-join:hover { background: #3d2184; }
   .fk-preview-links > a:not(.fk-preview-join):hover::after { transform: scaleX(1); }
+}
+html[data-motion] .fk-landing-nav-preview :is(.fk-preview-login, .fk-preview-hero-secondary) {
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, transform 200ms ease;
 }
 
 html[data-motion] .fk-preview-menu-button svg { animation: fk-preview-icon-enter 180ms var(--fk-preview-ease) both; }
