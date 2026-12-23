@@ -2836,6 +2836,7 @@ def api(event):
                     (blob and blob.get("objectKey") == object_key)):
                 return response(404, {"message": "Document version not found."})
         url = s3.generate_presigned_url("get_object", Params={"Bucket": bucket, "Key": object_key,
+            "ResponseCacheControl": "private, no-store",
             "ResponseContentType": "application/octet-stream", "ResponseContentDisposition": "attachment"}, ExpiresIn=60)
         return response(200, {"url": url})
     return response(404, {"message": "Route not found."})

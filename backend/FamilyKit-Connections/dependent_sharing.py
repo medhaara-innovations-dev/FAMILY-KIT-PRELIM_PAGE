@@ -460,6 +460,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 return reply(409, {"message": "The document could not be changed. Refresh and try again."})
             return reply(200, {"saved": True} if action == "edit" else {"deleted": True})
         url = s3.generate_presigned_url("get_object", Params={"Bucket": doc["bucket"], "Key": doc["key"],
+                                       "ResponseCacheControl": "private, no-store",
                                        "ResponseContentDisposition": "attachment" if action == "download" else "inline"}, ExpiresIn=60)
         return reply(200, {"url": url})
     if route in {"POST /dependent-profiles/edit", "POST /dependent-profiles/photo"}:

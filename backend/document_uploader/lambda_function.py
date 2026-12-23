@@ -102,6 +102,7 @@ def lambda_handler(event, _context):
             url = s3.generate_presigned_url("get_object", Params={
                 "Bucket": BUCKET, "Key": existing["s3Key"], "ResponseContentType": "application/octet-stream",
                 "ResponseContentDisposition": "attachment",
+                "ResponseCacheControl": "private, no-store",
             }, ExpiresIn=60)
             return response(200, {"url": url})
 
