@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { registerFamilyKitWorker } from "../api/serviceWorkerRegistration.js";
 import "./AppUpdatePrompt.css";
 
-const CHECK_INTERVAL = 60_000;
+const CHECK_INTERVAL = 30_000;
 const REMIND_INTERVAL = 10 * 60_000;
 
 async function readPublishedBuild(signal) {
@@ -13,7 +13,8 @@ async function readPublishedBuild(signal) {
   const timeout = window.setTimeout(abort, 10000);
   try {
     // Amplify's deployment cookie can pin background requests to an old release.
-    const response = await fetch("/index.html", { cache: "no-store", credentials: "omit", signal: controller.signal });
+    // The production homepage is served with no-cache; index.html is a long-lived CDN asset.
+    const response = await fetch("/", { cache: "no-store", credentials: "omit", signal: controller.signal });
     if (!response.ok) throw new Error("Unable to check the published FamilyKit version.");
     const shell = new DOMParser().parseFromString(await response.text(), "text/html");
     const version = shell.querySelector('meta[name="familykit-build"]')?.content;
@@ -30,7 +31,7 @@ async function readPublishedBuild(signal) {
 
 export default function AppUpdatePrompt() {
   const [version, setVersion] = useState(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedVersion, setDismissedVersion] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
   const registration = useRef(null);
@@ -73,6 +74,7 @@ export default function AppUpdatePrompt() {
     const interval = window.setInterval(check, CHECK_INTERVAL);
     window.addEventListener("online", check);
     window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
     document.addEventListener("visibilitychange", check);
     return () => {
       active = false;
@@ -81,6 +83,7 @@ export default function AppUpdatePrompt() {
       window.clearTimeout(remindTimer.current);
       window.removeEventListener("online", check);
       window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
@@ -120,17 +123,30 @@ export default function AppUpdatePrompt() {
         catch { finish(); }
       });
     }
+    // Remove cached release assets left by earlier workers, even if Amplify
+    // has not delivered the replacement worker yet. Keep the offline notice.
+    try {
+      if (window.caches) {
+        const names = (await caches.keys()).filter(name => name.startsWith("familykit-shell-"));
+        await Promise.all(names.map(async name => {
+          const cache = await caches.open(name);
+          const entries = await cache.keys();
+          await Promise.all(entries.filter(entry => new URL(entry.url).pathname !== "/offline.html")
+            .map(entry => cache.delete(entry)));
+        }));
+      }
+    } catch { /* The fresh navigation can still complete when cache storage is unavailable. */ }
     let url = new URL(window.location.href);
     url.searchParams.delete("_fk_update");
     try {
       sessionStorage.setItem("familykit_update_return_path", url.pathname + url.search + url.hash);
-      url = new URL("/index.html", window.location.origin);
+      url = new URL("/", window.location.origin);
     } catch { /* Reload the current route if session storage is unavailable. */ }
     url.searchParams.set("_fk_update", targetVersion);
     window.location.replace(url.href);
   }
 
-  if (!version || dismissed) return null;
+  if (!version || dismissedVersion === version) return null;
   return <aside className="fk-app-update" aria-labelledby="fk-update-title" role="status">
     <img src="/icons/familykit-192.png" width="40" height="40" alt="" />
     <div>
@@ -140,8 +156,9 @@ export default function AppUpdatePrompt() {
       <div className="fk-app-update-actions">
         <button type="button" onClick={updateNow} disabled={updating}>{updating ? "Updating…" : "Update Now"}</button>
         <button type="button" disabled={updating} onClick={() => {
-          setDismissed(true);
-          remindTimer.current = window.setTimeout(() => setDismissed(false), REMIND_INTERVAL);
+          setDismissedVersion(version);
+          window.clearTimeout(remindTimer.current);
+          remindTimer.current = window.setTimeout(() => setDismissedVersion(null), REMIND_INTERVAL);
         }}>Later</button>
       </div>
     </div>

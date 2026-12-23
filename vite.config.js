@@ -39,7 +39,7 @@ function familyKitServiceWorker() {
       this.emitFile({
         type: "asset",
         fileName: "service-worker.js",
-        source: `const CACHE = "familykit-shell-${version}";\nconst ASSETS = ${JSON.stringify(assets)};\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`,
+        source: `const CACHE = "familykit-shell-${version}";\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`,
       });
       this.emitFile({ type: "asset", fileName: "app-version.json",
         source: JSON.stringify({ version: buildVersion }) });

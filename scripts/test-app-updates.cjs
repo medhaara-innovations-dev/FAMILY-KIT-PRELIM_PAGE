@@ -19,15 +19,17 @@ async function run() {
   execSync('npm run build', { stdio: 'ignore' });
   let files = snapshot();
   const previousFiles = files;
-  let delayCanonical = false;
+  let delayHomepage = false;
+  const staleWorker = process.env.FAMILYKIT_STALE_WORKER === '1';
   const oldVersion = JSON.parse(files.get('/app-version.json')).version;
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
     const file = files.has(path) ? path : (path.split('/').pop().includes('.') ? path : '/index.html');
     const navigation = request.headers['sec-fetch-mode'] === 'navigate' || request.headers['sec-fetch-dest'] === 'document';
     const pinned = request.headers.cookie?.includes('deployment=old');
-    // Model Amplify's deployment cookie and a stale version JSON response.
-    const body = file === '/app-version.json' || (file === '/index.html' && (delayCanonical || (pinned && !navigation)))
+    // Model Amplify's deployment cookie and long-lived index.html and version JSON caches.
+    const body = path === '/index.html' || file === '/app-version.json' || (staleWorker && path === '/service-worker.js') ||
+      (path === '/' && delayHomepage) || (file === '/index.html' && pinned && !navigation)
       ? previousFiles.get(file) : files.get(file);
     response.writeHead(body ? 200 : 404, {
       'Content-Type': types[file.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store',
@@ -51,7 +53,14 @@ async function run() {
       }
       await page.goto(`${origin}/login?test=preserved`);
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-      await page.evaluate(() => sessionStorage.setItem('update-test', 'preserved'));
+      await page.evaluate(async () => {
+        sessionStorage.setItem('update-test', 'preserved');
+        localStorage.setItem('update-profile-test', 'preserved');
+        const legacy = await caches.open('familykit-shell-legacy-test');
+        await legacy.put('/assets/old-release.js', new Response('old code'));
+        const unrelated = await caches.open('unrelated-cache-test');
+        await unrelated.put('/unrelated-test', new Response('preserve'));
+      });
       assert.equal(await page.getByRole('button', { name: 'Update Now' }).count(), 0);
       pages.push(page);
     }
@@ -66,15 +75,15 @@ async function run() {
       await update.waitFor({ timeout: 15000 });
       const box = await page.locator('.fk-app-update').boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
-      await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+      if (!staleWorker) await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
       await page.context().setOffline(true);
       await update.click();
       await page.getByText('Connect to the internet to update FamilyKit.').waitFor();
       await page.context().setOffline(false);
-      delayCanonical = true;
+      delayHomepage = true;
       await update.click();
       await page.getByText('The update is still being published. Please try again shortly.').waitFor();
-      delayCanonical = false;
+      delayHomepage = false;
       await Promise.all([page.waitForNavigation(), update.click()]);
       await page.waitForFunction(() => !location.search.includes('_fk_update')).catch(async error => {
         console.error('Update navigation:', await page.evaluate(() => ({ path: location.pathname, build: document.querySelector('meta[name="familykit-build"]')?.content, title: document.title, scripts: [...document.scripts].map(script => script.src) })));
@@ -82,12 +91,15 @@ async function run() {
       });
       assert.equal(new URL(page.url()).searchParams.get('test'), 'preserved');
       assert.equal(await page.evaluate(() => sessionStorage.getItem('update-test')), 'preserved');
+      assert.equal(await page.evaluate(() => localStorage.getItem('update-profile-test')), 'preserved');
+      assert.equal(await page.evaluate(async () => Boolean(await caches.match('/assets/old-release.js'))), false);
+      assert.equal(await page.evaluate(async () => Boolean(await caches.match('/unrelated-test'))), true);
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
       await page.waitForTimeout(300);
       assert.equal(await update.count(), 0);
       await page.reload();
       await page.waitForFunction(version => document.querySelector('meta[name="familykit-build"]')?.content === version, newVersion);
-      console.log(`Passed update with an older deployment cookie and stale version JSON at ${page.viewportSize().width}px`);
+      console.log(`Passed update with an older deployment cookie, stale index.html and version JSON${staleWorker ? ', and stale service worker' : ''} at ${page.viewportSize().width}px`);
     }
   } finally {
     await browser?.close();

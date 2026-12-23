@@ -1451,6 +1451,9 @@ export default function CategoriesPage() {
                       matches.some((item) => inDocumentSection(item, identitySection) && identityType(item) === name)).map((name) => {
                       const records = identityRecords.filter((item) => identityType(item) === name);
                       const count = new Set(records.map(({ documentId }) => documentId)).size;
+                      const holders = [...new Set(records.map(({ memberId }) => memberId))]
+                        .map((id) => familyFilters.find((profile) => profile.id === id)).filter(Boolean)
+                        .map((profile) => ({ ...profile, name: profile.id === SELF_PROFILE_ID ? selfProfile?.yourName || profile.label : profile.name || profile.label }));
                       const individual = selectedFamily !== "all-family";
                       return <button className="fk-cat-document-tile fk-cat-identity-tile" key={name} type="button"
                         onClick={() => {
@@ -1460,6 +1463,15 @@ export default function CategoriesPage() {
                         <span className="fk-cat-document-tile-icon" data-aadhaar={name === "Aadhaar Card" || undefined}>
                           <IdentityDocumentIcon type={name} />
                         </span>
+                        {holders.length > 0 && <span className="fk-cat-identity-owners">
+                          <span className="fk-cat-identity-avatars">
+                            {holders.map((holder) => <span key={holder.id} title={holder.name}>
+                              <ProfileAvatar memberId={holder.id} connectedPhotoUrl={holder.connectedPhotoUrl}
+                                name={holder.name} refreshKey={familyRetry} className="fk-cat-identity-owner-avatar" />
+                            </span>)}
+                          </span>
+                          <small>{holders.map(({ label }) => label).join(", ")}</small>
+                        </span>}
                         <span className="fk-cat-identity-caption">
                           <strong>{name}</strong>
                           <small>{count} {count === 1 ? "document" : "documents"}</small>

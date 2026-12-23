@@ -1,10 +1,11 @@
-/* CACHE and ASSETS are supplied by Vite for each production build. */
+/* CACHE and APP_ROUTES are supplied by Vite for each production build. */
 const offlinePage = "/offline.html";
-const staticPaths = new Set(ASSETS);
 const appRoutePatterns = APP_ROUTES.map(path => new RegExp('^' + path.replace(/:[\w]+/g, '[^/]+') + '/?$'));
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([offlinePage, ...ASSETS])));
+  // Cache only the offline notice. Precaching a full release can fail when
+  // Amplify still routes asset requests to the previous deployment.
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(offlinePage)));
 });
 
 self.addEventListener("activate", (event) => {
@@ -34,7 +35,7 @@ self.addEventListener("fetch", (event) => {
       // updates its deployment cookie for subsequent script and style requests.
       const response = await event.preloadResponse || await fetch(request, { cache: 'no-store' });
       if (response.status === 404 && appRoutePatterns.some(pattern => pattern.test(url.pathname))) {
-        const shell = await fetch('/index.html', { cache: 'no-store', credentials: 'omit' });
+        const shell = await fetch('/', { cache: 'no-store', credentials: 'omit' });
         if (shell.ok && shell.headers.get('content-type')?.includes('text/html')) return shell;
       }
       return response;
@@ -42,9 +43,5 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(CACHE);
       return (await cache.match(offlinePage)) || Response.error();
     }));
-  } else if (staticPaths.has(url.pathname)) {
-    event.respondWith(caches.open(CACHE).then(async (cache) =>
-      (await cache.match(request)) || fetch(request)
-    ));
   }
 });

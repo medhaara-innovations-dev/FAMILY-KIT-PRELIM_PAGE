@@ -1003,7 +1003,20 @@
 }
 .fk-cat-identity-tile .fk-cat-document-tile-icon[data-aadhaar] { color: var(--fk-primary); }
 .fk-cat-identity-tile .fk-cat-document-tile-icon > svg { width: 65%; height: 65%; }
-.fk-cat-identity-caption { align-self: end; min-width: 0; }
+.fk-cat-identity-caption { grid-row: 3; align-self: end; min-width: 0; }
+.fk-cat-identity-owners { grid-row: 2; align-self: center; min-width: 0; }
+.fk-cat-identity-avatars { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.fk-cat-identity-avatars > span { display: inline-flex; }
+.fk-cat-identity-owner-avatar {
+  width: clamp(20px, 6vw, 32px);
+  height: clamp(20px, 6vw, 32px);
+  border: 1px solid var(--fk-focus);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--fk-primary);
+  font: 600 10px/1 Poppins, sans-serif;
+}
+.fk-cat-identity-owners small { font-size: clamp(9px, 2.5vw, 12px); line-height: 1.2; overflow-wrap: anywhere; }
 .fk-cat-identity-tile strong {
   font-size: clamp(11px, 3vw, 18px);
   line-height: 1.2;
