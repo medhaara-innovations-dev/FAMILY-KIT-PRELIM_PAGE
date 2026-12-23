@@ -22,7 +22,8 @@ export default function NotesEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const fromCategories = location.state?.fromCategories === true;
-  const { noteId } = useParams();
+  const routeSearch = useLocation().search;
+  const noteId = useParams().noteId || new URLSearchParams(routeSearch).get("noteId");
 
   const isEditing = Boolean(noteId);
 
@@ -151,7 +152,7 @@ export default function NotesEditorPage() {
     const guardId = `notes-editor-${Date.now()}`;
 
     window.history.pushState(
-      { familyKitNotesGuard: guardId },
+      { ...window.history.state, familyKitNotesGuard: guardId },
       ""
     );
 
@@ -160,7 +161,7 @@ export default function NotesEditorPage() {
 
       if (dirtyRef.current) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
 

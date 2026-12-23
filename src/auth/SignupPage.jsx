@@ -2,7 +2,8 @@ import { checkSignupAccess, pendingInvitation } from "../api/familyConnectionsAp
 import IndianMobileField from "../components/IndianMobileField.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { clearFamilyKitSession } from "./sessionManager.js";
 import AuthBrandLink from "./AuthBrandLink.jsx";
 
 import {
@@ -19,6 +20,7 @@ import {
 import "./SignupPage.css";
 
 export default function SignupPage() {
+  const navigate = useNavigate();
   const googleCallbackStarted = useRef(false);
 
   // =====================================================
@@ -77,11 +79,12 @@ export default function SignupPage() {
     if (step !== 7) return undefined;
 
     const redirectTimer = window.setTimeout(() => {
-      window.location.replace("/login");
+      clearFamilyKitSession();
+      navigate("/login", { replace: true });
     }, 3000);
 
     return () => window.clearTimeout(redirectTimer);
-  }, [step]);
+  }, [step, navigate]);
 
   // =====================================================
   // GOOGLE SIGNUP
@@ -193,9 +196,8 @@ export default function SignupPage() {
             registrationStatus
               .registrationComplete
           ) {
-            window.location.replace(
-              "/login"
-            );
+            clearFamilyKitSession();
+            navigate("/login", { replace: true });
 
             return;
           }
@@ -235,9 +237,14 @@ export default function SignupPage() {
           );
 
           setError(
-            err?.message ||
+            err?.message?.includes("An account already exists with this email")
+              ? "An account already exists with this email."
+              : err?.message ||
               "Unable to sign up with Google."
           );
+
+          clearFamilyKitSession();
+          setAccessToken(null);
 
           window.history.replaceState(
             {},
@@ -383,14 +390,6 @@ export default function SignupPage() {
             verificationCode,
             signUpSession
           );
-
-        if (
-          !confirmationResult.session
-        ) {
-          throw new Error(
-            "Cognito did not return a confirmation session."
-          );
-        }
 
         // Automatically authenticate the newly
         // confirmed Cognito user.

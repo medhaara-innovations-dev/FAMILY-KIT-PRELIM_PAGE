@@ -1,5 +1,11 @@
 # API contracts
 
+The local Connections update adds `connectionId` to the active connection response. Either participant can submit that ID to authenticated `POST /family-connection/disconnect`. A single transaction retires the connection and updates both memberships. A fresh invitation uses a different family key, so prior document grants stay inactive. Previously issued download URLs can work until their expiry, and downloaded copies remain with the recipient.
+
+## Web Push (pending release)
+
+The Events API adds JWT-protected `POST /notifications/push`. The authenticated subject owns the subscription. Send JSON with action `status` and optional endpoint to receive enabled, publicKey and any saved topics. Use `save` with the browser subscription and topics array. Use `disable` or `test` with the current endpoint. Another account cannot read or update these settings. Only the public VAPID key is returned. The Events API now accepts Bills, Documents and Notes as categories.
+
 Last verified: 2026-11-22. Gateway routes and integrations were verified live. Payloads were reviewed in source. The deployed and tracked PIN and Family Members handlers have the same static contracts. Live requests remain untested. See the [reconciliation decision](07-AWS-INFRASTRUCTURE.md#lambda-source-reconciliation).
 
 ## Transport
@@ -24,6 +30,8 @@ Gateway CORS allows the Amplify development origin, the authorization and conten
 | POST /pin-reset/reset | Public | `email`, `newPin`, `confirmPin`, `resetToken` | 200, reset confirmation |
 
 Owner profile changes use the deployed PIN Lambda and JWT-authorized `PUT /profile` route. The handler selects the existing owner record from the JWT subject, updates allowed profile attributes only, and preserves PIN credentials.
+
+The signed-in Reset PIN flow uses the same authenticated route with an explicit action. `verifyCurrentPin` accepts `currentPin` and returns `currentPinVerified`. `changePin` accepts `currentPin`, `newPin`, and `confirmPin` and returns `pinUpdated` after updating the account's PIN. Both actions verify against the JWT subject's stored PIN.
 
 ## Family Members — qi5ggu1olj
 
@@ -157,7 +165,11 @@ The scanner upload dialog requires preview before extraction and recommends a pr
 
 ### Managed dependent sharing
 
-The local Connections API adds JWT-protected /dependent-profiles routes. Grants are scoped to the current connection, owner and managed member ID. Owners can enable view or edit access and separately share selected documents, a snapshot of current documents, or current and future documents. Recipients can open originals through short-lived signed URLs. Upload, delete and account-document rights remain owner-only. Delegated edits use the original record and atomically record a bounded activity history. Linking a managed profile to its own account disables delegated edits. The current family model exposes one connected recipient. Shared-profile list and detail responses include short-lived photo URLs after validating the grant. The list also returns the accessible profile mobile number when present, so Call and WhatsApp can open directly from My Family.
+The Connections API provides JWT-protected `/dependent-profiles` routes. Grants are scoped to the current connection, owner and member ID. Managed profiles support view or edit access to profile details and selected, existing, or current and future document access. `PROFILE#SELF` supports selected account documents with a display name for the recipient. The permissions response advertises `supportsDocumentActions`. A scoped grant includes the current `expectedRevision` and a `documentPermissions` map keyed by selected document ID with optional `download` and `share` actions. The document endpoint checks the requested action before issuing a short-lived signed URL. The app restricts its Download and Share actions; an inline original can still be copied by the viewer. Upload, replacement and deletion remain owner operations. Delegated profile edits use the original record and atomically record a bounded activity history. Linking a managed profile to its own account disables delegated edits. The current family model exposes one connected recipient. Shared-profile list and detail responses include short-lived photo URLs after validating the grant. The list also returns the accessible profile mobile number when present, so Call and WhatsApp can open directly from My Family.
+
+For shared scanned documents, `POST /dependent-profiles/open` includes the original saved `category` and `subcategory` when available. It does not return extracted identity fields for categorization. The Connections execution role needs those two projected attributes on the scanner table before the handler is released.
+
+`POST /dependent-profiles/document` accepts `action: "checkAadhaarDuplicate"` with an owner-scoped `draftId`. The Connections handler reads a ready scanner draft and checks only scanned originals covered by the recipient's active grant. It compares the stored full Aadhaar number or an identical file checksum for a confirmed Aadhaar original. The response returns only a matching granted reference and the sender's display name, or a null duplicate. The endpoint never returns Aadhaar numbers or checksums. Its scanner-table GetItem policy permits only the keys and fields used for this comparison.
 
 ### Connected family events and contacts
 
@@ -167,8 +179,6 @@ Invitation creation can return previewId for the public HTML and JPEG Open Graph
 
 
 ## Scanner field configuration observation
-
-The Scan Usage & Cost page is at `/admin/scan-usage`. Its API routes are `GET /scans/admin-usage` (optional `cursor`) and `DELETE /scans/admin-usage/{usageId}`. Both require a validated Cognito access token with membership in the exact `Admin` group. Register both authorized routes and grant intended operators group membership on release. Configure `SCAN_USAGE_RATES_USD` with USD rates per million tokens keyed by `provider/model`, each with `input` and `output` rates. Cost is unavailable if usage or rates are missing. A worker that terminates abruptly can leave a row in Started status. Tracking starts with new scans after release.
 
 New scanner uploads undergo a grouping check before field extraction. The existing scan detail response can include a `validation` summary. `VALIDATION_BLOCKED` requires a new upload when grouping is uncertain or the file contains separate documents. A blocked scan remains an owner-only draft and cannot be filed. The client uses the existing delete route to discard that draft. PDF page coverage is checked against the page count read by `pypdf`, which must be bundled with the scanner Lambda. Existing upload limits still apply.
 
@@ -264,6 +274,10 @@ Income Certificate and EWS Certificate use separate approved field lists under I
 Insurance policy bonds use structured review fields for the policyholder or proposer, insurer, plan, insured members, inception and current coverage dates, premium and printed payment frequency, nominees, and advisor. Printed captions are retained when available. The saved policy detail view uses the existing on-demand extraction and revision-bound cache for member-specific pre-existing disclosures, coverage terms, check-up benefits, and insurer contacts. Valid source page references accompany those details when available.
 
 `GET /scans?nominees=1` groups nominees from the signed-in account's saved and ready Insurance records. Each group contains the nominee name and links to associated policies with their titles, insurers, and printed nominee relationships where available. Drafts and nominee birth dates are excluded from the response. The Categories screen opens the Nominees page from this data.
+
+Policy associations also return the saved nominee share and printed share caption when available. The Nominee Profile can still read the owner-authorized policy details for older API responses.
+
+If Gemini's structured insurance summary is missing the advisor name or mobile number, the scanner runs the existing contact recovery pass. It keeps known values and accepts readable printed advisor or intermediary details and captions.
 
 Academic documents share one scanner field contract across Gemini and Bedrock. Review orders the student and father names, qualification and explicitly printed specialization, full exam identifier, numeric aggregate, printed percentage or GPA, overall rank for rank cards, division, passing year, institution and locality, awarding body, and explicitly printed birth and issue dates. Study and transfer records can also show classes attended and study period. The scanner omits unsupported values, preserves meaningful printed captions, and does not calculate percentages or infer streams from subjects. The reported aggregate maximum must be printed. A review without a printed result can submit optional manualEducationResult, stored with manual provenance. Legacy calculated percentages and inferred streams are excluded from the review projection.
 

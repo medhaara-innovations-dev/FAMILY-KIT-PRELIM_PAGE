@@ -3,6 +3,7 @@ import { ArrowLeftRight, FileText, Image, ScanLine, X } from "lucide-react";
 import { getFamilyKitProfile } from "../auth/authService.js";
 import { getValidAccessToken } from "../auth/sessionManager.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
+import { connectionsEnabled, familyConnection, prepareConnectedDocumentProfile } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { DOCUMENT_SAVED, saveDocument, uploadDocument } from "../api/documentsApi.js";
 import { completeScan, scannerAvailable, scanFileMime, stageScan } from "../api/documentScannerApi.js";
@@ -39,6 +40,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const [member, setMember] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [profileError, setProfileError] = useState("");
   const [retry, setRetry] = useState(0);
   const choosingMethod = !scan && !mode && !pending;
   const reviewingUpload = !scan && (mode === "images" || Boolean(pending));
@@ -54,14 +56,37 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
 
   useEffect(() => {
     const controller = new AbortController();
-    getFamilyMembers(controller.signal).then((profiles) => {
+    setProfileError("");
+    async function loadProfiles() {
+      let connection = null;
+      if (connectionsEnabled) {
+        try {
+          ({ connection } = await familyConnection(controller.signal));
+          if (connection && !connection.linkedMemberId) {
+            const { memberId } = await prepareConnectedDocumentProfile(controller.signal);
+            connection = { ...connection, linkedMemberId: memberId };
+          }
+        } catch (failure) {
+          if (controller.signal.aborted) throw failure;
+          setProfileError("Could not load the connected family profile. Refresh family profiles to try again.");
+        }
+      }
+      const profiles = await getFamilyMembers(controller.signal);
+      if (connection) {
+        const index = profiles.findIndex((profile) => profile.memberId === connection.linkedMemberId);
+        if (index >= 0) profiles[index] = { ...profiles[index], name: connection.name, dateOfBirth: connection.dateOfBirth || profiles[index].dateOfBirth, isConnected: true };
+        else if (!controller.signal.aborted) setProfileError("The connected family profile is unavailable. Refresh family profiles to try again.");
+      }
+      return profiles;
+    }
+    loadProfiles().then((profiles) => {
       if (!controller.signal.aborted) setMembers(profiles);
     }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load family profiles.");
+      if (!controller.signal.aborted) setProfileError("Could not load family profiles.");
     });
     if (scannerAvailable) getValidAccessToken().then((token) => getFamilyKitProfile(token)).then((profile) => {
       if (!controller.signal.aborted) setSelf(profile);
-    }).catch(() => {});
+    }).catch(() => { if (!controller.signal.aborted) setProfileError("Could not load your profile."); });
     return () => controller.abort();
   }, [retry]);
 
@@ -157,6 +182,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId}
         replacementTarget={replacement} suggestedAsset={suggestedAsset} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
+        profileError={profileError} onRetryProfiles={() => setRetry((value) => value + 1)}
         onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(readyFile); }}>
           {!scannerAvailable && <><label htmlFor="fk-document-member">Who is this document for? (required)</label>
           <select id="fk-document-member" required disabled={busy} value={member} onChange={(event) => setMember(event.target.value)}>
@@ -164,7 +190,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             <option value={SELF_PROFILE_ID}>Me</option>
             {members?.map((profile) => <option key={profile.memberId} value={profile.memberId}>{profile.name}</option>)}
           </select></>}
-          {!members && (!scannerAvailable || Boolean(pending)) && (error ? <button type="button" onClick={() => { setError(""); setRetry(retry + 1); }}>Retry loading profiles</button>
+          {!members && (!scannerAvailable || Boolean(pending)) && (profileError ? <button type="button" onClick={() => setRetry(retry + 1)}>Retry loading profiles</button>
             : <p role="status">Loading family profiles...</p>)}
           {mode === "camera" ? <SmartDocumentScanner setTitle={setCameraTitle} onBack={() => { setMode(""); setError(""); }}
             onExtract={save} disabled={busy || (!scannerAvailable && !member)} scannerAvailable={scannerAvailable} /> : mode ? <>
@@ -201,6 +227,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             {busy ? "Uploading..." : scannerAvailable ? "Extract Details" : "Confirm and save"}
           </button>}
       </form>}
+      {!scan && profileError && <p role="alert">{profileError}</p>}
       {error && <p role="alert">{error}</p>}
     </dialog>
   );

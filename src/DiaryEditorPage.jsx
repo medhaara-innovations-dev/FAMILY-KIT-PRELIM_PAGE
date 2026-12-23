@@ -77,7 +77,8 @@ export default function DiaryEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const fromCategories = location.state?.fromCategories === true;
-  const { entryId } = useParams();
+  const routeSearch = useLocation().search;
+  const entryId = useParams().entryId || new URLSearchParams(routeSearch).get("entryId");
   const isNew = !entryId;
   const isEditing = location.pathname.endsWith("/edit");
   const readOnly = !isNew && !isEditing;
@@ -213,7 +214,7 @@ export default function DiaryEditorPage() {
 
             <div className="diary-editor-save-area">
               {readOnly ? (
-                <button type="button" className="diary-save-btn" onClick={() => navigate(`/diary/${entryId}/edit`, { state: { fromCategories } })}>Edit Entry</button>
+                <button type="button" className="diary-save-btn" onClick={() => navigate(`/diary/entry/edit?entryId=${encodeURIComponent(entryId)}`, { state: { fromCategories } })}>Edit Entry</button>
               ) : (
                 <button type="submit" className="diary-save-btn" disabled={saving}>{saving ? "Saving..." : "Save Entry"}</button>
               )}

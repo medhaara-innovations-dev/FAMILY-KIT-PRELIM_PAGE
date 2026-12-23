@@ -901,7 +901,7 @@ export default function AddFamilyMemberPage() {
             )}
 
             {existingMobileProfile && (
-              <small><Link to={`/family/${encodeURIComponent(existingMobileProfile.memberId)}`}>Open existing profile</Link></small>
+              <small><Link to={`/family/profile?memberId=${encodeURIComponent(existingMobileProfile.memberId)}`}>Open existing profile</Link></small>
             )}
 
 
@@ -1230,7 +1230,7 @@ export default function AddFamilyMemberPage() {
 
                 {saveError}
                 {duplicateMatch && (
-                  <> <Link to={`/family/${encodeURIComponent(duplicateMatch.memberId)}`}>Open existing profile</Link></>
+                  <> <Link to={`/family/profile?memberId=${encodeURIComponent(duplicateMatch.memberId)}`}>Open existing profile</Link></>
                 )}
 
               </p>

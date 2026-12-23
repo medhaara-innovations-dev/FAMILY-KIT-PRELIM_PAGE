@@ -229,7 +229,7 @@
 .fk-education-summary > div { flex: 1; display: grid; min-width: 0; }
 .fk-education-summary img { width: 44px; height: 44px; object-fit: cover; border-radius: 50%; }
 .fk-education-bar { flex-wrap: wrap; margin-block: 12px; }
-.fk-education-gallery button:not(.fk-document-primary):not(.fk-education-tile):not(.fk-cat-document-tile),
+.fk-education-gallery button:not(.fk-document-primary):not(.fk-education-tile):not(.fk-cat-document-tile):not(.fk-identity-preview-actions button):not(.fk-cat-filter),
 .fk-education-header button,
 .fk-education-member > button[aria-expanded] {
   border: 1px solid var(--line);
@@ -340,15 +340,8 @@
   font-size: clamp(14px, 4vw, 20px);
   white-space: nowrap;
 }
-.fk-education-filters { display: grid; gap: 6px; }
-.fk-education-filter-row { display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
-.fk-education-gallery .fk-education-filter-row button {
-  flex: none;
-  min-height: 36px;
-  background: var(--bg);
-  color: var(--ink);
-}
-.fk-education-gallery .fk-education-filter-row button[aria-pressed="true"] { border-color: var(--fk-primary); }
+.fk-education-filters .fk-cat-filter-label { padding-inline: 0; }
+.fk-education-filters .fk-cat-filter-scroll { padding-inline: 0; }
 .fk-education-summary { justify-content: space-between; }
 .fk-education-summary strong { font: 500 13px/1.4 Poppins, sans-serif; }
 .fk-education-grid { grid-template-columns: minmax(0, 1fr); }
@@ -467,6 +460,61 @@
 }
 .fk-education-gallery-page .fk-education-tile:not(:has(.fk-education-tile-preview + .fk-education-tile-preview)) .fk-education-thumbnail {
   height: 150px;
+}
+.fk-education-certificate-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.fk-education-gallery-page .fk-education-certificate-card .fk-education-tile {
+  width: 100%;
+  min-height: 0;
+  gap: 9px;
+  border: 0;
+}
+.fk-education-certificate-card .fk-education-tile > strong {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline-end: 46px;
+}
+.fk-education-gallery-page .fk-education-certificate-card .fk-education-tile-preview {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  aspect-ratio: 311 / 174;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--hero);
+}
+.fk-education-gallery-page .fk-education-certificate-card .fk-education-tile .fk-education-thumbnail {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  translate: 0 -50%;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+.fk-education-gallery .fk-education-certificate-card button.fk-education-certificate-menu {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: var(--bg);
+}
+.fk-education-certificate-actions { padding: 0 12px 12px; }
+.fk-education-details-editor form, .fk-education-details-editor label { display: grid; gap: 8px; }
+.fk-education-details-editor input {
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
 }
 .fk-education-gallery-page .fk-education-viewer-actions {
   box-sizing: border-box;

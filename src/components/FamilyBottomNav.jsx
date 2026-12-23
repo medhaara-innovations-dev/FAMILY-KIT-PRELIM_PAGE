@@ -7,7 +7,7 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import { CategoriesIcon, HomeIcon } from "./ReferenceIcons.jsx";
 import "../FamilyMembersPage.css";
 
-export default function FamilyBottomNav({ active = "family" }) {
+export default function FamilyBottomNav({ active = "family", hideNavigation = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const draftId = location.state?.resumeDocumentId;
@@ -54,7 +54,7 @@ export default function FamilyBottomNav({ active = "family" }) {
 
   return (
     <>
-    <nav className="fk-family-bottom-nav" aria-label="Main navigation">
+    {!hideNavigation && <nav className="fk-family-bottom-nav" aria-label="Main navigation">
       <div className="fk-desktop-nav-header">
         <strong>FamilyKit</strong>
         <button type="button" onClick={openUpload} aria-label="Add document">
@@ -80,7 +80,7 @@ export default function FamilyBottomNav({ active = "family" }) {
       <button type="button" className="fk-family-nav-item" disabled aria-label="Pay and Renew unavailable">
         <span className="fk-family-nav-icon"><CreditCard size={20} strokeWidth={1.8} /></span><span>Pay & Renew</span>
       </button>
-    </nav>
+    </nav>}
     {resumeError && draftId && <div role="alert">
       <p>{resumeError}</p>
       <button type="button" onClick={() => setResumeAttempt((attempt) => attempt + 1)}>Retry review</button>

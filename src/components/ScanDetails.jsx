@@ -76,11 +76,11 @@ export function hideMissingPanFather(type, field) {
     !field?.value?.trim();
 }
 
-export default function ScanDetails({ document, onClose }) {
+export default function ScanDetails({ document, onClose, initialEditing = false }) {
   const [linkedOriginalError, setLinkedOriginalError] = useState("");
   const { documentId, policyDetailsSupported } = document;
   const [birthEdit, setBirthEdit] = useState(null);
-  const [editingChildName, setEditingChildName] = useState(false);
+  const [editingChildName, setEditingChildName] = useState(initialEditing && !document.reviewPending);
   const [birthError, setBirthError] = useState("");
   const data = birthEdit?.documentId === documentId ? birthEdit.extracted : document.extracted;
   const [policyDetails, setPolicyDetails] = useState(null);
@@ -202,7 +202,8 @@ export default function ScanDetails({ document, onClose }) {
       <h3>Covered members</h3><p>{(data.coveredMembers || []).join(", ") || "None extracted."}</p>
       <h3>Advisor Contact</h3><Fields fields={data.advisorContact} captions={data.policyCaptions} />
       <h3>Nominees</h3>
-      {data.nominees?.length ? data.nominees.map((nominee, index) => <Fields key={index} fields={nominee} />)
+      {data.nominees?.length ? data.nominees.map(({ shareCaption, ...nominee }, index) =>
+        <Fields key={index} fields={nominee} captions={{ share: shareCaption }} />)
         : <p>None extracted.</p>}
       </> : vehicleIdentityRows.length ? <>
         <h3>Document details</h3>

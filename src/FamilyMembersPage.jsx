@@ -1,9 +1,10 @@
 import FamilyInvitationForm from "./components/FamilyInvitationForm.jsx";
-import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnectionProfile, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, linkConnectionProfile, listSharedDependents } from "./api/familyConnectionsApi.js";
+import { sameNameSpelling } from "./components/documentNameMatching.mjs";
 import { CircleCheck, List, Send, TreeDeciduous } from "lucide-react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   ChevronLeft,
@@ -37,25 +38,33 @@ import "./FamilyMembersPage.css";
 export default function FamilyMembersPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const familyView = searchParams.get("view") === "list" ? "list" : "tree";
 
   const [primaryUser, setPrimaryUser] = useState(null);
-  const [familyView, setFamilyView] = useState("tree");
   const treeStatus = useFamilyTreeStatus(primaryUser ? SELF_PROFILE_ID : null);
   const [familyName, setFamilyName] = useState("");
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const actionsDialog = useRef(null);
+  const [linkReady, setLinkReady] = useState(false);
   const [showInviteInfo, setShowInviteInfo] = useState(false);
   const [linkError, setLinkError] = useState("");
   const [linkBusy, setLinkBusy] = useState(false);
   const [dependentError, setDependentError] = useState("");
   const [dependentProfiles, setDependentProfiles] = useState([]);
   const [connectionState, setConnectionState] = useState(null);
+  useEffect(() => {
+    if (!state?.openFamilyInvitation) return;
+    setShowInviteInfo(true);
+    if (actionsDialog.current && !actionsDialog.current.open) actionsDialog.current.showModal();
+    navigate("/family", { replace: true, state: null });
+  }, [state, navigate]);
   const refreshConnection = useCallback(() => {
     if (!connectionsEnabled) return;
     familyConnection().then(setConnectionState).catch(() => setConnectionState(null));
-    listDependentProfiles().then(({ members }) => {
+    listSharedDependents().then((members) => {
       setDependentProfiles(members);
       setDependentError("");
     }).catch(() => setDependentError("Unable to load shared family profiles. Try refreshing."));
@@ -176,14 +185,16 @@ export default function FamilyMembersPage() {
     actionsDialog.current?.showModal();
   }
 
-  const openMember = (memberId) => {
-    navigate(
-      `/family/${encodeURIComponent(memberId)}`
-    );
-  };
+  function setFamilyView(view) {
+    const next = new URLSearchParams(searchParams);
+    if (view === "list") next.set("view", "list");
+    else next.delete("view");
+    setSearchParams(next, { replace: true, state });
+  }
 
-  const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true } });
-  const openSharedMember = (memberId) => navigate(`/family/shared/${encodeURIComponent(memberId)}`);
+  const openMember = (memberId) => navigate(`/family/profile?memberId=${encodeURIComponent(memberId)}`, { state: { familyView } });
+  const openOwnProfile = () => navigate("/my-profile", { state: { fromFamily: true, familyView } });
+  const openSharedMember = (memberId) => navigate(`/family/shared?memberId=${encodeURIComponent(memberId)}`, { state: { familyView } });
 
   // =====================================================
   // PHONE
@@ -224,6 +235,9 @@ export default function FamilyMembersPage() {
     (member) => member.memberId !== connectionState?.connection?.linkedMemberId
   );
   const connectedMember = connectionState?.connection;
+  const linkCandidates = connectedMember && !connectedMember.linkedMemberId
+    ? members.filter(member => sameNameSpelling(member.name, connectedMember.name))
+    : [];
 
   function renderContactActions({ mobile, name }) {
     if (!mobile) return null;
@@ -266,25 +280,27 @@ export default function FamilyMembersPage() {
         </div>
       </header>
 
-      <dialog ref={actionsDialog} className="fk-family-actions-dialog" aria-labelledby="fk-family-actions-title">
+      <dialog onClose={() => { setShowInviteInfo(false); setLinkReady(false); }} ref={actionsDialog} className={`fk-family-actions-dialog fk-family-add-dialog${showInviteInfo ? " fk-family-invite-dialog" : ""}${linkReady ? " fk-link-ready" : ""}`} aria-labelledby="fk-family-actions-title">
         <header>
-          <h2 id="fk-family-actions-title">Add to My Family</h2>
+          {showInviteInfo && <Link2 size={32} aria-hidden="true" />}
+          <h2 id="fk-family-actions-title">{linkReady ? "Invitation Link" : showInviteInfo ? "Invite Family Member" : "Add to My Family"}</h2>
+          <p>{linkReady ? "Share this link to invite someone to your family." : showInviteInfo ? "Connect existing account to your family" : "Select your preference"}</p>
           <button type="button" onClick={() => actionsDialog.current?.close()} aria-label="Close"><X size={20} /></button>
         </header>
-        <button type="button" className="fk-family-action-choice" onClick={() => {
+        {!showInviteInfo && <><button type="button" className="fk-family-action-choice" onClick={() => {
           actionsDialog.current?.close();
           openAddMember();
         }}>
-          <UserRoundPlus size={20} aria-hidden="true" />
+          <UserRoundPlus size={36} strokeWidth={1.8} aria-hidden="true" />
           <span><strong>Add Family Member</strong><small>Create a profile you manage.</small></span>
         </button>
         <button type="button" className="fk-family-action-choice" onClick={() => setShowInviteInfo((shown) => !shown)}
           aria-expanded={showInviteInfo} aria-controls="fk-family-invite-info">
-          <Link2 size={20} aria-hidden="true" />
-          <span><strong>Invite Family Member</strong><small>Connect someone who manages their own account.</small></span>
-        </button>
+          <Link2 size={36} strokeWidth={1.8} aria-hidden="true" />
+          <span><strong>Invite Family Member</strong><small>Connect existing account to your family.</small></span>
+        </button></>}
         {showInviteInfo && (connectionsEnabled
-          ? <FamilyInvitationForm canInvite={connectionState?.canInvite} existingInvitation={connectionState?.invitation} onChange={refreshConnection} />
+          ? <FamilyInvitationForm onLinkReady={() => setLinkReady(true)} onCancelled={() => actionsDialog.current?.close()} canInvite={connectionState?.canInvite} existingInvitation={connectionState?.invitation} onChange={refreshConnection} />
           : <p id="fk-family-invite-info">Invitations are currently unavailable.</p>)}
       </dialog>
 
@@ -497,7 +513,7 @@ export default function FamilyMembersPage() {
                 ))}
               </div>
 
-              {connectionState?.connection && !connectionState.connection.linkedMemberId && members.length > 0 && (
+              {linkCandidates.length > 0 && (
                 <form className="fk-family-invitation-controls" onSubmit={async (event) => {
                   event.preventDefault();
                   const memberId = new FormData(event.currentTarget).get("memberId");
@@ -516,7 +532,7 @@ export default function FamilyMembersPage() {
                   <label>Link existing profile to {connectionState.connection.name}
                     <select name="memberId" defaultValue="" required>
                       <option value="">Choose a profile</option>
-                      {members.map((member) => <option key={member.memberId} value={member.memberId}>
+                      {linkCandidates.map((member) => <option key={member.memberId} value={member.memberId}>
                         {member.name} ({familyRelationshipLabel(member)})
                       </option>)}
                     </select>

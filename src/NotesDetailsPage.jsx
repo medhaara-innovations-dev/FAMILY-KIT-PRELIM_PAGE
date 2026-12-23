@@ -66,7 +66,7 @@ export default function NotesDetailsPage() {
   // =====================================================
 
   const editorPath = isEditing
-    ? `/notes/${encodeURIComponent(noteId)}/edit`
+    ? `/notes/record/edit?noteId=${encodeURIComponent(noteId)}`
     : "/notes/new";
 
   const returnToEditor = () => {
@@ -122,7 +122,7 @@ export default function NotesDetailsPage() {
     const guardId = `notes-details-${Date.now()}`;
 
     window.history.pushState(
-      { familyKitNotesGuard: guardId },
+      { ...window.history.state, familyKitNotesGuard: guardId },
       ""
     );
 
@@ -131,7 +131,7 @@ export default function NotesDetailsPage() {
 
       if (savingRef.current) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
         return;
@@ -142,7 +142,7 @@ export default function NotesDetailsPage() {
         !savedRef.current
       ) {
         window.history.pushState(
-          { familyKitNotesGuard: guardId },
+          { ...window.history.state, familyKitNotesGuard: guardId },
           ""
         );
 
@@ -187,7 +187,7 @@ export default function NotesDetailsPage() {
   // SAVE NEW NOTE OR UPDATE EXISTING NOTE
   // =====================================================
 
-  const handleSave = async (withReminder) => {
+  const handleSave = async (withReminder, schedule = false) => {
     if (savingRef.current || savedRef.current) {
       return;
     }
@@ -232,7 +232,7 @@ export default function NotesDetailsPage() {
       savedRef.current = true;
 
       setModal(
-        withReminder
+        schedule
           ? "reminderSuccess"
           : "saveSuccess"
       );
@@ -338,7 +338,7 @@ export default function NotesDetailsPage() {
           <button
             type="button"
             className="fk-note-details-reminder-btn"
-            onClick={() => handleSave(true)}
+            onClick={() => handleSave(true, true)}
             disabled={
               saving ||
               savedRef.current ||
@@ -379,9 +379,7 @@ export default function NotesDetailsPage() {
         </div>
 
         <p className="fk-note-details-disclaimer">
-          Reminder scheduling and notifications are not
-          available yet. Selecting the reminder option
-          saves a reminder flag with your note.
+          To set a reminder, choose a date and time in Events after saving your note.
         </p>
       </div>
 
@@ -470,17 +468,19 @@ export default function NotesDetailsPage() {
                 </h2>
 
                 <p>
-                  Your note has been saved with a reminder
-                  flag. Reminder notifications will be
-                  available in a future update.
+                  Choose a date and time in Events and save your reminder.
                 </p>
 
                 <button
                   type="button"
                   className="fk-note-details-modal-done"
-                  onClick={closeSuccess}
+                  onClick={() => {
+                    leavingRef.current = true;
+                    const startDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000));
+                    navigate("/events", { replace: true, state: { createEvent: true, noteReminder: { title: noteTitle, startDate } } });
+                  }}
                 >
-                  Done
+                  Set reminder
                 </button>
               </>
             )}

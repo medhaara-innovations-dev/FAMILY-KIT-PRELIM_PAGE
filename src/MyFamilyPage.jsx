@@ -4,7 +4,7 @@ import { OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Bell,
@@ -21,8 +21,8 @@ import {
 } from "lucide-react";
 
 import { getFamilyKitProfile } from "./auth/authService.js";
-import { getValidAccessToken } from "./auth/sessionManager.js";
-import { connectionsEnabled, listDependentProfiles } from "./api/familyConnectionsApi.js";
+import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
+import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listEvents } from "./api/eventsApi.js";
 import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
@@ -158,6 +158,7 @@ function FamilyMemberItem({ member, onOpen }) {
 
 export default function MyFamilyPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const hasSession = Boolean(
     sessionStorage.getItem("familykit_access_token") ||
@@ -168,7 +169,9 @@ export default function MyFamilyPage() {
   const firstDocument = documents?.length === 0;
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
 
-  const [yourName, setYourName] = useState("");
+  const [yourName, setYourName] = useState(() =>
+    hasSession && state?.subject && state.subject === getStoredSessionSubject() ? state.profileName || "" : ""
+  );
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -201,14 +204,25 @@ export default function MyFamilyPage() {
   useEffect(() => {
     if (!hasSession) return;
     const controller = new AbortController();
-    listEvents(controller.signal).then((events) => {
+    const refresh = () => listEvents(controller.signal).then((events) => {
       if (controller.signal.aborted) return;
       setCalendarEvents(events);
       setUpcomingStatus("");
     }).catch(() => {
       if (!controller.signal.aborted) setUpcomingStatus("Unable to load events");
     });
-    return () => controller.abort();
+    refresh();
+    const onMessage = event => { if (event.data?.type === "familykit-push") refresh(); };
+    const onResume = () => { if (!document.hidden) refresh(); };
+    window.addEventListener("online", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => {
+      controller.abort();
+      window.removeEventListener("online", onResume);
+      document.removeEventListener("visibilitychange", onResume);
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
   }, [hasSession]);
 
   const connectedMember = useConnectedFamilyMember(hasSession);
@@ -218,7 +232,7 @@ export default function MyFamilyPage() {
     const controller = new AbortController();
     async function refreshSharedProfiles() {
       try {
-        const { members } = await listDependentProfiles(controller.signal);
+        const members = await listSharedDependents(controller.signal);
         if (!controller.signal.aborted) setSharedMembers(members);
       } catch {
         if (!controller.signal.aborted) setSharedMembers([]);
@@ -303,9 +317,14 @@ export default function MyFamilyPage() {
     }
 
     loadProfile();
+    const resume = () => { if (!document.hidden) loadProfile(); };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
 
     return () => {
       active = false;
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [hasSession]);
 
@@ -341,9 +360,14 @@ export default function MyFamilyPage() {
     }
 
     loadMembers();
+    const resume = () => { if (!document.hidden) loadMembers(); };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
 
     return () => {
       active = false;
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [hasSession]);
 
@@ -383,7 +407,7 @@ export default function MyFamilyPage() {
 
             <div className="fk-dash-user-details">
               <h1>
-                {profileLoading
+                {profileLoading && !yourName
                   ? "Loading..."
                   : yourName || "FamilyKit User"}
               </h1>
@@ -601,8 +625,8 @@ export default function MyFamilyPage() {
                   member={member}
                   onOpen={() => member.id === "me"
                     ? navigate("/my-profile", { state: { readOnly: true } })
-                    : navigate(member.isShared ? `/family/shared/${encodeURIComponent(member.memberId)}`
-                      : `/family/${encodeURIComponent(member.id)}`, { state: { fromHome: true } })}
+                    : navigate(member.isShared ? `/family/shared?memberId=${encodeURIComponent(member.memberId)}`
+                      : `/family/profile?memberId=${encodeURIComponent(member.id)}`, { state: { fromHome: true } })}
                 />
               ))}
 

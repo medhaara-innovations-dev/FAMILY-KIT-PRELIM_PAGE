@@ -290,6 +290,124 @@
 .fk-pwa-lock-content > .fk-pwa-lock-switch { font-size: .8rem; color: #4d485a; }
 .fk-pwa-lock-content > button:disabled { cursor: default; }
 
+.fk-pwa-lock-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 19rem;
+  margin: 8px auto 0;
+}
+.fk-pwa-lock-keypad button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid #e0d3fa;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--fk-pwa-purple);
+  font: 600 1.2rem/1 Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-pwa-lock-keypad button:nth-child(10) { grid-column: 2; }
+.fk-pwa-lock-keypad button:active { background: #ebe6f7; }
+.fk-pwa-lock-keypad button:disabled { opacity: .55; cursor: default; }
+
+.fk-reset-pin { align-content: start; gap: 10px; }
+.fk-reset-pin h1 { margin: clamp(12px, 4dvh, 36px) 0 0; }
+.fk-reset-pin-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--fk-pwa-purple);
+  cursor: pointer;
+}
+.fk-reset-pin .fk-reset-pin-form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin: 14px auto 0;
+}
+.fk-reset-pin-entry { display: flex; align-items: center; justify-content: space-between; text-align: start; }
+.fk-reset-pin .fk-unlock-pin-boxes .login-pin-box { height: clamp(48px, 13vw, 62px); border-radius: 12px; }
+.fk-reset-pin-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--fk-pwa-purple);
+  cursor: pointer;
+}
+.fk-reset-pin-forgot { justify-self: center; text-decoration: underline; }
+.fk-reset-pin-hint { margin: 0; text-align: start; color: #4d485a; font-size: .85rem; }
+.fk-reset-pin .fk-pwa-lock-keypad { width: 100%; }
+.fk-reset-pin .fk-pwa-primary:disabled { opacity: .55; cursor: default; }
+.fk-reset-pin form [role="alert"] { color: #b42318; }
+.fk-pwa-lock.fk-reset-pin-success { align-content: stretch; background: #e1fce7; color: #130438; }
+.fk-reset-pin-result { place-items: center; }
+.fk-reset-pin-success-center { position: relative; }
+.fk-reset-pin-result h1 {
+  position: absolute;
+  inset: calc(100% + 24px) auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  color: #130438;
+  font: 600 14px/1.4 Poppins, sans-serif;
+  white-space: nowrap;
+}
+.fk-reset-pin-check-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 146px;
+  height: 126px;
+}
+.fk-reset-pin-check-art i {
+  position: absolute;
+  inset-inline-start: 6px;
+  width: 100px;
+  height: 15px;
+  border: 1px solid #75a48f80;
+  border-radius: 999px;
+  transform: rotate(-32deg);
+}
+.fk-reset-pin-check-art i:nth-child(1) { top: 30px; }
+.fk-reset-pin-check-art i:nth-child(2) { top: 61px; inset-inline-start: 24px; }
+.fk-reset-pin-check-art i:nth-child(3) { top: 86px; inset-inline-start: 46px; width: 82px; }
+.fk-reset-pin-check-art i:nth-child(4) { top: 27px; inset-inline-start: 121px; width: 22px; }
+.fk-reset-pin-check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border: 3px solid #8ae4b7;
+  border-radius: 50%;
+  background: #12bb81;
+  color: #fff;
+  box-shadow: 0 2px 0 #147c5f40;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fk-reset-pin-check-art { animation: fk-reset-pin-check-in 550ms cubic-bezier(.2, .8, .3, 1.05) both; }
+  .fk-reset-pin-result h1 { animation: fk-reset-pin-caption-in 350ms ease-out 160ms both; }
+}
+
+@keyframes fk-reset-pin-check-in {
+  from { opacity: 0; transform: scale(.65); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fk-reset-pin-caption-in {
+  from { opacity: 0; transform: translate(-50%, 5px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .fk-pwa-lock .login-pin-box { transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
   .fk-pwa-lock-content { animation: fk-pwa-lock-enter 220ms ease-out both; }

@@ -17,7 +17,7 @@ function Details({ rows }) {
 
 const deviceName = (device) => device.productName || device.modelNumber || device.serialNumber;
 
-export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabel, query, onSelect, onDeleted, records, renderRecord, warrantyOriginalsId, onViewWarranty, profileLabel }) {
+export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabel, query, onSelect, onDeleted, records, renderRecord, warrantyOriginalsId, onViewWarranty, profileLabel, onManage }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -32,6 +32,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
   const [shareFile, setShareFile] = useState(null);
   const [menuMessage, setMenuMessage] = useState("");
   const menuOriginal = selectedCard?.receipt || selectedCard?.source;
+  const manageOriginal = menuOriginal && onManage?.(menuOriginal);
 
   useEffect(() => {
     if (!menuOriginal || !navigator.canShare || !navigator.share) return;
@@ -160,19 +161,23 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
   if (!view) return <p role="status">Loading devices…</p>;
 
   if (!assetId) {
-    const cards = (view.cards || []).filter(({ device, source, plan, receipt }) => !query ||
+    const sharedCards = records.filter(item => item.sharedSource && item.sharedDetails?.extracted &&
+      (isWarranty(item.subcategory) || isInvoiceOrReceipt(item.subcategory || item.title)))
+      .flatMap(item => standaloneHouseholdCards({ ...item, extracted: item.sharedDetails.extracted }));
+    const allCards = [...(view.cards || []), ...sharedCards];
+    const cards = allCards.filter(({ device, source, plan, receipt }) => !query ||
       [householdCardTitle({ device, source, plan, receipt }), deviceName(device), device.brand, device.modelNumber, source.title, plan?.provider, receipt?.invoice?.sellerName]
         .some((value) => value?.toLowerCase().includes(query)));
-    const sourceIdsWithCards = new Set((view.cards || []).map(({ source }) => source.documentId));
+    const sourceIdsWithCards = new Set(allCards.map(({ source }) => source.documentId));
     const otherRecords = records.filter((item) => !sourceIdsWithCards.has(item.documentId) &&
       [item.title, item.fileName].some((value) => value?.toLowerCase().includes(query)));
     const deviceIdsWithWarranty = new Set((view.cards || []).map(({ device }) => device.assetId));
     if (warrantyOriginalsId) {
       const groupKey = (card) => card.device.assetId || (card.plan ? card.id.slice(0, card.id.lastIndexOf(":")) : card.id);
-      const active = (view.cards || []).find((card) => card.id === warrantyOriginalsId);
+      const active = allCards.find((card) => card.id === warrantyOriginalsId);
       if (!active) return <p role="status">Document originals are unavailable for this family filter.</p>;
       const groups = new Map();
-      for (const card of [active, ...view.cards]) {
+      for (const card of [active, ...allCards]) {
         const key = groupKey(card);
         if (groups.has(key)) continue;
         const documents = [card.source, ...(card.documents || []).filter((item) =>
@@ -181,6 +186,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
       }
       const key = groupKey(active);
       return <WarrantyOriginals key={active.id} group={groups.get(key)}
+        onManage={onManage}
         others={[...groups].filter(([id]) => id !== key).map(([, group]) => group)}
         onOpenGroup={onViewWarranty} profileLabel={profileLabel}
         onDeviceDetails={active.device.assetId ? () => onSelect(active.device.assetId) : undefined} />;
@@ -194,7 +200,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
       {view.incomplete && <p role="alert">Some cards could not load.{" "}
         <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button></p>}
       {cards.length ? <div className="fk-household-grid">{cards.map((card) =>
-        <WarrantyCard key={card.id} card={card} onView={() => onViewWarranty(card)} onOpen={() => {
+        <WarrantyCard key={card.id} card={card} onView={() => onViewWarranty(card)} onOpen={card.source.sharedSource ? undefined : () => {
           setShareFile(null);
           setMenuMessage("");
           setSelectedCard(card);
@@ -235,7 +241,10 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
           cardMenu.current?.close();
           void viewOriginal(menuOriginal);
         }}><Download size={16} aria-hidden="true" /> Download</button>
-        <button type="button" disabled><Lock size={16} aria-hidden="true" /> Manage access</button>
+        <button type="button" disabled={!manageOriginal} onClick={() => {
+          cardMenu.current?.close();
+          manageOriginal();
+        }}><Lock size={16} aria-hidden="true" /> Manage access</button>
         <button type="button" className="fk-household-delete-warranty" disabled={!selectedCard || Boolean(deletingWarranty)}
           onClick={() => {
             cardMenu.current?.close();

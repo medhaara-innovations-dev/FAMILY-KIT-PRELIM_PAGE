@@ -1,6 +1,6 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
 
-const base = import.meta.env.VITE_DOCUMENTS_API_URL || "https://qdks44cu0f.execute-api.ap-southeast-2.amazonaws.com";
+const base = import.meta.env.VITE_DOCUMENTS_API_URL || "https://czguffedj3.execute-api.ap-south-1.amazonaws.com";
 export const OPEN_DOCUMENT_UPLOAD = "familykit:open-document-upload";
 export const DOCUMENT_SAVED = "familykit:document-saved";
 
@@ -38,6 +38,16 @@ export async function downloadDocument(documentId) {
   return (await request(`/${encodeURIComponent(documentId)}/download`)).url;
 }
 
+export function saveDocumentFile(file, fileName) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName || "document";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export async function deleteDocument(documentId) {
   await request(`/${encodeURIComponent(documentId)}`, { method: "DELETE" });

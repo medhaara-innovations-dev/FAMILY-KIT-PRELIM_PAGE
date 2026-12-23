@@ -4,9 +4,52 @@ Last verified: 2026-11-22.
 
 ## Layout and responsibilities
 
-Profile & Settings includes a Scan Usage & Cost button. It opens the existing FamilyKit sign-in screen and returns to Scan Usage & Cost after a successful sign-in. The scanner API checks Admin group membership before returning records.
+Documents subcategory menus can grant access to that subcategory's current files for one managed family profile. Individual document actions use the same permission dialog with a single file. Both paths use the connected-family permissions service and keep existing grants to other files. The subcategory removal action confirms the member and file count, then reports any files that could not be removed.
+
+Profile & Settings opens the family list at `/access-permissions`. Member and Documents views share one draft until the user saves, discards or leaves the member. The switches reflect the account owner's current eligible files. A partially selected category shows a dash. Download and Share apply to selected files, with View included. Save uses the connected recipient and grant revision from the existing permissions API. Empty categories, standalone nominee records, self access and profiles without a connected recipient are read-only. Profile field sharing is available through the permission information control. No grant applies automatically to later uploads.
+
+Education Documents cards put Replace, Share, and Download beside the preview. Opening the preview shows the original and an Extracted Details action for accessible saved scans. The card menu offers Edit Details only when the scanner advertises editable fields, and saves corrections against the current document revision.
+
+Documents → Insurance offers a policy-type filter alongside family filters. The filter uses saved scan classifications when available, including the extracted coverage type, and lists unidentified records under Unspecified Type.
+The insurance document list uses compact cards and groups originals with the same saved insurer and policy number. View Records opens the group's saved originals.
+
+Documents → Property & Home shows saved originals in property cards. A shared property identifier within the same family profile groups originals together. Opening a card shows preview tiles and related property groups within the current family filter. Selecting eligible originals reveals download and share actions. Opening a tile shows a dedicated viewer with page navigation and actions for that original.
+
+Original tiles resolve preview types using file metadata and the downloaded original. If a tile cannot display its preview, users can still open the document.
+
+Vehicle & Travel under Documents has Vehicle and Travel & Trips folders. Recognized document types route to the appropriate folder using saved metadata, while other records already in Vehicle & Travel remain accessible. Tile badges count matching saved files, and the captions count distinct identified types.
+
+Within those folders, vehicle records group by saved registration number and family profile. Travel records group by an extracted trip or itinerary identifier and family profile when available. Documents without a reliable grouping identifier have their own cards. Each card opens its saved originals, and tapping an original opens the full-page viewer with navigation based on the file's page count.
+
+The Health & Medical folder under Documents groups saved records by family profile. Each card previews two file names and opens Home Documents for the selected profile. Home Documents shows previews, related family groups, and download and share actions for eligible selections. Tapping a preview opens the original in a dedicated viewer with a page counter derived from the file.
+
+Other Documents uses the same member grouping and original viewer. Its group cards distinguish shared records, and its Uploaded Originals screen shows other populated groups under Others. Preview and file actions use the original document's access permissions.
+
+Documents → Legal & Family groups saved files by their document type or title. The group list reflects the active family filter and search. Opening a group shows thumbnails of the saved originals and other populated legal groups for that family filter. The group supports downloading and sharing eligible selections. Opening a tile shows a dedicated viewer with a full-page preview, page arrows for PDFs, and download and share actions for the original.
+
+Nominees shows an illustrated empty state after a successful load with no records for the selected family filter. The header plus and Add Document button both open the shared document upload dialog.
+
+Nominees family filter chips reuse the Documents profile photo component and avatar styling.
+
+Nominee Profile shows one total and a breakdown of its available record categories. The current nominee API supplies Insurance records.
+
+Populated Nominees views resolve unique full-name matches automatically, ignoring common leading honorifics, case, punctuation, spacing, and name order. Groups matched to the same family profile use its name, photo and relationship and count each linked document once. Unmatched or ambiguous nominees show the recorded name. Selecting a card opens Nominee Profile with its linked insurance policies. View Record opens the saved original using the shared document preview.
+
+Nominee policy cards show the saved percentage and sum insured per policy when available. A saved numeric share such as 100 is displayed as 100%. Cards use captions captured from the document when present. Insurance extraction identifies the policy coverage amount and each nominee's allocation by meaning and layout across both normal scans and long-policy batches.
+
+Nominee matching includes connected and shared family profiles shown in My Family. A connected profile replaces its linked managed entry during matching so the two entries do not make the same person appear ambiguous.
+
+The connected account's `PROFILE#SELF` entry in the shared profile response represents its document grant. My Family, the dashboard, nominee matching and access settings use `listSharedDependents` to exclude that entry from additional people. The connected card opens received documents under Shared, including for a linked local profile with its own My Records. The Documents category still reads the full grant list. The manual link prompt offers only local profiles with matching name spelling and requires confirmation.
+
+An initial can match the first letter of a full name word when the names still share a full word, all words can be paired, and only one family profile qualifies. Merged cards retain the scanned nominee names for each policy so each share is read from the correct entry.
+
+Nominees without a matched family relationship can show the relationship saved on their policies. The summary shows a policy relationship when the available values agree. Each linked record shows its own printed relationship when present.
 
 Insurance View Records opens the selected original and lists other available insurance records separately. A long press or the selection button opens the download and share sheet for records the viewer can select. Previews fill the card using a cropped first page, and opening the preview reveals the full file.
+
+The Insurance main category uses compact expandable policy cards for saved structured scans. Pay Premium opens a known official insurer portal within 30 calendar days of the displayed due date through the due date, using India time. Single-premium policies do not activate payment. The payment link does not submit a payment or share policy fields.
+
+Insurance cards show the coverage type in the header and the plan name in expanded details. The due-date row prefers a saved next premium due date. Health policies can use the renewal or expiry date. Recurring life policies can use the next occurrence of the commencement date according to the saved premium frequency.
 
 For password-protected PDFs, preview opens after the local password check. Upload preparation runs separately and retries with smaller page images when needed. Extraction stays disabled until an unlocked copy fits the upload limit.
 
@@ -39,6 +82,7 @@ The public landing at `/` is implemented in `App.jsx` and `App.css`. The origina
 | `/diary`, `/diary/new`, `/diary/:entryId`, `/diary/:entryId/edit` | DiaryPage and DiaryEditorPage |
 | `/notes`, `/notes/new`, `/notes/details`, `/notes/:noteId`, `/notes/:noteId/edit` | NotesPage, NotesEditorPage, NotesDetailsPage, NotesViewPage |
 | `/search`, `/search/voice`, `/smart-suggestions`, `/notifications` | SearchPage, VoiceSearchPage, SmartSuggestionsPage, NotificationsPage |
+| `/notification-settings` | NotificationSettings, device-specific opt-in and topic switches. The push worker opens the authenticated bell or an allowlisted app destination. |
 
 ## Responsive layouts and PWA
 
@@ -99,6 +143,12 @@ Device details offer Delete Warranty on manufacturer and extended warranty cards
 The device card's More Actions menu also offers Delete Device. It returns to the device list and leaves the unlinked originals in Documents.
 
 The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
+
+Bills & Renewals offers All, Power, Internet, Recharge, and Subscriptions filters and an illustrated No Results state. Add Bill opens the shared document upload dialog. The history icon opens Payment History, with manually marked bills grouped by paid month. Receipt viewing remains unavailable without a provider-issued receipt. Mark as paid records a user-entered status on an owned scanned bill through the existing revision-checked custom-fields API. It does not initiate or verify a payment.
+
+View Bill opens a bill detail screen with provider, saved amounts, account reference and due status. View original opens the stored document. Remind Later pre-fills the existing Events editor. Pay Now opens Payment Method with UPI preselected. Users can copy the bill reference and pay through their chosen app or biller's official checkout. Direct checkout requires an integrated bill-payment provider.
+
+Local development offers labeled previews of the payment verification and confirmation screens. These previews do not change the bill or simulate an automatic payment result. Production does not expose preview controls.
 
 Review Document keeps its header and original/save actions outside the vertically scrolling review body. Extracted values and printed captions wrap within their columns, and address fields use multiline input in edit mode.
 

@@ -1,5 +1,7 @@
 # DynamoDB schema
 
+The Web Push stack defines a separate encrypted table with string keys pk and sk. DEVICES partitions subscriptions by endpoint digest. Each row contains the authenticated userId, subscription, topics, opt-in time, version and activity fingerprints. CONFIG stores one VAPID key pair. DELIVERY rows deduplicate sends for two days via expiresAt. These rows and keys must stay out of logs. See [push operations](../backend/FamilyKit-Push/README.md).
+
 Last verified: 2026-11-22. Key schemas came from Sydney table metadata. Item shapes come from handler code. No records were read.
 
 All keys below are strings. No global or local secondary indexes were listed.
@@ -33,8 +35,6 @@ Sources: [tracked handlers](../backend), [AWS inventory](07-AWS-INFRASTRUCTURE.m
 
 
 ## Scanner field configuration observation
-
-Scan usage rows use the reserved scanner-table partition `_admin#scan-usage` and a UTC start time plus run UUID as the sort key. They store the file name, scan status, model token totals, and estimated USD model cost. The admin list queries that partition and deletion removes only the usage row.
 
 The scanner record may have optional extractionMetadata and reviewMetadata attributes when document configuration observation is enabled. They record configuration version, document type, timestamp, field validation states, available provenance, and which configured fields were corrected. They contain no extracted values. Existing partition and sort keys, original objects, and API response shapes are unchanged. No migration is required.
 

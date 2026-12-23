@@ -4,12 +4,14 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, ChevronDown, ChevronLeft, EllipsisVertical, Eye, EyeOff, FileText, IdCard, Landmark, ShieldCheck } from "lucide-react";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
+import { connectionsEnabled, dependentProfileAction, listDependentProfiles } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { documentCategoryAppearance } from "../CategoriesPage.jsx";
-import DependentPermissions from "./DependentPermissions.jsx";
+import DocumentScopeActions from "./DocumentScopeActions.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocuments from "./useDocuments.js";
+import { documentGrantActions } from "./documentAccess.js";
+import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 
 const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicle & Travel"];
@@ -21,10 +23,7 @@ const documentTitle = (item) => {
   return (item.education || ["Education & Career", "Education & Work"].includes(item.category)
     ? compactEducationTitle(caption) : caption) || item.fileName;
 };
-const documentId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
-const accessFor = (grants, item) => grants.filter((grant) =>
-  ["view", "edit"].includes(grant.profileAccess) && (grant.documentAccess === "future" ||
-    (["selected", "existing"].includes(grant.documentAccess) && grant.documentIds?.includes(documentId(item)))));
+const accessFor = (grants, item) => grants.filter(grant => documentGrantActions(grant, item) !== null);
 const displayCategory = ({ category, subcategory }) => category === "Vehicles" ? "Vehicle & Travel"
   : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Legal & Family"
   : categories.includes(category) ? category : "Other Documents";
@@ -90,7 +89,9 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, shar
         if (selecting) onSelect(item);
         else onOpen(item, event.currentTarget);
       }}>
-      <DocumentThumbnail item={item} sharedMemberId={sharedMemberId} obscured={aadhaar || pan || Boolean(sharedMemberId)} />
+      {item.identitySummary || displayCategory(item) === "Identity & Personal" || aadhaar || pan
+        ? <span className="fk-profile-record-thumbnail" aria-hidden="true"><IdCard size={24} /></span>
+        : <DocumentThumbnail item={item} sharedMemberId={sharedMemberId} obscured={Boolean(sharedMemberId)} />}
       <span className="fk-profile-record-title-row">
         <strong>{documentTitle(item)}</strong>
       </span>
@@ -102,7 +103,7 @@ function ProfileDocumentTile({ item, onOpen, selecting, selected, onSelect, shar
         {number ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
       </button>}
     </span>}
-    <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (sharedMemberId ? "a family member" : "me")}</small>
+    <small className="fk-profile-record-uploader">{sharedMemberId ? "Shared with you" : `Uploaded by ${item.uploadedByName || "me"}`}</small>
     {error && <small className="fk-profile-record-peek-error" role="alert">{error}</small>}
   </article>;
 }
@@ -170,11 +171,49 @@ function DocumentThumbnail({ item, obscured, sharedMemberId }) {
   </span>;
 }
 
+function useConnectedDocuments(connected, ownProfile) {
+  const [state, setState] = useState({ documents: null, error: "" });
+  useEffect(() => {
+    if (!connectionsEnabled || (!connected && !ownProfile)) return;
+    let request;
+    async function refresh() {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      try {
+        const sourceIds = connected ? [SELF_PROFILE_ID] : (await listDependentProfiles(signal)).members
+          .filter(member => member.isRecipientProfile).map(member => member.memberId);
+        const results = await Promise.all(sourceIds.map(async memberId => {
+          const { documents } = await dependentProfileAction("open", { memberId }, signal);
+          return documents.map(item => ({ ...item, sharedMemberId: memberId }));
+        }));
+        const documents = results.flat();
+        if (!signal.aborted) setState({ documents, error: "" });
+      } catch (error) {
+        if (signal.aborted) return;
+        // A connected account can have no current document grant.
+        setState({ documents: [], error: error.status === 404 ? "" : error.message });
+      }
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    return () => {
+      request.abort();
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(DOCUMENT_SAVED, refresh);
+    };
+  }, [connected, ownProfile]);
+  return state;
+}
+
 export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, memberName = "Me",
-  accessEnabled = true, manageEnabled = true, sharedRecords, profileLayout = true, onDocumentTotal }) {
+  accessEnabled = true, manageEnabled = true, sharedRecords, connected = false, profileLayout = true, onDocumentTotal }) {
   const readOnly = Array.isArray(sharedRecords);
+  const ownProfile = accessEnabled && !readOnly && !connected && memberId === SELF_PROFILE_ID;
+  const incoming = useConnectedDocuments(connected, ownProfile);
   const { documents, error } = useDocuments(accessEnabled && !readOnly, true, true);
-  const [tab, setTab] = useState(readOnly ? "shared" : "mine");
+  const [tab, setTab] = useState(readOnly || connected ? "shared" : "mine");
   const [selection, setSelection] = useState(null);
   const [shareReady, setShareReady] = useState(null);
   const [selectionError, setSelectionError] = useState("");
@@ -187,7 +226,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   const dialog = useRef(null);
   const opener = useRef(null);
   const categoryNodes = useRef([]);
-  const canManage = accessEnabled && manageEnabled && !readOnly && connectionsEnabled && memberId !== SELF_PROFILE_ID;
+  const canManage = accessEnabled && manageEnabled && !readOnly && connectionsEnabled;
   const grants = permissionState.recipients || NO_GRANTS;
   const owned = accessEnabled && !readOnly
     ? (documents || []).filter((item) => item.memberId === memberId && !item.reviewPending) : [];
@@ -195,19 +234,27 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     ? (documents || []).filter((item) => item.category === "Insurance" && item.memberId !== memberId &&
         !item.reviewPending && Array.isArray(item.linkedMemberIds) && item.linkedMemberIds.includes(memberId)) : [];
   const records = [...owned, ...linkedPolicies];
-  const shared = readOnly
-    ? sharedRecords.map((item) => ({ ...item, documentId: item.id }))
-    : owned.filter((item) => accessFor(grants, item).length > 0);
-  const documentTotal = readOnly || (accessEnabled && documents)
+  const received = connected ? incoming.documents : sharedRecords;
+  const sourceMember = connected ? SELF_PROFILE_ID : memberId;
+  const shared = readOnly || connected
+    ? (received || []).map(item => ({
+        ...item, documentId: item.id, sharedByName: connected ? memberName : item.sharedByName,
+        sharedMemberId: item.sharedMemberId || sourceMember,
+      }))
+    : [...owned.filter((item) => accessFor(grants, item).length > 0),
+      ...(ownProfile ? (incoming.documents || []).map(item => ({ ...item, documentId: item.id })) : [])];
+  const loaded = (!connected || (received && !incoming.error)) && (readOnly || !accessEnabled || documents);
+  const documentTotal = loaded
     ? new Set([...records, ...shared].map(({ documentId }) => documentId)).size : null;
   useEffect(() => {
     onDocumentTotal?.({ memberId, total: documentTotal });
   }, [memberId, documentTotal, onDocumentTotal]);
   const activeId = params.get("profile-document");
-  const active = (readOnly ? shared : records).find((item) => item.documentId === activeId);
+  const active = [...records, ...shared].find((item) => item.documentId === activeId);
+  const receivedTab = tab === "shared" && (connected || readOnly);
   const visible = tab === "shared" ? shared : records;
   const selectedRecords = useRef([]);
-  selectedRecords.current = visible.filter((item) => selection?.includes(item.documentId));
+  selectedRecords.current = visible.filter((item) => !item.sharedMemberId && selection?.includes(item.documentId));
 
   useEffect(() => {
     if (!selection?.length || typeof navigator.share !== "function" || !navigator.canShare) return;
@@ -301,7 +348,11 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
   }
 
   return <section className={`fk-profile-connected-docs fk-profile-records${profileLayout ? " fk-profile-records--reference" : ""}`}>
-    <h3>Connected Documents</h3>
+    <header className="fk-profile-records-heading">
+      <h3>Connected Documents</h3>
+      {profileLayout && !receivedTab && !selection && visible.some(item => !item.sharedMemberId) &&
+        <button type="button" aria-label="Select documents" onClick={() => setSelection([])}>Select</button>}
+    </header>
     <div className="fk-profile-document-filters" role="group" aria-label="Document ownership">
       <button type="button" aria-pressed={tab === "mine"} onClick={() => changeTab("mine")}>My Records ({records.length})</button>
       <button type="button" aria-pressed={tab === "shared"} onClick={() => changeTab("shared")}>Shared ({shared.length})</button>
@@ -314,7 +365,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         target.scrollIntoView({ block: "nearest" });
       }}><Icon size={15} aria-hidden="true" />{label}</button>)}
     </div>}
-    {profileLayout && !readOnly && (selection ? <div className="fk-profile-document-filters" role="group" aria-label="Selected documents">
+    {profileLayout && !receivedTab && selection && <div className="fk-profile-document-filters" role="group" aria-label="Selected documents">
       <span role="status">{selectedRecords.current.length} selected</span>
       <button type="button" disabled={!selectedRecords.current.length || downloading} onClick={downloadSelection}>Download</button>
       <button type="button" disabled={!canShare} onClick={async () => {
@@ -322,12 +373,12 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         catch (failure) { if (failure.name !== "AbortError") setSelectionError(failure.message); }
       }}>Share</button>
       <button type="button" onClick={clearSelection}>Cancel</button>
-    </div> : visible.length > 0 && <div className="fk-profile-document-filters">
-      <button type="button" onClick={() => setSelection([])}>Select documents</button>
-    </div>)}
+    </div>}
     {selectionError && <p role="alert">{selectionError}</p>}
     {accessEnabled && !readOnly && !documents && !error && <p role="status">Loading documents…</p>}
     {accessEnabled && error && <p role="alert">{error}</p>}
+    {tab === "shared" && (connected || ownProfile) && !incoming.documents && !incoming.error && <p role="status">Loading shared documents…</p>}
+    {tab === "shared" && (connected || ownProfile) && incoming.error && <p role="alert">{incoming.error}</p>}
     {tab === "shared" && permissionState.error && <p role="alert">{permissionState.error}</p>}
     {categories.map((category, index) => {
       const records = visible.filter((item) => displayCategory(item) === category);
@@ -347,14 +398,14 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
         <div className="fk-profile-record-grid">
           {records.length === 0 && <p>No documents in this category.</p>}
           {records.map((item) => profileLayout ? <ProfileDocumentTile key={item.documentId} item={item} onOpen={open}
-            sharedMemberId={readOnly ? memberId : undefined} selecting={Boolean(selection)}
-            selected={Boolean(selection?.includes(item.documentId))} onSelect={readOnly ? undefined : toggleSelection} />
+            sharedMemberId={item.sharedMemberId} selecting={Boolean(selection) && !item.sharedMemberId}
+            selected={Boolean(selection?.includes(item.documentId))} onSelect={receivedTab || item.sharedMemberId ? undefined : toggleSelection} />
             : <button type="button" className="fk-profile-record-tile" key={item.documentId}
             onClick={(event) => open(item, event.currentTarget)}>
             <FileText size={20} aria-hidden="true" />
             <strong>{documentTitle(item)}</strong>
             {item.identitySummary?.identifierSuffix && <small>Ending in {item.identitySummary.identifierSuffix}</small>}
-            <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (readOnly ? "a family member" : "me")}</small>
+            <small className="fk-profile-record-uploader">Uploaded by {item.uploadedByName || (receivedTab ? "a family member" : "me")}</small>
             <small>{memberName}</small>
           </button>)}
         </div>
@@ -362,9 +413,9 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     })}
     <dialog ref={dialog} className="fk-profile-record-dialog" aria-label="Document details"
       onCancel={(event) => { event.preventDefault(); close(); }}>
-      {active && <ProfileRecordViewer key={active.documentId} item={active} memberId={memberId}
+      {active && <ProfileRecordViewer key={active.documentId} item={active} memberId={active.sharedMemberId || memberId}
         profileLayout={profileLayout}
-        memberName={memberName} readOnly={readOnly} linked={!readOnly && active.memberId !== memberId}
+        memberName={memberName} readOnly={Boolean(active.sharedMemberId)} linked={!active.sharedMemberId && active.memberId !== memberId}
         canManage={canManage && active.memberId === memberId} grants={accessFor(grants, active)}
         permissionsReady={Boolean(permissionState.recipients)} permissionError={permissionState.error}
         onPermissionsClose={() => setPermissionRevision((value) => value + 1)}
@@ -404,6 +455,10 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
     return (await scannerRequest(`${path}/original${query}`)).url;
   }
 
+  async function sharedActionUrl(action) {
+    return (await dependentProfileAction("document", { memberId, documentId: item.documentId, action })).url;
+  }
+
   async function remove() {
     if (removing || !window.confirm(`Permanently remove "${item.fileName}" from FamilyKit?`)) return;
     setRemoving(true);
@@ -440,24 +495,34 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
         <EllipsisVertical size={20} aria-hidden="true" />
       </button>}
     </header>
-    <SavedDocumentPreview key={version?.versionId || "current"} item={viewed} title={viewed.fileName}
-      profileLabel={memberName} profilePreview originalUrl={originalUrl} allowShare={!readOnly}
+    <SavedDocumentPreview key={version?.versionId || "current"}
+      item={readOnly ? { ...viewed, sharedSource: { memberId, documentId: item.documentId } } : viewed} title={viewed.fileName}
+      profileLabel={memberName} profilePreview originalUrl={originalUrl}
+      allowDownload={!readOnly || item.permissions?.includes("download")}
+      allowShare={!readOnly || item.permissions?.includes("share")}
+      sharedActionUrl={readOnly ? sharedActionUrl : undefined}
       profileActions={profileLayout} actionsOpen={profileLayout && menuOpen} onActionsClose={() => setMenuOpen(false)}
       onProfile={onClose} onReplace={hasHistory && !linked && !version ? replace : undefined}
+      onManage={canManage && !readOnly && !linked && !version ? () => setEditingAccess(true) : undefined}
       onRemove={!readOnly && !linked && !version && !removing ? remove : undefined} />
+    {readOnly && <SharedDocumentMutations item={{ ...item, sharedSource: { memberId, documentId: item.documentId } }} onChanged={onClose} />}
     {!profileLayout && !readOnly && !linked && !version && <div className="fk-cat-document-actions">
       {hasHistory && <button type="button" onClick={replace}>Replace original</button>}
-      {canManage && <button type="button" aria-expanded={editingAccess} onClick={() => {
-        if (editingAccess) onPermissionsClose();
-        setEditingAccess(!editingAccess);
-      }}>Manage access</button>}
+      {canManage && <button type="button" onClick={() => setEditingAccess(true)}>Manage access</button>}
       <button type="button" disabled={removing} onClick={remove}>Remove</button>
     </div>}
+    {editingAccess && <DocumentScopeActions
+      scope={{ title: "Manage Access", memberId, records: [item] }}
+      profiles={[{ id: memberId, name: memberName }]}
+      canManage={() => canManage && !readOnly && !linked && !version}
+      onClose={() => {
+        setEditingAccess(false);
+        onPermissionsClose();
+      }} />}
     {error && <p role="alert">{error}</p>}
     <section className="fk-cat-document-group">
       <h3>Access list</h3>
       {readOnly ? <p>You have view access to the current document.</p>
-        : editingAccess ? <DependentPermissions memberId={memberId} />
         : permissionError ? <p role="alert">{permissionError}</p>
           : canManage && !permissionsReady ? <p role="status">Loading access list…</p>
           : grants.length > 0 ? <ul>{grants.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>

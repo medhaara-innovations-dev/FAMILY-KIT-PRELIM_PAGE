@@ -5,8 +5,10 @@ import uuid
 import boto3
 from datetime import datetime, timezone
 from botocore.exceptions import ClientError
+from botocore.config import Config
 
-s3 = boto3.client("s3")
+s3 = boto3.client("s3", endpoint_url=f"https://s3.{os.environ['AWS_REGION']}.amazonaws.com",
+                  config=Config(signature_version="s3v4"))
 dynamodb = boto3.resource("dynamodb")
 
 BUCKET = os.environ["PROFILE_PICTURES_BUCKET"]

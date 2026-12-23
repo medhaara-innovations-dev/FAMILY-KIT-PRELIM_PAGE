@@ -343,7 +343,25 @@
   border-bottom-color: var(--fk-primary);
   color: var(--fk-primary);
 }
-.fk-profile-records--reference .fk-profile-record-shortcuts { margin-block: var(--fk-space-1, 8px); }
+.fk-profile-records-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fk-profile-records-heading button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--fk-primary);
+}
+.fk-profile-records--reference .fk-profile-record-shortcuts {
+  margin-block: var(--fk-space-1, 8px);
+  scrollbar-width: none;
+}
+.fk-profile-record-shortcuts::-webkit-scrollbar { display: none; }
 .fk-profile-records--reference summary { grid-template-columns: auto minmax(0, 1fr) auto; }
 .fk-profile-records--reference summary > span > small { display: block; color: var(--muted); }
 .fk-profile-record-category-icon {

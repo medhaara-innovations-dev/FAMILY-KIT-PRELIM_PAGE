@@ -14,14 +14,14 @@ import { authenticatedFetch } from "../auth/sessionManager.js";
 // ======================================================
 
 const PROFILE_API_BASE_URL =
-  "https://a8h5fl7bi0.execute-api.ap-southeast-2.amazonaws.com";
+  "https://acipy0uo4e.execute-api.ap-south-1.amazonaws.com";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const ALLOWED_TYPES = [
   "image/jpeg",
   "image/png",
-  "image/svg+xml",
+  "image/webp",
 ];
 
 // ======================================================
@@ -72,7 +72,7 @@ function validateImage(file) {
 
   if (!ALLOWED_TYPES.includes(file.type)) {
     throw new Error(
-      "Only JPG, PNG and SVG images are allowed."
+      "Only JPG, PNG and WebP images are allowed."
     );
   }
 

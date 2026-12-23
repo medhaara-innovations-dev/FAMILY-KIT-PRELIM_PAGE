@@ -7,11 +7,13 @@ export const socialProfileFields = [
 export function normalizeSocialProfileUrl(field, value) {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) return "";
-  if (!/^https:\/\//i.test(text) || /[\s\\]/.test(text)) return null;
+  if (/[\s\\]/.test(text)) return null;
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  if (!/^https:\/\//i.test(candidate)) return null;
 
   let url;
   try {
-    url = new URL(text);
+    url = new URL(candidate);
   } catch {
     return null;
   }

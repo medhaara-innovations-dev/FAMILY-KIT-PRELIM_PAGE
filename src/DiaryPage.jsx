@@ -117,7 +117,7 @@ export default function DiaryPage() {
                 const date = getDateParts(entry.entryDate);
                 return (
                   <article className="diary-entry-card" key={entry.entryId}>
-                    <button type="button" className="diary-entry-main" onClick={() => navigate(`/diary/${encodeURIComponent(entry.entryId)}`, { state: { fromCategories } })} aria-label={`Read ${entry.title || "Untitled Entry"}`}>
+                    <button type="button" className="diary-entry-main" onClick={() => navigate(`/diary/entry?entryId=${encodeURIComponent(entry.entryId)}`, { state: { fromCategories } })} aria-label={`Read ${entry.title || "Untitled Entry"}`}>
                       <div className="diary-entry-topline">
                         <div className="diary-date-badge">
                           <strong>{date.day}</strong>

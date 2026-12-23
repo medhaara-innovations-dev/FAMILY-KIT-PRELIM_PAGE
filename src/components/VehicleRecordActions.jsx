@@ -5,7 +5,8 @@ import { deleteDocument, DOCUMENT_SAVED, downloadDocument } from "../api/documen
 import { originalShareFile } from "./originalShareFile.mjs";
 import "./VehicleRecordCard.css";
 
-export default function VehicleRecordActions({ item: initialItem, records, onClose, onRemoved, onManage, onProfile, documentLabel = "Vehicle registration" }) {
+export default function VehicleRecordActions({ item: initialItem, records, onClose, onRemoved, onManage, onProfile,
+  documentLabel = records ? "Health record" : "Vehicle registration" }) {
   const dialog = useRef(null);
   const [selectedId, setSelectedId] = useState("");
   const item = initialItem || records?.find(({ documentId }) => documentId === selectedId);
@@ -29,7 +30,7 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
       if (!response.ok) throw new Error("Could not load the original.");
       const blob = await response.blob();
       if (request.signal.aborted) return;
-      setOriginal({ documentId: item.documentId, file: originalShareFile(blob, item, records ? "Health record" : documentLabel) });
+      setOriginal({ documentId: item.documentId, file: originalShareFile(blob, item, documentLabel) });
     }
     prepare().catch(() => { if (!request.signal.aborted) setShareLoadFailed(true); });
     return () => request.abort();
@@ -86,7 +87,7 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
     onClose={onClose}>
     <h2 id="fk-vehicle-actions-title">More Actions</h2>
     <button type="button" className="fk-document-close" aria-label="Close actions" onClick={() => dialog.current.close()}><X size={17} /></button>
-    {records && <label>Health record<select value={selectedId} disabled={busy} onChange={(event) => {
+    {records && <label>{documentLabel}<select value={selectedId} disabled={busy} onChange={(event) => {
       setSelectedId(event.target.value);
       setShareLoadFailed(false);
       setWaitingToShare(false);

@@ -15,6 +15,7 @@ const REFRESH_BUFFER_MS = 2 * 60 * 1000;
 
 // Prevent multiple simultaneous refresh requests.
 let refreshPromise = null;
+let refreshingToken = null;
 
 // ======================================================
 // DECODE JWT PAYLOAD
@@ -144,16 +145,15 @@ export function clearFamilyKitSession() {
 // ======================================================
 
 export async function refreshFamilyKitSession() {
-  if (refreshPromise) {
+  const refreshToken = getStoredRefreshToken();
+  if (refreshPromise && refreshingToken === refreshToken) {
     return refreshPromise;
   }
 
-  const refreshToken = getStoredRefreshToken();
-
   if (!refreshToken) {
-    throw new Error(
-      "Your session has expired. Please log in again."
-    );
+    const error = new Error("Your session has expired. Please log in again.");
+    error.name = "SessionExpiredError";
+    throw error;
   }
 
   const refreshOperation = async () => {
@@ -170,12 +170,17 @@ export async function refreshFamilyKitSession() {
     return tokens.accessToken;
   };
 
-  refreshPromise = refreshOperation();
+  const operation = refreshOperation();
+  refreshPromise = operation;
+  refreshingToken = refreshToken;
 
   try {
-    return await refreshPromise;
+    return await operation;
   } finally {
-    refreshPromise = null;
+    if (refreshPromise === operation) {
+      refreshPromise = null;
+      refreshingToken = null;
+    }
   }
 }
 
@@ -186,7 +191,7 @@ export async function refreshFamilyKitSession() {
 export async function getValidAccessToken() {
   // If another request is already refreshing,
   // wait for it rather than using an older token.
-  if (refreshPromise) {
+  if (refreshPromise && refreshingToken === getStoredRefreshToken()) {
     return refreshPromise;
   }
 
@@ -200,6 +205,45 @@ export async function getValidAccessToken() {
   }
 
   return refreshFamilyKitSession();
+}
+
+// Mobile browsers can suspend timers while another app is in the foreground.
+// Recheck on resume as well as periodically while the page is visible.
+export function startSessionRefresh(onExpired) {
+  let active = true;
+  let pending = false;
+
+  async function check() {
+    if (!active || pending || document.hidden || navigator.onLine === false) return;
+    const accessToken = getStoredAccessToken();
+    const refreshToken = getStoredRefreshToken();
+    if ((!accessToken && !refreshToken) || !isAccessTokenExpired(accessToken)) return;
+    pending = true;
+    try {
+      await getValidAccessToken();
+    } catch (error) {
+      // Only a confirmed expiry ends the session. Transient failures retry
+      // on the next foreground check or when connectivity returns.
+      if (active && error.name === "SessionExpiredError" &&
+          getStoredRefreshToken() === refreshToken && getStoredAccessToken() === accessToken) {
+        onExpired();
+      }
+    } finally {
+      pending = false;
+    }
+  }
+
+  const events = ["focus", "pageshow", "online"];
+  for (const event of events) window.addEventListener(event, check);
+  document.addEventListener("visibilitychange", check);
+  const timer = window.setInterval(check, 30000);
+  void check();
+  return () => {
+    active = false;
+    window.clearInterval(timer);
+    for (const event of events) window.removeEventListener(event, check);
+    document.removeEventListener("visibilitychange", check);
+  };
 }
 
 // ======================================================

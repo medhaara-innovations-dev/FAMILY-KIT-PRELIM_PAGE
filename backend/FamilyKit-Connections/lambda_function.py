@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -18,11 +18,13 @@ import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
 from invitation_card import render_invitation_card
+from referral_card import render_referral_card
 from botocore.exceptions import ClientError
+from botocore.config import Config
 
 db = boto3.resource("dynamodb")
 cognito = boto3.client("cognito-idp")
-s3 = boto3.client("s3")
+s3 = boto3.client("s3", config=Config(signature_version="s3v4", s3={"us_east_1_regional_endpoint": "regional"}), endpoint_url=f'https://s3.{os.environ["AWS_REGION"]}.amazonaws.com' if os.environ.get("AWS_REGION") else None)
 photo_bucket = os.environ.get("PROFILE_PICTURES_BUCKET", "family-kit-profile-pictures")
 table = db.Table(os.environ["TABLE_NAME"])
 profiles = db.Table(os.environ["ACTIVATION_TABLE"])
@@ -192,9 +194,65 @@ def active_invite(invite, now):
     return invite and invite["state"] == "PENDING" and invite["expiresAt"] > now
 
 
+def disconnect(user, connection_id):
+    key = "FAMILY#" + str(UUID(connection_id))
+    family = get(key) or {}
+    first, second = family.get("firstUser"), family.get("secondUser")
+    if not second or user not in (first, second) or family.get("supersededBy"):
+        return reply(409, {"message": "This connection is no longer available. Refresh My Family."})
+    changes = [update(key, "SET supersededBy = :closed REMOVE secondUser, inviteKey",
+                      "firstUser = :first AND secondUser = :second AND attribute_not_exists(supersededBy)",
+                      {":first": first, ":second": second, ":closed": "DISCONNECTED"})]
+    for participant in (first, second):
+        member_key = "USER#" + participant
+        membership = get(member_key) or {}
+        home = membership.get("familyId")
+        if not home:
+            return reply(409, {"message": "The family membership could not be verified."})
+        ids = membership.get("connectionFamilyIds", [])
+        new_home = home
+        if home == connection_id:
+            new_home = str(uuid4())
+            changes.append(put({"pk": "FAMILY#" + new_home, "firstUser": participant}))
+        values = {":home": home, ":newHome": new_home, ":remaining": [item for item in ids if item != connection_id]}
+        condition = "familyId = :home AND "
+        if "connectionFamilyIds" in membership:
+            condition += "connectionFamilyIds = :before"
+            values[":before"] = ids
+        else:
+            condition += "attribute_not_exists(connectionFamilyIds)"
+        changes.append(update(member_key, "SET familyId = :newHome, connectionFamilyIds = :remaining", condition, values))
+    transact(*changes)
+    return reply(200, {"disconnected": True})
+
+
 def family_record(user):
     membership = get("USER#" + user)
-    return get("FAMILY#" + membership["familyId"]) if membership else None
+    if not membership:
+        return None
+    own = get("FAMILY#" + membership["familyId"])
+    if own and own.get("firstUser") == user and own.get("secondUser"):
+        return own
+    for family_id in membership.get("connectionFamilyIds", []):
+        connected = get("FAMILY#" + str(family_id))
+        if connected and user in (connected.get("firstUser"), connected.get("secondUser")) \
+                and not connected.get("supersededBy"):
+            return connected
+    return own
+
+
+def ensure_family(user):
+    family = family_record(user)
+    if family or not os.environ.get("PUBLIC_LAZY_ENROLLMENT") or not profile(user):
+        return family
+    family_id = str(uuid4())
+    try:
+        transact(put({"pk": "FAMILY#" + family_id, "firstUser": user}),
+                 put({"pk": "USER#" + user, "familyId": family_id}))
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "TransactionCanceledException":
+            raise
+    return family_record(user)
 
 
 SHARED_EVENT_FIELDS = (
@@ -221,7 +279,10 @@ def family_records(route, user):
               "ConsistentRead": True}
     if events:
         params["FilterExpression"] = Attr("familyEvent").eq(True)
-    source = db.Table("FamilyKit-Events" if events else "FamilyKit-ImportantContacts")
+    name = os.environ.get("EVENTS_TABLE" if events else "CONTACTS_TABLE")
+    if os.environ.get("PUBLIC_LAZY_ENROLLMENT") and not name:
+        return {key: []}
+    source = db.Table(name or ("FamilyKit-Events" if events else "FamilyKit-ImportantContacts"))
     records = []
     while True:
         page = source.query(**params)
@@ -375,6 +436,8 @@ def lambda_handler(event, _context):
             return render_invitation_card(event, get=get, active_invite=active_invite, now=now,
                                           web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""),
                                           members=members, s3=s3, photo_bucket=photo_bucket)
+        if route in {"GET /referral-card/{previewId}", "GET /referral-card/{previewId}/image.jpg"}:
+            return render_referral_card(event, get=get, web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""))
         if route == "POST /invitations/preview":
             invitation = get(invite_key(body.get("token")))
             if not active_invite(invitation, now):
@@ -390,7 +453,7 @@ def lambda_handler(event, _context):
         if route in {"GET /family-connection/events", "GET /family-connection/contacts"}:
             return reply(200, family_records(route, user))
         if route == "GET /family-connection":
-            family = family_record(user)
+            family = ensure_family(user)
             if not family:
                 return reply(200, {"connection": None, "invitation": None, "canInvite": False})
             other = family.get("secondUser") if user == family["firstUser"] else family["firstUser"]
@@ -399,7 +462,8 @@ def lambda_handler(event, _context):
             connection = None
             if other_profile:
                 is_inviter = user == family["firstUser"]
-                connection = {"name": other_profile.get("yourName") or "Family member",
+                connection = {"connectionId": family["pk"].removeprefix("FAMILY#"),
+                              "name": other_profile.get("yourName") or "Family member",
                               "relationship": family["relationship"] if is_inviter else family["reverseRelationship"]}
                 linked = family.get("linkedMemberId" if is_inviter else "secondLinkedMemberId")
                 if not linked:
@@ -433,10 +497,20 @@ def lambda_handler(event, _context):
         account = profile(user)
         if not account:
             return reply(403, {"message": "Complete FamilyKit registration first."})
+        if route == "POST /referrals":
+            name = " ".join(str(account.get("yourName") or "").split())[:100]
+            if not name:
+                return reply(409, {"message": "Add your name in Profile Settings first."})
+            preview_id = secrets.token_hex(32)
+            table.put_item(Item={"pk": "REFERRAL#" + preview_id, "inviterName": name, "createdAt": now},
+                           ConditionExpression=Attr("pk").not_exists())
+            return reply(201, {"previewId": preview_id, "inviterName": name})
         if route and route.split(" ", 1)[-1].startswith("/dependent-profiles"):
             return dependent_sharing(route, body, user, db=db, table=table, members=members, s3=s3,
                                      photo_bucket=photo_bucket, family_record=family_record, profile=profile,
                                      get=get, transact=transact, reply=reply)
+        if route == "POST /family-connection/disconnect":
+            return disconnect(user, str(body.get("connectionId", "")))
         if route == "POST /family-connection/profile-sharing":
             family = family_record(user)
             if not family or not family.get("secondUser") or user not in (family["firstUser"], family["secondUser"]):
@@ -459,11 +533,41 @@ def lambda_handler(event, _context):
             return reply(200, {"mySharedProfileFields": unique_fields})
         if route == "POST /family-connection/link-profile":
             family = family_record(user)
-            if not family or not family.get("secondUser"):
+            if not family or not family.get("secondUser") or family.get("supersededBy") or user not in (family["firstUser"], family["secondUser"]):
                 return reply(409, {"message": "Connect an account before linking a profile."})
-            profile_item = managed_profile(user, body.get("memberId"))
             first = family["firstUser"] == user
             field = "linkedMemberId" if first else "secondLinkedMemberId"
+            if body.get("createForDocuments") is True:
+                if family.get(field):
+                    return reply(200, {"linked": True, "memberId": family[field]})
+                other = family["secondUser"] if first else family["firstUser"]
+                other_profile = profile(other)
+                if not other_profile:
+                    return reply(409, {"message": "Connected profile is unavailable."})
+                relationship = family["relationship"] if first else family["reverseRelationship"]
+                linked = auto_link_profile(user, other, family, relationship, first)
+                if linked:
+                    return reply(200, {"linked": True, "memberId": linked})
+                member_id = str(uuid4())
+                stamp = datetime.now(timezone.utc).isoformat()
+                try:
+                    transact(update(family["pk"], f"SET {field} = :member",
+                                    f"firstUser = :first AND secondUser = :second AND attribute_not_exists({field}) AND attribute_not_exists(supersededBy)",
+                                    {":member": member_id, ":first": family["firstUser"], ":second": family["secondUser"]}),
+                             {"Update": {"TableName": members.name, "Key": {"userId": user, "memberId": member_id},
+                                         "UpdateExpression": "SET #name = :name, relationship = :relation, createdAt = :stamp, updatedAt = :stamp",
+                                         "ConditionExpression": "attribute_not_exists(memberId)",
+                                         "ExpressionAttributeNames": {"#name": "name"},
+                                         "ExpressionAttributeValues": {":name": other_profile.get("yourName") or "Family member", ":relation": relationship, ":stamp": stamp}}})
+                except ClientError as error:
+                    if error.response["Error"]["Code"] != "TransactionCanceledException":
+                        raise
+                    current = get(family["pk"]) or {}
+                    if current.get("supersededBy") or user not in (current.get("firstUser"), current.get("secondUser")) or not current.get(field):
+                        raise
+                    member_id = current[field]
+                return reply(200, {"linked": True, "memberId": member_id})
+            profile_item = managed_profile(user, body.get("memberId"))
             transact(update(family["pk"], f"SET {field} = :member",
                             "firstUser = :first AND secondUser = :second AND "
                             f"(attribute_not_exists({field}) OR {field} = :member)",
@@ -471,7 +575,7 @@ def lambda_handler(event, _context):
                              ":second": family["secondUser"]}))
             return reply(200, {"linked": True})
         if route == "POST /invitations":
-            family = family_record(user)
+            family = ensure_family(user)
             if not family or family["firstUser"] != user or family.get("secondUser"):
                 return reply(409, {"message": "Your family does not have an available invitation slot."})
             relationship, reverse = body.get("relationship"), body.get("reverseRelationship")
@@ -592,32 +696,15 @@ def lambda_handler(event, _context):
                 values[":requester"] = user
             if route.endswith("/accept"):
                 family_key = invitation["familyKey"]
-                family_id = family_key.removeprefix("FAMILY#")
                 membership = get(user_key)
-                if membership:
-                    old_id = membership["familyId"]
-                    old = get("FAMILY#" + old_id)
-                    if (membership.get("assignment") != "legacy" or not old
-                            or old.get("assignment") != "legacy" or old.get("firstUser") != user
-                            or old.get("secondUser") or old.get("supersededBy")):
-                        return reply(409, {"message": "This account already belongs to a family and cannot join another."})
-                    old_invite = old.get("inviteKey")
-                    if old_invite and active_invite(get(old_invite), now):
-                        return reply(409, {"message": "Cancel your outgoing invitation before accepting this one."})
-                    old_guard = "firstUser = :user AND assignment = :legacy AND attribute_not_exists(secondUser) AND attribute_not_exists(supersededBy)"
-                    old_values = {":user": user, ":legacy": "legacy", ":new": family_id}
-                    if old_invite:
-                        old_guard += " AND inviteKey = :oldInvite"
-                        old_values[":oldInvite"] = old_invite
-                    else:
-                        old_guard += " AND attribute_not_exists(inviteKey)"
-                    membership_changes = [
-                        update(old["pk"], "SET supersededBy = :new", old_guard, old_values),
-                        update(user_key, "SET familyId = :new REMOVE assignment", "familyId = :old AND assignment = :legacy",
-                               {":new": family_id, ":old": old_id, ":legacy": "legacy"}),
-                    ]
+                if not membership:
+                    membership_changes = [put({"pk": user_key, "familyId": family_key.removeprefix("FAMILY#"),
+                                               "connectionFamilyIds": [family_key.removeprefix("FAMILY#")]})]
                 else:
-                    membership_changes = [put({"pk": user_key, "familyId": family_id})]
+                    membership_changes = [update(user_key,
+                        "SET connectionFamilyIds = list_append(if_not_exists(connectionFamilyIds, :empty), :connection)",
+                        "attribute_exists(pk) AND (attribute_not_exists(connectionFamilyIds) OR NOT contains(connectionFamilyIds, :connectionId))",
+                        {":empty": [], ":connection": [family_key.removeprefix("FAMILY#")], ":connectionId": family_key.removeprefix("FAMILY#")})]
                 family_values = {":user": user, ":relation": invitation["relationship"],
                                  ":reverse": invitation["reverseRelationship"], ":invite": key}
                 family_expression = "SET secondUser = :user, relationship = :relation, reverseRelationship = :reverse"

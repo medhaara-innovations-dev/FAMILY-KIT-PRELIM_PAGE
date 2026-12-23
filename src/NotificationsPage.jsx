@@ -34,10 +34,22 @@ export default function NotificationsPage() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const now = useReminderClock();
+  const target = new URLSearchParams(window.location.search).get("open");
+  useEffect(() => {
+    const refresh = e => { if (e.data?.type === "familykit-push") setRetry(value => value + 1); };
+    navigator.serviceWorker?.addEventListener("message", refresh);
+    return () => navigator.serviceWorker?.removeEventListener("message", refresh);
+  }, []);
 
   useEffect(() => {
     if (!hasSession) {
+      if (target) sessionStorage.setItem("familykit_pending_notice", target);
       navigate("/login", { replace: true });
+      return;
+    }
+    const routes = { family: "/family", documents: "/documents", scanner: "/documents/scanner", settings: "/notification-settings" };
+    if (Object.hasOwn(routes, target)) {
+      navigate(routes[target], { replace: true });
       return;
     }
     const controller = new AbortController();
@@ -54,14 +66,27 @@ export default function NotificationsPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [hasSession, navigate, retry]);
+  }, [hasSession, navigate, retry, target]);
+
+  useEffect(() => {
+    if (!/^[0-9a-f]{64}$/.test(target) || !events.length) return;
+    let active = true;
+    const encoder = new TextEncoder();
+    for (const item of getDueEventReminders(events, new Date())) {
+      crypto.subtle.digest("SHA-256", encoder.encode(item.id)).then(bytes => {
+        const key = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+        if (active && key === target) openReminder(item, true);
+      });
+    }
+    return () => { active = false; };
+  }, [events, target]);
 
   const reminders = getDueEventReminders(events, now);
   const visible = reminders.filter(({ id }) => tab === "all" || (tab === "unread" && !read.has(id)));
 
-  function openReminder({ id, event }) {
+  function openReminder({ id, event }, replace = false) {
     setRead(markRemindersRead([id]));
-    navigate("/events", { state: {
+    navigate("/events", { replace, state: {
       eventDate: event.startDate, reminderEventId: event.eventId,
       reminderOccurrence: event.occurrenceDate,
     } });

@@ -24,15 +24,15 @@ import {
 
 
 
-const REGION = "ap-southeast-2";
+const REGION = "ap-south-1";
 
 
 
-const USER_POOL_ID = "ap-southeast-2_XKEDA5qep";
+const USER_POOL_ID = "ap-south-1_aIY55IC92";
 
 
 
-const CLIENT_ID = "3o16vpjbrc6kf5205pc3rtchm5";
+const CLIENT_ID = "5dnlm5n9i605hgsge6ntlco2a4";
 
 
 
@@ -40,19 +40,19 @@ const CLIENT_ID = "3o16vpjbrc6kf5205pc3rtchm5";
 
 const PIN_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/pin";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/pin";
 
 
 
 const RESOLVE_LOGIN_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/resolve-login";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/resolve-login";
 
 
 
 const REGISTRATION_STATUS_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/registration-status";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/registration-status";
 
 
 
@@ -60,7 +60,7 @@ const REGISTRATION_STATUS_API_URL =
 
 const PROFILE_API_URL =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com/profile";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/profile";
 
 
 
@@ -74,7 +74,7 @@ const PROFILE_API_URL =
 
 const COGNITO_DOMAIN =
 
-  "https://ap-southeast-2xkeda5qep.auth.ap-southeast-2.amazoncognito.com";
+  "https://familykit-mumbai-auth-20261219.auth.ap-south-1.amazoncognito.com";
 
 
 
@@ -730,6 +730,13 @@ export async function signUpWithEmail(
 
 
 
+  const signupPassword = (() => {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return `F${Array.from(bytes, (byte) => (byte % 10)).join("")}a!`;
+  })();
+  sessionStorage.setItem(`familykit_signup_password:${normalizedEmail}`, signupPassword);
+
   const command =
 
     new SignUpCommand({
@@ -737,6 +744,9 @@ export async function signUpWithEmail(
       ClientId: CLIENT_ID,
 
       Username: normalizedEmail,
+      // Cognito requires a password for signup; FamilyKit uses the separate
+      // four-digit custom PIN for login, so generate an unexposed password.
+      Password: signupPassword,
 
       UserAttributes: [
 
@@ -754,13 +764,13 @@ export async function signUpWithEmail(
 
 
 
-  const response =
-
-    await cognitoClient.send(
-
-      command
-
-    );
+  let response;
+  try {
+    response = await cognitoClient.send(command);
+  } catch (error) {
+    sessionStorage.removeItem(`familykit_signup_password:${normalizedEmail}`);
+    throw error;
+  }
 
 
 
@@ -872,15 +882,16 @@ export async function confirmEmail(
 
     });
 
-
-
-  const response =
-
-    await cognitoClient.send(
-
-      command
-
-    );
+  let response;
+  try {
+    response = await cognitoClient.send(command);
+  } catch (error) {
+    const alreadyConfirmed = error?.name === "UserAlreadyConfirmedException" ||
+      (error?.name === "NotAuthorizedException" &&
+        /current status is confirmed/i.test(error?.message || ""));
+    if (!alreadyConfirmed) throw error;
+    return { session: null, alreadyConfirmed: true };
+  }
 
 
 
@@ -932,15 +943,31 @@ export async function completeSignupAuthentication(
 
 
 
-  if (!confirmationSession) {
+  const passwordKey = `familykit_signup_password:${normalizedEmail}`;
+  const signupPassword = sessionStorage.getItem(passwordKey) ||
+    sessionStorage.getItem("familykit_signup_password");
+  if (signupPassword) {
 
-    throw new Error(
-
-      "Cognito did not return a confirmation session."
-
-    );
+    const passwordResponse = await cognitoClient.send(new InitiateAuthCommand({
+      ClientId: CLIENT_ID,
+      AuthFlow: "USER_PASSWORD_AUTH",
+      AuthParameters: { USERNAME: normalizedEmail, PASSWORD: signupPassword },
+    }));
+    const result = passwordResponse.AuthenticationResult || {};
+    if (!result.AccessToken) throw new Error("Cognito did not complete authentication.");
+    sessionStorage.removeItem(passwordKey);
+    sessionStorage.removeItem("familykit_signup_password");
+    return {
+      accessToken: result.AccessToken || null,
+      idToken: result.IdToken || null,
+      refreshToken: result.RefreshToken || null,
+      expiresIn: result.ExpiresIn || null,
+      tokenType: result.TokenType || null,
+    };
 
   }
+
+  if (!confirmationSession) throw new Error("Signup session expired. Please start signup again.");
 
 
 
@@ -2151,6 +2178,20 @@ export async function getFamilyKitProfile(accessToken) {
   return readFamilyKitProfile(response);
 }
 
+export async function updateSignedInPin(details) {
+  const { authenticatedFetch } = await import("./sessionManager.js");
+  const response = await authenticatedFetch(PROFILE_API_URL, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+  const result = await response.json().catch(() => null);
+  const confirmed = details.action === "verifyCurrentPin" ? result?.currentPinVerified : result?.pinUpdated;
+  if (!response.ok || confirmed !== true) {
+    throw new Error(result?.message || "PIN changes are unavailable. Please try again later.");
+  }
+}
+
 export async function updateFamilyKitProfile(details) {
   const { authenticatedFetch } = await import("./sessionManager.js");
   const response = await authenticatedFetch(PROFILE_API_URL, {
@@ -2249,7 +2290,7 @@ export const apiConfig = {
 
 const PIN_RESET_API_BASE =
 
-  "https://gwy0jd7fs1.execute-api.ap-southeast-2.amazonaws.com";
+  "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com";
 
 
 
@@ -2601,7 +2642,7 @@ async function refreshWithCognitoApi(refreshToken) {
 
 
 
-  const response = await cognitoClient.send(command);
+  const response = await cognitoClient.send(command, { abortSignal: AbortSignal.timeout(20000) });
 
   const result = response.AuthenticationResult;
 
@@ -2652,6 +2693,8 @@ async function refreshWithOAuthEndpoint(refreshToken) {
     {
 
       method: "POST",
+
+      signal: AbortSignal.timeout(20000),
 
       headers: {
 

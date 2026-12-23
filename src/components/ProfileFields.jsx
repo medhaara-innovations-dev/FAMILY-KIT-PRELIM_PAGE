@@ -30,7 +30,7 @@ export function SocialProfileFields({ values, onChange }) {
         {socialProfileFields.map(([field, label]) => (
           <label className="fk-profile-field" key={field}>
             <span>{label} profile URL</span>
-            <input type="url" value={values[field] || ""} placeholder="https://"
+            <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} value={values[field] || ""} placeholder="Paste profile link"
               onChange={(event) => onChange(field, event.target.value)} />
           </label>
         ))}

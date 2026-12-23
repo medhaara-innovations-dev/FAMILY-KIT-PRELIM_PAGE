@@ -6,11 +6,13 @@ import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
 import { ArrowLeft, ArrowLeftRight, Check, CheckCircle2, ChevronLeft, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
-import ScanDetails, { hideMissingPanFather } from "./ScanDetails.jsx";
+import { hideMissingPanFather } from "./ScanDetails.jsx";
+import { savedDocumentRoute } from "./savedDocumentRoute.mjs";
 import { insuredProfileLinks, profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
@@ -100,7 +102,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, profileError, onRetryProfiles }) {
   const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -164,9 +166,10 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [advisorSave, setAdvisorSave] = useState(null);
   const [reminderSaved, setReminderSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [recordOpen, setRecordOpen] = useState(false);
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState(null);
+  const [sharedDuplicate, setSharedDuplicate] = useState(null);
+  const [sharedCopyApproved, setSharedCopyApproved] = useState(false);
   const [replacementId, setReplacementId] = useState("");
   const [comparison, setComparison] = useState(null);
   const [verificationRequired, setVerificationRequired] = useState(false);
@@ -194,7 +197,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     setPhase("duplicate");
   }
 
-  async function discardDuplicate() {
+  async function discardAndNavigate(destination) {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -204,12 +207,31 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       else if (result.cleanupPending) setError("Try cancelling again to finish removing this upload.");
       else {
         onDone();
-        navigate("/my-family", { replace: true });
+        navigate(destination, { replace: true });
       }
     } catch (failure) {
       setError(failure.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  function discardDuplicate() {
+    return discardAndNavigate("/my-family");
+  }
+
+  async function checkSharedAadhaar(documentType) {
+    if (sharedCopyApproved || replacementTarget || !connectionsEnabled || !/^aadhaa?r(?: card)?$/i.test(documentType || "")) return false;
+    try {
+      const { duplicate: existing } = await dependentProfileAction("document", {
+        action: "checkAadhaarDuplicate", draftId: scan.documentId,
+      });
+      if (!existing) return false;
+      setSharedDuplicate(existing);
+      setPhase("sharedDuplicate");
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -264,7 +286,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       try {
         const result = await saveScanReview(scan.documentId, { duplicateAction: "check" });
         if (replacementTarget || result.duplicate) showDuplicate(result.duplicate || { candidates: [] });
-        else setPhase("details");
+        else if (!await checkSharedAadhaar(record.extracted?.documentType)) setPhase("details");
       } catch (failure) {
         if (!failure.duplicate) throw failure;
         showDuplicate(failure.duplicate);
@@ -306,6 +328,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
 
   function selectMember(id) {
     setMemberId(id);
+    setChoosingAadhaarProfile(true);
     setResolution(null);
     setLinks((current) => current?.filter((value) => value !== id) ?? null);
 
@@ -350,6 +373,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     setBusy(true);
     setError("");
     try {
+      if (decision !== "replace" && await checkSharedAadhaar(detail?.extracted?.documentType)) return;
       const record = await saveScanReview(scan.documentId, {
         memberId, category, subcategory, linkedMemberIds: links, extracted: reviewDefaults(fields),
         identityVerified, ...correctionPayload,
@@ -379,7 +403,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       if (reminder) {
         try {
           await saveEvent({ title: rawTitle, startDate: reminder, endDate: reminder,
-            allDay: true, recurrence: "none", kind: "reminder", category: category === "Insurance" ? "Insurance" : "Personal",
+            allDay: true, recurrence: "none", kind: "reminder", category: category === "Insurance" ? "Insurance" : "Documents",
             reminderTime: "09:00", familyEvent: false });
           setReminderSaved(true);
         } catch {
@@ -554,7 +578,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
                 <button type="button" className="fk-review-secondary" disabled={busy}
                   onClick={() => {
                     if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
+                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: profile.isConnected || restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
                   }}>Review this profile</button>
               </div>
             ))}
@@ -599,10 +623,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </div>
           </div>
         ))}
-        {!suggestedProfile && !matchedProfile && <label>Family profile<select disabled={busy} value={memberId} onChange={(event) => selectMember(event.target.value)}>
+        <label>Family profile<select disabled={busy || !profilesReady} value={memberId} onChange={(event) => selectMember(event.target.value)}>
           <option value="">Choose a family profile</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>}
+        </select></label>
+        {!profilesReady && !profileError && <p role="status">Loading family profiles…</p>}
+        {profileError && <p role="alert">{profileError}</p>}
+        {profileError && onRetryProfiles && <button type="button" className="fk-review-secondary" disabled={busy} onClick={onRetryProfiles}>Refresh family profiles</button>}
         <div className="fk-aadhaar-review-columns">
         <label>Category<select disabled={Boolean(detail?.education) || isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
@@ -709,6 +736,27 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         {!comparison && <button type="button" className="fk-document-primary" disabled={missingAadhaarName || (verificationRequired && !identityVerified) || (needsWarrantyConfirmation && !keepSeparateWarranty)} onClick={save}>Save document</button>}
       </>}
       {phase === "saving" && <p role="status">Saving your document, reviewed details and connections...</p>}
+      {phase === "sharedDuplicate" && sharedDuplicate && <>
+        <div className="fk-review-notice" data-tone="attention" role="alert">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <div>
+            <h3>This Aadhaar card is already available</h3>
+            <p>{sharedDuplicate.sharedByName || "A connected family member"} shared this document with you.</p>
+          </div>
+        </div>
+        <p>Open the shared card to avoid saving a duplicate. Save your own copy if you need access after sharing ends.</p>
+        <div className="fk-review-footer-actions">
+          <button type="button" className="fk-document-primary" disabled={busy} onClick={() => {
+            const query = new URLSearchParams({ "profile-document": sharedDuplicate.documentId });
+            void discardAndNavigate(`/family/shared?memberId=${encodeURIComponent(sharedDuplicate.memberId)}&${query}`);
+          }}>View shared document</button>
+          <button type="button" className="fk-review-secondary" disabled={busy} onClick={() => {
+            setSharedCopyApproved(true);
+            setSharedDuplicate(null);
+            setPhase("details");
+          }}>Save my own copy</button>
+        </div>
+      </>}
       {phase === "duplicate" && duplicate && <>
         <div className="fk-review-notice" data-tone="attention" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
@@ -748,11 +796,14 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             </button>}
           {advisorSave?.error && <p role="alert">{advisorSave.error}</p>}
         </fieldset>}
-        <button type="button" className="fk-review-secondary fk-saved-review-action" aria-expanded={recordOpen}
-          onClick={() => setRecordOpen((open) => !open)}>
-          <FileText size={18} aria-hidden="true" /> {recordOpen ? "Hide record" : "View record"}
+        <button type="button" className="fk-review-secondary fk-saved-review-action"
+          onClick={() => {
+            const destination = savedDocumentRoute({ category, subcategory, ...saved });
+            onDone();
+            navigate(destination, { state: { selectedFamily: "all-family" } });
+          }}>
+          <FileText size={18} aria-hidden="true" /> View record
         </button>
-        {recordOpen && <ScanDetails document={saved} onClose={() => setRecordOpen(false)} />}
         <button type="button" className="fk-review-secondary fk-saved-review-action" onClick={onRestart}>
           <ScanLine size={18} aria-hidden="true" /> Scan another document
         </button>

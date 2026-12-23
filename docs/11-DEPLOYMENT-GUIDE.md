@@ -1,5 +1,7 @@
 # Deployment guide
 
+See the [Web Push release procedure and device tests](../backend/FamilyKit-Push/README.md) before enabling notification delivery.
+
 Last verified: 2026-11-22.
 
 ## Verified frontend deployment
@@ -90,4 +92,18 @@ No tracked GitHub Actions workflow was found in the assessed branch. CodePipelin
 
 See [contributing](../CONTRIBUTING.md), [AWS inventory](07-AWS-INFRASTRUCTURE.md), and [troubleshooting](15-TROUBLESHOOTING.md).
 
-On 2026-12-11, the Scan Usage & Cost code was deployed to the Sydney `FamilyKit-DocumentScanner` Lambda. AWS reported Active and Successful at revision `b7b7f287-cb4b-4472-a680-ec69edaad5d6` with a matching ZIP hash. A synthetic non-admin Lambda invocation returned 403. The admin API routes were absent at verification. The frontend release, route registration, admin group assignment, and model rate configuration remain pending.
+On 2026-12-14, the Scan Usage & Cost feature was removed. The Sydney `FamilyKit-DocumentScanner` Lambda was restored to the package immediately before that feature. AWS verified it as Active and Successful at revision `2fa833ce-bf03-486c-a0cb-54d9ce779989`. The admin API routes were absent.
+
+On 2026-12-15, the nominee allocation and insured coverage extraction update was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision d8526d41-d6fa-4eeb-9dc4-989539839901. Nominee Profile display requires a separate frontend release.
+
+On 2026-12-15, Gemini insurance advisor recovery was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the package hash and reported Active and Successful at revision 706b573b-eccb-498f-97de-b6275dc6a91f.
+
+On 2026-12-15, the nominee-share API projection was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision ba9242ef-bd35-4f10-9d2d-6fed7cadace0.
+
+On 2026-12-15, explicit insurance premium due-date and coverage-type extraction was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision 832bbad2-8182-4870-bec3-ec8376a0ead5. The insurance card layout requires a frontend release.
+
+On 2026-12-17, the Manage Access backend update was deployed to `FamilyKit-Connections` in Sydney. AWS reported Active and Successful at revision `319c54c1-5473-4bf1-ae7a-16d8e94a4818` with a matching package hash. Only `dependent_sharing.py` changed in the deployment ZIP. The updated Manage Access UI requires a separate frontend release.
+
+The shared document categorization backend was deployed to the same function at revision `97cc3a10-4034-435e-893b-c547c3304806`. The execution role's existing scanner-table query gained access to the `category` and `subcategory` attributes. AWS reported Active and Successful and the package checksum matched. The categorized recipient view requires the corresponding frontend release.
+
+The shared Aadhaar duplicate check was deployed to the same function at revision `9899bbbe-69e8-478d-8de9-01fc2e9f8008`. The execution role gained scanner-table GetItem access limited to the attributes used for this comparison. The Lambda package checksum matched and AWS reported Active and Successful. The duplicate warning in the hosted app requires the corresponding frontend release.

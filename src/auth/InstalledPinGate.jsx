@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
+import PinKeypad from "./PinKeypad.jsx";
 import { loginWithFamilyKitPin } from "./authService.js";
 import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
   saveSessionTokens } from "./sessionManager.js";
@@ -35,14 +36,15 @@ export default function InstalledPinGate({ children }) {
   const unlockPending = useRef(false);
 
   useEffect(() => {
-    if (!unlocked) return;
+    if (!account || !unlocked) return;
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
     const timer = window.setTimeout(() => {
+      setUnlocked(false);
       setAccount(null);
-      navigate(invitationReturnPath(), { replace: true });
+      navigate(location.pathname === "/notifications" ? location.pathname + location.search : invitationReturnPath(), { replace: true });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [navigate, unlocked]);
+  }, [account, navigate, unlocked, location.pathname, location.search]);
 
   useEffect(() => {
     if (!showIntro) return;
@@ -96,6 +98,12 @@ export default function InstalledPinGate({ children }) {
     navigate("/login", { replace: true });
   }
 
+  function changePin(next) {
+    setDigits(next);
+    setError("");
+    void unlock(next.join(""));
+  }
+
   return <main className="fk-pwa-launch fk-pwa-lock">
     <section className="fk-pwa-lock-content">
       <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
@@ -106,11 +114,7 @@ export default function InstalledPinGate({ children }) {
         unlock(pin);
       }}>
         <UnlockPinBoxes key={failedAttempts} id="fk-pwa-pin-label" digits={digits} disabled={busy}
-          onChange={(next) => {
-            setDigits(next);
-            setError("");
-            unlock(next.join(""));
-          }} />
+          inputMode="none" onChange={changePin} />
         <div className="fk-pwa-lock-status">
           {error && <p role="alert">{error}</p>}
           {busy && <p role="status">{unlocked
@@ -125,6 +129,7 @@ export default function InstalledPinGate({ children }) {
       <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
         Use another account
       </button>
+      <PinKeypad digits={digits} onChange={changePin} disabled={busy} />
     </section>
   </main>;
 }

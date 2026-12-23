@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -7,14 +8,14 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-BUCKET = "fk-documents-storage"
+BUCKET = os.environ["DOCUMENTS_BUCKET"]
 LIMIT = 10 * 1024 * 1024
 TYPES = {"application/pdf": b"%PDF-", "image/jpeg": b"\xff\xd8\xff", "image/png": b"\x89PNG\r\n\x1a\n"}
-s3 = boto3.client("s3", endpoint_url="https://s3.ap-southeast-2.amazonaws.com",
+s3 = boto3.client("s3", endpoint_url=f"https://s3.{os.environ['AWS_REGION']}.amazonaws.com",
                   config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
 db = boto3.resource("dynamodb")
-documents = db.Table("Fkdocuments")
-members = db.Table("FamilyKitFamilyMembers")
+documents = db.Table(os.environ["DOCUMENTS_TABLE"])
+members = db.Table(os.environ["MEMBERS_TABLE"])
 
 
 def response(status, payload):
@@ -69,7 +70,21 @@ def lambda_handler(event, _context):
         uid = identity((event.get("pathParameters") or {}).get("documentId", ""))
         key = {"userId": user, "documentid": uid}
         existing = documents.get_item(Key=key, ConsistentRead=True).get("Item")
+        if route == "POST /documents/{documentId}/rename":
+            data = json.loads(event.get("body") or "{}")
+            name = data.get("fileName")
+            if not existing or existing.get("deleted") or existing.get("memberId") != data.get("expectedMemberId"):
+                return response(404, {"message": "Document not found."})
+            if not isinstance(name, str) or not re.fullmatch(r"[^/\\\x00-\x1f]{1,255}", name.strip()):
+                return response(400, {"message": "Enter a valid document name."})
+            documents.update_item(Key=key, UpdateExpression="SET fileName = :name",
+                                  ConditionExpression="memberId = :member AND s3Key = :object",
+                                  ExpressionAttributeValues={":name": name.strip(), ":member": existing["memberId"], ":object": existing["s3Key"]})
+            return response(200, {"saved": True})
         if route == "DELETE /documents/{documentId}":
+            expected_member = json.loads(event.get("body") or "{}").get("expectedMemberId")
+            if expected_member and (not existing or existing.get("deleted") or existing.get("memberId") != expected_member):
+                return response(404, {"message": "Document not found."})
             if not existing:
                 return response(404, {"message": "Document not found."})
             # Preserve the ID so an old completion request cannot recreate this record.

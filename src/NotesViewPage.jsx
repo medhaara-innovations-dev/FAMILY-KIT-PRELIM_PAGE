@@ -22,7 +22,8 @@ import "./NotesViewPage.css";
 export default function NotesViewPage() {
   const navigate = useNavigate();
   const fromCategories = useLocation().state?.fromCategories === true;
-  const { noteId } = useParams();
+  const routeSearch = useLocation().search;
+  const noteId = useParams().noteId || new URLSearchParams(routeSearch).get("noteId");
 
   const [note, setNote] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,7 +82,7 @@ export default function NotesViewPage() {
 
   const handleEdit = () => {
     navigate(
-      `/notes/${encodeURIComponent(noteId)}/edit`,
+      `/notes/record/edit?noteId=${encodeURIComponent(noteId)}`,
       { state: { fromCategories } }
     );
   };

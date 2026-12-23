@@ -4,7 +4,7 @@ import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { ScanDetails, statusLabels } from "../DocumentScannerPage.jsx";
 
-export default function ScannedDocumentCard({ item, profileName, inlineDetails = false, onViewRecords }) {
+export default function ScannedDocumentCard({ item, profileName, inlineDetails = false, onViewRecords, onManage }) {
   const [details, setDetails] = useState(null);
   const [loadingView, setLoadingView] = useState(false);
   const [viewError, setViewError] = useState("");
@@ -44,6 +44,7 @@ export default function ScannedDocumentCard({ item, profileName, inlineDetails =
           {inlineDetails ? (details ? "Hide details" : "View details") : "View"}
         </button>}
         <button type="button" disabled={loadingView} onClick={() => view(item.documentId, "download")}>Download original</button>
+        {onManage && <button type="button" onClick={onManage}>Manage access</button>}
         <button type="button" disabled={loadingView} onClick={() => {
           if (window.confirm(`Permanently delete "${item.fileName}" and its scanned details?`)) view(item.documentId, "delete");
         }}>Delete</button>

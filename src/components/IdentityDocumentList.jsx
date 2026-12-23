@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Download, Ellipsis, Eye, Lock, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
-import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
+import { Check, ChevronLeft, Download, Ellipsis, Eye, FileText, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { deleteDocument, DOCUMENT_SAVED, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import ScanDetails from "./ScanDetails.jsx";
+import SharedByRow from "./SharedByRow.jsx";
 
 async function originalUrl(item) {
   if (item.sharedSource) return (await dependentProfileAction("document", item.sharedSource)).url;
@@ -14,10 +16,12 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
   cardPreview = false, onRemoved }) {
   const [selection, setSelection] = useState([]);
   const [actionItem, setActionItem] = useState(null);
+  const [details, setDetails] = useState(null);
   const [prepared, setPrepared] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef(null);
+  const detailsRequest = useRef(null);
   const press = useRef(null);
   const heldPreview = useRef(null);
   const selected = records.filter(({ documentId }) => selection.includes(documentId));
@@ -54,8 +58,26 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
     dialog.current.showModal();
   }
 
+  async function openDetails(item, edit) {
+    const controller = new AbortController();
+    detailsRequest.current?.abort();
+    detailsRequest.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const document = await scannerRequest(`/${encodeURIComponent(item.documentId)}`, { signal: controller.signal });
+      if (!controller.signal.aborted) setDetails({ document, edit });
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure.message);
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  useEffect(() => () => detailsRequest.current?.abort(), []);
+
   async function run(action, items) {
-    if (busy || !items.length) return;
+    if (busy || !items.length || items.some((item) => item.sharedSource)) return;
     setBusy(true);
     setError("");
     try {
@@ -138,11 +160,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
             {chosen && <Check size={14} aria-hidden="true" />}
           </button>}
           <SavedDocumentPreview item={item} title={documentType} identityProfile={profile}
-            originalUrl={originalUrl} onIdentityActions={() => openActions(item)}
-            allowShare={!item.sharedSource} onReplace={item.scanStatus && !item.sharedSource ? () =>
-              window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, {
-                detail: { replacement: { documentId, memberId, fileName } },
-              })) : undefined} />
+            originalUrl={originalUrl} onIdentityActions={() => openActions(item)} />
         </> : <>
         <div className="fk-cat-identity-record-body">
           <span className="fk-cat-identity-record-avatar" aria-hidden="true">{initials}</span>
@@ -189,18 +207,46 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
     </section>}
     <dialog className={`fk-document-dialog fk-identity-actions-dialog${cardPreview ? " fk-identity-preview-menu" : ""}`}
       ref={dialog} aria-label="More actions"
-      onClose={() => { setActionItem(null); setPrepared(null); }}>
-      {actionItem && <>
+      onClose={() => {
+        if (detailsRequest.current && !detailsRequest.current.signal.aborted) {
+          detailsRequest.current.abort();
+          detailsRequest.current = null;
+          setBusy(false);
+        }
+        setDetails(null);
+        setActionItem(null);
+        setPrepared(null);
+      }}>
+      {details ? <>
+        <button type="button" onClick={() => setDetails(null)}><ChevronLeft size={18} /> Back to actions</button>
+        <ScanDetails document={details.document} initialEditing={details.edit} onClose={() => setDetails(null)} />
+      </> : actionItem && <>
         <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => dialog.current.close()}><X size={18} /></button>
-        <h2>More actions</h2>
-        <button type="button" onClick={() => { dialog.current.close(); onProfile(actionItem); }}><UserRound size={18} /> View profile</button>
+        <h2>More Actions</h2>
+        <button type="button" onClick={() => { dialog.current.close(); onProfile(actionItem); }}><UserRound size={18} /> View Profile</button>
+        {!actionItem.sharedSource && <button type="button" disabled={busy || (cardPreview ? !actionItem.scanStatus : !onReplace)}
+          onClick={() => {
+            dialog.current.close();
+            if (!cardPreview) { onReplace(); return; }
+            const { documentId, memberId, fileName } = actionItem;
+            window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, {
+              detail: { replacement: { documentId, memberId, fileName } },
+            }));
+          }}><RefreshCw size={18} /> Replace Document</button>}
+        {cardPreview && actionItem.scanStatus === "READY" && !actionItem.sharedSource &&
+          <button type="button" disabled={busy} onClick={() => openDetails(actionItem, documentType === "Birth Certificate")}>
+            {documentType === "Birth Certificate" ? <Pencil size={18} /> : <FileText size={18} />}
+            {documentType === "Birth Certificate" ? "Edit Details" : "Extracted Details"}
+          </button>}
         {!cardPreview && <>
-          {!actionItem.sharedSource && <button type="button" onClick={() => { dialog.current.close(); onReplace(); }}><RefreshCw size={18} /> Replace original</button>}
-          <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
-          <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
+          {!actionItem.sharedSource && <>
+            <button type="button" disabled={busy} onClick={() => run("download", [actionItem])}><Download size={18} /> Download</button>
+            <button type="button" disabled={busy || !navigator.share} onClick={() => run("share", [actionItem])}><Share2 size={18} /> {prepared ? "Open share sheet" : "Share"}</button>
+          </>}
         </>}
-        {(cardPreview || canManage(actionItem)) && <button type="button" disabled={!canManage(actionItem)}
-          onClick={() => { dialog.current.close(); onProfile(actionItem, true); }}><Lock size={18} /> Manage access</button>}
+        {actionItem.sharedSource ? <SharedByRow name={actionItem.sharedByName} />
+          : (cardPreview || canManage(actionItem)) && <button type="button" disabled={!canManage(actionItem)}
+            onClick={() => { dialog.current.close(); onProfile(actionItem, true); }}><Lock size={18} /> Manage Access</button>}
         {!actionItem.sharedSource && <button className="fk-identity-remove" type="button" disabled={busy}
           onClick={() => run("remove", [actionItem])}><Trash2 size={18} /> Remove</button>}
         {!cardPreview && <button type="button" aria-pressed={selection.includes(actionItem.documentId)}

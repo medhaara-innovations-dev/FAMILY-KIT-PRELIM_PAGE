@@ -697,6 +697,25 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertIn({"fieldKey": "marksObtained", "label": "Grand Total", "value": "943"}, extracted["details"])
         self.assertEqual(code["education_extraction"].field_values(extracted)["grade"], "A")
 
+    def test_ssc_recovers_only_available_printed_birth_date(self):
+        code = scanner(Storage())
+        for kind, qualification in (("SSC Certificate", "SSC"), ("Marks Memo", "Class X")):
+            for recovery, expected in (
+                ({"dateOfBirth": "2007-06-09", "printedDate": "09/06/2007", "label": "D.O.B."}, "2007-06-09"),
+                ({"dateOfBirth": "2008-11-23", "printedDate": "23-Nov-2008", "label": "Date of Birth"}, "2008-11-23"),
+                ({"dateOfBirth": None, "printedDate": None}, None),
+                ({"dateOfBirth": "2007-06-09", "printedDate": "10/06/2007"}, None),
+                ({"dateOfBirth": "2007-06-09", "printedDate": "June 2007"}, None),
+            ):
+                with self.subTest(kind=kind, recovery=recovery):
+                    first = {"documentType": kind, "fields": {"studentName": "Fixture Learner", "qualification": qualification}}
+                    responses = {"education_extraction": first, "education_ssc_birth_date_recovery": recovery,
+                                 "education_branch_recovery": {}, "education_marks_recovery": {}}
+                    with patch.dict(code, {"read_extraction": lambda *args: responses[args[-1]]}):
+                        extracted = code["extract_academic_document"]({})
+                    self.assertEqual(code["education_extraction"].field_values(extracted).get("dateOfBirth"), expected)
+                    self.assertEqual(code["education_extraction"].filing_suggestion(extracted)["subject"]["dateOfBirth"], expected)
+
     def test_education_recovers_printed_degree_branch(self):
         code = scanner(Storage())
         first = {"documentType": "Marks Memo", "fields": {
@@ -805,9 +824,20 @@ class LocalScannerHttpTests(unittest.TestCase):
         code = scanner(Storage())
         result = SimpleNamespace(require_payload=lambda: {"documentType": "Insurance Policy", "category": "Insurance"})
         extract_document = code["extract_document"]
-        with patch.dict(code, {"extract_document": lambda client, request: (
-            extract_document(client, request) if request.scope == "insurance_policy_summary" else result
-        )}), patch.object(code["extraction_trace"], "record_result"):
+
+        def extract_with_missing_contacts(client, request):
+            if request.scope == "insurance_policy_summary":
+                summary = extract_document(client, request).require_payload()
+                summary.pop("advisorContact", None)
+                return SimpleNamespace(require_payload=lambda: summary)
+            if request.scope == "policy_contacts":
+                return SimpleNamespace(require_payload=lambda: {
+                    "values": {"name": "Fixture Intermediary", "mobile": "0000000000"},
+                    "captions": {"name": "Intermediary Name", "mobile": "Intermediary Contact"},
+                })
+            return result
+
+        with patch.dict(code, {"extract_document": extract_with_missing_contacts}), patch.object(code["extraction_trace"], "record_result"):
             extracted, _, filing = code["extract"](
                 fixture("policy-error"), "application/pdf", {"provider": "gemini"},
             )
@@ -816,6 +846,8 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(extracted["policy"]["startDate"], "2026-01-01")
         self.assertEqual(extracted["policy"]["paymentFrequency"], "Quarterly")
         self.assertEqual(extracted["policyCaptions"]["inceptionDate"], "Original inception")
+        self.assertEqual(extracted["advisorContact"], {"name": "Fixture Intermediary", "mobile": "0000000000"})
+        self.assertEqual(extracted["policyCaptions"]["mobile"], "Intermediary Contact")
         self.assertEqual(extracted["nominees"][0]["dateOfBirth"], "1998-01-02")
         self.assertEqual(extracted["coveredMembers"], ["Fixture Person", "Fixture Member"])
         self.assertEqual(filing["people"], [{"name": "Fixture Member", "dateOfBirth": "2005-05-01",

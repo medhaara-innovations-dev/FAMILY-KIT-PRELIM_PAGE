@@ -1,7 +1,8 @@
 import { connectionsEnabled, listConnectedEvents } from "./familyConnectionsApi.js";
 import { authenticatedFetch } from "../auth/sessionManager.js";
 
-const base = import.meta.env.DEV ? "/events-api" : "https://kvi1br0fnl.execute-api.ap-southeast-2.amazonaws.com";
+const base = import.meta.env.DEV ? "/events-api" : "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com";
+export { base as eventsApiBase };
 
 async function request(path, method = "GET", event, signal) {
   const response = await authenticatedFetch(`${base}/events${path}`, {

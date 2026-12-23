@@ -5,9 +5,11 @@ import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
+import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import { DependentActivity } from "./components/DependentPermissions.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import "./FamilyMemberProfile.css";
+import { DOCUMENT_SAVED } from "./api/documentsApi.js";
 
 const editFields = [
   ["name", "Name"], ["dateOfBirth", "Date of birth", "date"], ["height", "Height (cm)"],
@@ -16,15 +18,24 @@ const editFields = [
 ];
 
 export default function SharedDependentProfile() {
-  const { memberId } = useParams();
+  const routeSearch = useLocation().search;
+  const memberId = useParams().memberId || new URLSearchParams(routeSearch).get("memberId");
   const navigate = useNavigate();
   const profileActions = useRef(null);
-  const fromHome = useLocation().state?.fromHome === true;
+  const { state } = useLocation();
+  const fromHome = state?.fromHome === true;
+  const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const connectedMember = useConnectedFamilyMember();
+  useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    return () => window.removeEventListener(DOCUMENT_SAVED, refresh);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,7 +92,7 @@ export default function SharedDependentProfile() {
   const member = data?.member;
   return <div className="fk-profile-page">
     <header className="fk-profile-header fk-glass-header">
-      <button type="button" onClick={() => navigate(fromHome ? "/my-family" : "/family")}
+      <button type="button" onClick={() => navigate(backPath)}
         aria-label={fromHome ? "Back to Home" : "Back to My Family"}>
         <ChevronLeft size={22} aria-hidden="true" />
       </button>
@@ -138,7 +149,7 @@ export default function SharedDependentProfile() {
           <button type="button" disabled={busy} onClick={() => setForm(null)}>Cancel</button>
         </form>}
         <ProfileConnectedDocuments key={memberId} memberId={memberId} memberName={member.name}
-          sharedRecords={data.documents} />
+          sharedRecords={data.documents.map((document) => ({ ...document, sharedByName: connectedMember?.name }))} />
         <section className="fk-profile-card"><DependentActivity entries={data.activity} /></section>
       </>}
     </main>

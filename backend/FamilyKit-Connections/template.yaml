@@ -134,12 +134,26 @@ Resources:
                   dynamodb:Attributes: "false"
             - Effect: Allow
               Action: dynamodb:Query
-              Resource:
-                - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-DocumentScanner"
-                - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/Fkdocuments"
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-DocumentScanner"
               Condition:
                 "ForAllValues:StringEquals":
-                  dynamodb:Attributes: [userId, memberId, documentId, documentid, fileName, createdAt, objectKey, s3Key, deleted, reviewPending]
+                  dynamodb:Attributes: [userId, memberId, documentId, fileName, createdAt, objectKey, reviewPending, category, subcategory]
+                Null:
+                  dynamodb:Attributes: "false"
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/Fkdocuments"
+              Condition:
+                "ForAllValues:StringEquals":
+                  dynamodb:Attributes: [userId, memberId, documentid, fileName, createdAt, s3Key, deleted]
+                Null:
+                  dynamodb:Attributes: "false"
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/FamilyKit-DocumentScanner"
+              Condition:
+                "ForAllValues:StringEquals":
+                  dynamodb:Attributes: [userId, documentId, memberId, reviewPending, scanStatus, fileSha256, aadhaarNumber]
                 Null:
                   dynamodb:Attributes: "false"
             - Effect: Allow
@@ -226,6 +240,9 @@ Resources:
         ProfileSharing:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/profile-sharing, Method: POST }
+        Disconnect:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/disconnect, Method: POST }
         LinkProfile:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /family-connection/link-profile, Method: POST }

@@ -1,3 +1,4 @@
+import { stopPushOnLogout } from "./api/pushApi.js";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { BadgeCheck, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Fingerprint, HeartHandshake, HeartPulse, KeyRound, Link2, LockKeyhole, Mail, MapPin, Pencil, Phone, Settings, Shield, Trash2 } from "lucide-react";
@@ -9,15 +10,13 @@ import {
   uploadProfilePicture,
   deleteProfilePicture,
 } from "./api/profilePicturesApi.js";
-import ConnectedProfileSharing from "./components/ConnectedProfileSharing.jsx";
-import { connectionsEnabled } from "./api/familyConnectionsApi.js";
 import IndianMobileField from "./components/IndianMobileField.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import ProfileFields, { ownerProfileFields } from "./components/ProfileFields.jsx";
-import { getChangedSocialLinks, verifySavedSocialLinks } from "./socialProfileLinks.js";
+import { getChangedSocialLinks, normalizeSocialProfileUrl, socialProfileFields, verifySavedSocialLinks } from "./socialProfileLinks.js";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
 import "./MyProfile.css";
 
@@ -31,8 +30,8 @@ function SettingsRow({ icon: Icon, label, value, verified, onClick, toggle = fal
   return <button type="button" className="fk-settings-row" disabled={!onClick} onClick={onClick}>{content}</button>;
 }
 
-function ProfileDisclosure({ icon: Icon, title, children }) {
-  return <details className="fk-settings-disclosure" name="fk-settings-edit-sections">
+function ProfileDisclosure({ icon: Icon, title, children, initiallyOpen = false }) {
+  return <details className="fk-settings-disclosure" name="fk-settings-edit-sections" open={initiallyOpen || undefined}>
     <summary><span className="fk-settings-row-icon"><Icon size={16} aria-hidden="true" /></span>{title}
       <ChevronDown size={16} aria-hidden="true" />
     </summary>
@@ -52,18 +51,32 @@ function formatProfileAddress({ street, state, city, pinCode }) {
   return `${street.trim()}\nState: ${state.trim()}\nCity: ${city.trim()}\nPIN code: ${pinCode.trim()}`;
 }
 
+function displayProfileAddress(address = "") {
+  const clean = (value) => value.split(/[\r\n]+|,/).map(part => part.trim()).filter(Boolean).join(", ");
+  const parts = address.split(/\b(State|City|PIN\s*code)\s*:\s*/i);
+  const street = parts[0];
+  const fields = {};
+  for (let index = 1; index < parts.length; index += 2) {
+    fields[parts[index].toLowerCase().replace(/\s/g, "")] = parts[index + 1];
+  }
+  return [street, fields.city, fields.state, fields.pincode]
+    .filter(Boolean).map(clean).filter(Boolean).join(", ");
+}
+
 export default function MyProfile() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const fromFamily = state?.fromFamily === true;
   const readOnly = fromFamily || state?.readOnly === true;
   const fileInputRef = useRef(null);
+  const photoActions = useRef(null);
   const [profile, setProfile] = useState({});
   const [documentCount, setDocumentCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [photoToCrop, setPhotoToCrop] = useState(null);
   const [profileForm, setProfileForm] = useState(null);
+  const [editSocialLinks, setEditSocialLinks] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -75,7 +88,6 @@ export default function MyProfile() {
   const [checkingPin, setCheckingPin] = useState(false);
   const pinDialog = useRef(null);
   const name = profile.yourName || "Me";
-  const [showProfileSharing, setShowProfileSharing] = useState(false);
   const contacts = getVerifiedAccountContacts();
 
   useEffect(() => {
@@ -154,14 +166,17 @@ export default function MyProfile() {
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
     if (busy || !window.confirm("Are you sure you want to log out?")) return;
+    setBusy(true);
+    await stopPushOnLogout().catch(() => {});
     clearFamilyKitSession();
     navigate("/", { replace: true, state: { fromSignOut: true } });
   }
 
-  function openProfileEditor() {
+  function openProfileEditor(socialOnly = false) {
     if (readOnly || !contacts.email) return;
+    setEditSocialLinks(socialOnly === true);
     setProfileError("");
     setSuccess("");
     setPin("");
@@ -247,7 +262,8 @@ export default function MyProfile() {
         <button type="button" aria-label={profileForm && !readOnly ? "Back to Profile & Settings" : fromFamily ? "Back to My Family" : "Back to dashboard"}
           disabled={savingProfile || busy} onClick={() => {
             if (profileForm && !readOnly) setProfileForm(null);
-            else navigate(fromFamily ? "/family" : "/my-family");
+            else if (fromFamily) navigate(state?.familyView === "list" ? "/family?view=list" : "/family");
+            else navigate("/my-family");
           }}>
           <ChevronLeft size={22} />
         </button>
@@ -280,40 +296,40 @@ export default function MyProfile() {
               <div className="fk-settings-identity">
                 <ProfileAvatar memberId={SELF_PROFILE_ID} name={name} refreshKey={refreshKey} className="fk-settings-avatar" />
                 <div>
-                  <div className="fk-settings-name"><h2>{loading ? "Loading…" : name}</h2><span>Self</span></div>
+                  <h2>{loading ? "Loading…" : name}</h2>
                   <p>Personal FamilyKit account</p>
+                  <button type="button" className="fk-settings-edit"
+                    disabled={loading || Boolean(error) || !contacts.email} onClick={openProfileEditor}>
+                    <Pencil size={17} aria-hidden="true" />
+                    Edit Profile
+                  </button>
                 </div>
-                <button type="button" className="fk-settings-edit" aria-label="Edit profile" aria-haspopup="dialog"
-                  disabled={loading || Boolean(error) || !contacts.email} onClick={openProfileEditor}>
-                  <Pencil size={17} aria-hidden="true" />
-                </button>
               </div>
               {!loading && <div className="fk-settings-details">
                 <SettingsRow icon={Mail} label="Email" value={contacts.email || "Verified email unavailable"} verified={Boolean(contacts.email)} />
                 <SettingsRow icon={Phone} label="Mobile Number" value={contacts.mobile || (profile.mobile ? `${profile.mobile} (unverified)` : "Add mobile number")}
                   verified={Boolean(contacts.mobile)} onClick={!contacts.mobile && !error && contacts.email ? openProfileEditor : undefined} />
-                <SettingsRow icon={MapPin} label="Current Address" value={profile.address || "Not added"}
+                <SettingsRow icon={MapPin} label="Current Address" value={displayProfileAddress(profile.address) || "Not added"}
                   onClick={!error && contacts.email ? openProfileEditor : undefined} />
+                <SettingsRow icon={Link2} label="Social Links" value={`${socialProfileFields.filter(([field]) => normalizeSocialProfileUrl(field, profile[field])).length} of ${socialProfileFields.length} linked`}
+                  onClick={!error && contacts.email ? () => openProfileEditor(true) : undefined} />
               </div>}
               {!loading && !contacts.email && <p>Sign in again with your verified email to edit your profile.</p>}
             </section>
             <section className="fk-settings-card fk-settings-actions" aria-label="Account actions">
-              <SettingsRow icon={KeyRound} label="Reset PIN" onClick={() => navigate("/forgot-pin", { state: { fromProfileSettings: true } })} />
+              <SettingsRow icon={KeyRound} label="Reset PIN" onClick={() => navigate("/reset-pin")} />
               <SettingsRow icon={Fingerprint} label="Biometric Password" toggle />
             </section>
             <section className="fk-settings-card" aria-label="Referral">
-              <SettingsRow icon={HeartHandshake} label="Refer a Family" />
+              <SettingsRow icon={HeartHandshake} label="Refer a Family" onClick={() => navigate("/refer-family")} />
             </section>
             <section className="fk-settings-card" aria-label="Settings">
               <SettingsRow icon={Shield} label="Account & Security" />
               <SettingsRow icon={LockKeyhole} label="Access & Permissions"
-                onClick={connectionsEnabled ? () => setShowProfileSharing((shown) => !shown) : undefined} />
-              {showProfileSharing && <ConnectedProfileSharing onClose={() => setShowProfileSharing(false)} />}
-              <SettingsRow icon={Bell} label="Manage Notifications" />
+                onClick={() => navigate("/access-permissions")} />
+              <SettingsRow icon={Bell} label="Manage Notifications" onClick={() => navigate("/notification-settings")} />
               <SettingsRow icon={Settings} label="App Preferences" />
-              <SettingsRow icon={Shield} label="Scan Usage & Cost"
-                onClick={() => navigate("/login", { state: { forScanUsage: true } })} />
-              <SettingsRow icon={CircleHelp} label="Help & Support" />
+              <SettingsRow icon={CircleHelp} label="Help & Support" onClick={() => navigate("/help-support")} />
             </section>
             <button type="button" className="fk-settings-signout" onClick={handleLogout} disabled={busy}>Sign Out</button>
           </>
@@ -327,16 +343,12 @@ export default function MyProfile() {
               <div className="fk-settings-avatar-wrap">
                 <ProfileAvatar memberId={SELF_PROFILE_ID} name={name} refreshKey={refreshKey}
                   className="fk-settings-avatar" onPhotoChange={setHasCustomPhoto} />
-                <button type="button" className="fk-settings-editor-camera" onClick={() => fileInputRef.current?.click()}
-                  disabled={busy || savingProfile} aria-label={hasCustomPhoto ? "Change profile photo" : "Add profile photo"}>
+                <button type="button" className="fk-settings-editor-camera"
+                  onClick={() => hasCustomPhoto ? photoActions.current?.showModal() : fileInputRef.current?.click()}
+                  disabled={busy || savingProfile} aria-haspopup={hasCustomPhoto ? "dialog" : undefined}
+                  aria-label={hasCustomPhoto ? "Profile photo options" : "Add profile photo"}>
                   <CameraIcon size={16} />
                 </button>
-                {hasCustomPhoto && (
-                  <button type="button" className="fk-settings-editor-trash" onClick={handleRemove}
-                    disabled={busy || savingProfile} aria-label="Remove profile photo">
-                    <Trash2 size={17} aria-hidden="true" />
-                  </button>
-                )}
               </div>
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/svg+xml,.svg" onChange={handleUpload} hidden />
             </div>
@@ -374,10 +386,10 @@ export default function MyProfile() {
                 <ProfileFields fields={["bloodGroup", "dateOfBirth", "height", "weight"]} requiredFields={[]}
                   values={profileForm} onChange={updateProfileField} />
               </ProfileDisclosure>
-              <ProfileDisclosure icon={Link2} title="Social Links">
-                {[["instagramUrl", "Instagram link"], ["facebookUrl", "Facebook"], ["linkedinUrl", "LinkedIn"]].map(([field, label]) => (
+              <ProfileDisclosure icon={Link2} title="Social Links" initiallyOpen={editSocialLinks}>
+                {socialProfileFields.map(([field, label]) => (
                   <label key={field} className="fk-profile-field"><span>{label}</span>
-                    <input type="url" value={profileForm[field] || ""} onChange={(event) => updateProfileField(field, event.target.value)} />
+                    <input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Paste profile link" value={profileForm[field] || ""} onChange={(event) => updateProfileField(field, event.target.value)} />
                   </label>
                 ))}
                 <label className="fk-profile-field"><span>WhatsApp</span>
@@ -398,6 +410,26 @@ export default function MyProfile() {
         )}
         {readOnly && <ProfileConnectedDocuments profileLayout onDocumentTotal={setDocumentCount} />}
       </main>
+      {!readOnly && profileForm && hasCustomPhoto && (
+        <dialog ref={photoActions} className="fk-family-actions-dialog" aria-labelledby="fk-profile-photo-title">
+          <h2 id="fk-profile-photo-title">Profile Photo</h2>
+          <button type="button" className="fk-family-action-choice" onClick={() => {
+            photoActions.current?.close();
+            fileInputRef.current?.click();
+          }}>
+            <CameraIcon size={17} /> Replace photo
+          </button>
+          <button type="button" className="fk-family-action-choice" onClick={() => {
+            photoActions.current?.close();
+            void handleRemove();
+          }}>
+            <Trash2 size={17} aria-hidden="true" /> Remove photo
+          </button>
+          <button type="button" className="fk-family-action-choice" onClick={() => photoActions.current?.close()}>
+            Cancel
+          </button>
+        </dialog>
+      )}
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>
         <h2 id="fk-settings-pin-title">Confirm your PIN</h2>

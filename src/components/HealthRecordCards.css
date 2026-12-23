@@ -35,3 +35,110 @@
 .fk-health-originals .fk-warranty-other { border-inline-start-color: #c62882; }
 .fk-health-originals .fk-warranty-other-title > svg:first-child { color: #c62882; }
 .fk-health-originals .fk-originals-more { text-align: end; color: var(--muted); }
+
+.fk-cat-page:has(:is(.fk-member-document-cards, .fk-member-originals, .fk-vehicle-travel-originals)) {
+  background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
+}
+
+.fk-cat-page:has(.fk-member-document-cards) .fk-cat-grid-heading {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.fk-member-document-cards {
+  display: grid;
+  gap: 10px;
+  padding: 0 6px 12px;
+}
+
+.fk-member-document-card {
+  display: grid;
+  min-width: 0;
+  padding: 9px;
+  border: 0;
+  border-inline-start: 5px solid #c62882;
+  border-radius: 12px;
+  background: #fff;
+  color: #050011;
+  text-align: start;
+  box-shadow: 0 4px 12px #2d0b8410;
+  cursor: pointer;
+}
+
+.fk-member-document-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding-bottom: 6px;
+}
+
+.fk-member-document-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  color: #c62882;
+  background: #faeffb;
+}
+
+.fk-member-document-identity {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.fk-member-document-identity strong { font: 600 13px/1.25 Poppins, sans-serif; }
+.fk-member-document-identity small {
+  border: 1px solid #b294ff;
+  border-radius: 999px;
+  padding-inline: 6px;
+  color: #2d0b84;
+  background: #ebe6f7;
+  font-size: 9px;
+}
+
+.fk-member-document-originals {
+  display: grid;
+  gap: 3px;
+  padding-top: 5px;
+  border-top: 1px solid #edeaf3;
+}
+
+.fk-member-document-originals .fk-warranty-other-file { font-size: 11px; }
+.fk-member-document-originals .fk-warranty-other-file small { flex: none; font-size: 10px; }
+.fk-member-document-more { justify-self: end; color: #716a80; font-size: 10px; }
+
+.fk-cat-page--documents:has(:is(.fk-member-originals, .fk-vehicle-travel-originals)) .fk-cat-content {
+  margin-bottom: 0;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.fk-member-originals { padding-top: 9px; }
+.fk-member-originals .fk-member-document-cards { padding: 0; }
+
+.fk-member-document-cards[data-folder="other"] .fk-member-document-card {
+  border-inline-start-color: var(--fk-primary, #2d0b84);
+}
+
+.fk-member-document-cards[data-folder="other"] .fk-member-document-icon {
+  color: var(--fk-primary, #2d0b84);
+  background: #f0f6fb;
+}
+
+.fk-other-originals .fk-warranty-original-image {
+  height: auto;
+  aspect-ratio: 2.3;
+}
+
+.fk-member-document-cards[data-folder="vehicle-travel"] .fk-member-document-card {
+  border-inline-start-color: #526f8b;
+}
+
+.fk-member-document-cards[data-folder="vehicle-travel"] .fk-member-document-icon {
+  color: #526f8b;
+  background: #edf3fa;
+}

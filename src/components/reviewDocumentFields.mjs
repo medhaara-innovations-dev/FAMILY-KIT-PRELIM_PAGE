@@ -1,4 +1,4 @@
-const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "printedLabels", "productSummary", "lastFourDigits", "childNameSource"]);
+const structural = new Set(["title", "documentType", "label", "fieldKey", "policyCaptions", "shareCaption", "printedLabels", "productSummary", "lastFourDigits", "childNameSource"]);
 const invoiceAmounts = new Set(["invoiceTotal", "taxAmount", "purchasePrice", "lineTotal", "finalPayable"]);
 export const isIncomeOrEwsCertificate = (type) => type === "Income Certificate" || type === "EWS Certificate";
 const captionFor = (key) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
@@ -81,15 +81,17 @@ export function reviewDocumentRows(extracted, { education = false, manualEducati
   }
   if (extracted?.policy) {
     const headline = ({ fieldKey }) => ["policyholder", "insurer", "planName"].includes(fieldKey);
-    const policies = Object.keys(policyLabels).flatMap((key) => rows.filter(({ path }) =>
+    const policies = [...Object.keys(policyLabels), "sumInsured", "nextPremiumDueDate"].flatMap((key) => rows.filter(({ path }) =>
       path[0] === "policy" && path[1] === key).map((row) =>
-      ({ ...row, label: extracted.policyCaptions?.[key] || policyLabels[key] })));
+      ({ ...row, label: extracted.policyCaptions?.[key] || policyLabels[key] || captionFor(key) })));
     const related = (group) => rows.filter(({ path }) => path[0] === group);
     return [
       ...policies.filter(headline),
       ...related("coveredMembers").map((row) => ({ ...row, label: `Insured member ${Number(row.path[1]) + 1}` })),
       ...policies.filter((row) => !headline(row)),
-      ...related("nominees").filter(({ path }) => path[2] !== "share").map((row) =>
+      ...related("nominees").map((row) => row.fieldKey === "share"
+        ? { ...row, label: extracted.nominees[row.path[1]]?.shareCaption || row.label }
+        :
         ({ ...row, label: `Nominee ${Number(row.path[1]) + 1} · ${row.fieldKey === "dateOfBirth" ? "Date of birth" : captionFor(row.fieldKey)}` })),
       ...related("advisorContact").map((row) => ({ ...row,
         label: extracted.policyCaptions?.[row.fieldKey] || (row.fieldKey === "name" ? "Advisor name" : "Advisor mobile number") })),
