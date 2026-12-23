@@ -4,6 +4,7 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import { calendarDate, formatEventDate } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import ProfileAvatar from "./ProfileAvatar.jsx";
+import VehicleServiceHistory from "./VehicleServiceHistory.jsx";
 import "./VehicleRecordCard.css";
 
 export function isVehicleRegistration(item) {
@@ -75,5 +76,6 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
       {!item.sharedSource && <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${title}`} aria-haspopup="dialog"
         onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>}
     </footer>
+    {!item.sharedSource && <VehicleServiceHistory key={item.documentId} vehicleId={item.documentId} title={title} />}
   </article>;
 }

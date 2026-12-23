@@ -121,3 +121,11 @@
 .fk-vehicle-actions > button.fk-vehicle-actions-remove { color: #b42332; }
 .fk-vehicle-actions > button:disabled { opacity: .55; cursor: default; }
 .fk-vehicle-actions p { margin: 4px 0 8px; font-size: 12px; }
+.fk-service-history { border-top: 1px solid #edeaf3; padding-top: 8px; font: inherit; }
+.fk-service-history summary { color: var(--fk-primary); cursor: pointer; padding: 6px 0; font-weight: 600; }
+.fk-service-history summary svg { vertical-align: middle; }
+.fk-service-history fieldset { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); gap: 10px; border: 0; padding: 10px 0; }
+.fk-service-history label { font-size: 13px; }
+.fk-service-history input:not([type="checkbox"]) { display: block; width: 100%; box-sizing: border-box; min-width: 0; border: 1px solid var(--fk-focus); border-radius: 10px; background: white; color: inherit; font: inherit; padding: 8px; }
+.fk-service-history dl div { display: flex; justify-content: space-between; gap: 12px; }
+.fk-service-history dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
