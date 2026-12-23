@@ -181,7 +181,10 @@ export default function FamilyMembersPage() {
   };
 
   function openFamilyActions() {
-    setShowInviteInfo(false);
+    // An existing invitation belongs on the invitation form directly. The
+    // two-choice launcher remains for creating a new dependent profile or a
+    // fresh invitation.
+    setShowInviteInfo(Boolean(connectionState?.invitation?.shared));
     actionsDialog.current?.showModal();
   }
 
