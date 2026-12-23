@@ -11186,14 +11186,14 @@ html[data-motion] .fk-preview-announcement-track { animation: fk-preview-ticker 
   white-space: nowrap;
 }
 
-.fk-preview-login { min-width: 86px; background: #d92d20; border-color: #d92d20; color: #ffffff; }
+.fk-preview-login { min-width: 86px; color: var(--fk-preview-purple); }
 .fk-preview-join { min-height: 48px; background: var(--fk-preview-purple); color: #fff; }
 .fk-preview-menu-button, .fk-preview-menu-join { display: none; }
 .fk-preview-header :is(a, button):focus-visible { outline: 2px solid var(--fk-preview-purple); outline-offset: 3px; }
 
 @media (hover: hover) {
   .fk-preview-links > a:not(.fk-preview-join):hover { color: var(--fk-preview-purple); }
-  .fk-preview-login:hover { background: #b42318; border-color: #b42318; }
+  .fk-preview-login:hover { background: #ebe6f7; }
   .fk-preview-join:hover { background: #3d2184; }
   .fk-preview-links > a:not(.fk-preview-join):hover::after { transform: scaleX(1); }
 }
