@@ -302,10 +302,10 @@ export function AccessPermissionsPage() {
   const ownerKey = owners.map(filingId).join(",");
   const member = state?.recipientId === CONNECTED_PROFILE_ID && owner ? family?.connected : null;
   const rows = family ? [
-    { ...family.self, accountType: "Self Account", accountDescription: "Your own account" },
+    { ...family.self, accountType: "Own account" },
     ...family.dependents.map(item => ({ ...item, accountType: "Dependent Profile", accountDescription: "Managed by you" })),
-    ...(family.connected ? [{ ...family.connected, accountType: "Connected Independent Account", accountDescription: "Independently managed" }] : []),
-    ...family.shared.map(item => ({ ...item, memberId: `shared:${item.memberId}`, accountType: "Shared Dependent Profile", accountDescription: `Managed by ${family.connected?.name || "a connected family member"}`, shared: true })),
+    ...(family.connected ? [{ ...family.connected, accountType: "Connected account", accountDescription: "Independently managed" }] : []),
+    ...family.shared.map(item => ({ ...item, memberId: `shared:${item.memberId}`, accountType: "Shared dependent", accountDescription: `Access managed by ${family.connected?.name || "a connected family member"}`, shared: true })),
   ] : [];
   const count = rows.length;
   const selectable = new Set(rows.filter(item => {
@@ -366,7 +366,7 @@ export function AccessPermissionsPage() {
             <p>Select the family members whose records you want to share.</p>
             {documentsError && <p role="status">Document counts are temporarily unavailable.</p>}
             {!ownedDocuments && !documentsError && <p role="status">Checking available documents…</p>}
-            {rows.map(item => <label className="fk-access-person fk-access-select-profile" key={item.memberId} data-selected={selected.includes(item.memberId)}>
+            {rows.map(item => <label className="fk-access-person fk-access-select-profile" key={item.memberId} data-selected={selected.includes(item.memberId)} data-disabled={!selectable.has(item.memberId)}>
               <input type="checkbox" checked={selected.includes(item.memberId)} disabled={!selectable.has(item.memberId)}
                 aria-label={`Select ${item.name}`} onChange={event => setSelectedProfiles(current => event.target.checked
                   ? [...new Set([...current, item.memberId])] : current.filter(id => id !== item.memberId))} />
@@ -374,11 +374,10 @@ export function AccessPermissionsPage() {
                 <UserRound aria-hidden="true" size="76%" fill="currentColor" strokeWidth={1} />
               </ProfileAvatar>
               <span className="fk-access-identity"><strong>{item.name}</strong>
-                <small><span>{item.memberId === SELF_PROFILE_ID ? "Self" : familyRelationshipLabel(item) || "Family member"}</span> {item.accountType}</small>
-                <small>{item.accountDescription}</small>
-                {!selectable.has(item.memberId) && <small>{item.shared ? "Shared access is controlled by the owner" : "Profile unavailable"}</small>}
+                <small className="fk-access-profile-meta"><span>{item.memberId === SELF_PROFILE_ID ? "Self" : familyRelationshipLabel(item) || "Family member"}</span> {item.accountType}</small>
+                {item.accountDescription && <small className="fk-access-profile-description">{item.accountDescription}</small>}
+                {!selectable.has(item.memberId) && !item.shared && <small className="fk-access-profile-description">Profile unavailable</small>}
               </span>
-              {item.memberId === SELF_PROFILE_ID && <span className="fk-access-status" data-status="Full Access">Self</span>}
             </label>)}
           </section>
           <div className="fk-access-selection-footer">

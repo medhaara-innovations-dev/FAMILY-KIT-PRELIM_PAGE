@@ -123,10 +123,15 @@
 .fk-access-profile-selection > p { color: var(--access-muted); font-size: 12px; margin-bottom: 4px; }
 .fk-access-panel .fk-access-select-profile { align-items: center; border: 1px solid var(--access-stroke); min-height: 75px; cursor: pointer; }
 .fk-access-panel .fk-access-select-profile[data-selected="true"] { background: #f5efff; border-color: #9476cd; }
+.fk-access-panel .fk-access-select-profile[data-disabled="true"] { background: #faf8fc; cursor: not-allowed; }
+.fk-access-select-profile .fk-access-identity { gap: 3px; }
+.fk-access-select-profile .fk-access-profile-meta { line-height: 1.35; }
+.fk-access-select-profile .fk-access-profile-description { display: block; line-height: 1.4; }
 .fk-access-select-profile input { appearance: none; width: 19px; height: 19px; flex: none; margin: 0; border: 1.5px solid #b1a4c8; border-radius: 6px; background: #fff; display: grid; place-items: center; }
 .fk-access-select-profile input:checked { background: var(--access-purple); border-color: var(--access-purple); }
 .fk-access-select-profile input:checked::after { content: ""; width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
-.fk-access-select-profile input:disabled { background: #eeebf2; opacity: .6; cursor: default; }
+.fk-access-select-profile input:disabled { background: #eeebf2; border-color: #bdb5ca; cursor: not-allowed; }
+.fk-access-select-profile input:disabled::after { content: ""; width: 9px; height: 2px; border-radius: 2px; background: #8d829e; }
 .fk-access-select-profile input:focus-visible { outline: 2px solid var(--access-purple); outline-offset: 3px; }
 .fk-access-select-profile .fk-access-avatar { flex: none; }
 .fk-access-selection-footer { position: fixed; inset: auto 0 0; width: min(100%, 440px); margin-inline: auto; padding: 15px 18px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; background: white; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 14px #201a2d12; z-index: 2; }
