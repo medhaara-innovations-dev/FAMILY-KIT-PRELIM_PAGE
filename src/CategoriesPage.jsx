@@ -1463,6 +1463,10 @@ export default function CategoriesPage() {
                         <span className="fk-cat-document-tile-icon" data-aadhaar={name === "Aadhaar Card" || undefined}>
                           <IdentityDocumentIcon type={name} />
                         </span>
+                        <span className="fk-cat-identity-caption">
+                          <strong>{name}</strong>
+                          <small>{count} {count === 1 ? "document" : "documents"}</small>
+                        </span>
                         {holders.length > 0 && <span className="fk-cat-identity-owners">
                           <span className="fk-cat-identity-avatars">
                             {holders.map((holder) => <span key={holder.id} title={holder.name}>
@@ -1472,10 +1476,6 @@ export default function CategoriesPage() {
                           </span>
                           <small>{holders.map(({ label }) => label).join(", ")}</small>
                         </span>}
-                        <span className="fk-cat-identity-caption">
-                          <strong>{name}</strong>
-                          <small>{count} {count === 1 ? "document" : "documents"}</small>
-                        </span>
                       </button>;
                     })}
                   </div>
