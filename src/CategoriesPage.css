@@ -300,7 +300,9 @@
 }
 
 .fk-cat-filter-active {
-  border-color: #7447d5;
+  border: 2px solid var(--fk-primary);
+  background: var(--yellow);
+  color: var(--fk-primary);
   box-shadow: 0 2px 7px #2d0b841c;
 }
 
