@@ -1,0 +1,166 @@
+.fk-bill-detail {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 420px);
+  margin-inline: auto;
+  padding: 4px 0 24px;
+  color: #130438;
+  font-family: Mulish, sans-serif;
+}
+
+.fk-bill-detail-provider, .fk-bill-detail-panel {
+  border-radius: 17px;
+  padding: 16px;
+  background: #faf9fc;
+}
+
+.fk-bill-detail-provider {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  background: #fff;
+  box-shadow: 0 5px 14px #2d0b840b;
+}
+
+.fk-bill-detail-provider > div { min-width: 0; overflow-wrap: anywhere; }
+.fk-bill-detail-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ebe6f7;
+  color: #2d0b84;
+}
+
+.fk-bill-detail-provider h2, .fk-bill-detail-label, .fk-bill-detail-subsection h3 {
+  margin: 0;
+  font: 600 13px/1.3 Poppins, sans-serif;
+}
+.fk-bill-detail-provider p { margin: 4px 0 0; color: #4d485a; font-size: 12px; }
+.fk-bill-detail-provider p:last-child { margin-top: 6px; }
+.fk-bill-detail-label { margin: 12px 10px 0; font-size: 12px; }
+.fk-bill-detail-total { text-align: center; padding: 3px 0 10px; }
+.fk-bill-detail-total strong { display: block; font: 600 28px/1.2 Poppins, sans-serif; overflow-wrap: anywhere; }
+.fk-bill-detail-total p { margin: 4px 0 0; font-size: 11px; }
+.fk-bill-detail-total [data-overdue="true"] { color: #b42318; }
+.fk-bill-detail small { display: block; color: #4d485a; font-size: 10px; }
+.fk-bill-detail-subsection { border-top: 1px solid #e0d9ed; padding: 8px 6px; }
+.fk-bill-detail-subsection h3 { font-size: 11px; margin-bottom: 4px; }
+.fk-bill-detail-subsection p { margin: 3px 0 0; overflow-wrap: anywhere; font-size: 13px; }
+.fk-bill-detail-reference, .fk-bill-detail-subsection dl > div {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.fk-bill-detail-reference p, .fk-bill-detail-subsection dd { min-width: 0; overflow-wrap: anywhere; }
+.fk-bill-detail-reference button, .fk-bill-original {
+  flex-shrink: 0; border: 0; background: transparent; color: #2d0b84; cursor: pointer;
+}
+.fk-bill-detail-reference button { min-width: 34px; min-height: 34px; }
+.fk-bill-original { min-height: 33px; padding: 5px 6px 0; font: 500 11px Poppins, sans-serif; }
+.fk-bill-detail-subsection dl { margin: 0; font-size: 11px; }
+.fk-bill-detail-subsection dl > div { padding-block: 3px; }
+.fk-bill-detail-subsection dt { color: #4d485a; }
+.fk-bill-detail-subsection dd { margin: 0; font-weight: 800; text-align: end; }
+.fk-bill-detail-subsection dl > .fk-bill-breakdown-total { border-top: 1px solid #e0d9ed; margin-top: 3px; padding-top: 6px; }
+.fk-bill-detail-overdue, .fk-bill-detail-paid {
+  display: flex; align-items: center; gap: 4px; margin: 0 6px; padding: 5px 9px;
+  border-radius: 7px; background: #ffebeb; color: #b42318; font-size: 11px;
+}
+.fk-bill-detail-paid { background: #ebe6f7; color: #2d0b84; }
+.fk-bill-detail-footer { padding: 22px 10px 4px; text-align: center; }
+.fk-bill-detail-footer p { margin: 0; color: #4d485a; font-size: 11px; }
+.fk-bill-detail-footer a {
+  flex: 1; display: grid; place-items: center; min-height: 34px; padding: 4px 7px; border-radius: 999px;
+  background: #2d0b84; color: #fff; font: 500 11px/1.3 Poppins, sans-serif; text-decoration: none;
+}
+.fk-bill-detail-footer button:disabled { opacity: .55; cursor: default; }
+.fk-cat-page--bills .fk-cat-content:has(.fk-bill-detail) { margin-bottom: 0; }
+
+.fk-bill-payment { gap: 15px; }
+.fk-bill-payment-summary {
+  border-radius: 17px;
+  background: #fff;
+}
+.fk-bill-payment-reference { display: grid; gap: 7px; padding: 12px 20px; overflow-wrap: anywhere; }
+.fk-bill-payment-reference strong { font: 600 13px/1.3 Poppins, sans-serif; }
+.fk-bill-payment-methods { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.fk-bill-payment-methods legend { padding: 0 8px 6px; font: 500 11px Poppins, sans-serif; }
+.fk-bill-payment-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 9px;
+  border: 1px solid #edeaf3;
+  border-radius: 12px;
+  background: #faf9fc;
+  cursor: pointer;
+}
+.fk-bill-payment-choice:has(:checked) { border-color: #2d0b84; background: #f6f3fc; }
+.fk-bill-payment-choice :is(input, svg) { flex-shrink: 0; }
+.fk-bill-payment-choice input { width: 16px; height: 16px; margin: 0; accent-color: #2d0b84; }
+.fk-bill-payment-choice strong { font: 500 13px Poppins, sans-serif; }
+.fk-bill-payment-choice small:first-child { color: #2d0b84; }
+.fk-bill-payment-footer { padding: 1px 0 4px; }
+.fk-bill-payment-footer :is(a, button) {
+  display: grid; place-items: center; width: 100%; min-height: 43px; border: 0;
+  border-radius: 999px; background: #2d0b84; color: #fff; font: 500 12px Poppins, sans-serif;
+}
+.fk-bill-payment-footer p { margin-top: 6px; }
+
+.fk-bill-payment-status {
+  --payment-accent: #2d0b84;
+  display: grid; gap: 13px; width: min(100%, 390px); margin: 0 auto;
+  padding: 12px 4px 24px; color: #130438; text-align: center;
+  animation: fk-payment-enter 330ms ease-out both;
+}
+.fk-bill-payment-status--confirmed { --payment-accent: #096b52; }
+.fk-bill-payment-preview { color: #4d485a; font-size: 11px; }
+.fk-bill-payment-status-icon {
+  position: relative; display: grid; place-items: center; margin: 1px auto 0;
+  width: 105px; height: 105px; border: 2px solid #b294ff; border-radius: 50%;
+  background: #ebe6f7; color: var(--payment-accent);
+}
+.fk-bill-payment-status-icon svg:nth-child(2) {
+  position: absolute; bottom: 22px; right: 24px; border-radius: 50%; background: #ebe6f7;
+}
+.fk-bill-payment-status-icon::after {
+  content: ""; position: absolute; inset: -2px; border: 2px solid transparent;
+  border-top-color: var(--payment-accent); border-radius: 50%; animation: fk-payment-spin 2s linear infinite;
+}
+.fk-bill-payment-status--confirmed .fk-bill-payment-status-icon {
+  background: #edf7f2; border-color: #b8dfce; animation: fk-payment-enter 420ms ease-out both;
+}
+.fk-bill-payment-status--confirmed .fk-bill-payment-status-icon::after { display: none; }
+.fk-bill-payment-status-heading h2 { margin: 0; font: 600 16px/1.3 Poppins, sans-serif; }
+.fk-bill-payment-status-heading p { margin: 4px auto 10px; max-width: 240px; font-size: 11px; color: #4d485a; }
+.fk-bill-payment-status-heading small, .fk-bill-payment-status-panel small, .fk-bill-confirmation-note small {
+  display: block; font-size: 10px; color: #4d485a;
+}
+.fk-bill-payment-status-heading strong { display: block; font: 600 25px/1.3 Poppins, sans-serif; }
+.fk-bill-payment-status-panel {
+  display: grid; gap: 11px; margin: 0; padding: 13px; border-radius: 14px; background: #fff; text-align: start;
+}
+.fk-bill-payment-steps { list-style: none; }
+.fk-bill-payment-steps li, .fk-bill-confirmation-note, .fk-bill-payment-warning { display: flex; align-items: center; gap: 8px; }
+.fk-bill-payment-steps li { font-size: 12px; font-weight: 700; }
+.fk-bill-payment-steps small { font-weight: 400; }
+.fk-bill-step-complete { flex-shrink: 0; color: #096b52; }
+.fk-bill-step-indicator { flex: 0 0 15px; height: 15px; border: 2px solid #b294ff; border-radius: 50%; }
+.fk-bill-step-indicator.is-checking { border-top-color: #2d0b84; animation: fk-payment-spin 850ms linear infinite; }
+.fk-bill-confirmation-note, .fk-bill-payment-warning {
+  margin: 0; padding: 10px; border-radius: 10px; text-align: start; font-size: 11px;
+}
+.fk-bill-confirmation-note { background: #edf7f2; color: #096b52; }
+.fk-bill-payment-warning { background: #fff1e5; }
+.fk-bill-confirmation-note svg, .fk-bill-payment-warning svg { flex-shrink: 0; }
+.fk-bill-payment-status-panel h3 { margin: 0; font: 500 12px Poppins, sans-serif; }
+.fk-bill-payment-status-panel dl { margin: 0; }
+.fk-bill-payment-status-panel dl div { display: flex; justify-content: space-between; gap: 10px; padding-block: 5px; border-top: 1px solid #edeaf3; font-size: 11px; }
+.fk-bill-payment-status-panel dt { color: #4d485a; }
+.fk-bill-payment-status-panel dd { margin: 0; text-align: end; overflow-wrap: anywhere; }
+@keyframes fk-payment-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fk-payment-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fk-bill-payment-status, .fk-bill-payment-status-icon, .fk-bill-payment-status-icon::after, .fk-bill-step-indicator.is-checking { animation: none; }
+}
