@@ -653,7 +653,6 @@ export default function FamilyMemberProfile() {
               : !invitationState ? <p role="status">Checking invitation availability...</p>
               : <FamilyInvitationForm
                   canInvite={invitationState.canInvite}
-                  existingInvitation={invitationState.invitation}
                   initialRelationship={member?.relationship}
                   memberId={memberId}
                   onChange={() => setInvitationRevision((value) => value + 1)}

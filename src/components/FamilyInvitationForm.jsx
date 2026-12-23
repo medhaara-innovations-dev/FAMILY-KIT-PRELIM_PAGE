@@ -5,7 +5,7 @@ import { createInvitation, invitationShareUrl, updateInvitation } from "../api/f
 
 const relationships = [...RELATIONSHIPS, "Parent", "Child", "Sibling", "Grandchild"];
 
-export default function FamilyInvitationForm({ canInvite, existingInvitation, initialRelationship = "", memberId, onChange, onLinkReady, onCancelled }) {
+export default function FamilyInvitationForm({ canInvite, initialRelationship = "", memberId, onChange, onLinkReady, onCancelled }) {
   const [invitation, setInvitation] = useState(null);
   const token = invitation?.token || "";
   const [busy, setBusy] = useState(false);
@@ -100,10 +100,6 @@ export default function FamilyInvitationForm({ canInvite, existingInvitation, in
           })}>Cancel invitation</button>
         </>
       )}
-      {!token && existingInvitation && <button type="button" disabled={busy} onClick={() => run(async () => {
-        await updateInvitation("cancel");
-        setMessage("Invitation cancelled.");
-      })}>Cancel existing invitation</button>}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </div>

@@ -300,7 +300,7 @@ export default function FamilyMembersPage() {
           <span><strong>Invite Family Member</strong><small>Connect existing account to your family.</small></span>
         </button></>}
         {showInviteInfo && (connectionsEnabled
-          ? <FamilyInvitationForm onLinkReady={() => setLinkReady(true)} onCancelled={() => actionsDialog.current?.close()} canInvite={connectionState?.canInvite} existingInvitation={connectionState?.invitation} onChange={refreshConnection} />
+          ? <FamilyInvitationForm onLinkReady={() => setLinkReady(true)} onCancelled={() => actionsDialog.current?.close()} canInvite={connectionState?.canInvite} onChange={refreshConnection} />
           : <p id="fk-family-invite-info">Invitations are currently unavailable.</p>)}
       </dialog>
 
