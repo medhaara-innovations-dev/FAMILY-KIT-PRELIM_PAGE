@@ -1,26 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash, randomUUID } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 const appRoutes = [...readFileSync(new URL('./src/main.jsx', import.meta.url), 'utf8').matchAll(/<Route\s+path="([^"]+)"/g)]
   .map(([, path]) => path).filter(path => path !== '*');
 const buildVersion = randomUUID();
 const buildTime = Date.now();
-
-function routeEntrypoints() {
-  return {
-    name: "familykit-auth-route-entrypoints",
-    writeBundle({ dir }) {
-      for (const route of [...appRoutes, '/family/connected'].filter(path => path !== '/' && !path.includes(':'))) {
-        const routeDir = join(dir, route.slice(1));
-        mkdirSync(routeDir, { recursive: true });
-        copyFileSync(join(dir, "index.html"), join(routeDir, "index.html"));
-      }
-    },
-  };
-}
 
 function familyKitServiceWorker() {
   return {
@@ -63,7 +49,7 @@ function familyKitServiceWorker() {
 
 export default defineConfig({
   define: { __FK_BUILD_VERSION__: JSON.stringify(buildVersion), __FK_BUILD_TIME__: JSON.stringify(buildTime) },
-  plugins: [react(), familyKitServiceWorker(), routeEntrypoints()],
+  plugins: [react(), familyKitServiceWorker()],
   server: {
     proxy: {
       "/events-api": {

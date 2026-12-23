@@ -23,12 +23,15 @@ async function run() {
   const oldVersion = JSON.parse(files.get('/app-version.json')).version;
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
-    const file = files.has(path) ? path : `${path.replace(/\/$/, '')}/index.html`;
-    // Simulate an edge cache that retains route-specific HTML after a new release.
-    const body = file === '/login/index.html' || file === '/app-version.json' || (delayCanonical && file === '/index.html')
+    const file = files.has(path) ? path : (path.split('/').pop().includes('.') ? path : '/index.html');
+    const navigation = request.headers['sec-fetch-mode'] === 'navigate' || request.headers['sec-fetch-dest'] === 'document';
+    const pinned = request.headers.cookie?.includes('deployment=old');
+    // Model Amplify's deployment cookie and a stale version JSON response.
+    const body = file === '/app-version.json' || (file === '/index.html' && (delayCanonical || (pinned && !navigation)))
       ? previousFiles.get(file) : files.get(file);
     response.writeHead(body ? 200 : 404, {
       'Content-Type': types[file.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store',
+      ...(navigation ? { 'Set-Cookie': `deployment=${files === previousFiles ? 'old' : 'new'}; Path=/; HttpOnly` } : {}),
     });
     response.end(body || 'Not Found');
   });
@@ -73,7 +76,10 @@ async function run() {
       await page.getByText('The update is still being published. Please try again shortly.').waitFor();
       delayCanonical = false;
       await Promise.all([page.waitForNavigation(), update.click()]);
-      await page.waitForFunction(() => !location.search.includes('_fk_update'));
+      await page.waitForFunction(() => !location.search.includes('_fk_update')).catch(async error => {
+        console.error('Update navigation:', await page.evaluate(() => ({ path: location.pathname, build: document.querySelector('meta[name="familykit-build"]')?.content, title: document.title, scripts: [...document.scripts].map(script => script.src) })));
+        throw error;
+      });
       assert.equal(new URL(page.url()).searchParams.get('test'), 'preserved');
       assert.equal(await page.evaluate(() => sessionStorage.getItem('update-test')), 'preserved');
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -81,7 +87,7 @@ async function run() {
       assert.equal(await update.count(), 0);
       await page.reload();
       await page.waitForFunction(version => document.querySelector('meta[name="familykit-build"]')?.content === version, newVersion);
-      console.log(`Passed update with stale version JSON and route HTML at ${page.viewportSize().width}px`);
+      console.log(`Passed update with an older deployment cookie and stale version JSON at ${page.viewportSize().width}px`);
     }
   } finally {
     await browser?.close();

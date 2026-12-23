@@ -440,8 +440,6 @@
   overflow-wrap: anywhere;
 }
 .fk-settings-identity p { margin: 4px 0 8px; color: #4d485a; }
-.fk-settings-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
-.fk-settings-name > span { padding: 1px 7px; border: 1px solid #d8c8ff; border-radius: 999px; background: #ebe6f7; color: #2d0b84; font-size: 11px; }
 .fk-settings-avatar-wrap { position: relative; flex: 0 0 auto; }
 .fk-settings-avatar {
   flex: 0 0 64px;

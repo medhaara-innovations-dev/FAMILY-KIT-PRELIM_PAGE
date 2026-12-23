@@ -12,7 +12,8 @@ async function readPublishedBuild(signal) {
   signal?.addEventListener("abort", abort, { once: true });
   const timeout = window.setTimeout(abort, 10000);
   try {
-    const response = await fetch("/index.html", { cache: "no-store", signal: controller.signal });
+    // Amplify's deployment cookie can pin background requests to an old release.
+    const response = await fetch("/index.html", { cache: "no-store", credentials: "omit", signal: controller.signal });
     if (!response.ok) throw new Error("Unable to check the published FamilyKit version.");
     const shell = new DOMParser().parseFromString(await response.text(), "text/html");
     const version = shell.querySelector('meta[name="familykit-build"]')?.content;

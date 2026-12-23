@@ -51,6 +51,14 @@ function formatProfileAddress({ street, state, city, pinCode }) {
   return `${street.trim()}\nState: ${state.trim()}\nCity: ${city.trim()}\nPIN code: ${pinCode.trim()}`;
 }
 
+function displayProfileAddress(address = "") {
+  const clean = (value) => value.split(/[\r\n]+|,/).map(part => part.trim()).filter(Boolean).join(", ");
+  const match = address.trim().match(/^([\s\S]*?)\s+State:\s*([\s\S]*?)\s+City:\s*([\s\S]*?)\s+PIN code:\s*([\s\S]*)$/i);
+  if (!match) return clean(address);
+  const [, street, state, city, pinCode] = match;
+  return [street, city, state, pinCode ? `PIN ${pinCode.trim()}` : ""].map(clean).filter(Boolean).join(", ");
+}
+
 export default function MyProfile() {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -284,7 +292,7 @@ export default function MyProfile() {
               <div className="fk-settings-identity">
                 <ProfileAvatar memberId={SELF_PROFILE_ID} name={name} refreshKey={refreshKey} className="fk-settings-avatar" />
                 <div>
-                  <div className="fk-settings-name"><h2>{loading ? "Loading…" : name}</h2><span>Self</span></div>
+                  <h2>{loading ? "Loading…" : name}</h2>
                   <p>Personal FamilyKit account</p>
                   <button type="button" className="fk-settings-edit"
                     disabled={loading || Boolean(error) || !contacts.email} onClick={openProfileEditor}>
@@ -297,7 +305,7 @@ export default function MyProfile() {
                 <SettingsRow icon={Mail} label="Email" value={contacts.email || "Verified email unavailable"} verified={Boolean(contacts.email)} />
                 <SettingsRow icon={Phone} label="Mobile Number" value={contacts.mobile || (profile.mobile ? `${profile.mobile} (unverified)` : "Add mobile number")}
                   verified={Boolean(contacts.mobile)} onClick={!contacts.mobile && !error && contacts.email ? openProfileEditor : undefined} />
-                <SettingsRow icon={MapPin} label="Current Address" value={profile.address || "Not added"}
+                <SettingsRow icon={MapPin} label="Current Address" value={displayProfileAddress(profile.address) || "Not added"}
                   onClick={!error && contacts.email ? openProfileEditor : undefined} />
                 <SettingsRow icon={Link2} label="Social Links" value={`${socialProfileFields.filter(([field]) => normalizeSocialProfileUrl(field, profile[field])).length} of ${socialProfileFields.length} linked`}
                   onClick={!error && contacts.email ? () => openProfileEditor(true) : undefined} />
