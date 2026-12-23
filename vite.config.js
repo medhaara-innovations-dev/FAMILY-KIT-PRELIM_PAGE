@@ -7,6 +7,7 @@ import { join } from "node:path";
 const appRoutes = [...readFileSync(new URL('./src/main.jsx', import.meta.url), 'utf8').matchAll(/<Route\s+path="([^"]+)"/g)]
   .map(([, path]) => path).filter(path => path !== '*');
 const buildVersion = randomUUID();
+const buildTime = Date.now();
 
 function routeEntrypoints() {
   return {
@@ -25,7 +26,10 @@ function familyKitServiceWorker() {
   return {
     name: "familykit-service-worker",
     transformIndexHtml() {
-      return [{ tag: "meta", attrs: { name: "familykit-build", content: buildVersion }, injectTo: "head" }];
+      return [
+        { tag: "meta", attrs: { name: "familykit-build", content: buildVersion }, injectTo: "head" },
+        { tag: "meta", attrs: { name: "familykit-build-time", content: String(buildTime) }, injectTo: "head" },
+      ];
     },
     configureServer(server) {
       server.middlewares.use("/service-worker.js", (_request, response) => {
@@ -58,7 +62,7 @@ function familyKitServiceWorker() {
 }
 
 export default defineConfig({
-  define: { __FK_BUILD_VERSION__: JSON.stringify(buildVersion) },
+  define: { __FK_BUILD_VERSION__: JSON.stringify(buildVersion), __FK_BUILD_TIME__: JSON.stringify(buildTime) },
   plugins: [react(), familyKitServiceWorker(), routeEntrypoints()],
   server: {
     proxy: {

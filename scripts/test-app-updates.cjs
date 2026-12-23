@@ -25,7 +25,7 @@ async function run() {
     const path = new URL(request.url, 'http://localhost').pathname;
     const file = files.has(path) ? path : `${path.replace(/\/$/, '')}/index.html`;
     // Simulate an edge cache that retains route-specific HTML after a new release.
-    const body = file === '/login/index.html' || (delayCanonical && file === '/index.html')
+    const body = file === '/login/index.html' || file === '/app-version.json' || (delayCanonical && file === '/index.html')
       ? previousFiles.get(file) : files.get(file);
     response.writeHead(body ? 200 : 404, {
       'Content-Type': types[file.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store',
@@ -81,7 +81,7 @@ async function run() {
       assert.equal(await update.count(), 0);
       await page.reload();
       await page.waitForFunction(version => document.querySelector('meta[name="familykit-build"]')?.content === version, newVersion);
-      console.log(`Passed update from old to new production build at ${page.viewportSize().width}px`);
+      console.log(`Passed update with stale version JSON and route HTML at ${page.viewportSize().width}px`);
     }
   } finally {
     await browser?.close();

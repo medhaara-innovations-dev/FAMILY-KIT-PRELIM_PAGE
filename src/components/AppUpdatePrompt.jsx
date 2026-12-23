@@ -5,6 +5,28 @@ import "./AppUpdatePrompt.css";
 const CHECK_INTERVAL = 60_000;
 const REMIND_INTERVAL = 10 * 60_000;
 
+async function readPublishedBuild(signal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = window.setTimeout(abort, 10000);
+  try {
+    const response = await fetch("/index.html", { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new Error("Unable to check the published FamilyKit version.");
+    const shell = new DOMParser().parseFromString(await response.text(), "text/html");
+    const version = shell.querySelector('meta[name="familykit-build"]')?.content;
+    const publishedAt = Number(shell.querySelector('meta[name="familykit-build-time"]')?.content);
+    if (!/^[a-f0-9-]{36}$/.test(version || "") || !Number.isFinite(publishedAt) || publishedAt <= 0) {
+      throw new Error("The latest update is still being published. Try again shortly.");
+    }
+    return { version, publishedAt };
+  } finally {
+    window.clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
+  }
+}
+
 export default function AppUpdatePrompt() {
   const [version, setVersion] = useState(null);
   const [dismissed, setDismissed] = useState(false);
@@ -24,14 +46,14 @@ export default function AppUpdatePrompt() {
       if (!active || checking || document.visibilityState === "hidden" || !navigator.onLine) return;
       checking = true;
       try {
-        const response = await fetch(`/app-version.json?t=${Date.now()}`, {
-          cache: "no-store", signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const manifest = await response.json();
-        if (!active || typeof manifest.version !== "string" || !/^[a-f0-9-]{36}$/.test(manifest.version)) return;
-        setVersion(manifest.version === __FK_BUILD_VERSION__ ? null : manifest.version);
-        if (manifest.version !== __FK_BUILD_VERSION__) registration.current?.update().catch(() => {});
+        const published = await readPublishedBuild(controller.signal);
+        if (!active) return;
+        const newer = published.version !== __FK_BUILD_VERSION__ && published.publishedAt > __FK_BUILD_TIME__;
+        if (newer) {
+          // A temporarily older CDN response must not dismiss a confirmed newer release.
+          setVersion(published.version);
+          registration.current?.update().catch(() => {});
+        }
       } catch {
         // The existing app remains usable when the network or deployment is temporarily unavailable.
       } finally {
@@ -70,13 +92,13 @@ export default function AppUpdatePrompt() {
     }
     setError("");
     setUpdating(true);
-    // The release marker and HTML can be published at different times by the CDN.
+    let targetVersion;
     try {
-      const response = await fetch("/index.html", { cache: "no-store" });
-      const shell = new DOMParser().parseFromString(await response.text(), "text/html");
-      if (!response.ok || shell.querySelector('meta[name="familykit-build"]')?.content !== version) {
+      const published = await readPublishedBuild();
+      if (published.publishedAt <= __FK_BUILD_TIME__) {
         throw new Error("The update is still being published. Please try again shortly.");
       }
+      targetVersion = published.version;
     } catch (failure) {
       setError(failure.message || "Unable to check the new version. Try again shortly.");
       setUpdating(false);
@@ -103,7 +125,7 @@ export default function AppUpdatePrompt() {
       sessionStorage.setItem("familykit_update_return_path", url.pathname + url.search + url.hash);
       url = new URL("/index.html", window.location.origin);
     } catch { /* Reload the current route if session storage is unavailable. */ }
-    url.searchParams.set("_fk_update", version);
+    url.searchParams.set("_fk_update", targetVersion);
     window.location.replace(url.href);
   }
 
