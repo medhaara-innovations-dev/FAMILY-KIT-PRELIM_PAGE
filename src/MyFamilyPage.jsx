@@ -662,13 +662,13 @@ export default function MyFamilyPage() {
 
         <section className="fk-dash-section fk-dash-last-section">
           <SectionTitle
-            title="Smart Suggestions"
+            title="Smart Insights"
             onViewAll={() => navigate("/smart-suggestions")}
           />
 
           <div className="fk-dash-suggestion-card">
-            {firstDocument && <button type="button" className="fk-dash-suggestion-target" onClick={openUpload}
-              aria-label="Upload a document to get started with AI organization" />}
+            <button type="button" className="fk-dash-suggestion-target" onClick={() => navigate("/smart-suggestions")}
+              aria-label="Open Smart Insights" />
             <div className="fk-dash-suggestion-icon">
               <Sparkles
                 size={23}
@@ -677,13 +677,8 @@ export default function MyFamilyPage() {
             </div>
 
             <div className="fk-dash-suggestion-text">
-              <h3>
-                {firstDocument ? "Upload a document to get started with AI organization." : "Smart AI Suggestions for you"}
-              </h3>
-
-              <p>
-                {firstDocument ? "FamilyKit can identify documents, extract key details and suggest reminders." : "FamilyKit AI is Waiting for you"}
-              </p>
+              <h3>Your weekly family summary</h3>
+              <p>Check for missing records, mismatched details and duplicates.</p>
             </div>
 
             <ChevronRight

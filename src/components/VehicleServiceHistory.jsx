@@ -11,7 +11,7 @@ const fields = [
   ["Remarks", "text"], ["Next service date", "date"], ["Next service (km)", "number"],
 ];
 
-function readEntry(event, marker) {
+export function readEntry(event, marker) {
   if (event.shared || event.eventId.startsWith("shared-") || !event.notes?.startsWith(marker)) return [];
   const values = Object.fromEntries(event.notes.slice(marker.length).split("\n").map(line => {
     const divider = line.indexOf(": ");

@@ -10,7 +10,7 @@ import "./NotificationSettings.css";
 const preferences = [
   ["reminders", "Reminders", "Get notified about your reminders and events.", BellRing],
   ["updates", "App Updates", "Be notified when a new version is available.", History],
-  ["suggestions", "Smart Suggestions", "Get helpful suggestions based on your family data.", Sparkles],
+  ["suggestions", "Smart Insights", "Get helpful suggestions based on your family data.", Sparkles],
 ];
 
 function Switch({ label, description, Icon, checked, onChange, disabled }) {
