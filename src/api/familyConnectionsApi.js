@@ -49,6 +49,11 @@ export function invitationShareUrl(token, previewId, origin = window.location.or
 }
 
 export const createInvitation = (data) => request("/invitations", { data });
+export async function createReferral() {
+  const result = await request("/referrals", { data: {} });
+  if (!/^[a-f0-9]{64}$/.test(result.previewId || "")) throw new Error("Referral link is unavailable.");
+  return { ...result, url: `${base}/referral-card/${result.previewId}` };
+}
 export const previewInvitation = (token) => request("/invitations/preview", { data: { token }, publicRoute: true });
 export const updateInvitation = (action, token, details) => request(`/invitations/${action}`, { data: { token, ...details } });
 export const updateConnectionProfileSharing = (fields) => request("/family-connection/profile-sharing", { data: { fields } });

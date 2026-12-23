@@ -18,6 +18,7 @@ import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
 from invitation_card import render_invitation_card
+from referral_card import render_referral_card
 from botocore.exceptions import ClientError
 from botocore.config import Config
 
@@ -435,6 +436,8 @@ def lambda_handler(event, _context):
             return render_invitation_card(event, get=get, active_invite=active_invite, now=now,
                                           web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""),
                                           members=members, s3=s3, photo_bucket=photo_bucket)
+        if route in {"GET /referral-card/{previewId}", "GET /referral-card/{previewId}/image.jpg"}:
+            return render_referral_card(event, get=get, web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""))
         if route == "POST /invitations/preview":
             invitation = get(invite_key(body.get("token")))
             if not active_invite(invitation, now):
@@ -494,6 +497,14 @@ def lambda_handler(event, _context):
         account = profile(user)
         if not account:
             return reply(403, {"message": "Complete FamilyKit registration first."})
+        if route == "POST /referrals":
+            name = " ".join(str(account.get("yourName") or "").split())[:100]
+            if not name:
+                return reply(409, {"message": "Add your name in Profile Settings first."})
+            preview_id = secrets.token_hex(32)
+            table.put_item(Item={"pk": "REFERRAL#" + preview_id, "inviterName": name, "createdAt": now},
+                           ConditionExpression=Attr("pk").not_exists())
+            return reply(201, {"previewId": preview_id, "inviterName": name})
         if route and route.split(" ", 1)[-1].startswith("/dependent-profiles"):
             return dependent_sharing(route, body, user, db=db, table=table, members=members, s3=s3,
                                      photo_bucket=photo_bucket, family_record=family_record, profile=profile,

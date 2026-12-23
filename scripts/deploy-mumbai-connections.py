@@ -79,8 +79,10 @@ gateway = api.create_api(Name=NAME, ProtocolType="HTTP", CorsConfiguration={"All
 api_id = gateway["ApiId"]
 authorizer = api.create_authorizer(ApiId=api_id, Name="MumbaiCognito", AuthorizerType="JWT", IdentitySource=["$request.header.Authorization"], JwtConfiguration={"Audience": [CLIENT], "Issuer": f"https://cognito-idp.{REGION}.amazonaws.com/{POOL}"})["AuthorizerId"]
 integration = api.create_integration(ApiId=api_id, IntegrationType="AWS_PROXY", IntegrationUri=function["FunctionArn"], PayloadFormatVersion="2.0")["IntegrationId"]
-public = ["GET /founding", "GET /invite-card/{previewId}", "GET /invite-card/{previewId}/image.jpg", "POST /invitations/preview"]
+public = ["GET /founding", "GET /invite-card/{previewId}", "GET /invite-card/{previewId}/image.jpg", "POST /invitations/preview",
+          "GET /referral-card/{previewId}", "GET /referral-card/{previewId}/image.jpg"]
 protected = ["GET /family-connection", "GET /family-connection/events", "GET /family-connection/contacts", "GET /dependent-profiles"]
+protected += ["POST /referrals"]
 protected += ["POST /invitations" + suffix for suffix in ("", "/shared", "/cancel", "/decline", "/review", "/accept")]
 protected += ["POST /family-connection/" + action for action in ("profile-sharing", "disconnect", "link-profile")]
 protected += ["POST /dependent-profiles/" + action for action in ("permissions", "grant", "open", "edit", "photo", "document")]
