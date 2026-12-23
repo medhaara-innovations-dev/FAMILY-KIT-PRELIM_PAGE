@@ -876,9 +876,9 @@ export default function CategoriesPage() {
     else if (householdAssetId) openSection(section?.[0]);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType) openSection(section?.[0]);
-    else if (educationJourney || householdJourney || mainCategory) navigate("/categories", { state: { selectedFamily } });
+    else if (educationJourney || householdJourney || mainCategory) navigate("/categories", { state: { selectedFamily: "all-family" } });
     else if (section) openSection();
-    else navigate("/categories", { state: { selectedFamily } });
+    else navigate("/categories", { state: { selectedFamily: "all-family" } });
   }
 
   function openVehicleTravelGroup(card, original) {
