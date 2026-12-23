@@ -161,7 +161,7 @@ function WhyFamilyKitSection({ mobile = false }) {
         <h2 className="why-familykit-heading">
           Your family&apos;s life is connected.
           <br />
-          But its <span>information is scattered.</span>
+          But its <span>information is ScattereD.</span>
         </h2>
 
         <p className="why-familykit-intro">
