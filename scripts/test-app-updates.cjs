@@ -53,6 +53,11 @@ async function run() {
       }
       await page.goto(`${origin}/login?test=preserved`);
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      if (staleWorker) {
+        // Model an installed PWA that still uses the pre-migration worker URL.
+        await page.evaluate(() => navigator.serviceWorker.register('/service-worker.js', { scope: '/', updateViaCache: 'none' }));
+        await page.waitForFunction(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname === '/service-worker.js');
+      }
       await page.evaluate(async () => {
         sessionStorage.setItem('update-test', 'preserved');
         localStorage.setItem('update-profile-test', 'preserved');
@@ -75,7 +80,6 @@ async function run() {
       await update.waitFor({ timeout: 15000 });
       const box = await page.locator('.fk-app-update').boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= page.viewportSize().width);
-      if (!staleWorker) await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
       await page.context().setOffline(true);
       await update.click();
       await page.getByText('Connect to the internet to update FamilyKit.').waitFor();
@@ -94,7 +98,7 @@ async function run() {
       assert.equal(await page.evaluate(() => localStorage.getItem('update-profile-test')), 'preserved');
       assert.equal(await page.evaluate(async () => Boolean(await caches.match('/assets/old-release.js'))), false);
       assert.equal(await page.evaluate(async () => Boolean(await caches.match('/unrelated-test'))), true);
-      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.waitForFunction(version => navigator.serviceWorker.controller?.scriptURL.includes(`service-worker.${version}.js`), newVersion);
       await page.waitForTimeout(300);
       assert.equal(await update.count(), 0);
       await page.reload();

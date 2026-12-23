@@ -5,7 +5,7 @@ const appRoutePatterns = APP_ROUTES.map(path => new RegExp('^' + path.replace(/:
 self.addEventListener("install", (event) => {
   // Cache only the offline notice. Precaching a full release can fail when
   // Amplify still routes asset requests to the previous deployment.
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(offlinePage)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(offlinePage)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

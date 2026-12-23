@@ -36,11 +36,12 @@ function familyKitServiceWorker() {
         .update(assets.join("\n"))
         .digest("hex").slice(0, 16);
 
-      this.emitFile({
-        type: "asset",
-        fileName: "service-worker.js",
-        source: `const CACHE = "familykit-shell-${version}";\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`,
-      });
+      const workerSource = `const CACHE = "familykit-shell-${version}";\nconst APP_ROUTES = ${JSON.stringify(appRoutes)};\n${worker}`;
+      // Retain the stable URL for existing installations and publish a unique
+      // worker URL for this release so a stale CDN entry cannot pin its script.
+      for (const fileName of ["service-worker.js", `service-worker.${buildVersion}.js`]) {
+        this.emitFile({ type: "asset", fileName, source: workerSource });
+      }
       this.emitFile({ type: "asset", fileName: "app-version.json",
         source: JSON.stringify({ version: buildVersion }) });
     },
