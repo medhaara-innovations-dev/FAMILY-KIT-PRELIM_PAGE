@@ -1474,7 +1474,6 @@ export default function CategoriesPage() {
                                 name={holder.name} refreshKey={familyRetry} className="fk-cat-identity-owner-avatar" />
                             </span>)}
                           </span>
-                          <small>{holders.map(({ label }) => label).join(", ")}</small>
                         </span>}
                       </button>;
                     })}
