@@ -22,6 +22,7 @@ import {
   Plus,
   CalendarDays,
   History,
+  KeyRound,
   Landmark,
   ReceiptText,
   BookMarked,
@@ -186,6 +187,15 @@ export const categories = [
     color: "#78B219",
     route: "/notes",
     loadRecords: async () => (await getNotes()).notes || [],
+  },
+  {
+    // End-to-end encrypted (Secure Vault Phase 2). Never shared, so no record count.
+    name: "Passwords",
+    Icon: KeyRound,
+    background: "#EBE6F7",
+    color: "#2D0B84",
+    route: "/passwords",
+    tileLabel: "End-to-end encrypted",
   },
   {
     name: "Property",
@@ -624,7 +634,7 @@ export default function CategoriesPage() {
 
   const documentCount = documentsError ? null : selectedDocuments?.length;
   const otherFamilySelected = !["all-family", SELF_PROFILE_ID].includes(selectedFamily);
-  const isPersonalCategory = (category) => category.route === "/diary" || category.route === "/notes";
+  const isPersonalCategory = (category) => ["/diary", "/notes", "/passwords"].includes(category.route);
 
   function countForCategory(category) {
     if (category.route === "/documents") return documentCount;
@@ -1760,7 +1770,7 @@ export default function CategoriesPage() {
                   </span>
 
                   <span className="fk-cat-card-count">
-                    {otherFamilySelected && isPersonalCategory(category) ? "Personal" : categoryCountLabel(countForCategory(category))}
+                    {otherFamilySelected && isPersonalCategory(category) ? "Personal" : category.tileLabel || categoryCountLabel(countForCategory(category))}
                   </span>
                 </button>
               );

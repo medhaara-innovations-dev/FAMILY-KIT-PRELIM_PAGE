@@ -69,6 +69,16 @@ Rules: ownership comes only from the JWT `sub`. Item IDs are UUIDs. Ciphertext f
 - `src/vault/CardWalletPage.jsx` at `/cards`: setup, unlock, list, add or edit, reveal, copy, delete, reset.
 - Money → Cards opens `/cards`.
 
+## Frontend (Phase 2: Passwords)
+
+- **Passwords** is its own main category (tile on Categories, route `/passwords`), not a Money subcategory, because most logins are not financial and the category stays out of Access & Permissions.
+- Password items live in the same vault and use the same key as cards. The decrypted item has `kind: "password"`; items without a `kind` (saved in Phase 1) are cards. The server cannot see the kind, so no backend change was needed.
+- `src/vault/vaultShared.jsx`: setup, unlock, recovery and reset screens plus `useVaultItems(kind)`, shared by both pages.
+- `src/vault/PasswordsPage.jsx`: list with search and type chips (Banking, Email, Social, Shopping, Wi-Fi, Government, Work, Other), add or edit with a generator, detail with timed reveal. Showing, copying or editing a password needs a recent passphrase check; the clipboard clears after 30 seconds. Website links open only for http and https.
+- `src/vault/passwordTools.js`: unbiased generator, strength label, safe URL and search helpers (`node --test src/vault/passwordTools.test.mjs`).
+- Cards and passwords share the 200-item vault limit.
+- Still open from the original Phase 2 list: biometric unlock and scanner refusal of payment cards.
+
 ## Verification
 
 - Crypto round-trip, tamper, wrong-passphrase and recovery tests (`node --test src/vault/vaultCrypto.test.mjs`).
