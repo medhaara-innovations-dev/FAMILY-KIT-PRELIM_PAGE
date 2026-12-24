@@ -8,6 +8,24 @@ import document_duplicates
 
 
 class BankDetailsTests(unittest.TestCase):
+    def test_bank_list_groups_only_verified_matches_without_exposing_account_numbers(self):
+        groups = {}
+
+        def summary(doc, member="self", name="Mock Bank", number="000012345678"):
+            extracted = bank.project({"bankName": name, "account number": number, "holders": "Test Holder",
+                                      "accountType": "Savings", "branch": "Private branch"})
+            extracted["documentKind"] = "Bank Statement"
+            return bank.list_summary({"memberId": member, "documentId": doc, "extracted": extracted}, groups)
+
+        self.assertEqual(summary("first"), {"bankName": "Mock Bank", "accountType": "Savings",
+            "holders": "Test Holder", "suffix": "5678", "documentKind": "Bank Statement", "groupId": "first"})
+        self.assertEqual(summary("second", name="MOCK BANK")["groupId"], "first")
+        self.assertEqual(summary("different", number="999912345678")["groupId"], "different")
+        self.assertEqual(summary("another", name="Another Bank")["groupId"], "another")
+        self.assertEqual(summary("family", member="sibling")["groupId"], "family")
+        self.assertNotIn("groupId", summary("missing", name=None))
+        self.assertNotIn("groupId", summary("masked", number="5678"))
+
     def test_approved_fields_and_masking(self):
         extracted = bank.project({"bankName": "Fixture Bank", "holders": "First Holder, Second Holder",
             "account number": "000012345678", "ifsc": "TEST0000001", "branch": "Fixture Branch",

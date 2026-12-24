@@ -47,7 +47,7 @@ function IdentityNumberCaption({ item, title }) {
   return <span>{title}{displayedNumber && `: ${displayedNumber}`}</span>;
 }
 
-export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen, moneyCard = false,
+export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen, moneyCard = false, bankPreview = false,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
   profilePreview = false, allowShare = canUseDocumentAction(item, "share"),
   allowDownload = canUseDocumentAction(item, "download"), sharedActionUrl,
@@ -292,13 +292,13 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     </section>;
   }
   return <section className="fk-cat-document-groups fk-saved-preview" aria-label="Uploaded document pages">
-    {(holder || profileLabel || suffix) && <div className="fk-saved-preview-summary">
+    {!bankPreview && (holder || profileLabel || suffix) && <div className="fk-saved-preview-summary">
       <span>{holder}{holder && profileLabel ? " · " : ""}{profileLabel}</span>
       {suffix && <small>•••• {suffix}</small>}
     </div>}
-    <div className="fk-saved-preview-summary"><strong>{imageScan ? "Uploaded images" : "Document preview"}</strong>
+    {!bankPreview && <div className="fk-saved-preview-summary"><strong>{imageScan ? "Uploaded images" : "Document preview"}</strong>
       {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}
-    </div>
+    </div>}
     {!pages && !error && <p role="status">Loading preview...</p>}
     {imagePager && pages?.length > 0 && <>
       <div className="fk-education-image-page" onTouchStart={(event) => {
@@ -330,7 +330,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
           : total === 1 ? "Uploaded image" : `Image ${index + 1}`
         : education || profilePreview ? `Page ${index + 1}` : title;
       return <article key={url} className="fk-cat-document-group">
-        <strong>{label}</strong>
+        {!bankPreview && <strong>{label}</strong>}
         {openPage(url, label)}
       </article>;
     })}
@@ -341,15 +341,15 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     {error && <p role="alert">{error}</p>}
       {!profilePreview && <SharedDocumentMutations item={item} />}
     <footer className={education ? "fk-cat-document-group fk-education-viewer-actions" : "fk-cat-document-group"}>
-      <div className="fk-saved-preview-summary"><strong>{item.fileName}</strong>
+      {!bankPreview && <div className="fk-saved-preview-summary"><strong>{item.fileName}</strong>
         {total > 0 && <small>{total} {imageScan ? (total === 1 ? "image" : "images") : (total === 1 ? "page" : "pages")}</small>}
-      </div>
+      </div>}
       <div className="fk-cat-document-actions">
         {allowDownload && <button type="button" disabled={busy} onClick={() => action("download")}><Download size={18} aria-hidden="true" /> Download</button>}
         {canShare && <button type="button" className="fk-document-primary" disabled={busy} onClick={() => action("share")}><Share2 size={18} aria-hidden="true" /> Share</button>}
         {education && <button type="button" disabled={busy} onClick={() => action("details")}>Details</button>}
       </div>
-      {!education && item.scanStatus === "READY" && <div className="fk-cat-document-actions">
+      {!bankPreview && !education && item.scanStatus === "READY" && <div className="fk-cat-document-actions">
         <button type="button" className="fk-document-primary" disabled={busy} onClick={() => action("details")}>Extracted details</button>
       </div>}
     </footer>
@@ -371,6 +371,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
       onCancel={(event) => event.stopPropagation()} onClose={onActionsClose}>
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => actions.current?.close()}><X size={18} aria-hidden="true" /></button>
       <h2>More actions</h2>
+      {bankPreview && !item.sharedSource && item.scanStatus === "READY" &&
+        <button type="button" disabled={busy} onClick={() => fromMenu(() => action("details"))}>Extracted details</button>}
       {item.sharedSource ? <>
         {onProfile && <button type="button" onClick={() => fromMenu(onProfile)}><UserRound size={18} aria-hidden="true" /> View Profile</button>}
         <SharedByRow name={item.sharedByName} />

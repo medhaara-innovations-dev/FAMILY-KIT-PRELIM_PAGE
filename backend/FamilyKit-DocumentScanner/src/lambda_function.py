@@ -701,6 +701,8 @@ def extract_bank_details(media):
         **fields, "holders": ", ".join(names), "account number": fields.get("accountNumber"),
     }, labels)
     joint = safe_text(fields.get("ownership"))
+    if payload.get("documentKind") in ("Bank Statement", "Bank Passbook", "Cancelled Cheque"):
+        extracted["documentKind"] = payload["documentKind"]
     return extracted, None, {"category": "Finance & Tax", "subcategory": "Bank Accounts",
         "subject": {"name": names[0] if names else None, "dateOfBirth": None},
         "people": [{"name": name, "filingRole": "joint"} for name in names] if (joint or "").casefold() == "joint" else []}
@@ -2415,6 +2417,8 @@ def save_review(key, item, data):
                         raise InvalidRequest("The masked account number cannot be edited.")
                     after["value"] = bank_details_extraction.account_number(original)
             reviewed = bank_details_extraction.project_saved(edited)
+            if original.get("documentKind"):
+                reviewed["documentKind"] = original["documentKind"]
             keys = {row["fieldKey"] for row in reviewed["details"]}
             if any(row["value"] and row["fieldKey"] not in keys for row in edited["details"]):
                 raise InvalidRequest("Check the bank account details.")
@@ -2653,6 +2657,7 @@ def api(event):
     route = event["routeKey"]
     if route == "GET /scans":
         args = {"KeyConditionExpression": Key("userId").eq(user)}
+        account_groups = {}
         items = []
         query = event.get("queryStringParameters") or {}
         if query.get("household"):
@@ -2684,6 +2689,9 @@ def api(event):
                     summary = public(item)
                     if not drafts and item.get("category") == "Identity & Personal" and item.get("extracted"):
                         summary["identitySummary"] = identity_list_summary(item)
+                    elif (not drafts and item.get("scanStatus") == "READY"
+                          and (item.get("extracted") or {}).get("documentType") == bank_details_extraction.TYPE):
+                        summary["bankSummary"] = bank_details_extraction.list_summary(item, account_groups)
                     items.append(summary)
             if "LastEvaluatedKey" not in page:
                 break

@@ -456,6 +456,11 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(self.request(path)[1]["extracted"], saved["extracted"])
         self.assertEqual(self.request(f"{PREFIX}/metrics")[1], before)
+        listed = self.request(f"{PREFIX}/scans")[1]["documents"]
+        account = next(row for row in listed if row["documentId"] == saved["documentId"])
+        self.assertEqual(account["bankSummary"]["suffix"], "5678")
+        self.assertEqual(account["bankSummary"]["accountType"], "Current")
+        self.assertNotIn("000012345678", json.dumps(listed))
         statement_path, statement = self.scan("bank-statement")
         self.assertEqual(statement["extracted"]["documentType"], "Bank Details")
         status, duplicate = self.request(statement_path + "/review", {"duplicateAction": "check"})

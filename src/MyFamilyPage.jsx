@@ -26,7 +26,9 @@ import { connectionsEnabled, listSharedDependents } from "./api/familyConnection
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listEvents } from "./api/eventsApi.js";
 import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
-import { calendarHorizon, occurrenceList, formatEventDate } from "./eventDates.js";
+import { calendarHorizon, formatEventDate } from "./eventDates.js";
+import { scannerRequest } from "./api/documentScannerApi.js";
+import { homeSchedule } from "./components/homeSchedule.mjs";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
@@ -52,7 +54,7 @@ function UpcomingEventCard({ event, today, onOpen }) {
         <span className="fk-dash-upcoming-meta">
           <span className="fk-dash-upcoming-avatar"><UserRound size={14} aria-hidden="true" /></span>
           <span>
-            <b>You (Self)</b>
+            <b>{event.label || "You (Self)"}</b>
             <small><time dateTime={event.startDate}>{formatEventDate(event.startDate)}</time> · {timing}</small>
           </span>
         </span>
@@ -165,7 +167,36 @@ export default function MyFamilyPage() {
     sessionStorage.getItem("familykit_refresh_token")
   );
 
-  const { documents } = useDocuments(hasSession, true);
+  const { documents, error: documentError } = useDocuments(hasSession, true);
+  const [dueDocs, setDueDocs] = useState([]);
+  const [dueStatus, setDueStatus] = useState("");
+  useEffect(() => {
+    if (!hasSession || !documents) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const queue = documents.filter(doc => doc.scanStatus === "READY" && !doc.reviewPending);
+    const loaded = [];
+    let failed = false;
+    setDueDocs([]);
+    setDueStatus(queue.length ? "Checking document due dates…" : "");
+    async function load() {
+      while (!signal.aborted && queue.length) {
+        const doc = queue.shift();
+        try {
+          const details = await scannerRequest("/" + encodeURIComponent(doc.documentId), { signal });
+          loaded.push({ ...doc, ...details });
+        } catch {
+          failed = true;
+        }
+      }
+    }
+    Promise.all(Array.from({length: Math.min(4, queue.length)}, load)).then(() => {
+      if (signal.aborted) return;
+      setDueDocs(loaded);
+      setDueStatus(failed ? "Some document due dates could not be checked." : "");
+    });
+    return () => controller.abort();
+  }, [documents, hasSession]);
   const firstDocument = documents?.length === 0;
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
 
@@ -183,17 +214,16 @@ export default function MyFamilyPage() {
     .filter(({ id }) => !readReminders.has(id)).length;
   const today = localDate.format(reminderClock);
   const tomorrow = calendarHorizon(today, 1);
-  const scheduledItems = occurrenceList(calendarEvents, today, "9999-12-31", calendarHorizon(today, 366))
-    .filter((event) => !event.completed && event.startDate >= today);
+  const scheduledItems = homeSchedule(calendarEvents, dueDocs, today);
   const attentionItems = scheduledItems.filter((event) => event.startDate <= tomorrow);
-  const comingUpItems = scheduledItems.filter((event) => event.startDate > tomorrow).slice(0, 3);
+  const comingUpItems = scheduledItems;
 
   const renderEventCard = (event) => (
     <UpcomingEventCard
       key={`${event.eventId}-${event.occurrenceDate || ""}`}
       event={event}
       today={today}
-      onOpen={() => navigate("/events", { state: {
+      onOpen={() => event.route ? navigate(event.route) : navigate("/events", { state: {
         eventDate: event.startDate,
         reminderEventId: event.eventId,
         reminderOccurrence: event.occurrenceDate,
@@ -531,6 +561,7 @@ export default function MyFamilyPage() {
 
         <section className="fk-dash-section fk-dash-events-section">
           <SectionTitle title="Coming Up" onViewAll={() => navigate("/events")} />
+          {(documentError || dueStatus) && <p role="status">{documentError ? "Document due dates unavailable." : dueStatus}</p>}
 
           {comingUpItems.length ? (
             <div className="fk-dash-upcoming-list">
@@ -542,8 +573,7 @@ export default function MyFamilyPage() {
                 <CalendarDays size={20} aria-hidden="true" />
                 {upcomingStatus || (
                   <div>
-                    <strong>No upcoming items yet.</strong>
-                    <div>Events, renewals and important dates will appear here.</div>
+                    <strong>No upcoming items in the next 30 days.</strong>
                   </div>
                 )}
               </div>

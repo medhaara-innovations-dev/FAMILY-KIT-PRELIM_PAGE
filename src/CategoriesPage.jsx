@@ -3,6 +3,7 @@ import DocumentScopeActions from "./components/DocumentScopeActions.jsx";
 import { moneySection, documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
 import { MoneyGrid, moneyGroups, moneyGroupOf } from "./components/MoneyGrid.jsx";
 import { MoneyRecords, MoneySort } from "./components/MoneyRecords.jsx";
+import BankAccounts from "./components/BankAccounts.jsx";
 
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -338,7 +339,7 @@ export default function CategoriesPage() {
   const originalsMemberId = healthMain || memberDocumentsOpen ? params.get(originalsMemberParam) : null;
   const memberOriginalsOpen = originalsMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
-  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile) || section?.[0] === identitySection || insuranceDocumentsOpen;
+  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(vehicleTravelTile) || section?.[0] === identitySection || insuranceDocumentsOpen || section?.[0] === "Money";
   const [selfProfile, setSelfProfile] = useState(null);
   useEffect(() => {
     if (!loadSelfProfile) return;
@@ -857,6 +858,10 @@ export default function CategoriesPage() {
 
   function goBack() {
     setDownloadError("");
+    if (bankPage) {
+      setSearchOpen(false);
+      setSearchText("");
+    }
     if (!documentsOpen) navigate("/my-family");
     else if (billHistoryOpen) {
       setSearchOpen(false);
@@ -884,6 +889,7 @@ export default function CategoriesPage() {
     else if (vehicleTravelTile && !recordId && !showingAttention) setParams({ section: vehicleTravelFolder });
     else if (vehicleId) openVehicleOriginals(recordId && { id: vehicleId, title: state?.vehicleTitle });
     else if (householdAssetId) openSection(section?.[0]);
+    else if (bankPage && recordId) setParams({ section: "Money", group: "Bank Accounts" });
     else if (moneyGroup && recordId) selectMoneyFilter(moneyFilter);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType || moneyGroup) openSection(section?.[0]);
@@ -963,7 +969,8 @@ export default function CategoriesPage() {
     setDownloadError("");
     try {
       await deleteDocument(documentId);
-      openSection(section?.[0]);
+      if (bankPage) goBack();
+      else openSection(section?.[0]);
     } catch (error) {
       setDownloadError(error.message);
     } finally {
@@ -1010,6 +1017,13 @@ export default function CategoriesPage() {
 
   const identityTypeMenu = identityOpen && Boolean(selectedType) && !showingAttention;
   const moneyDetail = financeOpen && !mainCategory && record && moneyGroupOf(record);
+  const bankPage = !showingAttention && (moneyDetail || moneyGroup) === "Bank Accounts";
+  const bankMember = bankPage && record?.memberId;
+  const bankRecords = bankPage && selectedDocuments?.filter(item =>
+    documentSection(item) === "Money" && moneyGroupOf(item) === "Bank Accounts" &&
+    (!record || item.documentId === record.documentId ||
+      (!item.sharedSource && !record.sharedSource && !item.reviewPending && item.memberId === record.memberId &&
+        record.bankSummary?.groupId && item.bankSummary?.groupId === record.bankSummary.groupId)));
   const moneyOverview = financeOpen && !mainCategory && !selectedType && !moneyGroup && !recordId && !showingAttention;
   const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !financeOpen && !mainCategory && !recordId && !showingAttention &&
     !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
@@ -1031,7 +1045,7 @@ export default function CategoriesPage() {
 
   return (
     <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}${billsMain ? " fk-cat-page--bills" : ""}${emptyBills ? " fk-cat-page--bills-empty" : ""}`}>
-      <div className="fk-cat-container">
+      <div className={bankPage ? "fk-cat-container bank-page" : "fk-cat-container"}>
         <div className="fk-cat-top fk-glass-header">
 
           {/* ==========================================
@@ -1064,7 +1078,7 @@ export default function CategoriesPage() {
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><Ellipsis size={20} aria-hidden="true" /></button>}
-              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && !recordId && !householdAssetId && <button
+              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1132,7 +1146,7 @@ export default function CategoriesPage() {
               SEARCH
               ========================================== */}
 
-          {!identityTypeMenu && !recordId && !householdAssetId && searchOpen && (
+          {!identityTypeMenu && (!recordId || bankPage) && !householdAssetId && searchOpen && (
             <div className="fk-cat-search-panel">
               <Search size={17} />
 
@@ -1170,17 +1184,18 @@ export default function CategoriesPage() {
             </p>
 
             <div className="fk-cat-filter-scroll">
-              {visibleFamilyFilters.filter(({ id }) => !educationMember || id !== "all-family").map((filter) => (
+              {visibleFamilyFilters.filter(({ id }) => !(educationMember || bankMember) || id !== "all-family").map((filter) => (
                 <button
                   key={filter.id}
                   type="button"
                   className={`fk-cat-filter ${
-                    (educationMemberId || selectedFamily) === filter.id
+                    (bankMember || educationMemberId || selectedFamily) === filter.id
                       ? "fk-cat-filter-active"
                       : ""
                   }`}
                   onClick={() => {
                     if (educationMember) { selectEducationMember(filter.id); return; }
+                    if (bankMember === filter.id) return;
                     if (moneyDetail) setParams({ section: "Money", group: moneyDetail });
                     if (filter.id !== selectedFamily && identityOpen && recordId) openSection(identitySection, null, selectedType);
                     if (warrantyOriginalsId && filter.id !== selectedFamily) openWarrantyOriginals(null);
@@ -1196,7 +1211,7 @@ export default function CategoriesPage() {
                     setSelectedFamily(filter.id);
                   }}
                   aria-pressed={
-                    (educationMemberId || selectedFamily) === filter.id
+                    (bankMember || educationMemberId || selectedFamily) === filter.id
                   }
                 >
                   {/*
@@ -1216,7 +1231,7 @@ export default function CategoriesPage() {
                     </span>
                   )}
 
-                  <span>{filter.label}</span>
+                  <span>{bankPage && filter.id === SELF_PROFILE_ID ? "Self(Me)" : filter.label}</span>
                 </button>
               ))}
             </div>
@@ -1248,7 +1263,7 @@ export default function CategoriesPage() {
           )}
 
           {!vehicleTravelGroupId && !legalGroup && !propertyGroupId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
-            {moneyDetail === "Bank Accounts" ? "All Documents" : moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || vehicleTravelOpen ? ":" : ""} ${selectedLabel}`}
+            {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || vehicleTravelOpen ? ":" : ""} ${selectedLabel}`}
               {matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {billsMain
                 ? sectionDocuments.length === 1 ? "Bill" : "Bills" : healthMain
                 ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
@@ -1370,7 +1385,18 @@ export default function CategoriesPage() {
                   <FullDocumentViewer key={legalRecord.documentId} item={legalRecord} title={healthDocumentName(legalRecord)}
                     originalUrl={healthOriginalUrl} onClose={goBack} />
                   : <p role="status">This document is unavailable for the selected profile.</p>
-                ) : recordId ? (record ? <MoneyRecords group={moneyDetail} record={record} profiles={familyFilters}
+                ) : bankPage && (!recordId || record) ? <BankAccounts key={recordId || "list"}
+                  records={bankRecords} record={record} query={query} label={selectedLabel}
+                  profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
+                  open={item => {
+                    setSearchOpen(false);
+                    setSearchText("");
+                    if (item.reviewPending) navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } });
+                    else openSection("Money", item.documentId);
+                  }}
+                  onProfile={openDocumentProfile} manage={documentAccessAction} upload={openUpload}
+                  remove={removeDocument} onDeleted={goBack}/>
+                : recordId ? (record ? <MoneyRecords group={moneyDetail} record={record} profiles={familyFilters}
                   actions={() => setPreviewActionsId(record.documentId)}>{(
                   billsMain ? <BillDetails key={record.documentId} item={record} profileLabel={profileLabel(record.memberId)}
                     onPaymentDone={() => {
@@ -1752,7 +1778,7 @@ export default function CategoriesPage() {
           BOTTOM NAVIGATION
           ========================================== */}
 
-      <FamilyBottomNav active="category" hideNavigation={Boolean(vehicleTravelGroupId || folderOriginalsOpen || legalGroup || propertyGroupId || (billsMain && recordId))} />
+      <FamilyBottomNav active="category" hideNavigation={Boolean(bankPage || vehicleTravelGroupId || folderOriginalsOpen || legalGroup || propertyGroupId || (billsMain && recordId))} />
       {documentScope && <DocumentScopeActions scope={documentScope} profiles={familyFilters}
         canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
       {legalActionsOpen && legalActionRecords?.length > 0 && <VehicleRecordActions
