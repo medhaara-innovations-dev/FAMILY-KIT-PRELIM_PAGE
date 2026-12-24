@@ -76,3 +76,18 @@ export function WhatsAppLogo({ size = "1em", ...props }) {
 export const FacebookLogo = (props) => <FaFacebook color="#1877f2" aria-hidden="true" {...props} />;
 export const InstagramLogo = (props) => <FaInstagram color="#c13584" aria-hidden="true" {...props} />;
 export const LinkedInLogo = (props) => <FaLinkedin color="#0a66c2" aria-hidden="true" {...props} />;
+
+export function MoneyIcon({ size = "1em", strokeWidth = 1.3, ...props }) {
+  // Kept simple so it stays readable at small sizes (26px document tiles).
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <g stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.5 8 13 4.6a1 1 0 0 1 1.3.6L15.4 8" />
+        <path d="M14 18.5H4a1.5 1.5 0 0 1-1.5-1.5V9.5A1.5 1.5 0 0 1 4 8h12a1.5 1.5 0 0 1 1.5 1.5v2.3" />
+        <path d="M7.8 10.6h3.4M7.8 12.3h3.4M8.6 10.6c1.8 0 1.8 3.4 0 3.4h-.8l2.6 2.4" />
+        <ellipse cx="18.6" cy="14.2" rx="2.9" ry="1.1" />
+        <path d="M15.7 14.2v4.6c0 .6 1.3 1.1 2.9 1.1s2.9-.5 2.9-1.1v-4.6M15.7 16.5c0 .6 1.3 1.1 2.9 1.1s2.9-.5 2.9-1.1" />
+      </g>
+    </svg>
+  );
+}

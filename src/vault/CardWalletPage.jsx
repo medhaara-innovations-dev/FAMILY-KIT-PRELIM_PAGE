@@ -15,7 +15,27 @@ const digits = value => String(value || "").replace(/\D/g, "");
 const last4 = card => digits(card.number).slice(-4);
 const grouped = number => digits(number).replace(/(\d{4})(?=\d)/g, "$1 ");
 const masked = card => `•••• ${last4(card) || "····"}`;
-const emptyCard = { bank: "", cardType: "Credit", network: "", holder: "", number: "", expiry: "", cvv: "", pin: "", notes: "" };
+const emptyCard = { bank: "", cardType: "Credit", network: "", holder: "", relation: "Self", number: "", expiry: "", cvv: "", pin: "", notes: "" };
+const RELATIONS = ["Self", "Spouse", "Father", "Mother", "Son", "Daughter", "Brother", "Sister", "Other"];
+
+/** Card face from the approved "Credit Card / List Item" design. The number stays masked until revealed. */
+function CardFace({ card, revealed = false }) {
+  return <div className="fk-card-face" data-network={card.network}>
+    <div className="fk-card-face-top">
+      <span className="fk-card-face-bank">{card.bank}</span>
+      <span className="fk-card-face-network">{card.network || card.cardType}{card.network && card.cardType && <small>{card.cardType}</small>}</span>
+    </div>
+    <strong className="fk-card-face-number">{revealed ? grouped(card.number) : `**** **** ****${last4(card)}`}</strong>
+    <hr />
+    <div className="fk-card-face-bottom">
+      <div>
+        <small>Card Holder Name</small>
+        <p>{card.holder || "—"}<span className="fk-card-face-pill">{card.relation || "Self"}</span></p>
+      </div>
+      <div className="fk-card-face-expiry"><small>Expiry Date</small><p>{card.expiry || "—"}</p></div>
+    </div>
+  </div>;
+}
 
 // ------------------------------------------------------------- card editor
 
@@ -63,6 +83,8 @@ function CardEditor({ entry, onSaved, onCancel }) {
         <option value="">Choose</option><option>Visa</option><option>Mastercard</option><option>RuPay</option>
         <option>American Express</option><option>Diners Club</option><option>Other</option></select></Field>
       <Field label="Name on card"><input value={card.holder} onChange={set("holder")} autoComplete="off" /></Field>
+      <Field label="Card holder is"><select value={card.relation || "Self"} onChange={set("relation")}>
+        {RELATIONS.map(option => <option key={option}>{option}</option>)}</select></Field>
       <Field label="Card number"><input inputMode="numeric" autoComplete="off" value={grouped(card.number)}
         onChange={event => setCard(current => ({ ...current, number: digits(event.target.value).slice(0, 19) }))} /></Field>
       <Field label="Expiry (MM/YY)"><input inputMode="numeric" autoComplete="off" placeholder="MM/YY" value={card.expiry}
@@ -149,10 +171,7 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
   ];
 
   return <section className="fk-wallet-card">
-    <div className="fk-wallet-visual" data-network={card.network}>
-      <span>{card.bank}</span><strong>{revealed ? grouped(card.number) : masked(card)}</strong>
-      <small>{card.holder || " "}</small><em>{[card.cardType, card.network].filter(Boolean).join(" · ")}</em>
-    </div>
+    <CardFace card={card} revealed={revealed} />
 
     {confirming ? <form className="fk-wallet-confirm" onSubmit={event => {
       event.preventDefault();
@@ -232,11 +251,10 @@ export default function CardWalletPage() {
       {entries === null ? <p role="status">Decrypting your cards…</p> : entries.length === 0
         ? <div className="fk-wallet-card fk-wallet-empty"><CreditCard size={28} aria-hidden="true" />
           <p>No cards yet. Add your credit and debit cards so you can check out online without carrying them.</p></div>
-        : entries.map(entry => <button key={entry.itemId} type="button" className="fk-wallet-row"
+        : entries.map(entry => <button key={entry.itemId} type="button" className="fk-card-face-button"
+          aria-label={`${entry.card.bank} card ending ${last4(entry.card) || "unknown"}`}
           onClick={() => setView({ name: "detail", itemId: entry.itemId })} disabled={entry.damaged}>
-          <span className="fk-wallet-row-icon"><CreditCard size={22} aria-hidden="true" /></span>
-          <span><strong>{entry.card.bank}</strong><small>{[entry.card.cardType, entry.card.network, masked(entry.card)].filter(Boolean).join(" · ")}</small></span>
-          {entry.card.expiry && <em>{entry.card.expiry}</em>}
+          <CardFace card={entry.card} />
         </button>)}
     </section>
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}

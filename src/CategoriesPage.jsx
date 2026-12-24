@@ -16,14 +16,12 @@ import {
   Ellipsis,
   ScanLine,
   IdCard,
-  Coins,
   Folder,
   Search,
   Plus,
   CalendarDays,
   History,
   KeyRound,
-  Landmark,
   ReceiptText,
   BookMarked,
   FileText,
@@ -38,7 +36,7 @@ import {
   Plane,
   } from "lucide-react";
 
-import { ImportantContactsIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
+import { ImportantContactsIcon, MoneyIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
 import useDocuments from "./components/useDocuments.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
@@ -141,7 +139,7 @@ export const categories = [
   },
   {
     name: "Money",
-    Icon: Landmark,
+    Icon: MoneyIcon,
     background: "#EFF0FB",
     color: "#283DC6",
   },
@@ -221,7 +219,7 @@ export const categories = [
 export const documentSections = [
   ["Identity & Personal", IdCard, "Documents"],
   ["Education & Career", GraduationCap, "Education"],
-  ["Money", Coins, "Money"],
+  ["Money", MoneyIcon, "Money"],
   ["Insurance", HandHeart, "Insurance"],
   ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
   ["Property & Home", Houses, "Property"],

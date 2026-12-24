@@ -121,3 +121,34 @@
 .fk-emergency-code span { font: 600 13px/1.3 Mulish, sans-serif; color: #4d485a; }
 .fk-emergency-code strong { font: 600 20px/1 ui-monospace, monospace; letter-spacing: .08em; color: #130438; }
 .fk-wallet-emergency-link { justify-self: center; }
+
+/* Card face: approved "Credit Card / List Item" design (lime → lavender → violet). */
+.fk-card-face {
+  container-type: inline-size;
+  position: relative; display: grid; grid-template-rows: auto 1fr auto auto; width: 100%; max-width: 420px; justify-self: center;
+  aspect-ratio: 1.66; padding: 7.5cqw 6.5cqw 6cqw; box-sizing: border-box; overflow: hidden;
+  border: 2px solid #ffffffcc; border-radius: 6.5cqw; color: #1e1446; text-align: left;
+  background: linear-gradient(72deg, #eeff9a 0%, #d9cff5 30%, #a184ec 52%, #6a3be3 76%, #4a19dc 100%);
+  box-shadow: 0 10px 24px #4a19dc33;
+}
+.fk-card-face-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4cqw; }
+.fk-card-face-bank { font: 600 7.2cqw/1.15 Poppins, sans-serif; color: #1e1446; overflow-wrap: anywhere; }
+.fk-card-face-network { display: grid; justify-items: end; font: 700 6.2cqw/1.1 Poppins, sans-serif; color: #fff; white-space: nowrap; }
+.fk-card-face-network small { margin-top: 1cqw; font: 500 3.4cqw/1 Poppins, sans-serif; opacity: .9; }
+.fk-card-face-number {
+  align-self: center; font: 700 6.8cqw/1 Poppins, sans-serif; letter-spacing: .12em; color: #1e1446; white-space: nowrap;
+}
+.fk-card-face hr { width: 100%; margin: 0 0 4.5cqw; border: 0; border-top: 1.5px solid #ffffffb3; }
+.fk-card-face-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqw; }
+.fk-card-face-bottom small { display: block; margin-bottom: 2cqw; font: 500 3.6cqw/1.2 Poppins, sans-serif; }
+.fk-card-face-bottom p { display: flex; align-items: center; flex-wrap: wrap; gap: 2cqw; margin: 0; font: 500 5cqw/1.2 Poppins, sans-serif; }
+.fk-card-face-bottom > div:first-child { min-width: 0; color: #1e1446; }
+.fk-card-face-expiry { text-align: right; color: #fff; }
+.fk-card-face-expiry p { justify-content: flex-end; }
+.fk-card-face-pill {
+  padding: .8cqw 2.6cqw; border: 1px solid #3b22a8; border-radius: 999px; background: #ffffff99;
+  font: 500 3.3cqw/1.2 Poppins, sans-serif; color: #3b22a8;
+}
+.fk-card-face-button { display: grid; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6.5cqw; }
+.fk-card-face-button:focus-visible { outline: 2px solid var(--fk-focus); outline-offset: 3px; }
+.fk-card-face-button:disabled { opacity: .55; cursor: not-allowed; }
