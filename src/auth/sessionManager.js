@@ -138,6 +138,8 @@ export function clearFamilyKitSession() {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   sessionStorage.removeItem(ID_TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+  // Lock the Secure Vault (its key lives only in memory).
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("familykit:signout"));
 }
 
 // ======================================================

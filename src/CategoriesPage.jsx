@@ -1495,7 +1495,9 @@ export default function CategoriesPage() {
                 : moneyOverview ? <MoneyGrid records={sectionDocuments} profiles={familyFilters} query={query}
                   onOpen={group => {
                     setSearchText("");
-                    setParams({ section: "Money", group });
+                    // Payment cards live in the end-to-end encrypted Card Wallet.
+                    if (group === "Cards") navigate("/cards");
+                    else setParams({ section: "Money", group });
                   }} />
                 : identityOverview ? (
                   <div className="fk-cat-document-groups fk-cat-identity-grid" aria-label="Identity and Personal document types">

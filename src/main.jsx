@@ -70,6 +70,7 @@ if (launchUrl.searchParams.has("_fk_update")) {
   }
 }
 
+const CardWalletPage = lazy(() => import("./vault/CardWalletPage.jsx"));
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
 
 function PushSession() {
@@ -132,6 +133,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
         <Route path="/access-permissions" element={<AccessPermissionsPage />} />
+        <Route path="/cards" element={<Suspense fallback={null}><CardWalletPage /></Suspense>} />
         <Route path="/refer-family" element={<ReferFamilyPage />} />
         <Route path="/refer-family/history" element={<ReferFamilyHistoryPage />} />
         <Route path="/help-support" element={<HelpSupportPage />} />
