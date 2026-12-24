@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from "react";
-import { CalendarDays, ChevronRight, Ellipsis, Fuel, IdCard, ShieldCheck, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Calendar, ChevronRight, Ellipsis, Fuel, ShieldCheck } from "lucide-react";
+import { EngineWheelIcon } from "./ReferenceIcons.jsx";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { calendarDate, formatEventDate } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
@@ -43,35 +44,38 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
     : "";
   const registrationDate = normalizedBirthDate(fields.registrationDate);
   const facts = [
-    [CalendarDays, "Register Date", registrationDate.length === 10 ? formatEventDate(registrationDate) : fields.registrationDate],
-    [Settings, "Engine No", powerUnit],
+    [Calendar, "Register Date", registrationDate.length === 10 ? formatEventDate(registrationDate) : fields.registrationDate],
+    [EngineWheelIcon, "Engine No", powerUnit],
     [Fuel, "Fuel", fuelType],
   ].filter(([, , value]) => value);
 
-  return <article className="fk-vehicle-card">
+  return <article className="fk-vehicle-card fk-vehicle-record">
     <header className="fk-vehicle-card-heading">
       <span className="fk-vehicle-card-art" aria-hidden="true" />
       <div className="fk-vehicle-card-identity">
         <h3>{title}</h3>
         {vehicleClass && <span className="fk-vehicle-card-class">{vehicleClass}</span>}
-        {registrationNumber && <p className="fk-vehicle-card-plate"><span>IND</span><strong>{registrationNumber}</strong></p>}
-        {chassisNumber && <p className="fk-vehicle-card-chassis" aria-label={`Chassis number: ${chassisNumber}`}>
-          <IdCard size={13} aria-hidden="true" />{chassisNumber}
+        {(owner || profile) && <p className="fk-vehicle-card-owner">
+          {profile && <ProfileAvatar memberId={profile.id} connectedPhotoUrl={profile.connectedPhotoUrl}
+            name={profile.name || profile.label} className="fk-vehicle-card-avatar" />}
+          {owner && <span>Owner: <strong>{owner}</strong></span>}
         </p>}
         {unavailable && <small role="status">Vehicle details unavailable</small>}
       </div>
       {status && <span className="fk-vehicle-card-status" data-status={status}><ShieldCheck size={13} aria-hidden="true" /> {status}</span>}
     </header>
+    {(registrationNumber || chassisNumber) && <div className="fk-vehicle-card-ids">
+      {registrationNumber && <p className="fk-vehicle-card-plate"><span>IND</span><strong>{registrationNumber}</strong></p>}
+      {chassisNumber && <p className="fk-vehicle-card-chassis" aria-label={`Chassis number: ${chassisNumber}`}>
+      <span className="fk-vehicle-card-id" aria-hidden="true">ID</span>{chassisNumber}
+    </p>}
+    </div>}
     {facts.length > 0 && <dl className="fk-vehicle-card-facts">
-      {facts.map(([Icon, label, value]) => <div key={label}><Icon size={17} aria-hidden="true" />
+      {facts.map(([Icon, label, value]) => <div key={label}><Icon size={20} aria-hidden="true" />
         <div><dt>{label}</dt><dd>{value}</dd></div>
       </div>)}
     </dl>}
     <footer className="fk-vehicle-card-footer">
-      <div className="fk-vehicle-card-owner">{owner && <span>Owner: <strong>{owner}</strong></span>}
-        {profile && <ProfileAvatar memberId={profile.id} connectedPhotoUrl={profile.connectedPhotoUrl}
-          name={profile.name || profile.label} className="fk-vehicle-card-avatar" />}
-      </div>
       <button type="button" className="fk-vehicle-card-view" onClick={() => onView(title)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
       {!item.sharedSource && <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${title}`} aria-haspopup="dialog"
         onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>}

@@ -91,3 +91,27 @@ export function MoneyIcon({ size = "1em", strokeWidth = 1.3, ...props }) {
     </svg>
   );
 }
+
+export function EngineWheelIcon({ size = "1em", strokeWidth = 1.6, ...props }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <g stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round">
+        <circle cx="12" cy="12" r="9.5" />
+        <circle cx="12" cy="12" r="6.5" />
+        <circle cx="12" cy="12" r="1.8" />
+        <path d="M12 10.2V5.5M13.7 12.6l4.5 1.5M10.3 12.6l-4.5 1.5M13.1 13.5l2.8 3.9M10.9 13.5l-2.8 3.9" />
+      </g>
+    </svg>
+  );
+}
+
+export function ServiceToolsIcon({ size = "1em", strokeWidth = 1.6, ...props }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <g stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5 5 0 0 1-6.6 6.6l-8.5 8.5a2.1 2.1 0 0 1-3-3l8.5-8.5a5 5 0 0 1 6.6-6.6z" />
+        <path d="m3 3 1.5 1.5 2.5.5 6 6M15.5 15.5l4.8 4.8a1.5 1.5 0 0 1-2.1 2.1l-4.8-4.8" />
+      </g>
+    </svg>
+  );
+}
