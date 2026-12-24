@@ -1,48 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Copy, CreditCard, EllipsisVertical, Eye, EyeOff, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { CreditCard, EllipsisVertical, Eye, EyeOff, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { deleteVaultItem, downloadVaultBlob, saveVaultItem, uploadVaultBlob } from "../api/vaultApi.js";
 import { blobContext, decryptBytes, encryptBytes, encryptItem, unlockWithPassphrase } from "./vaultCrypto.js";
 import { lockSession, markAuthenticated, onSessionChange, prepareCardImage, recentlyAuthenticated, sessionKey } from "./vaultSession.js";
 import { Field, Header, useBusy, useVaultItems } from "./vaultShared.jsx";
+import { ownerOf, useFamilyOwners } from "./familyOwners.js";
+import CardFamilyList from "./CardFamilyList.jsx";
 import "../MyProfile.css";
 import "./CardWalletPage.css";
 
 const REVEAL_MS = 30 * 1000;
-const CLIPBOARD_MS = 45 * 1000;
 const SIDES = [["front", "Front of card"], ["back", "Back of card"]];
 const digits = value => String(value || "").replace(/\D/g, "");
 const last4 = card => digits(card.number).slice(-4);
 const grouped = number => digits(number).replace(/(\d{4})(?=\d)/g, "$1 ");
-const masked = card => `•••• ${last4(card) || "····"}`;
 const emptyCard = { bank: "", cardType: "Credit", network: "", holder: "", relation: "Self", number: "", expiry: "", cvv: "", pin: "", notes: "" };
-const RELATIONS = ["Self", "Spouse", "Father", "Mother", "Son", "Daughter", "Brother", "Sister", "Other"];
 
-function CopyIcon({ label, copied, onCopy }) {
-  const done = copied === label;
-  return <button type="button" className="fk-card-face-copy" aria-label={done ? `${label} copied` : `Copy ${label}`} onClick={onCopy}>
-    {done ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}</button>;
+/** "SBI" + "Credit" → ["SBI", "Credit Card"]; a trailing "Card" in the bank name is not repeated. */
+function cardTitle(card) {
+  const bank = String(card.bank || "").trim().replace(/\s+cards?$/i, "") || card.bank || "";
+  return [bank, card.cardType ? `${card.cardType} Card` : "Card"];
 }
 
 /**
- * Card face from the approved card design. Number, expiry and CVV sit on the card with copy icons;
- * the number and CVV stay masked until revealed. Edit and Delete live in the ⋮ menu.
+ * Card face from the approved card design: "Bank Type Card" on the left, the network on the right.
+ * The number and CVV stay masked until Show details; revealed values can be long-pressed to copy.
+ * Edit and Delete live in the ⋮ menu.
  */
-function CardFace({ card, revealed = false, copied, onCopy, menu }) {
+function CardFace({ card, revealed = false, menu }) {
+  const [bank, type] = cardTitle(card);
   return <div className="fk-card-face-wrap"><div className="fk-card-face" data-network={card.network}>
     <div className="fk-card-face-top">
-      <span className="fk-card-face-bank">{card.bank}</span>
-      <span className="fk-card-face-network">{card.network || card.cardType}{card.network && card.cardType && <small>{card.cardType}</small>}</span>
+      <span className="fk-card-face-bank">{bank} <span className="fk-card-face-type">{type}</span></span>
+      {card.network && <span className="fk-card-face-network">{card.network}</span>}
     </div>
     <div className="fk-card-face-number-row">
-      <strong className="fk-card-face-number">{revealed ? grouped(card.number) : `**** **** ****${last4(card)}`}</strong>
-      {card.number && <CopyIcon label="Card number" copied={copied} onCopy={() => onCopy("Card number", card.number)} />}
+      <strong className={`fk-card-face-number${revealed ? " fk-card-face-selectable" : ""}`}>
+        {revealed ? grouped(card.number) : `**** **** ****${last4(card)}`}</strong>
     </div>
     <div className="fk-card-face-mini">
       <span><small>EXP</small>{card.expiry || "—"}</span>
-      {card.expiry && <CopyIcon label="Expiry" copied={copied} onCopy={() => onCopy("Expiry", card.expiry)} />}
-      <span className="fk-card-face-mini-gap"><small>CVV</small>{card.cvv ? (revealed ? card.cvv : "•••") : "—"}</span>
-      {card.cvv && <CopyIcon label="CVV" copied={copied} onCopy={() => onCopy("CVV", card.cvv)} />}
+      <span className="fk-card-face-mini-gap"><small>CVV</small>
+        <span className={revealed ? "fk-card-face-selectable" : undefined}>{card.cvv ? (revealed ? card.cvv : "•••") : "—"}</span></span>
     </div>
     <hr />
     <div className="fk-card-face-bottom">
@@ -57,8 +57,13 @@ function CardFace({ card, revealed = false, copied, onCopy, menu }) {
 
 // ------------------------------------------------------------- card editor
 
-function CardEditor({ entry, onSaved, onCancel }) {
+function CardEditor({ entry, owners, onSaved, onCancel }) {
   const [card, setCard] = useState(entry?.card || emptyCard);
+  const ownerId = ownerOf(card, owners) || "";
+  const pickOwner = event => {
+    const owner = owners.find(item => item.id === event.target.value);
+    if (owner) setCard(current => ({ ...current, memberId: owner.id, relation: owner.relation }));
+  };
   const [images, setImages] = useState({});
   const [removed, setRemoved] = useState([]);
   const { busy, error, setError, run } = useBusy();
@@ -86,10 +91,12 @@ function CardEditor({ entry, onSaved, onCancel }) {
         await uploadVaultBlob(itemId, side, await encryptBytes(key, await prepareCardImage(file), blobContext(itemId, side)));
         blobs.add(side);
       }
-      const value = { kind: "card", ...card, number };
+      const memberId = ownerOf(card, owners);
+      const value = { kind: "card", ...card, number, ...(memberId ? { memberId } : {}) };
       const ciphertext = await encryptItem(key, itemId, value);
-      const saved = await saveVaultItem(itemId, { ciphertext, blobs: [...blobs], expectedRevision: entry?.revision });
-      onSaved({ itemId, card: value, blobs: [...blobs], revision: saved.revision });
+      const labels = { kind: "card", memberId };
+      const saved = await saveVaultItem(itemId, { ciphertext, blobs: [...blobs], expectedRevision: entry?.revision, labels });
+      onSaved({ itemId, card: value, ciphertext, blobs: [...blobs], revision: saved.revision, ...labels });
     });
   }}>
     <h2>{entry ? "Edit card" : "Add a card"}</h2>
@@ -101,8 +108,9 @@ function CardEditor({ entry, onSaved, onCancel }) {
         <option value="">Choose</option><option>Visa</option><option>Mastercard</option><option>RuPay</option>
         <option>American Express</option><option>Diners Club</option><option>Other</option></select></Field>
       <Field label="Name on card"><input value={card.holder} onChange={set("holder")} autoComplete="off" /></Field>
-      <Field label="Card holder is"><select value={card.relation || "Self"} onChange={set("relation")}>
-        {RELATIONS.map(option => <option key={option}>{option}</option>)}</select></Field>
+      <Field label="Card holder is"><select value={ownerId} onChange={pickOwner} required>
+        {!ownerId && <option value="">Choose a family member</option>}
+        {owners.map(owner => <option key={owner.id} value={owner.id}>{owner.label}</option>)}</select></Field>
       <Field label="Card number"><input inputMode="numeric" autoComplete="off" value={grouped(card.number)}
         onChange={event => setCard(current => ({ ...current, number: digits(event.target.value).slice(0, 19) }))} /></Field>
       <Field label="Expiry (MM/YY)"><input inputMode="numeric" autoComplete="off" placeholder="MM/YY" value={card.expiry}
@@ -145,16 +153,14 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
   const [pending, setPending] = useState(null); // action waiting for the passphrase check
   const [phrase, setPhrase] = useState("");
   const [photos, setPhotos] = useState({});
-  const [copied, setCopied] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { busy, error, run } = useBusy();
   const timer = useRef();
-  const copyTimer = useRef();
   const menuRef = useRef();
 
   useEffect(() => () => Object.values(photos).forEach(URL.revokeObjectURL), [photos]);
-  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(copyTimer.current); }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => onSessionChange(open => { if (!open) setRevealed(false); }), []);
   useEffect(() => {
     if (!menuOpen) return;
@@ -179,20 +185,11 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
     setPhotos(next);
   }
 
-  // Revealing and copying secrets need a recent passphrase check; the expiry does not.
+  // Revealing the number, CVV, PIN and photos needs a recent passphrase check.
   function guarded(action) {
     if (recentlyAuthenticated()) run(action);
     else setPending(() => action);
   }
-
-  async function writeClipboard(label, value) {
-    if (!value || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(value);
-    setCopied(label);
-    clearTimeout(copyTimer.current);
-    copyTimer.current = setTimeout(() => { setCopied(""); navigator.clipboard.writeText("").catch(() => {}); }, CLIPBOARD_MS);
-  }
-  const copy = (label, value) => label === "Expiry" ? writeClipboard(label, value) : guarded(() => writeClipboard(label, value));
 
   const menu = <div className="fk-card-face-menu" ref={menuRef}>
     <button type="button" aria-label="Card actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
@@ -205,8 +202,7 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
   </div>;
 
   return <section className="fk-wallet-card">
-    <CardFace card={card} revealed={revealed} copied={copied} onCopy={copy} menu={menu} />
-    {copied && <p className="fk-wallet-note fk-card-toast" role="status"><Check size={14} aria-hidden="true" /> {copied} copied. The clipboard clears in 45 seconds.</p>}
+    <CardFace card={card} revealed={revealed} menu={menu} />
 
     {deleting && <div className="fk-card-delete" role="alertdialog" aria-label="Delete this card">
       <p>Delete this card and its photos? This cannot be undone.</p>
@@ -234,12 +230,10 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
     </button>}
 
     {revealed && <>
-      <p className="fk-wallet-note" role="status">Details hide automatically in 30 seconds. Avoid screenshots.</p>
-      {card.pin && <dl className="fk-wallet-rows">
-        <div><dt>Card PIN</dt><dd>{card.pin}</dd>
-          <button type="button" aria-label="Copy Card PIN" onClick={() => copy("Card PIN", card.pin)}>
-            {copied === "Card PIN" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}</button></div>
+      {card.pin && <dl className="fk-wallet-rows fk-card-pin-row">
+        <div><dt>Card PIN</dt><dd className="fk-card-face-selectable">{card.pin}</dd></div>
       </dl>}
+      <p className="fk-wallet-note" role="status">Long-press a number to copy it. Details hide automatically in 30 seconds. Avoid screenshots.</p>
     </>}
     {card.notes && <p className="fk-wallet-notes">{card.notes}</p>}
 
@@ -261,6 +255,26 @@ export default function CardWalletPage() {
   const navigate = useNavigate();
   const { vault, unlocked, entries: items, setEntries: setItems, gate, error } = useVaultItems("card");
   const [view, setView] = useState({ name: "list" });
+  const { owners, loaded: ownersLoaded } = useFamilyOwners();
+  const [search, setSearch] = useState(null); // null = search box closed
+  const labelled = useRef(new Set());
+
+  // Older cards were saved before owner labels existed. Label them once so the Money page can count
+  // them and show the owner's photo while the vault is locked. The encrypted contents are unchanged.
+  useEffect(() => {
+    if (!items || !ownersLoaded) return;
+    for (const item of items) {
+      if (item.damaged || !item.ciphertext || labelled.current.has(item.itemId)) continue;
+      const memberId = ownerOf(item.value, owners);
+      if (item.kind === "card" && (item.memberId || null) === memberId) continue;
+      labelled.current.add(item.itemId);
+      saveVaultItem(item.itemId, { ciphertext: item.ciphertext, blobs: item.blobs, expectedRevision: item.revision,
+        labels: { kind: "card", memberId } })
+        .then(saved => setItems(list => (list || []).map(entry => entry.itemId === item.itemId
+          ? { ...entry, revision: saved.revision, kind: "card", memberId } : entry)))
+        .catch(() => labelled.current.delete(item.itemId));
+    }
+  }, [items, owners, ownersLoaded, setItems]);
   useEffect(() => onSessionChange(open => { if (!open) setView({ name: "list" }); }), []);
 
   const entries = items && items
@@ -271,12 +285,18 @@ export default function CardWalletPage() {
     .map(({ card, ...item }) => ({ ...item, value: card ?? item.value })));
 
   const back = () => view.name === "list" ? navigate(-1) : setView({ name: "list" });
+  const query = (search || "").trim().toLowerCase();
+  const searched = !entries || !query ? entries || [] : entries.filter(entry => {
+    const owner = owners.find(item => item.id === ownerOf(entry.card, owners));
+    return [entry.card.bank, entry.card.cardType, entry.card.network, entry.card.holder, owner?.name, owner?.relation,
+      digits(entry.card.number).slice(-4)].some(value => String(value || "").toLowerCase().includes(query));
+  });
   const lock = unlocked ? () => lockSession() : undefined;
   const current = view.itemId && entries?.find(entry => entry.itemId === view.itemId);
 
   let body;
   if (gate) body = gate;
-  else if (view.name === "add" || (view.name === "edit" && current)) body = <CardEditor entry={view.name === "edit" ? current : null}
+  else if (view.name === "add" || (view.name === "edit" && current)) body = <CardEditor entry={view.name === "edit" ? current : null} owners={owners}
     onCancel={() => setView(view.name === "edit" ? { name: "detail", itemId: view.itemId } : { name: "list" })}
     onSaved={saved => {
       setEntries(list => [...(list || []).filter(entry => entry.itemId !== saved.itemId), saved]);
@@ -287,25 +307,32 @@ export default function CardWalletPage() {
     onDeleted={id => { setEntries(list => list.filter(entry => entry.itemId !== id)); setView({ name: "list" }); }} />;
   else body = <>
     <section className="fk-wallet-list" aria-label="Saved cards">
+      {search !== null && <label className="fk-cards-search"><Search size={16} aria-hidden="true" />
+        <input autoFocus type="search" placeholder="Search by bank, name or last 4 digits" value={search}
+          onChange={event => setSearch(event.target.value)} aria-label="Search cards" /></label>}
       {entries === null ? <p role="status">Decrypting your cards…</p> : entries.length === 0
         ? <div className="fk-wallet-card fk-wallet-empty"><CreditCard size={28} aria-hidden="true" />
-          <p>No cards yet. Add your credit and debit cards so you can check out online without carrying them.</p></div>
-        : entries.map(entry => <button key={entry.itemId} type="button" className="fk-wallet-row"
-          onClick={() => setView({ name: "detail", itemId: entry.itemId })} disabled={entry.damaged}>
-          <span className="fk-wallet-row-icon"><CreditCard size={22} aria-hidden="true" /></span>
-          <span><strong>{entry.card.bank}</strong><small>{[entry.card.cardType, entry.card.network, masked(entry.card)].filter(Boolean).join(" · ")}</small></span>
-          {entry.card.expiry && <em>{entry.card.expiry}</em>}
-        </button>)}
+          <p>No cards yet. Add your family's credit and debit cards so you can check out online without carrying them.</p></div>
+        : searched.length === 0 ? <p role="status" className="fk-wallet-note">No cards match “{search}”.</p>
+        : <CardFamilyList entries={searched} owners={owners} onOpen={itemId => setView({ name: "detail", itemId })} />}
     </section>
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}
-    <button type="button" className="fk-wallet-primary fk-wallet-add" onClick={() => setView({ name: "add" })}><Plus size={18} aria-hidden="true" /> Add card</button>
+    {entries?.length === 0 && <button type="button" className="fk-wallet-primary fk-wallet-add" onClick={() => setView({ name: "add" })}>
+      <Plus size={18} aria-hidden="true" /> Add card</button>}
     <p className="fk-wallet-note"><ShieldCheck size={14} aria-hidden="true" /> End-to-end encrypted. Only you can open these cards. They are never shared with family members or read by AI.</p>
     <button type="button" className="fk-wallet-link fk-wallet-emergency-link" onClick={() => navigate("/emergency-access")}>Emergency access: choose who can open your vault</button>
   </>;
 
   return <div className="fk-my-profile-page fk-push fk-wallet">
-    <Header title={view.name === "add" ? "Add Card" : view.name === "edit" ? "Edit Card" : current ? current.card.bank : "Card Wallet"}
-      subtitle={view.name === "list" ? "Your cards, encrypted so only you can open them" : undefined} onBack={back} onLock={lock} />
+    <Header title={view.name === "add" ? "Add Card" : view.name === "edit" ? "Edit Card" : current ? current.card.bank : "Cards"}
+      subtitle={view.name === "list" ? "Manage debit and credit cards for your family." : undefined} onBack={back} onLock={lock}
+      actions={view.name === "list" && !gate && <>
+        <button type="button" className="fk-wallet-lock" aria-label={search === null ? "Search cards" : "Close search"}
+          aria-pressed={search !== null} onClick={() => setSearch(search === null ? "" : null)}>
+          {search === null ? <Search size={18} /> : <X size={18} />}</button>
+        <button type="button" className="fk-wallet-lock fk-cards-add-top" aria-label="Add card" onClick={() => setView({ name: "add" })}>
+          <Plus size={20} /></button>
+      </>} />
     <main className="fk-my-profile-main">{body}</main>
   </div>;
 }

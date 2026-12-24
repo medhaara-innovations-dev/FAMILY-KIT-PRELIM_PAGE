@@ -10,10 +10,11 @@ import { createVaultHeader, getVaultHeader, listVaultItems, replaceVaultHeader, 
 import { changePassphrase, createVault, decryptItem, unlockWithPassphrase } from "./vaultCrypto.js";
 import { onSessionChange, sessionKey, unlockSession } from "./vaultSession.js";
 
-export function Header({ title, subtitle, onBack, onLock }) {
+export function Header({ title, subtitle, onBack, onLock, actions }) {
   return <header className="fk-push-header fk-wallet-header">
     <button type="button" aria-label="Back" onClick={onBack}><ChevronLeft size={22} /></button>
     <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+    {actions}
     {onLock && <button type="button" className="fk-wallet-lock" aria-label="Lock vault" onClick={onLock}><Lock size={18} /></button>}
   </header>;
 }

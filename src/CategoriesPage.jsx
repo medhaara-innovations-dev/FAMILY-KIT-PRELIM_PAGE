@@ -72,6 +72,7 @@ import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 
 import { getFamilyMembers } from "./api/familyMembersApi.js";
+import { listVaultItems } from "./api/vaultApi.js";
 import { getDiaryEntries } from "./api/diaryApi.js";
 import { listEvents } from "./api/eventsApi.js";
 import { countEventEntries } from "./eventDates.js";
@@ -1033,6 +1034,18 @@ export default function CategoriesPage() {
       (!item.sharedSource && !record.sharedSource && !item.reviewPending && item.memberId === record.memberId &&
         record.bankSummary?.groupId && item.bankSummary?.groupId === record.bankSummary.groupId)));
   const moneyOverview = financeOpen && !mainCategory && !selectedType && !moneyGroup && !recordId && !showingAttention;
+  // Card Wallet cards carry plain-text owner labels, so they can be counted while the vault is locked.
+  const [walletCards, setWalletCards] = useState(null);
+  useEffect(() => {
+    if (!moneyOverview) return;
+    let active = true;
+    listVaultItems()
+      .then(items => { if (active) setWalletCards(items.filter(item => item.kind === "card").map(({ memberId }) => ({ memberId }))); })
+      .catch(error => { if (active) setWalletCards(error.status === 404 ? [] : null); });
+    return () => { active = false; };
+  }, [moneyOverview]);
+  const visibleWalletCards = walletCards && (selectedFamily === "all-family"
+    ? walletCards : walletCards.filter(({ memberId }) => memberId === selectedFamily));
   const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !financeOpen && !mainCategory && !recordId && !showingAttention &&
     !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
     !memberOriginalsOpen && !propertyGroupId && !vehicleTravelGroupId && !legalGroup);
@@ -1500,7 +1513,7 @@ export default function CategoriesPage() {
                   filter={moneyFilter} select={selectMoneyFilter} label={selectedLabel}
                   open={item => item.reviewPending ? navigate({pathname:"/documents", search:locationSearch}, {state:{resumeDocumentId:item.documentId}})
                     : openSection("Money",item.documentId)}/>
-                : moneyOverview ? <MoneyGrid records={sectionDocuments} profiles={familyFilters} query={query}
+                : moneyOverview ? <MoneyGrid records={sectionDocuments} cards={visibleWalletCards} profiles={familyFilters} query={query}
                   onOpen={group => {
                     setSearchText("");
                     // Payment cards live in the end-to-end encrypted Card Wallet.

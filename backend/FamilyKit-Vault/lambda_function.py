@@ -38,6 +38,10 @@ MAX_BLOB_BYTES = 3 * 1024 * 1024
 UPLOAD_SECONDS = 300
 DOWNLOAD_SECONDS = 60
 B64 = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
+# Plain-text labels the owner chose to reveal so the Money page can count cards while the vault is locked.
+# Only cards are labelled; passwords stay fully hidden. Card contents always remain encrypted.
+LABELLED_KINDS = ("card",)
+MEMBER_ID = re.compile(r"^[A-Za-z0-9#:_-]{1,80}$")
 
 
 class BadRequest(Exception):
@@ -122,9 +126,28 @@ def public_header(item):
 
 
 def public_item(item):
-    return {"itemId": item["recordId"][len(ITEM_PREFIX):], "ciphertext": item["ciphertext"],
-            "blobs": sorted(item.get("blobs", [])), "revision": int(item["revision"]),
-            "updatedAt": item["updatedAt"]}
+    result = {"itemId": item["recordId"][len(ITEM_PREFIX):], "ciphertext": item["ciphertext"],
+              "blobs": sorted(item.get("blobs", [])), "revision": int(item["revision"]),
+              "updatedAt": item["updatedAt"]}
+    if item.get("kind") in LABELLED_KINDS:
+        result["kind"] = item["kind"]
+        if item.get("memberId"):
+            result["memberId"] = item["memberId"]
+    return result
+
+
+def item_labels(body):
+    """Validate the optional plain-text kind and owner labels; returns DynamoDB attributes."""
+    kind, member = body.get("kind"), body.get("memberId")
+    if kind is None:
+        if member is not None:
+            raise BadRequest("Invalid vault item label.")
+        return {}
+    if kind not in LABELLED_KINDS:
+        raise BadRequest("Invalid vault item label.")
+    if member is not None and (not isinstance(member, str) or not MEMBER_ID.match(member)):
+        raise BadRequest("Invalid card owner.")
+    return {"kind": kind, **({"memberId": member} if member else {})}
 
 
 def blob_key(user, iid, side):
@@ -218,6 +241,7 @@ def put_item(user, event):
     blobs = body.get("blobs", [])
     if not isinstance(blobs, list) or any(side not in SIDES for side in blobs) or len(set(blobs)) != len(blobs):
         raise BadRequest("Invalid card images.")
+    labels = item_labels(body)
     stamp = now()
     key = {"userId": user, "recordId": ITEM_PREFIX + iid}
     try:
@@ -225,16 +249,23 @@ def put_item(user, event):
             if len(list_items(user)) >= MAX_ITEMS:
                 return reply(400, {"message": f"You can store up to {MAX_ITEMS} vault items."})
             table.put_item(Item={**key, "ciphertext": ciphertext, "blobs": sorted(blobs), "revision": 1,
-                                 "createdAt": stamp, "updatedAt": stamp},
+                                 "createdAt": stamp, "updatedAt": stamp, **labels},
                            ConditionExpression="attribute_not_exists(recordId)")
             revision = 1
         else:
             if not isinstance(expected, int) or isinstance(expected, bool):
                 raise BadRequest("Invalid revision.")
-            table.update_item(Key=key, UpdateExpression="SET ciphertext = :c, blobs = :b, revision = :next, updatedAt = :t",
-                              ConditionExpression="revision = :expected",
-                              ExpressionAttributeValues={":c": ciphertext, ":b": sorted(blobs), ":next": expected + 1,
-                                                         ":t": stamp, ":expected": expected})
+            values = {":c": ciphertext, ":b": sorted(blobs), ":next": expected + 1, ":t": stamp, ":expected": expected}
+            update = "SET ciphertext = :c, blobs = :b, revision = :next, updatedAt = :t"
+            for name in ("kind", "memberId"):
+                if name in labels:
+                    update += f", {name} = :{name}"
+                    values[f":{name}"] = labels[name]
+            removed_labels = [name for name in ("kind", "memberId") if name not in labels]
+            if removed_labels:
+                update += " REMOVE " + ", ".join(removed_labels)
+            table.update_item(Key=key, UpdateExpression=update, ConditionExpression="revision = :expected",
+                              ExpressionAttributeValues=values)
             revision = expected + 1
     except ClientError as error:
         if error.response["Error"]["Code"] == "ConditionalCheckFailedException":

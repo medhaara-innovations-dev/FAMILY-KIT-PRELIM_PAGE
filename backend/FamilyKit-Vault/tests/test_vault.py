@@ -42,7 +42,7 @@ class FakeTable:
             raise failed()
         self.items[self._key(Item)] = json.loads(json.dumps(Item))
 
-    def update_item(self, Key, ExpressionAttributeValues, **_):
+    def update_item(self, Key, ExpressionAttributeValues, UpdateExpression="", **_):
         item = self.items.get(self._key(Key))
         values = ExpressionAttributeValues
         if not item or item["revision"] != values[":expected"]:
@@ -51,6 +51,12 @@ class FakeTable:
             item["header"] = values[":h"]
         if ":c" in values:
             item["ciphertext"], item["blobs"] = values[":c"], values[":b"]
+        for name in ("kind", "memberId"):
+            if f":{name}" in values:
+                item[name] = values[f":{name}"]
+        if " REMOVE " in UpdateExpression:
+            for name in UpdateExpression.split(" REMOVE ", 1)[1].split(", "):
+                item.pop(name.strip(), None)
         item["revision"], item["updatedAt"] = values[":next"], values[":t"]
 
     def delete_item(self, Key):
@@ -95,6 +101,31 @@ class VaultTests(unittest.TestCase):
         status, body = self.call("PUT /vault", user, {"header": h})
         self.assertEqual(status, 200)
         return h
+
+    def test_card_labels_are_stored_returned_and_removed(self):
+        self.create()
+        iid = str(uuid.uuid4())
+        route = "PUT /vault/items/{itemId}"
+        body = {"ciphertext": b64(40), "blobs": [], "kind": "card", "memberId": "PROFILE#SELF"}
+        self.assertEqual(self.call(route, body=body, itemId=iid)[0], 200)
+        item = self.call("GET /vault/items")[1]["items"][0]
+        self.assertEqual((item["kind"], item["memberId"]), ("card", "PROFILE#SELF"))
+        status, saved = self.call(route, body={**body, "memberId": "member-2", "expectedRevision": 1}, itemId=iid)
+        self.assertEqual((status, self.call("GET /vault/items")[1]["items"][0]["memberId"]), (200, "member-2"))
+        # Saving without labels (for example a password) removes them.
+        self.call(route, body={"ciphertext": b64(40), "blobs": [], "expectedRevision": saved["revision"]}, itemId=iid)
+        item = self.call("GET /vault/items")[1]["items"][0]
+        self.assertNotIn("kind", item)
+        self.assertNotIn("memberId", item)
+
+    def test_rejects_unknown_labels(self):
+        self.create()
+        route = "PUT /vault/items/{itemId}"
+        for labels in ({"kind": "password"}, {"memberId": "PROFILE#SELF"},
+                       {"kind": "card", "memberId": "bad owner!"}, {"kind": "card", "memberId": 5}):
+            with self.subTest(labels=labels):
+                body = {"ciphertext": b64(40), "blobs": [], **labels}
+                self.assertEqual(self.call(route, body=body, itemId=str(uuid.uuid4()))[0], 400)
 
     def test_requires_sign_in(self):
         self.assertEqual(self.call("GET /vault", user=None)[0], 401)

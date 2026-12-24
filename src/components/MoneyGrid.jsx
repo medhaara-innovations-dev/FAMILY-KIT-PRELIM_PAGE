@@ -13,7 +13,8 @@ function Gold() {
 
 export const moneyGroups = [
   ["Bank Accounts", "Savings · Current · FD · RD", Bank, "#273fb7", /(?:bank|savings?|current) accounts?|bank statement|passbook|fixed deposit|recurring deposit|\b(?:fd|rd)\b/i],
-  ["Cards", "Credit & Debit cards", Cards, "#cb560e", /card/i],
+  // Cards are counted from the Card Wallet, not from scanned documents.
+  ["Cards", "Credit & Debit cards", Cards, "#cb560e"],
   ["Investments", "Mutual Funds · Stocks · Bonds · ETF", Investments, "#16934c", /invest|fund|stock|bond|etf|demat|equity/i],
   ["Saving Schemes", "PPF · NPS · CPS · EPF · SSY", Savings, "#d6166d", /saving|ppf|nps|cps|epf|ssy/i],
   ["Gold & Assets", "Gold · Silver · Digital Gold", Gold, "#dc8b13", /gold|silver|asset|jewel/i],
@@ -34,8 +35,7 @@ export function moneyGroupOf(item) {
 function Border() {
   return <svg className="money-border" viewBox="0 0 330 146" fill="none" stroke="currentColor" aria-hidden="true">
     {[0, 1].map(i => <g key={i} transform={i ? "rotate(180 165 73)" : undefined}>
-      {Array.from({length: 12}, (_, n) => <path key={n} strokeWidth=".7" opacity=".64"
-        d={`M4 ${22-n} Q20 ${-8+n*2} 58 ${5+n} T150 ${16-n} T240 ${5+n} T326 20`}/>)}
+      {[9, 13, 17].map(y => <path key={y} strokeWidth=".9" opacity=".64" d={`M4 ${y}H326`}/>)}
       <path d="M6 25V123" strokeWidth="5" strokeDasharray="8 5" opacity=".42"/>
       {[17,313].map(x => <g key={x} transform={`translate(${x} 18)`}>
         {Array.from({length: 10}, (_, n) => <ellipse key={n} cy="-6" rx="3" ry="7" transform={`rotate(${36*n})`} opacity=".52"/>)}
@@ -44,10 +44,10 @@ function Border() {
   </svg>;
 }
 
-export function MoneyGrid({ records, profiles, query, onOpen }) {
+export function MoneyGrid({ records, cards, profiles, query, onOpen }) {
   return <div className="money-grid">
     {moneyGroups.map(([name, description, , color], index) => {
-      const items = records.filter(item => moneyGroupOf(item) === name);
+      const items = name === "Cards" ? cards || [] : records.filter(item => moneyGroupOf(item) === name);
       if (query && !items.length && !(name + " " + description).toLowerCase().includes(query)) return null;
       const holders = profiles.filter(p => items.some(item => item.memberId === p.id)).slice(0, 4);
       return <button key={name} type="button" style={{ "--ink": color }} onClick={() => onOpen(name)}>

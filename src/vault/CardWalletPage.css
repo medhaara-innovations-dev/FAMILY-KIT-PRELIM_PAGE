@@ -165,12 +165,7 @@
 .fk-card-face-mini > span { display: inline-flex; align-items: baseline; gap: 1.6cqw; letter-spacing: .06em; }
 .fk-card-face-mini small { font: 500 3cqw/1 Poppins, sans-serif; letter-spacing: .08em; opacity: .8; }
 .fk-card-face-mini-gap { margin-inline-start: 5cqw; }
-.fk-card-face-copy {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid #ffffffb3; border-radius: 50%;
-  background: #ffffff8c; color: #2d0b84; cursor: pointer;
-}
-.fk-card-face-copy:focus-visible, .fk-card-face-menu > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.fk-card-face-copy svg { width: 15px; height: 15px; }
+.fk-card-face-menu > button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .fk-card-face-menu { position: relative; align-self: flex-end; }
 .fk-card-face-menu > button {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffff80; border-radius: 50%;
@@ -186,11 +181,98 @@
 }
 .fk-card-menu button:hover, .fk-card-menu button:focus-visible { background: #f3effc; outline: none; }
 .fk-card-menu .fk-card-menu-danger { color: #b42318; }
-.fk-card-toast svg { color: #1f8a37 !important; }
 .fk-card-delete { display: grid; gap: 10px; padding: 12px; border: 1px solid #b42318; border-radius: 12px; background: #fff; }
 .fk-push .fk-card-delete p { margin: 0; color: #18151d; }
-.fk-wallet-rows > div:has(> dd + button:only-of-type) { grid-template-columns: 96px minmax(0, 1fr) auto; }
 /* cqw units must measure the card, not the viewport: the wrapper is the size container. */
 .fk-card-face-wrap { container-type: inline-size; width: 100%; max-width: 420px; justify-self: center; }
 .fk-card-face { container-type: normal; max-width: none; }
-.fk-card-face-number-row .fk-card-face-number { font-size: 6.2cqw; letter-spacing: .08em; text-overflow: clip; }
+
+/* "Bank Type Card" title: the type keeps together and moves to a second line for long bank names. */
+.fk-card-face-top .fk-card-face-bank { flex: 1; min-width: 0; }
+.fk-card-face-type { display: inline-block; white-space: nowrap; font-weight: 400; font-size: .82em; }
+/* Revealed number, CVV and PIN can be long-pressed (or selected) to copy. */
+.fk-card-face-selectable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; cursor: text; }
+.fk-card-pin-row > div { grid-template-columns: 96px minmax(0, 1fr); }
+
+/* ---------------------------------------------------------------- Cards by family member */
+.fk-wallet-header .fk-wallet-lock + .fk-wallet-lock { margin-left: 8px; }
+.fk-push-header .fk-cards-add-top { background: #2d0b84; color: #fff; border-color: #2d0b84; }
+.fk-cards-search {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; margin-bottom: 4px;
+  border: 1px solid #d9cff5; border-radius: 22px; background: #fff; color: #4d485a;
+}
+.fk-cards-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 500 14px/1.3 Mulish, sans-serif; color: #18151d; }
+
+.fk-cards-summary {
+  display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; align-items: center; gap: 6px; padding: 10px;
+  border: 1px solid #d9cff5; border-radius: 18px; background: linear-gradient(135deg, #f6f2ff, #ebe6f7);
+}
+.fk-cards-summary > span:not(.fk-cards-art) {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 72px; padding: 6px 2px;
+  border-radius: 12px; background: #fff; text-align: center; font: 600 11.5px/1.2 Mulish, sans-serif; color: #2b2238;
+}
+.fk-cards-summary b { font: 700 22px/1 Poppins, sans-serif; color: #1e1446; }
+.fk-cards-summary > span.fk-cards-total { background: #2d0b84; color: #fff; }
+.fk-cards-summary .fk-cards-total b { color: #fff; }
+.fk-cards-art { position: relative; height: 64px; }
+.fk-cards-art i {
+  position: absolute; width: 74%; aspect-ratio: 1.58; border-radius: 7px; border: 1.5px solid #ffffffcc;
+  background: linear-gradient(72deg, #eeff9a 0%, #d9cff5 30%, #a184ec 52%, #6a3be3 76%, #4a19dc 100%);
+  box-shadow: 0 4px 10px #2d0b8440;
+}
+.fk-cards-art i:first-child { right: 4%; top: 4px; transform: rotate(-10deg); opacity: .75; }
+.fk-cards-art i:last-child { left: 4%; bottom: 4px; }
+.fk-cards-art i:last-child::after { content: ""; position: absolute; left: 14%; top: 34%; width: 18%; height: 24%; border-radius: 3px; background: #eeff9a; }
+
+.fk-cards-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
+.fk-cards-chips button {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px 0 6px;
+  border: 1px solid #ded4f4; border-radius: 22px; background: #fff; font: 600 13px/1 Poppins, sans-serif; color: #18151d; cursor: pointer;
+}
+.fk-cards-chips button:first-child { padding-left: 14px; }
+.fk-cards-chips button[aria-pressed="true"] { background: #eeff9a; border: 2px solid #2d0b84; }
+.fk-cards-avatar { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex: none; background: #ebe6f7; color: #2d0b84; font: 700 12px/1 Poppins, sans-serif; }
+.fk-cards-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.fk-cards-avatar-lg { width: 46px; height: 46px; font-size: 16px; }
+
+.fk-cards-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.fk-cards-heading h2 { margin: 0; font: 600 16px/1.3 Poppins, sans-serif; color: #18151d; }
+
+.fk-cards-group { border: 1px solid #ded4f4; border-radius: 16px; background: #fff; box-shadow: 0 2px 8px #2d0b8412; overflow: hidden; }
+.fk-cards-group-head {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 68px; padding: 10px 12px;
+  border: 0; background: none; text-align: left; cursor: pointer;
+}
+.fk-cards-who { flex: 1; min-width: 0; }
+.fk-cards-who strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 600 15px/1.25 Poppins, sans-serif; color: #18151d; overflow-wrap: anywhere; }
+.fk-cards-who small { display: block; margin-top: 2px; font: 500 12.5px/1.3 Mulish, sans-serif; color: #4d485a; }
+.fk-cards-counts { display: flex; gap: 10px; }
+.fk-cards-counts > span { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 4px; font: 500 11px/1.1 Mulish, sans-serif; color: #4d485a; }
+.fk-cards-counts svg { grid-row: span 2; width: 22px; height: 22px; }
+.fk-cards-counts b { font: 700 14px/1 Poppins, sans-serif; color: #1e1446; }
+.fk-cards-debit svg { color: #4a19dc; }
+.fk-cards-credit svg { color: #2d0b84; }
+.fk-cards-chevron { flex: none; width: 20px; height: 20px; color: #2d0b84; transition: transform .25s ease; }
+.fk-cards-group.is-open .fk-cards-chevron { transform: rotate(180deg); }
+.fk-cards-group-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.fk-cards-group.is-open .fk-cards-group-body { grid-template-rows: 1fr; }
+.fk-cards-group-body > div { min-height: 0; overflow: hidden; display: grid; gap: 8px; padding: 0 10px; }
+.fk-cards-group.is-open .fk-cards-group-body > div { padding-bottom: 10px; }
+.fk-cards-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 10px;
+  border: 1px solid #ebe6f7; border-radius: 12px; background: #fbfaff; text-align: left; cursor: pointer;
+}
+.fk-cards-badge {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  background: #ebe6f7; color: #2d0b84; font: 700 11px/1 Poppins, sans-serif; letter-spacing: .02em;
+}
+.fk-cards-row-text { flex: 1; min-width: 0; }
+.fk-cards-badge.is-long { font-size: 9.5px; letter-spacing: 0; }
+.fk-cards-row-text strong { display: block; font: 600 14px/1.3 Poppins, sans-serif; color: #18151d; overflow-wrap: anywhere; }
+.fk-cards-row-text small { display: block; margin-top: 2px; font: 500 12px/1.3 Mulish, sans-serif; color: #4d485a; }
+.fk-cards-row em { flex: none; padding: 3px 8px; border: 1px solid #2d0b84; border-radius: 10px; font: 600 11px/1.2 Mulish, sans-serif; font-style: normal; color: #2d0b84; }
+.fk-cards-row em.is-expired { border-color: #b42318; color: #b42318; background: #fff5f4; }
+.fk-cards-row-arrow { flex: none; width: 18px; height: 18px; color: #4d485a; transform: rotate(-90deg); }
+.fk-cards-unassigned { background: #f3f1f6; color: #4d485a; }
+@media (max-width: 380px) { .fk-cards-counts > span { font-size: 0; } .fk-cards-counts b { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .fk-cards-group-body, .fk-cards-chevron { transition: none; } }

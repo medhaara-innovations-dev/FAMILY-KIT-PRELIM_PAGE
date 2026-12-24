@@ -41,9 +41,17 @@ export const resetVault = () => vaultRequest("/vault", { method: "DELETE" });
 
 export const listVaultItems = async () => (await vaultRequest("/vault/items")).items;
 
-export const saveVaultItem = (itemId, { ciphertext, blobs, expectedRevision }) =>
+/**
+ * Save an encrypted item. Cards may pass labels { kind: "card", memberId } that are stored in
+ * plain text so the Money page can count cards and show owners; passwords never pass labels.
+ */
+export const saveVaultItem = (itemId, { ciphertext, blobs, expectedRevision, labels }) =>
   vaultRequest(`/vault/items/${encodeURIComponent(itemId)}`, {
-    method: "PUT", body: { ciphertext, blobs, ...(expectedRevision ? { expectedRevision } : {}) },
+    method: "PUT",
+    body: {
+      ciphertext, blobs, ...(expectedRevision ? { expectedRevision } : {}),
+      ...(labels?.kind ? { kind: labels.kind, ...(labels.memberId ? { memberId: labels.memberId } : {}) } : {}),
+    },
   });
 
 export const deleteVaultItem = itemId =>
