@@ -90,6 +90,41 @@ def project_saved(extracted):
     return projected
 
 
+EDITABLE = ("holders", "bankName", "accountType", "ifsc", "branch", "micr", "bankAddress", "ownership")
+
+
+def edit_saved(extracted, updates):
+    """Apply owner edits to a saved bank record. The account number never changes.
+
+    updates maps editable field keys to text; an empty string clears that field.
+    Returns the new extracted record, or raises ValueError with a user-facing message.
+    """
+    if not isinstance(updates, dict) or not updates or set(updates) - set(EDITABLE):
+        raise ValueError("Check the edited bank details.")
+    if any(not isinstance(value, str) or len(value.strip()) > 500 for value in updates.values()):
+        raise ValueError("Check the edited bank details.")
+    rows = extracted.get("details", [])
+    fields = {row.get("fieldKey"): row.get("value") for row in rows}
+    labels = {row.get("fieldKey"): row.get("label") for row in rows}
+    for key, value in updates.items():
+        value = " ".join(value.split())
+        if key == "ifsc":
+            value = value.upper()
+            if value and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", value):
+                raise ValueError("Enter a valid 11-character IFSC code, for example SBIN0001234.")
+        elif key == "micr" and value and not re.fullmatch(r"[0-9]{9}", value):
+            raise ValueError("Enter a valid 9-digit MICR code.")
+        elif key == "ownership" and value and value.casefold() not in ("single", "joint"):
+            raise ValueError("Choose Single or Joint ownership.")
+        fields[key] = value or None
+    if not text(fields.get("bankName")) and not number(fields.get(NUMBER)):
+        raise ValueError("Enter the bank name.")
+    projected = project(fields, labels)
+    if extracted.get("documentKind"):
+        projected["documentKind"] = extracted["documentKind"]
+    return projected
+
+
 def account_number(extracted):
     return next((number(row.get("value")) for row in extracted.get("details", [])
                  if row.get("fieldKey") == NUMBER), None)

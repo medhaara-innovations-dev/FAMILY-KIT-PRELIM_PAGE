@@ -26,6 +26,27 @@ class BankDetailsTests(unittest.TestCase):
         self.assertNotIn("groupId", summary("missing", name=None))
         self.assertNotIn("groupId", summary("masked", number="5678"))
 
+    def test_owner_edits_keep_the_account_number_and_validate_codes(self):
+        saved = bank.project({"bankName": "Fixture Bank", "holders": "First Holder", "account number": "000012345678",
+                              "ifsc": "TEST0000001", "branch": "Old Branch", "accountType": "Savings"},
+                             {"holders": "Customer(s)"})
+        saved["documentKind"] = "Bank Statement"
+        edited = bank.edit_saved(saved, {"branch": "  New   Branch ", "ifsc": "sbin0001234", "accountType": "",
+                                         "ownership": "joint"})
+        values = {row["fieldKey"]: row["value"] for row in edited["details"]}
+        self.assertEqual(values["branch"], "New Branch")
+        self.assertEqual(values["ifsc"], "SBIN0001234")
+        self.assertEqual(values["ownership"], "Joint")
+        self.assertNotIn("accountType", values)
+        self.assertEqual(bank.account_number(edited), "000012345678")
+        self.assertEqual(edited["details"][0]["label"], "Customer(s)")
+        self.assertEqual(edited["documentKind"], "Bank Statement")
+        for updates in ({"ifsc": "SBIN123"}, {"micr": "12ab"}, {"ownership": "Shared"}, {"account number": "1"},
+                        {}, {"branch": 5}, {"bankName": ""}):
+            with self.assertRaises(ValueError):
+                bank.edit_saved({"details": [{"fieldKey": "bankName", "label": "Bank name", "value": "Fixture Bank"}]},
+                                updates)
+
     def test_approved_fields_and_masking(self):
         extracted = bank.project({"bankName": "Fixture Bank", "holders": "First Holder, Second Holder",
             "account number": "000012345678", "ifsc": "TEST0000001", "branch": "Fixture Branch",

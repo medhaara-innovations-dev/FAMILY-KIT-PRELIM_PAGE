@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Ellipsis, Landmark } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { downloadDocument } from "../api/documentsApi.js";
 import { bankAccounts, bankDocumentLabel, maskedBankFields, matchingDocuments } from "./bankAccounts.mjs";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import BankFamilyList from "./BankFamilyList.jsx";
+import BankAccountCard from "./BankAccountCard.jsx";
 import "./BankAccounts.css";
 
 // Older scanner responses contain the masked fields only on the individual record.
@@ -37,19 +38,6 @@ function useBankFields(records) {
   return { details: result?.key === key ? result.details : new Map(), loading: key !== "[]" && result?.key !== key };
 }
 
-function AccountRow({ account, expanded, onClick }) {
-  const { title, initials, color, holder, relation, suffix, type } = account;
-  return <button type="button" className="bank-row" aria-expanded={expanded} onClick={onClick}>
-    <span className="bank-logo" style={{backgroundColor: color}}>{initials || <Landmark size={20}/>}</span>
-    <span className="bank-summary">
-      <span><strong>{title}</strong>{type && <small>{type}</small>}</span>
-      {holder && holder !== relation && <span>{holder}</span>}
-      <span><em>{relation}</em>{suffix && <span className="bank-number">•••• •••• {suffix}</span>}</span>
-    </span>
-    {expanded ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}
-  </button>;
-}
-
 function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   const [actions, setActions] = useState(false);
   const label = bankDocumentLabel(item);
@@ -66,31 +54,26 @@ function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   </section>;
 }
 
-export default function BankAccounts({ records, profiles, record, query, label, open, ...actions }) {
+export default function BankAccounts({ records, profiles, record, query, open, ...actions }) {
   const { details, loading } = useBankFields(records);
-  const [expanded, setExpanded] = useState(true);
   const accounts = bankAccounts(records, details, profiles);
   const current = record && accounts.find(account => account.items.some(item => item.documentId === record.documentId));
-  const visible = accounts.filter(account => matchingDocuments(account, query).length);
   const originals = current ? matchingDocuments(current, query) : [];
-  const count = current ? originals.length : visible.reduce((total, account) => total + matchingDocuments(account, query).length, 0);
+  const count = originals.length;
   if (loading) return <p role="status">Loading bank accounts…</p>;
   if (record && !current) return <p role="status">This account is unavailable.</p>;
   if (!current) return <div className="bank-records bank-family">
     <BankFamilyList accounts={accounts} profiles={profiles} query={query} open={open} upload={actions.upload} />
   </div>;
   return <div className="bank-records">
+    <BankAccountCard account={current} onDeleted={actions.onDeleted}/>
     <div className="bank-total">
-      {current ? <strong>All Documents</strong> : "Results for " + (label === "All Family" ? "all Family" : label)}
+      <strong>Documents</strong>
       <span>{count} {count === 1 ? "document" : "documents"}</span>
     </div>
-    {current ? <div className="bank-expanded">
-      <AccountRow account={current} expanded={expanded} onClick={() => setExpanded(value => !value)}/>
-      <div hidden={!expanded}>
-        {originals.map(item => <BankOriginal key={item.documentId} item={item} {...actions}/>)}
-      </div>
-    </div> : visible.map(account => <AccountRow key={account.items[0].documentId} account={account}
-      onClick={() => open(account.items[0])}/>)}
-    {!count && <p role="status">{query ? "No matching documents." : "No bank documents yet."}</p>}
+    <div className="bank-expanded bank-documents">
+      {originals.map(item => <BankOriginal key={item.documentId} item={item} {...actions}/>)}
+      {!count && <p role="status">{query ? "No matching documents." : "No bank documents yet."}</p>}
+    </div>
   </div>;
 }

@@ -2224,6 +2224,39 @@ def update_education_details(key, item, data):
     return public({**item, "extracted": updated, "revision": revision, "updatedAt": timestamp}, details=True)
 
 
+def update_bank_details(key, item, data):
+    """Owner edits to a saved bank account record; the account number stays as scanned."""
+    original = item.get("extracted") or {}
+    if (item.get("internalKind") or item.get("reviewPending") or item.get("scanStatus") != "READY"
+            or original.get("documentType") != bank_details_extraction.TYPE):
+        raise InvalidRequest("This document cannot be edited.")
+    before = item.get("revision", "")
+    if data.get("revision") != before:
+        raise InvalidRequest("The document changed. Reopen it before editing.")
+    try:
+        updated = bank_details_extraction.edit_saved(original, data.get("fields"))
+    except ValueError as error:
+        raise InvalidRequest(str(error)) from None
+    revision = str(uuid4())
+    timestamp = now()
+    values = {":after": updated, ":revision": revision, ":object": item["objectKey"],
+              ":updated": timestamp, ":no": False, ":ready": "READY"}
+    condition = "attribute_not_exists(revision)"
+    if before:
+        condition = "revision = :before"
+        values[":before"] = before
+    try:
+        scans.update_item(
+            Key=key, UpdateExpression="SET extracted = :after, revision = :revision, updatedAt = :updated",
+            ConditionExpression=f"objectKey = :object AND scanStatus = :ready AND {condition} "
+                                "AND (attribute_not_exists(reviewPending) OR reviewPending = :no)",
+            ExpressionAttributeValues=values,
+        )
+    except scans.meta.client.exceptions.ConditionalCheckFailedException:
+        raise InvalidRequest("The document changed. Reopen it before editing.") from None
+    return public({**item, "extracted": updated, "revision": revision, "updatedAt": timestamp}, details=True)
+
+
 def save_review(key, item, data):
     if item.get("internalKind") == "receipt":
         pending = cleanup_receipt(key, item)
@@ -2774,6 +2807,8 @@ def api(event):
         data = json.loads(event.get("body") or "{}")
         if data.get("action") == "updateEducationDetails":
             return response(200, update_education_details(key, item, data))
+        if data.get("action") == "updateBankDetails":
+            return response(200, update_bank_details(key, item, data))
         if data.get("action") == "unlinkHouseholdDocument":
             return unlink_household_document(key, item, data)
         if data.get("action") == "additionalPolicyDetails":
