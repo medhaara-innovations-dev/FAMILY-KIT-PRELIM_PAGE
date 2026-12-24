@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, CreditCard } from "lucide-react";
 import ProfileAvatar from "../components/ProfileAvatar.jsx";
 import { ownerOf } from "./familyOwners.js";
+import "../components/FamilyGroupList.css";
 
 const UNASSIGNED = "unassigned";
 const digits = value => String(value || "").replace(/\D/g, "");

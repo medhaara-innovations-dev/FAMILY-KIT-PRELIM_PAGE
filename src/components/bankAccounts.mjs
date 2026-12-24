@@ -29,6 +29,30 @@ function bankIdentity(name) {
   return { initials, title: name || "Bank Account", color: "#0062cc" };
 }
 
+/** Savings, Current, Fixed Deposit, Recurring Deposit or Other — from the account type, else the document names. */
+export function accountKind(type, items = []) {
+  const text = [type, ...items.flatMap(item => [item.subcategory, item.documentType, item.title, item.fileName])]
+    .join(" ").replace(/[_-]/g, " ");
+  if (/\brecurring deposit\b|\bRD\b/i.test(text)) return "Recurring Deposit";
+  if (/\b(?:fixed|term) deposit\b|\bFD\b|\bFDR\b/i.test(text)) return "Fixed Deposit";
+  if (/\bcurrent\b/i.test(type)) return "Current";
+  if (/\bsavings?\b|\bSB\b/i.test(type) || /\bsavings? (?:bank )?account\b/i.test(text)) return "Savings";
+  return "Other";
+}
+
+function shortBank(name, identity) {
+  if (identity.initials === "SBI") return "SBI";
+  return identity.title && identity.title !== "Bank Account" ? identity.title : name || "Bank";
+}
+
+function documentKindLabel(item) {
+  const label = bankDocumentLabel(item);
+  if (label === "Bank Statement") return "Statement";
+  if (label === "Cancelled Cheque") return "Cheque";
+  if (/deposit/i.test([item.subcategory, item.title, item.fileName].join(" "))) return "Deposit receipt";
+  return "Passbook";
+}
+
 export function bankDocumentLabel(item) {
   const kind = item.bankSummary?.documentKind;
   if (kind === "Bank Statement" || kind === "Cancelled Cheque") return kind;
@@ -59,12 +83,20 @@ export function bankAccounts(records, details, profiles) {
     const profile = profiles.find(p => p.id === item.memberId);
     const type = fields.accountType || "";
     const bank = fields.bankName || banks.find(([pattern]) => pattern.test([item.title, item.fileName].join(" ")))?.[1] || "";
+    const holder = fields.holders || item.identitySummary?.holderName || profile?.name || "";
+    const kind = accountKind(type, items);
+    const identity = bankIdentity(bank);
     return {
-      ...bankIdentity(bank), items,
+      ...identity, items, kind,
       type: /^savings?$/i.test(type) ? "Savings Account" : /^current$/i.test(type) ? "Current Account" : type,
-      holder: fields.holders || item.identitySummary?.holderName || profile?.name || "",
+      holder,
       relation: profile?.label || "Family",
       suffix: String(fields.suffix || item.identitySummary?.identifierSuffix || "").match(/\d{4}$/)?.[0],
+      memberId: item.memberId || null,
+      name: `${shortBank(bank, identity)} ${kind === "Other" ? "Account" : kind === "Savings" || kind === "Current" ? `${kind} Account` : kind}`,
+      documentKinds: [...new Set(items.map(documentKindLabel))],
+      joint: /,|&|\band\b/i.test(holder) && !/\bor\b/i.test(holder) ? true : /\bjoint\b/i.test(type),
+      pending: items.some(entry => entry.reviewPending),
     };
   });
 }

@@ -23,7 +23,12 @@ export const moneyGroups = [
   ["Other Finance", "Other money documents", Other, "#562399"],
 ];
 
+// Government small savings schemes: Post Office deposits, NSC, KVP, SCSS. Bank FD / RD stay in Bank Accounts.
+const SMALL_SAVINGS = /\b(?:post office|india post)\b.*\b(?:deposit|time deposit|recurring|monthly income|mis|td|rd)\b|\b(?:post office|india post) (?:td|rd|mis)\b|\bnational savings certificate\b|\bNSC\b|\bkisan vikas patra\b|\bKVP\b|\bsenior citizens?'? savings scheme\b|\bSCSS\b|\bmonthly income scheme\b|\btime deposit\b/i;
+
 export function moneyGroupOf(item) {
+  if ([item.subcategory, item.title, item.fileName].some(value => SMALL_SAVINGS.test(value?.replace(/[_-]/g, " ") || "")))
+    return "Saving Schemes";
   if (identityType(item) === "Bank Accounts") return "Bank Accounts";
   for (const value of [item.subcategory, item.title, item.fileName]) {
     const group = moneyGroups.find(([, , , , pattern]) => pattern?.test(value?.replace(/[_-]/g, " ") || ""));

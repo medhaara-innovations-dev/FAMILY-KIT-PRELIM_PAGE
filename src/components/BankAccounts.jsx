@@ -4,6 +4,7 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import { downloadDocument } from "../api/documentsApi.js";
 import { bankAccounts, bankDocumentLabel, maskedBankFields, matchingDocuments } from "./bankAccounts.mjs";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import BankFamilyList from "./BankFamilyList.jsx";
 import "./BankAccounts.css";
 
 // Older scanner responses contain the masked fields only on the individual record.
@@ -75,6 +76,9 @@ export default function BankAccounts({ records, profiles, record, query, label, 
   const count = current ? originals.length : visible.reduce((total, account) => total + matchingDocuments(account, query).length, 0);
   if (loading) return <p role="status">Loading bank accounts…</p>;
   if (record && !current) return <p role="status">This account is unavailable.</p>;
+  if (!current) return <div className="bank-records bank-family">
+    <BankFamilyList accounts={accounts} profiles={profiles} query={query} open={open} upload={actions.upload} />
+  </div>;
   return <div className="bank-records">
     <div className="bank-total">
       {current ? <strong>All Documents</strong> : "Results for " + (label === "All Family" ? "all Family" : label)}
