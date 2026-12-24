@@ -65,12 +65,22 @@ def extract_document(client, request):
     return ExtractionResult(request.model, request.scope, provider="unknown", error="provider_failure")
 
 
+def google_service_account_json():
+    """Prefer the Secrets Manager secret; fall back to the legacy env variable."""
+    secret_id = os.environ.get("GOOGLE_SERVICE_ACCOUNT_SECRET_ID", "")
+    if secret_id:
+        import boto3
+
+        return boto3.client("secretsmanager").get_secret_value(SecretId=secret_id)["SecretString"]
+    return os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "")
+
+
 @lru_cache(maxsize=1)
 def vertex_connection():
     from google.auth.transport.requests import AuthorizedSession
     from google.oauth2.service_account import Credentials
 
-    config = json.loads(os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", ""))
+    config = json.loads(google_service_account_json())
     token_uri = "https://oauth2.googleapis.com/token"
     if (not isinstance(config, dict) or config.get("type") != "service_account"
             or config.get("token_uri") != token_uri

@@ -4,7 +4,7 @@ import json
 import hmac
 import hashlib
 import secrets
-from uuid import uuid4
+from uuid import UUID, uuid4
 import base64
 import urllib.error
 import urllib.parse
@@ -35,6 +35,10 @@ cognito = boto3.client("cognito-idp")
 
 PBKDF2_ITERATIONS = 600_000
 MAX_PIN_ATTEMPTS = 5
+
+# Account-level lockout across all login sessions (FK-SEC-003).
+ACCOUNT_MAX_FAILED_PINS = 10
+ACCOUNT_LOCK_SECONDS = 15 * 60
 
 
 # =========================================================
@@ -431,16 +435,67 @@ def verify_auth_challenge_response(event):
         )
     )
 
-    pin_is_correct = verify_pin(
+    event["response"][
+        "answerCorrect"
+    ] = verify_pin_with_lockout(
         user_id,
         entered_pin
     )
 
-    event["response"][
-        "answerCorrect"
-    ] = pin_is_correct
-
     return event
+
+
+def verify_pin_with_lockout(user_id, pin, now=None):
+    """
+    Verify a login PIN while enforcing an account-wide limit.
+
+    After ACCOUNT_MAX_FAILED_PINS consecutive wrong PINs (in any number of
+    sessions) the account rejects every PIN, including the correct one,
+    for ACCOUNT_LOCK_SECONDS. A correct PIN resets the counter.
+    """
+    if not user_id:
+        return False
+    now = int(time() if now is None else now)
+    item = table.get_item(Key={"userId": user_id}, ConsistentRead=True).get("Item")
+    if not item:
+        return False
+    if int(item.get("pinLockedUntil", 0)) > now:
+        return False
+
+    try:
+        validate_pin(pin)
+        correct = pin_matches_record(item, pin)
+    except ValueError:
+        correct = False
+
+    if correct:
+        if item.get("failedPinAttempts") or item.get("pinLockedUntil"):
+            table.update_item(
+                Key={"userId": user_id},
+                UpdateExpression="REMOVE failedPinAttempts, pinLockedUntil",
+                ConditionExpression="attribute_exists(userId)",
+            )
+        return True
+
+    # Restart the count after an expired lock.
+    lock_expired = 0 < int(item.get("pinLockedUntil", 0)) <= now
+    previous = 0 if lock_expired else int(item.get("failedPinAttempts", 0))
+    failures = previous + 1
+    if failures >= ACCOUNT_MAX_FAILED_PINS:
+        table.update_item(
+            Key={"userId": user_id},
+            UpdateExpression="SET failedPinAttempts = :zero, pinLockedUntil = :until",
+            ConditionExpression="attribute_exists(userId)",
+            ExpressionAttributeValues={":zero": 0, ":until": now + ACCOUNT_LOCK_SECONDS},
+        )
+    else:
+        table.update_item(
+            Key={"userId": user_id},
+            UpdateExpression="SET failedPinAttempts = :count REMOVE pinLockedUntil",
+            ConditionExpression="attribute_exists(userId)",
+            ExpressionAttributeValues={":count": failures},
+        )
+    return False
 
 
 # =========================================================
@@ -978,6 +1033,25 @@ def resolve_cognito_username_by_email(email):
 # POST /resolve-login
 # =========================================================
 
+def placeholder_login_username(normalized_email):
+    """
+    Deterministic, UUID-shaped stand-in for an unregistered email.
+
+    Native users in this pool have UUID usernames, so the stand-in looks the
+    same. RESOLVE_LOGIN_SECRET keeps it unpredictable; without it a random
+    value is used (unstable across calls, but still never a real username).
+    """
+    key = os.environ.get("RESOLVE_LOGIN_SECRET", "")
+    if key:
+        digest = hmac.new(key.encode("utf-8"), normalized_email.encode("utf-8"), hashlib.sha256).digest()
+    else:
+        digest = secrets.token_bytes(32)
+    raw = bytearray(digest[:16])
+    raw[6] = (raw[6] & 0x0F) | 0x40  # UUID version 4 layout
+    raw[8] = (raw[8] & 0x3F) | 0x80
+    return str(UUID(bytes=bytes(raw)))
+
+
 def handle_resolve_login_api(event):
     """
     Public login helper.
@@ -1043,14 +1117,12 @@ def handle_resolve_login_api(event):
     )
 
     if not username:
-        # Keep the message generic.
-        return api_response(
-            401,
-            {
-                "success": False,
-                "message":
-                    "Incorrect email address or FamilyKit PIN."
-            }
+        # Answer exactly like a registered email (SEC-01). The stand-in
+        # username is stable per email and cannot be derived without the
+        # Lambda's secret, so Cognito simply rejects the later PIN step with
+        # the same generic error a wrong PIN produces.
+        username = placeholder_login_username(
+            normalized_email
         )
 
     return api_response(
@@ -1210,12 +1282,17 @@ def handle_request_pin_reset(event):
             "This code expires in 5 minutes. Do not share it with anyone.\n"
             "If you did not request a PIN reset, ignore this email."
         )
-    except Exception:
+    except Exception as error:
         # Never log OTP or Gmail tokens; invalidate challenge if email failed.
-        otp_table.delete_item(Key={"resetId": key},
-            ConditionExpression="otpHash = :digest",
-            ExpressionAttributeValues={":digest": otp_digest})
-        raise
+        # Keep the public response identical to the unknown-email case so the
+        # endpoint never reveals whether an account exists (SEC-01).
+        print("PIN reset email failed:", type(error).__name__)
+        try:
+            otp_table.delete_item(Key={"resetId": key},
+                ConditionExpression="otpHash = :digest",
+                ExpressionAttributeValues={":digest": otp_digest})
+        except ClientError:
+            pass
     return api_response(200, {"success": True, "message": GENERIC_OTP_MESSAGE})
 
 
@@ -1284,7 +1361,7 @@ def handle_reset_pin(event):
             {"Update": {
                 "TableName": TABLE_NAME,
                 "Key": {"userId": {"S": record["userId"]}},
-                "UpdateExpression": "SET pinHash = :pin, salt = :salt, iterations = :iterations, updatedAt = :updated",
+                "UpdateExpression": "SET pinHash = :pin, salt = :salt, iterations = :iterations, updatedAt = :updated REMOVE failedPinAttempts, pinLockedUntil",
                 "ConditionExpression": "attribute_exists(userId)",
                 "ExpressionAttributeValues": {
                     ":pin": {"S": pin_hash}, ":salt": {"S": salt.hex()},

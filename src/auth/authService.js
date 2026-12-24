@@ -2096,31 +2096,51 @@ export async function loginWithFamilyKitPin(
 
 
 
-  // Start Cognito CUSTOM_AUTH with actual username.
+  let loginResult;
 
-  const loginStart =
+  try {
 
-    await startPinLogin(
+    // Start Cognito CUSTOM_AUTH with actual username.
 
-      cognitoUsername
+    const loginStart =
 
-    );
+      await startPinLogin(
 
+        cognitoUsername
 
+      );
 
-  // Answer custom challenge using same Cognito username.
+    // Answer custom challenge using same Cognito username.
 
-  const loginResult =
+    loginResult =
 
-    await respondToPinChallenge(
+      await respondToPinChallenge(
 
-      cognitoUsername,
+        cognitoUsername,
 
-      pin,
+        pin,
 
-      loginStart.session
+        loginStart.session
 
-    );
+      );
+
+  } catch (error) {
+
+    // Unknown accounts, wrong PINs and locked accounts must look identical.
+
+    if (["NotAuthorizedException", "UserNotFoundException", "UserNotConfirmedException"].includes(error?.name)) {
+
+      throw new Error(
+
+        "Incorrect email address or FamilyKit PIN."
+
+      );
+
+    }
+
+    throw error;
+
+  }
 
 
 

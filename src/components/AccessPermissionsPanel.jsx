@@ -18,7 +18,7 @@ import "./AccessPermissionsDetail.css";
 
 const groups = [
   ["Personal", ["Documents", "Education", "Health & Reports"]],
-  ["Financial", ["Bills & Renewals", "Finance", "Insurance"]],
+  ["Financial", ["Bills & Renewals", "Money", "Insurance"]],
   ["Assets & Legal", ["Legal", "Nominees", "Property", "Vehicles", "Warranties"]],
 ];
 const labels = {
@@ -206,8 +206,11 @@ function MemberAccess({ member, entries, documentsOpen, openDocuments, onSaved }
 
   function row(name) {
     const label = labels[name] || name;
-    const { Icon, color, background } = documentsOpen ? documentCategoryAppearance(name)
+    const appearance = documentsOpen ? documentCategoryAppearance(name)
       : categories.find(category => category.name === name);
+    // A renamed or removed category must not blank the whole page.
+    if (!appearance?.Icon) return null;
+    const { Icon, color, background } = appearance;
     const isDocuments = name === "Documents";
     const section = documentsOpen ? name : documentSections.find(([, , theme]) => theme === name)?.[0];
     let scope = isDocuments ? categoryKeys.filter(key => key !== "Nominees") : [section || name];
