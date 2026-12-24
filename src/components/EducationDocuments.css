@@ -559,3 +559,9 @@
   background: transparent;
   border: 0;
 }
+/* Member photo on Education / Career record tiles (replaces the category icon). */
+.fk-education-member .fk-education-member-avatar {
+  border-radius: 50%;
+  border: 1px solid var(--fk-focus);
+  font: 600 15px/1 Poppins, sans-serif;
+}

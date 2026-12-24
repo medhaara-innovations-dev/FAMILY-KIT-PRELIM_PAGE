@@ -702,7 +702,6 @@ function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete,
     {[false, true].map((career) => {
       const members = profiles.filter((person) => group(person.id, career).length);
       if (!members.length && career) return null;
-      const Icon = career ? BriefcaseBusiness : GraduationCap;
       return <section className="fk-education-records" key={String(career)}>
         <h3>{career ? "Career Records" : "Education Records"}</h3>
         {!members.length && <p role="status">No education documents added yet.</p>}
@@ -714,7 +713,10 @@ function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete,
           </li>);
           return <section key={key} className="fk-cat-document-group fk-education-member">
             <button type="button" className="fk-cat-document-tile" onClick={() => setGallery({ member: person.id, career })}>
-              <span className="fk-cat-document-tile-icon"><Icon size={20} aria-hidden="true" /></span>
+              <ProfileAvatar memberId={person.id} connectedPhotoUrl={person.connectedPhotoUrl}
+                name={person.name || person.label} className="fk-cat-document-tile-icon fk-education-member-avatar">
+                <span aria-hidden="true">{(person.name || person.label || "?").charAt(0)}</span>
+              </ProfileAvatar>
               <span className="fk-education-member-info"><strong>{person.name || person.label}</strong>{person.name && <small className="fk-education-relationship">{person.label}</small>}
                 <small>{items.length} {items.length === 1 ? "original document" : "original documents"}</small></span>
               <ChevronRight size={16} aria-hidden="true" />
