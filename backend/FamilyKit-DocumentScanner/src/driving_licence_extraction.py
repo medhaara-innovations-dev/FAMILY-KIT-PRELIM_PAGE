@@ -13,7 +13,8 @@ examples, not requirements for fixed positions or one card design. Accept a clea
 front or back alone as well as a matched pair. Permit newer smart cards, older licences and
 digital documents. Reject applications, unrelated transport papers and mixed licences.
 Return only JSON with confirmedLicence and the following fields:
-holderName, relative, licenceNumber, address, transportValidity, dateOfBirth, licenceType, bloodGroup.
+holderName, relative, licenceNumber, address, nonTransportValidity, transportValidity, dateOfBirth,
+licenceType, bloodGroup.
 Optionally return labels, keyed by these field names, with exact printed captions.
 Return confirmedLicence true only for a confidently identified Indian Driving Licence.
 Use the holder's labeled name field when present, even if the value wraps. If the personal-details
@@ -29,10 +30,14 @@ Return only the person's name in name, without the printed relationship caption.
 Do not guess from position.
 Read the holder's printed birth date and complete printed DL number wherever they appear. Do not
 use issue dates, badge, application or reference numbers. Return transportValidity only for an
-expiry explicitly linked to Transport (TR). Omit Non-Transport and general expiry dates.
-Return licenceType as an object keyed by NT and/or TR. For each category, read its exact printed
-vehicle description. Omit a key when only the category code or heading is printed, or when its
-description is unclear. Never expand vehicle codes or infer a description or category.
+expiry explicitly linked to Transport (TR). Return nonTransportValidity for an expiry explicitly
+linked to Non-Transport (NT), or for the single general validity or "valid till" date of a licence
+that prints only one validity date and no Transport validity. Never put an issue date, birth date
+or a Transport date in nonTransportValidity.
+Return licenceType as an object keyed by NT, TR and/or ALL. For NT and TR, read the exact printed
+vehicle description or class codes explicitly associated with that category. Use ALL for the
+printed vehicle class codes or descriptions (for example "MCWG, LMV") when the card does not tie
+them to NT or TR. Copy codes exactly as printed. Never expand vehicle codes or infer a category.
 Read only genuine expiry or validity dates. Return dates in YYYY-MM-DD. Use null for unavailable
 or ambiguous values. Do not infer dates, eligibility, relationships or identifiers.
 For address, copy only the licence holder's printed address, including the reverse when supplied.
@@ -42,7 +47,7 @@ without guessing a missing sign. Do not return photographs, signatures, issuing 
 
 REVIEW_FIELD_KEYS = (
     "name", "relationship and relative's name", "licence number", "address",
-    "transport validity date", "date of birth", "licence type", "blood group",
+    "non transport validity date", "transport validity date", "date of birth", "licence type", "blood group",
 )
 
 UNKNOWN = {"not found", "unknown", "unreadable", "n/a", "not available", "none", "-", "null"}
@@ -166,6 +171,9 @@ def project_requested(payload):
     validity = printed_date(payload.get("transportValidity"))
     if scope_codes(labels.get("transportValidity")) == {"NT"}:
         validity = None
+    nt_validity = printed_date(payload.get("nonTransportValidity"))
+    if scope_codes(labels.get("nonTransportValidity")) == {"TR"}:
+        nt_validity = None
     blood_group = text(payload.get("bloodGroup"))
     if blood_group and not re.fullmatch(r"(?:AB|A|B|O)(?:\s*(?:Rh\s*)?(?:[+\-−]|positive|negative))?",
                                         blood_group, re.I):
@@ -175,6 +183,7 @@ def project_requested(payload):
         ("relative", RELATIVE_KEY, None, None),
         ("licenceNumber", "licence number", "Driving licence number", existing.get("licence number", {}).get("value")),
         ("address", "address", "Address", base.get("address")),
+        ("nonTransportValidity", "non transport validity date", "Non-transport validity", nt_validity),
         ("transportValidity", "transport validity date", "Transport validity", validity),
         ("dateOfBirth", "date of birth", "Date of birth", subject["dateOfBirth"]),
         ("licenceType", "licence type", "Licence type", licence_type),
@@ -200,14 +209,14 @@ def licence_type_description(value):
     if not isinstance(value, dict):
         return None
     entries = []
-    for code in ("NT", "TR"):
+    for code in ("NT", "TR", "ALL"):
         description = text(value.get(code))
         if description and len(description) <= 240 and not re.fullmatch(
             r"(?:non[\s-]*transport|transport|NT|TR)(?:\s*[/,]\s*(?:non[\s-]*transport|transport|NT|TR))*",
             description, re.I,
         ):
-            entries.append(f"{code} ({description})")
-    return "; ".join(entries) or None
+            entries.append(description if code == "ALL" else f"{code} ({description})")
+    return "; ".join(dict.fromkeys(entries)) or None
 
 
 def holder_name(value, caption):

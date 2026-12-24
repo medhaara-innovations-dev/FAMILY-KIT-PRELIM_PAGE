@@ -72,7 +72,7 @@ language or layout. Use only the child as subject. If unnamed, omit the child's 
 Never substitute a parent name, application number, serial number or parent ID. Preserve exact
 printed captions as printedLabel when available. Hospital birth notices are a separate type.
 For a Driving Licence, discover only the holder's name, indicated relative's name, driving licence
-number, holder address, transport validity date, date of birth, explicitly printed licence type,
+number, holder address, non-transport and transport validity dates, date of birth, printed licence type,
 and optional blood group. Use person.blood_group only when explicitly printed on the licence.
 Copy the blood group and any printed Rh sign. Do not infer a missing sign.
 Read the labeled holder-name field if present. In an unlabeled personal-details block, copy only
@@ -82,11 +82,13 @@ there is no printed name caption. Do not make up a caption.
 Use person.relative_name for the relative, with only their name as the value and the exact printed
 relationship wording as printedLabel, including slashes and punctuation. Use identity.driving_licence_number
 for the complete DL number, person.address for the holder's address, and licence.transport_validity
-only for a date explicitly tied to Transport (TR). Never use a Non-Transport or general expiry date.
-Use licence.type.nt and licence.type.tr for the exact printed vehicle descriptions explicitly
-associated with Non-Transport and Transport, respectively. Return only the description text as
-the value. Omit the field when the category code or heading appears without a readable description.
-Never infer categories from vehicle codes or invent or expand descriptions. Preserve each printed
+only for a date explicitly tied to Transport (TR). Use licence.non_transport_validity for a date
+explicitly tied to Non-Transport (NT), or for the single general validity or "valid till" date of a
+licence that prints only one validity date and no Transport validity. Never use an issue or birth date.
+Use licence.type.nt and licence.type.tr for the exact printed vehicle descriptions or class codes
+explicitly associated with Non-Transport and Transport, respectively. Use licence.classes for the
+printed vehicle class codes or descriptions (for example "MCWG, LMV") when they are not tied to NT
+or TR. Copy codes exactly as printed. Never infer categories or invent or expand descriptions. Preserve each printed
 caption as printedLabel when present, even when its wording or location varies.
 Omit missing facts, example values, security codes, credentials, barcode contents and boilerplate.
 Never infer missing values, calculate marks, or treat sample wording as a fact about the holder.
@@ -101,6 +103,9 @@ or uncertain) and coveredThrough (the last consecutively reviewed page number).
 A continuation page or complementary front/back can belong to one document without repeating the
 holder's name or identifier. Several people listed on a single record do not by themselves imply
 several documents. Independent records or conflicting principal identifiers must not be merged.
+A blank or nearly blank page (an empty reverse side, a scanner separator, or a page with only a
+border, page number or stamp) belongs to the adjacent document and never by itself makes the
+upload uncertain or separate; count it as reviewed in coveredThrough.
 Choose uncertain if you cannot establish continuity with visible evidence. Optionally return pageSides
 with front, back or null per page. Do not return any personal details or document identifiers."""
 
@@ -194,10 +199,12 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
                          "indian driving license", "driver's licence", "driver's license"):
         keys = {"holderName": "person.name", "licenceNumber": "identity.driving_licence_number",
                 "address": "person.address", "transportValidity": "licence.transport_validity",
+                "nonTransportValidity": "licence.non_transport_validity",
                 "dateOfBirth": "person.birth_date", "bloodGroup": "person.blood_group"}
         labels = {key: semantic_rows.get(meaning, {}).get("printedLabel") for key, meaning in keys.items()}
         type_rows = {code: semantic_rows[meaning] for code, meaning in (
-            ("NT", "licence.type.nt"), ("TR", "licence.type.tr")) if meaning in semantic_rows}
+            ("NT", "licence.type.nt"), ("TR", "licence.type.tr"), ("ALL", "licence.classes"))
+            if meaning in semantic_rows}
         if len(type_rows) == 1:
             labels["licenceType"] = next(iter(type_rows.values())).get("printedLabel")
         licence_name = next((value for raw in (semantic.get("person.name"), subject.get("name"))

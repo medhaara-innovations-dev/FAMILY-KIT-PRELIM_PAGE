@@ -76,6 +76,45 @@ def validate_aadhaar_pdf_pair(results, page_count=2):
     return accepted
 
 
+def _blank_page(page):
+    """A digital page with no text, images, forms or annotations (e.g. an empty reverse side)."""
+    resources = page.get("/Resources")
+    resources = resources.get_object() if resources is not None else {}
+    if resources.get("/XObject") or page.get("/Annots"):
+        return False
+    try:
+        return not (page.extract_text() or "").strip()
+    except Exception:  # an unreadable page is never treated as blank
+        return False
+
+
+def drop_trailing_blank_pages(content):
+    """Remove empty pages from the end of a PDF before validation and extraction.
+
+    Only trailing pages are removed so page numbers of the remaining pages stay unchanged.
+    The stored original is not modified. Returns the input unchanged when nothing is removed.
+    """
+    from pypdf import PdfReader, PdfWriter
+
+    try:
+        reader = PdfReader(BytesIO(content))
+        keep = len(reader.pages)
+        while keep > 1 and _blank_page(reader.pages[keep - 1]):
+            keep -= 1
+        if keep == len(reader.pages):
+            return content
+        writer = PdfWriter()
+        for page in reader.pages[:keep]:
+            writer.add_page(page)
+        if reader.metadata:
+            writer.add_metadata({key: value for key, value in reader.metadata.items()})
+        buffer = BytesIO()
+        writer.write(buffer)
+        return buffer.getvalue()
+    except Exception:
+        return content
+
+
 def page_count(content, media_format):
     if media_format != "pdf":
         return 1
@@ -91,6 +130,8 @@ Return only JSON with verdict, coveredThrough, and optional pageSides.
 Verdict must be single_document, different_types, different_people, separate_documents, or uncertain.
 Set coveredThrough to the last consecutively inspected page starting from page 1. Do not claim coverage for unreadable or skipped pages.
 Use single_document only when confident that all pages or visible regions belong to one document.
+Blank or nearly blank pages (empty reverse sides, scanner separators) belong to the adjacent document
+and never by themselves make the upload uncertain; include them in coveredThrough.
 Accept consistent front/back sides, repeat captures and overlapping portions of one original, and long
 policies with varied page layouts. Missing identifiers on continuation pages are normal.
 Use reliable document numbers, holder or policyholder evidence, issuer, page numbers, and continuity.

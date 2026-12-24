@@ -107,7 +107,8 @@ Separate the product name in planName from the coverage type. Return nextPremium
 when the next premium payment date is expressly stated. Do not derive it from coverage or billing frequency.
 Keep original policy inception and current coverage start distinct. Use only an explicitly printed
 payment frequency. A policy term does not establish the payment frequency.
-coveredMembers is an array of names. advisorContact has name and mobile, only for an explicitly
+coveredMembers is an array of names. advisorContact has name and mobile (a phone number only, never an
+email address), only for an explicitly
 identified advisor or agent. Identify sumInsured by the meaning of the explicitly printed coverage
 amount and retain its original caption in policyCaptions. Keep premiums and benefit sublimits separate.
 Nominees is an array of objects with name, dateOfBirth, relationship, share and shareCaption. Read the
@@ -608,12 +609,14 @@ captions objects keyed only by the requested keys. Identify facts by meaning and
 renewalDate is the explicitly printed renewal or next renewal date. nextPremiumDueDate is the
 explicit next premium payment due date, in ISO format. Do not substitute a start, expiry, issue,
 payment already made, or renewal date for a premium due date. name and mobile must identify the same explicitly labelled advisor,
-agent or intermediary. Exclude customer support and policyholder contact information.
+agent or intermediary. mobile is a phone number only; never return an email address or website as mobile. Exclude customer support and policyholder contact information.
 Use the exact printed captions where available. Use null for absent or ambiguous facts.
 Requested keys: """ + ", ".join(requested)
         try:
             retry = read_extraction(bedrock_field_retry, media, prompt, 768, "policy_contacts")
             recovered = named_fields(retry.get("values"), missing)
+            if "mobile" in recovered:
+                recovered["mobile"] = policy_details.advisor_mobile(recovered["mobile"])
             recovered_captions = named_fields(retry.get("captions"), missing)
             # Avoid joining an independently read name and number when their association is uncertain.
             if ("name" in missing) != ("mobile" in missing):
@@ -690,10 +693,9 @@ def extract_voter_id(media, page_count):
 def extract_bank_details(media):
     payload = read_extraction(bedrock_field_retry, media, bank_details_extraction.PROMPT,
                               2048, "bank_details_extraction")
-    if payload.get("confirmedBankDetails") is not True:
+    fields = bank_details_extraction.confirmed_fields(payload)
+    if fields is None:
         raise UploadValidationBlocked("uncertain")
-    fields = payload.get("fields")
-    fields = fields if isinstance(fields, dict) else {}
     names = fields.get("holders")
     names = [name for item in names if (name := safe_text(item))] if isinstance(names, list) else []
     labels = payload.get("labels")
@@ -749,6 +751,7 @@ def project_policy(value, document_type):
     members, nominees = value.get("coveredMembers"), value.get("nominees")
     policy = named_fields(value.get("policy"), POLICY_FIELDS)
     advisor = named_fields(value.get("advisorContact"), ("name", "mobile"))
+    advisor["mobile"] = policy_details.advisor_mobile(advisor["mobile"])
     captions = named_fields(value.get("policyCaptions"), (*POLICY_FIELDS, "name", "mobile"))
     extracted = {
         "title": safe_text(value.get("title")) or document_type, "documentType": document_type,
@@ -1457,7 +1460,7 @@ def scan(item):
         media_format = FORMATS[item["mime"]][0]
         batch_scan = None
         if media_format == "pdf":
-            content = sanitize_pdf_bytes(content)
+            content = document_validation.drop_trailing_blank_pages(sanitize_pdf_bytes(content))
             total = document_validation.page_count(content, media_format)
             if policy_batches.BATCH_PAGES < total <= policy_batches.MAX_PAGES:
                 def read_batch(data, prompt):
@@ -2450,9 +2453,10 @@ def save_review(key, item, data):
             reviewed = reviewed_fields(original, data.get("extracted"))
         if not discovery and original.get("documentType") == driving_licence_extraction.TYPE:
             for row in reviewed.get("details", []):
-                if row.get("fieldKey") == "transport validity date" and row.get("value"):
+                if row.get("fieldKey") in ("transport validity date", "non transport validity date") and row.get("value"):
                     if not (validity := driving_licence_extraction.printed_date(row["value"])):
-                        raise InvalidRequest("Enter a valid transport expiry date.")
+                        kind = "non-transport" if row["fieldKey"].startswith("non") else "transport"
+                        raise InvalidRequest(f"Enter a valid {kind} expiry date.")
                     row["value"] = validity
             for entry in reviewed.get("licenceValidity", []):
                 if entry.get("date") and not driving_licence_extraction.printed_date(entry["date"]):
@@ -2604,7 +2608,8 @@ def document_attention(item, today, expiry_days):
     expiry_values = [policy.get("expiryDate")]
     expiry_values.extend(row.get("value") for row in (extracted.get("details") or [])
                          if row.get("fieldKey", row.get("label", "").casefold()) in {
-                             "expiry date", "validity date", "validity or expiry date", "non transport expiry", "transport expiry"})
+                             "expiry date", "validity date", "validity or expiry date", "non transport expiry", "transport expiry",
+                             "non transport validity date", "transport validity date"})
     if (extracted.get("documentType") == caste_certificate_extraction.TYPE
             or extracted.get("documentType") in income_ews_extraction.FIELDS):
         expiry_values = []

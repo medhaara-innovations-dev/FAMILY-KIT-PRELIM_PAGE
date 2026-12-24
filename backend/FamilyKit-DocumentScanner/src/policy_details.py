@@ -55,7 +55,8 @@ explicitly associated with that insured member in the policy. In nominees return
 objects with name, dateOfBirth, relationship, share and shareCaption, using the same person's
 printed information and table position. Return the nominee's printed allocation as a string and
 the exact caption of its label or column as shareCaption when available. Omit an unprinted share,
-including for a sole nominee. In advisorContact return name and mobile only when
+including for a sole nominee. In advisorContact return name and mobile (a phone number only, never
+an email address) only when
 linked to an advisor, agent or intermediary. Exclude insurer support contacts from the summary.
 Use policyCaptions for exact printed captions keyed by the policy or advisor field. Omit missing,
 unreadable or uncertain facts. Do not extract detailed policy terms in this pass."""
@@ -154,3 +155,11 @@ def public_fields(payload, page_count=None):
 def serialized_size(item):
     """Conservative JSON estimate, including structural overhead for maps and lists."""
     return len(json.dumps(item, default=str, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def advisor_mobile(value):
+    """Keep an advisor mobile only when it is a phone number; never an email or other contact."""
+    if not isinstance(value, str) or "@" in value or re.search(r"[A-Za-z]{3,}", value):
+        return None
+    digits = re.sub(r"\D", "", value)
+    return value.strip() if 7 <= len(digits) <= 15 else None

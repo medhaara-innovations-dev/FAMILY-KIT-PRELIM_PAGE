@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from botocore.exceptions import ClientError
 from pypdf import PdfReader, PdfWriter
+from pypdf.annotations import FreeText
 
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
@@ -155,8 +156,10 @@ class Storage:
 
 def fixture(kind):
     writer = PdfWriter()
-    for _ in range(2):
+    for index in range(2):
         writer.add_blank_page(width=320, height=480)
+        # Fixture pages stand in for printed pages, so they must not look blank to the scanner.
+        writer.add_annotation(index, FreeText(text=f"Synthetic {kind} page {index + 1}", rect=(10, 10, 200, 40)))
     writer.add_metadata({"/Title": f"FamilyKit synthetic {kind}"})
     output = BytesIO()
     writer.write(output)
