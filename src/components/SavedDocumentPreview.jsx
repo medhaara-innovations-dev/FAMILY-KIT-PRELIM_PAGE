@@ -47,7 +47,7 @@ function IdentityNumberCaption({ item, title }) {
   return <span>{title}{displayedNumber && `: ${displayedNumber}`}</span>;
 }
 
-export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen,
+export default function SavedDocumentPreview({ item, title, profileLabel, onDeleted, actionsOpen, moneyCard = false,
   onActionsClose, onProfile, onReplace, onManage, education = false, originalUrl, onEducationDelete,
   profilePreview = false, allowShare = canUseDocumentAction(item, "share"),
   allowDownload = canUseDocumentAction(item, "download"), sharedActionUrl,
@@ -132,7 +132,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         (item.fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
       setImageScan(captured);
       setTotal(pdf.numPages);
-      const visiblePages = education || documentOnly ? pdf.numPages : profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
+      const visiblePages = education || documentOnly ? pdf.numPages : moneyCard || profilePreview || identityPreview || captured ? Math.min(shown, pdf.numPages) : 1;
       const firstPage = originalPageViewer && !documentOnly ? viewerPage + 1 : 1;
       const lastPage = originalPageViewer && !documentOnly ? firstPage : visiblePages;
       for (let index = firstPage; index <= lastPage; index += 1) {
@@ -204,7 +204,7 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
   const canShare = allowShare && original && navigator.canShare?.({ files: [original] });
   const holder = item.identitySummary?.holderName;
   const suffix = item.identitySummary?.identifierSuffix;
-  const imagePager = education && imageScan;
+  const imagePager = moneyCard || (education && imageScan);
   const currentPage = Math.min(activePage, Math.max(0, (pages?.length || 1) - 1));
   const changePage = (direction) =>
     setActivePage(Math.max(0, Math.min(currentPage + direction, (pages?.length || 1) - 1)));
@@ -313,6 +313,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
         if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(clientY - start[1])) changePage(dx < 0 ? 1 : -1);
       }}>
         {openPage(pages[currentPage], `Document page ${currentPage + 1}`)}
+        {moneyCard && pages.length > 1 && <button type="button" className="money-flip"
+          onClick={() => setActivePage(currentPage ? 0 : 1)}>Flip Card</button>}
       </div>
       <nav className="fk-education-page-picker" aria-label="Image pages">
         {total > 1 && <button type="button" aria-label="Previous page" disabled={currentPage === 0}

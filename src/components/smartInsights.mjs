@@ -9,6 +9,7 @@ const fullDate = value => {
   return iso.length === 10 ? iso : "";
 };
 const dateLabel = iso => iso.split("-").reverse().join("/");
+const safeLink = source => ({ label: source.label || "View record", path: source.path || "/documents" });
 const words = name => name.normalize("NFKC").toLowerCase().replace(/^(?:mr|mrs|ms|dr|sri|smt)\.?\s+/, "")
   .match(/[\p{L}\p{M}]+/gu) || [];
 
@@ -115,7 +116,7 @@ function compareRecords(person, records, add) {
       return source.label + " shows “" + display + "”";
     });
     add("compare", label + " differs across records", examples.join(". ") + ". Check the originals before correcting a record.",
-      distinct.map(entry => entry.source));
+      distinct.map(entry => safeLink(entry.source)));
   }
 }
 
@@ -205,7 +206,7 @@ export function buildInsights({ people, documents, contacts, access, complete, n
     }
     for (const copies of duplicates.values()) {
       if (copies.length > 1) add("duplicate", "Possible duplicate · " + copies[0].label,
-        copies.length + " records have matching details. Compare the originals to check whether they are separate copies.", copies);
+        copies.length + " records have matching details. Compare the originals to check whether they are separate copies.", copies.map(safeLink));
     }
   }
   if (contacts && !contacts.some(c => !c.shared && ["Emergency", "Emergency & Safety"].includes(c.category) && c.mobileNumber)) {

@@ -6,6 +6,7 @@ import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD 
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { connectionsEnabled, dependentProfileAction, listDependentProfiles } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
+import { moneySection } from "./documentCategoryLabels.mjs";
 import { documentCategoryAppearance } from "../CategoriesPage.jsx";
 import DocumentScopeActions from "./DocumentScopeActions.jsx";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
@@ -13,10 +14,10 @@ import useDocuments from "./useDocuments.js";
 import { documentGrantActions } from "./documentAccess.js";
 import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 
-const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
+const categories = ["Identity & Personal", "Education & Career", "Money", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicle & Travel"];
 const NO_GRANTS = [];
-const profileShortcuts = [["Documents", IdCard], ["Education", BookOpen], ["Finance", Landmark], ["Insurance", ShieldCheck]];
+const profileShortcuts = [["Documents", IdCard], ["Education", BookOpen], ["Money", Landmark], ["Insurance", ShieldCheck]];
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 const documentTitle = (item) => {
   const caption = item.identitySummary?.documentType || item.subcategory;
@@ -26,7 +27,7 @@ const documentTitle = (item) => {
 const accessFor = (grants, item) => grants.filter(grant => documentGrantActions(grant, item) !== null);
 const displayCategory = ({ category, subcategory }) => category === "Vehicles" ? "Vehicle & Travel"
   : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Legal & Family"
-  : categories.includes(category) ? category : "Other Documents";
+  : categories.includes(moneySection(category)) ? moneySection(category) : "Other Documents";
 
 function UploadDate({ value }) {
   const date = value && new Date(value);

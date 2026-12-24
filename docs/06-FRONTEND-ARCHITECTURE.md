@@ -142,7 +142,9 @@ Device details offer Delete Warranty on manufacturer and extended warranty cards
 
 The device card's More Actions menu also offers Delete Device. It returns to the device list and leaves the unlinked originals in Documents.
 
-The main Bills & Renewals, Finance, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
+The main Bills & Renewals, Money, Medical Records, Insurance, Legal, Property, and Vehicles tiles open family-filtered lists of their saved documents. Scanned cards in those main categories show the saved extraction inline when expanded. Their Documents folders continue to list the originals.
+
+The Money tile and saved scan links use `section=Money`. Existing Finance & Tax links and stored scanner categories resolve to Money.
 
 Bills & Renewals offers All, Power, Internet, Recharge, and Subscriptions filters and an illustrated No Results state. Add Bill opens the shared document upload dialog. The history icon opens Payment History, with manually marked bills grouped by paid month. Receipt viewing remains unavailable without a provider-issued receipt. Mark as paid records a user-entered status on an owned scanned bill through the existing revision-checked custom-fields API. It does not initiate or verify a payment.
 

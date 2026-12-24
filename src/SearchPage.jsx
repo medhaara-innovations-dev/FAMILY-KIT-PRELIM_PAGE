@@ -25,7 +25,7 @@ const categories = [
     Icon: HandHeart,
   },
   {
-    name: "Finance",
+    name: "Money",
     color: "#5559e8",
     Icon: Landmark,
   },
