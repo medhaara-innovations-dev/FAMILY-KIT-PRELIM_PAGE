@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Crop, Plus, RotateCw, Trash2 } from "lucide-react";
-import { analyzeFrame, flatten, fullFrame, stableCorners, STABILITY_MS } from "./smartScanImage.js";
+import { Camera, Check, Crop, Plus, RotateCw, ScanLine, Trash2, AlertTriangle, Zap, ZapOff } from "lucide-react";
+import { analyzeFrame, flatten, stableCorners, STABILITY_MS } from "./smartScanImage.js";
 import "./SmartDocumentScanner.css";
 
 const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0, trim: null };
@@ -186,22 +186,60 @@ export function CropViewport({ source, crop, onChange }) {
   </>;
 }
 
-function CameraView({ onCapture, onBack }) {
+const guideShapes = {
+  document: { label: "Document", subject: "document", ratio: 1 / 1.414 },
+  card: { label: "ID / Card", subject: "card", ratio: 1.586 },
+};
+
+export function guideRect(kind, frameWidth, frameHeight) {
+  const aspect = frameWidth && frameHeight ? frameWidth / frameHeight : 9 / 16;
+  const { ratio } = guideShapes[kind] || guideShapes.document;
+  let width = 0.86;
+  let height = width * aspect / ratio;
+  if (height > 0.8) {
+    height = 0.8;
+    width = height * ratio / aspect;
+  }
+  return { left: (1 - width) / 2, top: (1 - height) / 2, width, height };
+}
+
+const rectCorners = ({ left, top, width, height }) =>
+  [[left, top], [left + width, top], [left + width, top + height], [left, top + height]];
+
+function CameraView({ onCapture, onBack, pageNumber, pageCount }) {
   const video = useRef(null);
   const latch = useRef(false);
   const latest = useRef(null);
+  const track = useRef(null);
   const callback = useRef(onCapture);
   callback.current = onCapture;
-  const [feedback, setFeedback] = useState("Starting camera…");
+  const [feedback, setFeedback] = useState({ tone: "idle", text: "Starting camera…" });
   const [corners, setCorners] = useState(null);
   const [ready, setReady] = useState(false);
+  const [size, setSize] = useState(null);
+  const [kind, setKind] = useState("document");
+  const [auto, setAuto] = useState(true);
+  const [torch, setTorch] = useState(null);
+  const settings = useRef({ kind, auto });
+  settings.current = { kind, auto };
+  const guide = guideRect(kind, size?.[0], size?.[1]);
+  const subject = guideShapes[kind].subject;
 
   function capture() {
     const source = video.current;
     if (latch.current || !source?.videoWidth || source.readyState < 2) return;
     latch.current = true;
     const original = canvasFor(source, source.videoWidth, source.videoHeight);
-    callback.current(original, latest.current || fullFrame);
+    const fallback = rectCorners(guideRect(settings.current.kind, source.videoWidth, source.videoHeight));
+    callback.current(original, latest.current || fallback);
+  }
+
+  async function toggleTorch() {
+    const next = !torch;
+    try {
+      await track.current?.applyConstraints({ advanced: [{ torch: next }] });
+      setTorch(next);
+    } catch { setTorch(null); }
   }
 
   useEffect(() => {
@@ -213,8 +251,9 @@ function CameraView({ onCapture, onBack }) {
     const release = () => {
       generation++;
       clearInterval(interval);
-      stream?.getTracks().forEach((track) => track.stop());
+      stream?.getTracks().forEach((item) => item.stop());
       element.srcObject = null;
+      track.current = null;
       anchor = null;
       latest.current = null;
     };
@@ -234,6 +273,9 @@ function CameraView({ onCapture, onBack }) {
         element.srcObject = stream;
         await element.play();
         if (stopped || request !== generation || document.hidden) return;
+        track.current = stream.getVideoTracks()[0] || null;
+        setTorch(track.current?.getCapabilities?.().torch ? false : null);
+        setSize([element.videoWidth, element.videoHeight]);
         setReady(true);
         interval = setInterval(() => {
           if (latch.current || document.hidden || element.readyState < 2 || !element.videoWidth) return;
@@ -242,11 +284,20 @@ function CameraView({ onCapture, onBack }) {
           sample.height = Math.round(element.videoHeight * scale);
           context.drawImage(element, 0, 0, sample.width, sample.height);
           const result = analyzeFrame(context.getImageData(0, 0, sample.width, sample.height));
+          const { kind: current, auto: automatic } = settings.current;
+          const name = guideShapes[current].subject;
           latest.current = result.corners;
           setCorners(result.corners);
           if (!result.corners || !result.quality) {
             anchor = null;
-            setFeedback(result.corners ? "Hold steady and improve lighting or focus." : "Keep all four document corners visible.");
+            setFeedback(result.corners
+              ? { tone: "warn", text: "Too dark or blurry. Add light and hold steady." }
+              : { tone: "idle", text: `Place the ${name} inside the frame` });
+            return;
+          }
+          if (!automatic) {
+            anchor = null;
+            setFeedback({ tone: "ready", text: `${name[0].toUpperCase()}${name.slice(1)} found. Tap to capture.` });
             return;
           }
           const now = performance.now();
@@ -254,13 +305,13 @@ function CameraView({ onCapture, onBack }) {
             anchor = result.corners;
             stableSince = now;
           }
-          setFeedback("Hold steady to capture.");
+          setFeedback({ tone: "ready", text: "Hold still. Capturing…" });
           if (now - stableSince >= STABILITY_MS) capture();
         }, 100);
       } catch {
         if (stopped || request !== generation) return;
         release();
-        if (!stopped) setFeedback("Camera unavailable. Check camera permissions or choose an upload option.");
+        if (!stopped) setFeedback({ tone: "error", text: "Camera unavailable. Allow camera access, or go back and upload a file." });
       }
     }
     function visibility() {
@@ -268,7 +319,8 @@ function CameraView({ onCapture, onBack }) {
         release();
         setReady(false);
         setCorners(null);
-        setFeedback("Camera paused.");
+        setTorch(null);
+        setFeedback({ tone: "idle", text: "Camera paused." });
       } else open();
     }
     if (!document.hidden) open();
@@ -276,14 +328,46 @@ function CameraView({ onCapture, onBack }) {
     return () => { stopped = true; release(); document.removeEventListener("visibilitychange", visibility); };
   }, []);
 
-  return <>
-    <div className="fk-smart-scan-frame"><video ref={video} autoPlay playsInline muted /><Outline corners={corners} /></div>
-    <p role="status">{feedback}</p>
-    <div className="fk-smart-scan-actions fk-smart-scan-capture-actions">
-      <button type="button" onClick={onBack}>Back</button>
-      <button type="button" className="fk-document-primary" disabled={!ready} onClick={capture}><Camera size={18} /> Manual capture</button>
+  const found = Boolean(corners);
+  return <div className="fk-smart-camera">
+    <div className="fk-smart-camera-top">
+      <span className="fk-smart-camera-page">Page {pageNumber}</span>
+      <div className="fk-smart-camera-kind" role="radiogroup" aria-label="What are you scanning?">
+        {Object.entries(guideShapes).map(([key, shape]) =>
+          <button key={key} type="button" role="radio" aria-checked={kind === key} onClick={() => setKind(key)}>{shape.label}</button>)}
+      </div>
+      {torch !== null
+        ? <button type="button" className="fk-smart-camera-icon" aria-pressed={torch} aria-label={torch ? "Turn flash off" : "Turn flash on"} onClick={toggleTorch}>
+          {torch ? <Zap size={18} aria-hidden="true" /> : <ZapOff size={18} aria-hidden="true" />}
+        </button>
+        : <span className="fk-smart-camera-icon-space" aria-hidden="true" />}
     </div>
-  </>;
+    <div className="fk-smart-camera-stage">
+      <div className="fk-smart-camera-frame">
+        <video ref={video} autoPlay playsInline muted />
+        {ready && <div className={found ? "fk-smart-camera-guide is-found" : "fk-smart-camera-guide"} aria-hidden="true"
+          style={{ left: `${guide.left * 100}%`, top: `${guide.top * 100}%`, width: `${guide.width * 100}%`, height: `${guide.height * 100}%` }}>
+          <i /><i /><i /><i />
+        </div>}
+        <Outline corners={corners} />
+      </div>
+      {!ready && feedback.tone !== "error" && <span className="fk-smart-camera-loading" aria-hidden="true"><Camera size={28} /></span>}
+      <p className={`fk-smart-camera-status is-${feedback.tone}`} role="status">
+        {feedback.tone === "ready" ? <Check size={15} aria-hidden="true" /> : feedback.tone === "idle" ? <ScanLine size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}
+        <span>{feedback.text}</span>
+      </p>
+    </div>
+    <div className="fk-smart-camera-controls">
+      <button type="button" className="fk-smart-camera-side" onClick={onBack}
+        aria-label={pageCount ? `Back to review, ${pageCount} ${pageCount === 1 ? "page" : "pages"}` : "Cancel scanning"}>
+        {pageCount ? <><span className="fk-smart-camera-count">{pageCount}</span> Review</> : "Cancel"}
+      </button>
+      <button type="button" className="fk-smart-camera-shutter" disabled={!ready} onClick={capture} aria-label={`Capture ${subject}`}><span /></button>
+      <button type="button" className="fk-smart-camera-side fk-smart-camera-auto" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}>
+        Auto <b>{auto ? "On" : "Off"}</b>
+      </button>
+    </div>
+  </div>;
 }
 
 export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disabled, scannerAvailable }) {
@@ -361,7 +445,8 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
   }
 
   return <section className="fk-smart-scan" aria-label={captureIndex === null ? "Review and adjust pages" : "Camera scanner"}>
-    {captureIndex !== null ? <CameraView onCapture={accept} onBack={() => pages.length ? setCaptureIndex(null) : onBack()} /> : page && <>
+    {captureIndex !== null ? <CameraView onCapture={accept} pageNumber={captureIndex + 1} pageCount={pages.length}
+      onBack={() => pages.length ? setCaptureIndex(null) : onBack()} /> : page && <>
       {!crop && <div className="fk-smart-scan-frame">
         <Preview source={preview} label={`Page ${selected + 1} preview`} />
       </div>}
