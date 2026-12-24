@@ -1,4 +1,5 @@
 """Owner-controlled access to managed family profiles."""
+import protected_access
 import base64
 import binascii
 from datetime import datetime, timezone
@@ -54,7 +55,8 @@ def json_profile(item):
     return {field: str(item[field]) for field in PROFILE_FIELDS if isinstance(item.get(field), (str, Decimal, int))}
 
 
-def route_request(route, body, user, *, db, table, members, s3, photo_bucket, family_record, profile, get, transact, reply):
+def route_request(route, body, user, *, db, table, members, s3, photo_bucket, family_record, profile, get, transact, reply,
+                  step_up_token=None):
     def query(resource, condition, fields=None, names=None):
         params = {"KeyConditionExpression": condition, "ConsistentRead": True}
         if fields:
@@ -464,6 +466,9 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             if result.get("FunctionError") or response.get("statusCode") != 200:
                 return reply(409, {"message": "The document could not be changed. Refresh and try again."})
             return reply(200, {"saved": True} if action == "edit" else {"deleted": True})
+        # Protected originals need the viewer's own recent FamilyKit PIN, not the owner's.
+        if protected_access.is_protected(doc) and not protected_access.token_valid(step_up_token, user):
+            return reply(403, protected_access.PIN_REQUIRED)
         url = s3.generate_presigned_url("get_object", Params={"Bucket": doc["bucket"], "Key": doc["key"],
                                        "ResponseCacheControl": "private, no-store",
                                        "ResponseContentDisposition": "attachment" if action == "download" else "inline"}, ExpiresIn=60)

@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
+import protected_access
 from invitation_card import render_invitation_card
 from referral_card import render_referral_card
 from botocore.exceptions import ClientError
@@ -508,7 +509,8 @@ def lambda_handler(event, _context):
         if route and route.split(" ", 1)[-1].startswith("/dependent-profiles"):
             return dependent_sharing(route, body, user, db=db, table=table, members=members, s3=s3,
                                      photo_bucket=photo_bucket, family_record=family_record, profile=profile,
-                                     get=get, transact=transact, reply=reply)
+                                     get=get, transact=transact, reply=reply,
+                                     step_up_token=protected_access.request_token(event))
         if route == "POST /family-connection/disconnect":
             return disconnect(user, str(body.get("connectionId", "")))
         if route == "POST /family-connection/profile-sharing":

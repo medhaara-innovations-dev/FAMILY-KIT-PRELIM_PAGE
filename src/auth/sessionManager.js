@@ -1,4 +1,5 @@
 
+import { currentPinPass, PIN_PASS_HEADER, requestPinPass, usesPinPass } from "./pinPass.js";
 import { forgetInstalledAccount } from "./installedAccount.js";
 import { refreshCognitoSession } from "./authService.js";
 
@@ -265,6 +266,8 @@ export async function authenticatedFetch(
 
     // Always use the current token.
     headers.set("Authorization", `Bearer ${token}`);
+    const pinPass = usesPinPass(url) && currentPinPass();
+    if (pinPass) headers.set(PIN_PASS_HEADER, pinPass);
 
     return fetch(url, {
       ...options,
@@ -290,6 +293,14 @@ export async function authenticatedFetch(
     }
 
     response = await sendRequest(token);
+  }
+
+  // Protected originals: ask for the FamilyKit PIN once, then retry.
+  if (response.status === 403 && usesPinPass(url)) {
+    const body = await response.clone().json().catch(() => ({}));
+    if (body.code === "PIN_REQUIRED" && await requestPinPass()) {
+      response = await sendRequest(await getValidAccessToken());
+    }
   }
 
   return response;

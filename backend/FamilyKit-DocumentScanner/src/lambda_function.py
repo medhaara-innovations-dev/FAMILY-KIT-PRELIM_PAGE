@@ -16,6 +16,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 import aadhaar_extraction
+import protected_access
 import document_config
 import document_duplicates
 import document_recognition
@@ -2827,6 +2828,9 @@ def api(event):
             details["versions"] = saved_versions(user, doc)
             details["versionUploadedAt"] = item.get("updatedAt") or item.get("createdAt")
         return response(200, details)
+    if route in ("POST /scans/{documentId}/aadhaar/reveal", "GET /scans/{documentId}/original") and \
+            not protected_access.allowed(event, user, item):
+        return response(403, protected_access.PIN_REQUIRED)
     if route == "POST /scans/{documentId}/aadhaar/reveal":
         if not item.get("aadhaarNumber"):
             return response(404, {"message": "The full Aadhaar number is unavailable."})

@@ -17,6 +17,8 @@ from boto3.dynamodb.conditions import Attr
 import boto3
 from botocore.exceptions import ClientError
 
+import protected_access
+
 
 TABLE_NAME = os.environ["PIN_TABLE_NAME"]
 
@@ -544,6 +546,25 @@ def get_api_gateway_user_id(event):
     )
 
     return claims.get("sub")
+
+
+# =========================================================
+# POST /pin/step-up  (Secure Vault Phase 3)
+# =========================================================
+
+def handle_step_up_api(event):
+    """Check the signed-in user's PIN and return a 5-minute pass for Protected originals."""
+    user_id = get_api_gateway_user_id(event)
+    if not user_id:
+        return api_response(401, {"success": False, "message": "Unauthorized."})
+    try:
+        pin = json.loads(event.get("body") or "{}").get("pin")
+    except (TypeError, ValueError):
+        pin = None
+    if not isinstance(pin, str) or not verify_pin_with_lockout(user_id, pin):
+        # Same answer for a wrong PIN and a locked account, like sign-in.
+        return api_response(403, {"success": False, "message": "Incorrect FamilyKit PIN. After 10 wrong attempts, PIN entry is paused for 15 minutes."})
+    return api_response(200, {"success": True, **protected_access.issue_token(user_id)})
 
 
 # =========================================================
@@ -1538,6 +1559,9 @@ def lambda_handler(
         # ---------------------------------------------
         # POST /pin
         # ---------------------------------------------
+
+        if route_key == "POST /pin/step-up":
+            return handle_step_up_api(event)
 
         if route_key == "POST /pin":
 

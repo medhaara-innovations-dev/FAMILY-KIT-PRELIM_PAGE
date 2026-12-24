@@ -70,6 +70,7 @@ if (launchUrl.searchParams.has("_fk_update")) {
   }
 }
 
+import PinPassDialog from "./components/PinPassDialog.jsx";
 const CardWalletPage = lazy(() => import("./vault/CardWalletPage.jsx"));
 const PasswordsPage = lazy(() => import("./vault/PasswordsPage.jsx"));
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
@@ -173,6 +174,7 @@ createRoot(document.getElementById("root")).render(
           <Link to={getStoredSessionSubject() ? "/my-family" : "/"}>Return to FamilyKit</Link></main>} />
       </Routes>
       <InactivityLock />
+      <PinPassDialog />
       </InstalledPinGate>
     </BrowserRouter>
   </StrictMode>

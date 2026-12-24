@@ -79,6 +79,17 @@ Rules: ownership comes only from the JWT `sub`. Item IDs are UUIDs. Ciphertext f
 - Cards and passwords share the 200-item vault limit.
 - Still open from the original Phase 2 list: biometric unlock and scanner refusal of payment cards.
 
+## Protected tier (Phase 3)
+
+- **Which documents:** identity documents (category Identity & Personal, plus Bank Passbook) and Money documents that fall in Bank Accounts or Saving Schemes. The server uses the same first-match patterns as `moneyGroups` in `src/components/MoneyGrid.jsx`. Plain uploads have no category and stay Standard.
+- **PIN pass:** `POST /pin/step-up` on the auth API checks the FamilyKit PIN with the account lockout (10 wrong, 15 minutes) and returns a pass valid for 5 minutes. The pass is `v1|sub|expiry` plus an HMAC from the KMS HMAC key `alias/familykit-mumbai-pin-pass`, so no Lambda stores a signing secret. It is held in memory only (`src/auth/pinPass.js`) and cleared on sign-out.
+- **Enforced on the server:** the scanner refuses `GET /scans/{id}/original` and `POST /scans/{id}/aadhaar/reveal`, and connections refuses shared `view`/`download` of a Protected original, with `403 {"code": "PIN_REQUIRED"}` unless the request carries a valid pass in `X-FamilyKit-Step-Up`. For shared documents the viewer's own PIN is required.
+- **Frontend:** `authenticatedFetch` sends the pass only to the document and connections APIs. On `PIN_REQUIRED` it opens `PinPassDialog` (same style as the upload dialog) and retries once.
+- **Encryption at rest:** the documents bucket uses the KMS key `alias/familykit-mumbai-documents` (rotation on, S3 Bucket Key on). Existing objects were re-encrypted in place; the bucket is not versioned, so no older copies remain. Key use is logged in CloudTrail.
+- `backend/*/protected_access.py` is one module copied into the scanner, connections and auth Lambdas; `tests/test_protected_access.py` checks the copies match.
+- Deploy with `scripts/deploy-mumbai-protected-tier.py` (`--dry-run` first). Each Lambda gets a rollback version before the update.
+- **Not done:** cheque signature blur (needs image detection, planned separately).
+
 ## Verification
 
 - Crypto round-trip, tamper, wrong-passphrase and recovery tests (`node --test src/vault/vaultCrypto.test.mjs`).

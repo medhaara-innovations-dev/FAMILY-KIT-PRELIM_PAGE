@@ -818,6 +818,12 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(version["fileName"], "pan.pdf")
         self.assertNotIn("snapshot", version)
         self.assertNotIn("objectKey", version)
+        # PAN cards are Protected: originals need a FamilyKit PIN pass (Secure Vault Phase 3).
+        status, refusal = self.request(path + "/original")
+        self.assertEqual((status, refusal["code"]), (403, "PIN_REQUIRED"))
+        pin_pass = patch("protected_access.token_valid", return_value=True)
+        pin_pass.start()
+        self.addCleanup(pin_pass.stop)
         status, previous_original = self.request(path + "/original?version=" + version["versionId"])
         self.assertEqual(status, 200)
         self.assertNotEqual(previous_original["url"], self.request(path + "/original")[1]["url"])

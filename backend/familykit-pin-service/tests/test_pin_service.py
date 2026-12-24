@@ -148,3 +148,39 @@ class PinResetRequestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StepUpTests(unittest.TestCase):
+    """POST /pin/step-up issues a 5-minute PIN pass only for the right PIN."""
+
+    def setUp(self):
+        self.table = FakeTable()
+        self.table.items["user-1"] = make_pin_record("1234")
+        for target, value in ((fn, self.table),):
+            patcher = patch.object(target, "table", value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        issue = patch.object(fn.protected_access, "issue_token", return_value={"token": "t", "expiresAt": 9})
+        self.issue = issue.start()
+        self.addCleanup(issue.stop)
+
+    def call(self, body, sub="user-1"):
+        event = {"routeKey": "POST /pin/step-up", "body": json.dumps(body),
+                 "requestContext": {"authorizer": {"jwt": {"claims": {"sub": sub}} if sub else {}}}}
+        return fn.handle_step_up_api(event)
+
+    def test_correct_pin_returns_pass(self):
+        result = self.call({"pin": "1234"})
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(json.loads(result["body"])["token"], "t")
+        self.issue.assert_called_once_with("user-1")
+
+    def test_wrong_pin_counts_toward_lockout(self):
+        result = self.call({"pin": "9999"})
+        self.assertEqual(result["statusCode"], 403)
+        self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 1)
+        self.issue.assert_not_called()
+
+    def test_unauthenticated_and_malformed(self):
+        self.assertEqual(self.call({"pin": "1234"}, sub=None)["statusCode"], 401)
+        self.assertEqual(self.call({"pin": 1234})["statusCode"], 403)
