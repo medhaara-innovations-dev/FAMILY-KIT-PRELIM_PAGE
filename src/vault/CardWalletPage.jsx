@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Copy, CreditCard, Eye, EyeOff, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Check, Copy, CreditCard, EllipsisVertical, Eye, EyeOff, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { deleteVaultItem, downloadVaultBlob, saveVaultItem, uploadVaultBlob } from "../api/vaultApi.js";
 import { blobContext, decryptBytes, encryptBytes, encryptItem, unlockWithPassphrase } from "./vaultCrypto.js";
 import { lockSession, markAuthenticated, onSessionChange, prepareCardImage, recentlyAuthenticated, sessionKey } from "./vaultSession.js";
@@ -18,23 +18,41 @@ const masked = card => `•••• ${last4(card) || "····"}`;
 const emptyCard = { bank: "", cardType: "Credit", network: "", holder: "", relation: "Self", number: "", expiry: "", cvv: "", pin: "", notes: "" };
 const RELATIONS = ["Self", "Spouse", "Father", "Mother", "Son", "Daughter", "Brother", "Sister", "Other"];
 
-/** Card face from the approved "Credit Card / List Item" design. The number stays masked until revealed. */
-function CardFace({ card, revealed = false }) {
-  return <div className="fk-card-face" data-network={card.network}>
+function CopyIcon({ label, copied, onCopy }) {
+  const done = copied === label;
+  return <button type="button" className="fk-card-face-copy" aria-label={done ? `${label} copied` : `Copy ${label}`} onClick={onCopy}>
+    {done ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}</button>;
+}
+
+/**
+ * Card face from the approved card design. Number, expiry and CVV sit on the card with copy icons;
+ * the number and CVV stay masked until revealed. Edit and Delete live in the ⋮ menu.
+ */
+function CardFace({ card, revealed = false, copied, onCopy, menu }) {
+  return <div className="fk-card-face-wrap"><div className="fk-card-face" data-network={card.network}>
     <div className="fk-card-face-top">
       <span className="fk-card-face-bank">{card.bank}</span>
       <span className="fk-card-face-network">{card.network || card.cardType}{card.network && card.cardType && <small>{card.cardType}</small>}</span>
     </div>
-    <strong className="fk-card-face-number">{revealed ? grouped(card.number) : `**** **** ****${last4(card)}`}</strong>
+    <div className="fk-card-face-number-row">
+      <strong className="fk-card-face-number">{revealed ? grouped(card.number) : `**** **** ****${last4(card)}`}</strong>
+      {card.number && <CopyIcon label="Card number" copied={copied} onCopy={() => onCopy("Card number", card.number)} />}
+    </div>
+    <div className="fk-card-face-mini">
+      <span><small>EXP</small>{card.expiry || "—"}</span>
+      {card.expiry && <CopyIcon label="Expiry" copied={copied} onCopy={() => onCopy("Expiry", card.expiry)} />}
+      <span className="fk-card-face-mini-gap"><small>CVV</small>{card.cvv ? (revealed ? card.cvv : "•••") : "—"}</span>
+      {card.cvv && <CopyIcon label="CVV" copied={copied} onCopy={() => onCopy("CVV", card.cvv)} />}
+    </div>
     <hr />
     <div className="fk-card-face-bottom">
       <div>
         <small>Card Holder Name</small>
         <p>{card.holder || "—"}<span className="fk-card-face-pill">{card.relation || "Self"}</span></p>
       </div>
-      <div className="fk-card-face-expiry"><small>Expiry Date</small><p>{card.expiry || "—"}</p></div>
+      {menu}
     </div>
-  </div>;
+  </div></div>;
 }
 
 // ------------------------------------------------------------- card editor
@@ -124,17 +142,28 @@ function CardEditor({ entry, onSaved, onCancel }) {
 function CardDetail({ entry, vault, onEdit, onDeleted }) {
   const { card } = entry;
   const [revealed, setRevealed] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(null); // action waiting for the passphrase check
   const [phrase, setPhrase] = useState("");
   const [photos, setPhotos] = useState({});
   const [copied, setCopied] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { busy, error, setError, run } = useBusy();
+  const { busy, error, run } = useBusy();
   const timer = useRef();
+  const copyTimer = useRef();
+  const menuRef = useRef();
 
   useEffect(() => () => Object.values(photos).forEach(URL.revokeObjectURL), [photos]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(copyTimer.current); }, []);
   useEffect(() => onSessionChange(open => { if (!open) setRevealed(false); }), []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = event => { if (!menuRef.current?.contains(event.target)) setMenuOpen(false); };
+    const escape = event => { if (event.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+  }, [menuOpen]);
 
   async function reveal() {
     const key = sessionKey();
@@ -150,53 +179,68 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
     setPhotos(next);
   }
 
-  function requestReveal() {
-    if (revealed) { setRevealed(false); return; }
-    if (recentlyAuthenticated()) run(reveal);
-    else setConfirming(true);
+  // Revealing and copying secrets need a recent passphrase check; the expiry does not.
+  function guarded(action) {
+    if (recentlyAuthenticated()) run(action);
+    else setPending(() => action);
   }
 
-  async function copy(label, value) {
+  async function writeClipboard(label, value) {
     if (!value || !navigator.clipboard) return;
     await navigator.clipboard.writeText(value);
     setCopied(label);
-    setTimeout(() => { setCopied(""); navigator.clipboard.writeText("").catch(() => {}); }, CLIPBOARD_MS);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => { setCopied(""); navigator.clipboard.writeText("").catch(() => {}); }, CLIPBOARD_MS);
   }
+  const copy = (label, value) => label === "Expiry" ? writeClipboard(label, value) : guarded(() => writeClipboard(label, value));
 
-  const rows = [
-    ["Card number", revealed ? grouped(card.number) : masked(card), card.number],
-    ["Expiry", revealed ? card.expiry : "••/••", card.expiry],
-    ["CVV", revealed ? card.cvv : "•••", card.cvv],
-    ...(card.pin ? [["Card PIN", revealed ? card.pin : "••••", card.pin]] : []),
-  ];
+  const menu = <div className="fk-card-face-menu" ref={menuRef}>
+    <button type="button" aria-label="Card actions" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+      <EllipsisVertical size={20} aria-hidden="true" /></button>
+    {menuOpen && <div role="menu" className="fk-card-menu">
+      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onEdit(); }}><Pencil size={15} aria-hidden="true" /> Edit</button>
+      <button type="button" role="menuitem" className="fk-card-menu-danger" onClick={() => { setMenuOpen(false); setDeleting(true); }}>
+        <Trash2 size={15} aria-hidden="true" /> Delete</button>
+    </div>}
+  </div>;
 
   return <section className="fk-wallet-card">
-    <CardFace card={card} revealed={revealed} />
+    <CardFace card={card} revealed={revealed} copied={copied} onCopy={copy} menu={menu} />
+    {copied && <p className="fk-wallet-note fk-card-toast" role="status"><Check size={14} aria-hidden="true" /> {copied} copied. The clipboard clears in 45 seconds.</p>}
 
-    {confirming ? <form className="fk-wallet-confirm" onSubmit={event => {
+    {deleting && <div className="fk-card-delete" role="alertdialog" aria-label="Delete this card">
+      <p>Delete this card and its photos? This cannot be undone.</p>
+      <div className="fk-wallet-actions">
+        <button type="button" className="fk-wallet-secondary" onClick={() => setDeleting(false)} disabled={busy}>Cancel</button>
+        <button type="button" className="fk-wallet-danger" disabled={busy}
+          onClick={() => run(async () => { await deleteVaultItem(entry.itemId); onDeleted(entry.itemId); })}>{busy ? "Deleting…" : "Delete card"}</button>
+      </div>
+    </div>}
+
+    {pending ? <form className="fk-wallet-confirm" onSubmit={event => {
       event.preventDefault();
-      run(async () => { await unlockWithPassphrase(vault.header, phrase); markAuthenticated(); setConfirming(false); setPhrase(""); await reveal(); });
+      run(async () => { await unlockWithPassphrase(vault.header, phrase); markAuthenticated(); setPhrase(""); const action = pending; setPending(null); await action(); });
     }}>
-      <Field label="Confirm your vault passphrase to show card details">
+      <Field label="Confirm your vault passphrase to continue">
         <input type="password" autoFocus autoComplete="current-password" value={phrase} onChange={event => setPhrase(event.target.value)} />
       </Field>
       <div className="fk-wallet-actions">
-        <button type="button" className="fk-wallet-secondary" onClick={() => setConfirming(false)}>Cancel</button>
-        <button className="fk-wallet-primary" disabled={busy}>{busy ? "Checking…" : "Show details"}</button>
+        <button type="button" className="fk-wallet-secondary" onClick={() => { setPending(null); setPhrase(""); }}>Cancel</button>
+        <button className="fk-wallet-primary" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
       </div>
-    </form> : <button type="button" className="fk-wallet-primary" onClick={requestReveal} disabled={busy}>
+    </form> : <button type="button" className="fk-wallet-primary" disabled={busy}
+      onClick={() => revealed ? setRevealed(false) : guarded(reveal)}>
       {revealed ? <><EyeOff size={16} aria-hidden="true" /> Hide details</> : <><Eye size={16} aria-hidden="true" /> Show details</>}
     </button>}
-    {revealed && <p className="fk-wallet-note" role="status">Details hide automatically in 30 seconds. Avoid screenshots.</p>}
 
-    <dl className="fk-wallet-rows">
-      {rows.map(([label, shown, value]) => <div key={label}>
-        <dt>{label}</dt><dd>{shown || "—"}</dd>
-        {value && <button type="button" aria-label={`Copy ${label}`} onClick={() => copy(label, value)}>
-          <Copy size={15} aria-hidden="true" /> {copied === label ? "Copied" : "Copy"}</button>}
-      </div>)}
-    </dl>
-    {copied && <p className="fk-wallet-note" role="status">Copied. The clipboard clears in 45 seconds.</p>}
+    {revealed && <>
+      <p className="fk-wallet-note" role="status">Details hide automatically in 30 seconds. Avoid screenshots.</p>
+      {card.pin && <dl className="fk-wallet-rows">
+        <div><dt>Card PIN</dt><dd>{card.pin}</dd>
+          <button type="button" aria-label="Copy Card PIN" onClick={() => copy("Card PIN", card.pin)}>
+            {copied === "Card PIN" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}</button></div>
+      </dl>}
+    </>}
     {card.notes && <p className="fk-wallet-notes">{card.notes}</p>}
 
     {revealed && entry.blobs.length > 0 && <div className="fk-wallet-images">
@@ -204,15 +248,10 @@ function CardDetail({ entry, vault, onEdit, onDeleted }) {
         ? <img key={side} src={photos[side]} alt={`${side === "front" ? "Front" : "Back"} of ${card.bank} card`} />
         : <p key={side} role="status">Decrypting photo…</p>)}
     </div>}
-    {!revealed && entry.blobs.length > 0 && <p className="fk-wallet-note">{entry.blobs.length === 2 ? "Front and back photos" : "1 photo"} saved. Show details to view.</p>}
+    {!revealed && (entry.blobs.length > 0 || card.pin) && <p className="fk-wallet-note">
+      {[entry.blobs.length === 2 ? "Front and back photos" : entry.blobs.length === 1 ? "1 photo" : "", card.pin ? "card PIN" : ""].filter(Boolean).join(" and ").replace(/^c/, "C")} saved. Show details to view.</p>}
 
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}
-    <div className="fk-wallet-actions">
-      <button type="button" className="fk-wallet-secondary" onClick={onEdit}><Pencil size={15} aria-hidden="true" /> Edit</button>
-      {deleting ? <button type="button" className="fk-wallet-danger" disabled={busy}
-        onClick={() => run(async () => { await deleteVaultItem(entry.itemId); onDeleted(entry.itemId); })}>Confirm delete</button>
-        : <button type="button" className="fk-wallet-secondary fk-wallet-link-danger" onClick={() => setDeleting(true)}><Trash2 size={15} aria-hidden="true" /> Delete</button>}
-    </div>
   </section>;
 }
 
