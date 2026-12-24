@@ -18,7 +18,7 @@ async function run() {
       for (const type of ["access", "id"]) sessionStorage.setItem("familykit_" + type + "_token", "test." + claims + ".test");
       Object.defineProperty(navigator, "canShare", { value: () => true });
     });
-    const base = { memberId: "PROFILE#SELF", category: "Finance & Tax", subcategory: "Bank Accounts",
+    const base = { memberId: "PROFILE#SELF", category: "Money", subcategory: "Bank Accounts",
       fileName: "10000000.png", mime: "image/png", scanStatus: "READY" };
     const bank = { bankName: "State Bank of India", suffix: "3456", holders: "Example Holder", accountType: "Savings" };
     const records = [

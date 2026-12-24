@@ -21,7 +21,7 @@ import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import "./ScanReview.css";
 import { documentCategoryLabel } from "./documentCategoryLabels.mjs";
 
-const categories = ["Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
+const categories = ["Identity & Personal", "Education & Career", "Money", "Insurance",
   "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents"];
 
 function suggestedCategory(type = "") {
@@ -31,7 +31,7 @@ function suggestedCategory(type = "") {
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Career";
-  if (/bank|tax|payment|statement/i.test(type)) return "Finance & Tax";
+  if (/bank|tax|payment|statement/i.test(type)) return "Money";
   if (/medical|prescription|hospital/i.test(type)) return "Health & Records";
   if (/bill|invoice|warranty/i.test(type)) return "Bills & Warranties";
   if (/property|deed/i.test(type)) return "Property & Home";

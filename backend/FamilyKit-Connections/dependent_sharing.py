@@ -17,13 +17,18 @@ PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobi
 DOCUMENT_MODES = {"none", "selected", "existing", "future", "categories"}
 SELF_PROFILE = "PROFILE#SELF"
 DOCUMENT_ACTIONS = {"download", "share", "edit", "delete"}
-CATEGORY_SCOPES = {"Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
+CATEGORY_SCOPES = {"Identity & Personal", "Education & Career", "Money", "Insurance",
                    "Bills & Warranties", "Warranties", "Property & Home", "Health & Records",
                    "Legal & Family", "Vehicle & Travel", "Other Documents", "Nominees"}
 
 
+LEGACY_MONEY_CATEGORIES = {"Finance", "Finance & Tax", "Finance and Tax"}
+
+
 def category_scope(doc):
     category = doc.get("category")
+    if category in LEGACY_MONEY_CATEGORIES:
+        category = "Money"
     subtype = doc.get("subcategory", "").strip().lower()
     if category == "Vehicles" or (category in (None, "Other Documents") and subtype == "vehicle registration"):
         return "Vehicle & Travel"

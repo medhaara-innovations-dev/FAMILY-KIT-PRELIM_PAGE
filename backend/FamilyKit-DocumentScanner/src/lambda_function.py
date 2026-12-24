@@ -87,9 +87,9 @@ DOCUMENT_TYPES = {
     "Vehicle Insurance Policy": ("Insurance", ()),
     "Other Insurance Policy": ("Insurance", ()),
     "Vehicle Registration": (rc_book_extraction.CATEGORY, tuple(label for _, label in rc_book_extraction.FIELDS)),
-    "Bank Statement": ("Finance & Tax", ("Account holder", "Bank", "Account last four", "Statement period")),
-    "Bank Details": ("Finance & Tax", tuple(label for _, label in bank_details_extraction.FIELDS)),
-    "Tax Record": ("Finance & Tax", ("Taxpayer name", "Assessment year", "Filing date", "Acknowledgment reference")),
+    "Bank Statement": ("Money", ("Account holder", "Bank", "Account last four", "Statement period")),
+    "Bank Details": ("Money", tuple(label for _, label in bank_details_extraction.FIELDS)),
+    "Tax Record": ("Money", ("Taxpayer name", "Assessment year", "Filing date", "Acknowledgment reference")),
     "Property Record": ("Property & Home", ("Property owner", "Property address", "Record reference", "Registration date")),
     "Medical Report": ("Health & Records", ("Patient name", "Provider", "Report date", "Test name", "Reported result")),
     "Prescription": ("Health & Records", ("Patient name", "Prescriber", "Prescription date", "Prescribed medicines", "Printed directions")),
@@ -703,7 +703,7 @@ def extract_bank_details(media):
     joint = safe_text(fields.get("ownership"))
     if payload.get("documentKind") in ("Bank Statement", "Bank Passbook", "Cancelled Cheque"):
         extracted["documentKind"] = payload["documentKind"]
-    return extracted, None, {"category": "Finance & Tax", "subcategory": "Bank Accounts",
+    return extracted, None, {"category": "Money", "subcategory": "Bank Accounts",
         "subject": {"name": names[0] if names else None, "dateOfBirth": None},
         "people": [{"name": name, "filingRole": "joint"} for name in names] if (joint or "").casefold() == "joint" else []}
 
@@ -1123,6 +1123,7 @@ def extract(content, mime, run=None):
     if academic := route_academic_document(media, safe_text(value.get("category")), type_key, document_type):
         return academic
     category, allowed_fields = DOCUMENT_TYPES.get(type_key, (safe_text(value.get("category")), ()))
+    category = "Money" if category in ("Finance", "Finance & Tax", "Finance and Tax") else category
     category = category if category in DOCUMENT_CATEGORIES else "Other Documents"
     is_policy = category == "Insurance" and (type_key in DOCUMENT_TYPES or bool(re.search(r"insurance|policy", document_type, re.I)))
     subject = named_fields(value.get("subject"), ("name", "dateOfBirth"))
@@ -1546,7 +1547,7 @@ def scan(item):
             raise
 
 
-DOCUMENT_CATEGORIES = {"Identity & Personal", "Education & Career", "Finance & Tax", "Insurance",
+DOCUMENT_CATEGORIES = {"Identity & Personal", "Education & Career", "Money", "Insurance",
                        "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents", "Vehicles", "Family"}
 
 
@@ -2266,6 +2267,8 @@ def save_review(key, item, data):
             ":links": [], ":reviewed": now(),
         })
     member, category = data.get("memberId"), data.get("category")
+    if category in ("Finance", "Finance & Tax", "Finance and Tax"):  # older app versions still send the previous name
+        category = "Money"
     linked = data.get("linkedMemberIds", [])
     if not owns_member(key["userId"], member) or not isinstance(category, str) or category not in DOCUMENT_CATEGORIES:
         raise InvalidRequest("Choose a valid family profile and document category.")

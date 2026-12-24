@@ -451,7 +451,7 @@ class LocalScannerHttpTests(unittest.TestCase):
                          {"number": "000012345678"})
         before = self.request(f"{PREFIX}/metrics")[1]
         status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
-            "linkedMemberIds": ["synthetic-related-member"], "category": "Finance & Tax", "subcategory": "Bank Accounts",
+            "linkedMemberIds": ["synthetic-related-member"], "category": "Money", "subcategory": "Bank Accounts",
             "extracted": fields, "identityVerified": True})
         self.assertEqual(status, 200)
         self.assertEqual(self.request(path)[1]["extracted"], saved["extracted"])
