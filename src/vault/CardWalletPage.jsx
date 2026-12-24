@@ -251,10 +251,11 @@ export default function CardWalletPage() {
       {entries === null ? <p role="status">Decrypting your cards…</p> : entries.length === 0
         ? <div className="fk-wallet-card fk-wallet-empty"><CreditCard size={28} aria-hidden="true" />
           <p>No cards yet. Add your credit and debit cards so you can check out online without carrying them.</p></div>
-        : entries.map(entry => <button key={entry.itemId} type="button" className="fk-card-face-button"
-          aria-label={`${entry.card.bank} card ending ${last4(entry.card) || "unknown"}`}
+        : entries.map(entry => <button key={entry.itemId} type="button" className="fk-wallet-row"
           onClick={() => setView({ name: "detail", itemId: entry.itemId })} disabled={entry.damaged}>
-          <CardFace card={entry.card} />
+          <span className="fk-wallet-row-icon"><CreditCard size={22} aria-hidden="true" /></span>
+          <span><strong>{entry.card.bank}</strong><small>{[entry.card.cardType, entry.card.network, masked(entry.card)].filter(Boolean).join(" · ")}</small></span>
+          {entry.card.expiry && <em>{entry.card.expiry}</em>}
         </button>)}
     </section>
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}

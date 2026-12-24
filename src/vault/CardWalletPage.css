@@ -152,3 +152,7 @@
 .fk-card-face-button { display: grid; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6.5cqw; }
 .fk-card-face-button:focus-visible { outline: 2px solid var(--fk-focus); outline-offset: 3px; }
 .fk-card-face-button:disabled { opacity: .55; cursor: not-allowed; }
+/* The page shell styles every <p> (.fk-push p); keep the card face's own fonts and colors. */
+.fk-push .fk-card-face p { margin: 0; font: 500 5cqw/1.2 Poppins, sans-serif; }
+.fk-push .fk-card-face-bottom > div:first-child p { color: #1e1446; }
+.fk-push .fk-card-face-expiry p { color: #fff; }
