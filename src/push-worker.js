@@ -6,6 +6,7 @@ const notices = {
   sharing: ["Your document access has changed.", "documents"],
   updates: ["A new FamilyKit version is available.", "settings"],
   suggestions: ["A document needs your attention. Open FamilyKit to review it.", "documents"],
+  emergency: ["Your trusted contact requested emergency access to your vault. Open FamilyKit to review or decline.", "emergency"],
 };
 
 self.addEventListener("push", event => {

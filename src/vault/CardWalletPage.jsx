@@ -242,6 +242,7 @@ export default function CardWalletPage() {
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}
     <button type="button" className="fk-wallet-primary fk-wallet-add" onClick={() => setView({ name: "add" })}><Plus size={18} aria-hidden="true" /> Add card</button>
     <p className="fk-wallet-note"><ShieldCheck size={14} aria-hidden="true" /> End-to-end encrypted. Only you can open these cards. They are never shared with family members or read by AI.</p>
+    <button type="button" className="fk-wallet-link fk-wallet-emergency-link" onClick={() => navigate("/emergency-access")}>Emergency access: choose who can open your vault</button>
   </>;
 
   return <div className="fk-my-profile-page fk-push fk-wallet">

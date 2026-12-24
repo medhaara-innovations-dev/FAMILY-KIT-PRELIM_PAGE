@@ -206,6 +206,16 @@ export async function handler(event) {
     if (failed) throw new Error("Notification delivery failed for " + failed + " device(s)");
     return;
   }
+  // Security alert from the vault Lambda (Secure Vault Phase 4). Sent to every device of the
+  // owner regardless of topic choices; the text is fixed in the service worker.
+  if (event.source === "familykit.vault" && !event.requestContext) {
+    if (event.topic !== "emergency" || typeof event.userId !== "string") return;
+    const tag = hash("emergency" + event.userId + Math.floor(Date.now() / 60000));
+    for await (const page of pages(TableName, "pk", "DEVICES"))
+      await Promise.allSettled(page.filter(device => device.userId === event.userId)
+        .map(device => deliver(device, { topic: "emergency", tag })));
+    return;
+  }
   try { return await api(event); }
   catch (error) {
     if (conflict(error)) return fail(409,"Settings changed. Refresh and try again.");

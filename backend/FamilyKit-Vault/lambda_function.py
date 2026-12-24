@@ -7,10 +7,11 @@ Request bodies and ciphertext are never logged. See docs/16-SECURE-VAULT.md.
 """
 import base64
 import binascii
+import hashlib
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import boto3
@@ -22,6 +23,9 @@ BUCKET = os.environ["VAULT_BUCKET"]
 REGION = os.environ.get("AWS_REGION", "ap-south-1")
 
 table = boto3.resource("dynamodb").Table(TABLE_NAME)
+CONNECTIONS_TABLE = os.environ.get("CONNECTIONS_TABLE")
+PUSH_FUNCTION = os.environ.get("PUSH_FUNCTION")
+connections = boto3.resource("dynamodb").Table(CONNECTIONS_TABLE) if CONNECTIONS_TABLE else None
 s3 = boto3.client("s3", region_name=REGION, endpoint_url=f"https://s3.{REGION}.amazonaws.com",
                   config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
 
@@ -194,6 +198,9 @@ def delete_vault(user, _event):
         delete_blobs(user, item["recordId"][len(ITEM_PREFIX):])
         table.delete_item(Key={"userId": user, "recordId": item["recordId"]})
     table.delete_item(Key={"userId": user, "recordId": HEADER_ID})
+    # A new vault has a new key: old emergency envelopes and this user's contact key are useless.
+    for record in emergency_records(user):
+        table.delete_item(Key={"userId": user, "recordId": record["recordId"]})
     return reply(200, {"deleted": True})
 
 
@@ -275,6 +282,209 @@ def download_url(user, event):
     return reply(200, {"url": url})
 
 
+# ------------------------------------------------------- emergency access (Phase 4)
+#
+# The owner nominates their connected FamilyKit family member as a trusted contact.
+# The contact's device makes an RSA-OAEP key pair; its private key is stored only as an
+# item in the contact's own vault. The owner's device seals the vault key to the contact's
+# public key ("envelope"). This function stores the envelope and releases it to the contact
+# only after they request access and the owner's waiting period passes without a decline.
+# It can never open the envelope. See docs/16-SECURE-VAULT.md.
+
+IDENTITY_ID = "EMERGENCY#IDENTITY"
+GRANT_PREFIX = "EMERGENCY#GRANT#"
+WAIT_DAYS = (1, 3, 7, 14)
+DECLINE_COOLDOWN = timedelta(hours=24)
+
+
+def emergency_records(user):
+    page = table.query(KeyConditionExpression="userId = :u AND begins_with(recordId, :p)",
+                       ExpressionAttributeValues={":u": user, ":p": "EMERGENCY#"}, ConsistentRead=True)
+    return page.get("Items", [])
+
+
+def connected_peer(user):
+    """The one FamilyKit account this user is connected with, or None (same rules as connections)."""
+    if not connections:
+        return None
+    get = lambda pk: connections.get_item(Key={"pk": pk}, ConsistentRead=True).get("Item")
+    membership = get("USER#" + user)
+    if not membership:
+        return None
+    candidates = [membership.get("familyId"), *membership.get("connectionFamilyIds", [])]
+    for family_id in filter(None, candidates):
+        family = get("FAMILY#" + str(family_id))
+        if (family and not family.get("supersededBy") and family.get("secondUser")
+                and user in (family.get("firstUser"), family.get("secondUser"))):
+            return family["secondUser"] if family["firstUser"] == user else family["firstUser"]
+    return None
+
+
+def identity_of(user):
+    return table.get_item(Key={"userId": user, "recordId": IDENTITY_ID}, ConsistentRead=True).get("Item")
+
+
+def grant_of(owner, contact):
+    return table.get_item(Key={"userId": owner, "recordId": GRANT_PREFIX + contact}, ConsistentRead=True).get("Item")
+
+
+def parse_time(value):
+    return datetime.fromisoformat(value) if value else None
+
+
+def grant_status(grant, contact_identity, current):
+    """pending (no request), requested, released, or stale (contact's key changed)."""
+    if not contact_identity or contact_identity["fingerprint"] != grant["contactFingerprint"]:
+        return "stale"
+    release = parse_time(grant.get("releaseAt"))
+    if not release:
+        return "pending"
+    return "released" if release <= current else "requested"
+
+
+def public_grant(grant, status):
+    return {"waitDays": int(grant["waitDays"]), "createdAt": grant["createdAt"], "status": status,
+            "contactFingerprint": grant["contactFingerprint"],
+            "requestedAt": grant.get("requestedAt"), "releaseAt": grant.get("releaseAt")}
+
+
+def notify(user):
+    """Best-effort push to the owner's devices; never blocks the request."""
+    if not PUSH_FUNCTION:
+        return
+    try:
+        boto3.client("lambda").invoke(FunctionName=PUSH_FUNCTION, InvocationType="Event",
+                                      Payload=json.dumps({"source": "familykit.vault", "userId": user, "topic": "emergency"}).encode())
+    except Exception as error:
+        print("Emergency notification failed:", type(error).__name__)
+
+
+def get_emergency(user, _event):
+    current = datetime.now(timezone.utc)
+    peer = connected_peer(user)
+    mine, peer_identity = identity_of(user), identity_of(peer) if peer else None
+    as_owner = as_contact = None
+    if peer:
+        if grant := grant_of(user, peer):
+            as_owner = public_grant(grant, grant_status(grant, peer_identity, current))
+        if grant := grant_of(peer, user):
+            status = grant_status(grant, mine, current)
+            as_contact = {k: v for k, v in public_grant(grant, status).items() if k != "contactFingerprint"}
+    return reply(200, {
+        "connected": bool(peer),
+        "myIdentity": {"fingerprint": mine["fingerprint"], "publicKey": mine["publicKey"]} if mine else None,
+        "peerIdentity": {"fingerprint": peer_identity["fingerprint"], "publicKey": peer_identity["publicKey"]} if peer_identity else None,
+        "asOwner": as_owner, "asContact": as_contact,
+    })
+
+
+def put_identity(user, event):
+    require_vault(user)
+    public_key = b64(body_of(event).get("publicKey"), min_bytes=290, max_bytes=600)
+    fingerprint = hashlib.sha256(base64.b64decode(public_key)).hexdigest()
+    table.put_item(Item={"userId": user, "recordId": IDENTITY_ID, "publicKey": public_key,
+                         "fingerprint": fingerprint, "updatedAt": now()})
+    return reply(200, {"fingerprint": fingerprint})
+
+
+def put_grant(user, event):
+    require_vault(user)
+    peer = connected_peer(user)
+    if not peer:
+        return reply(409, {"message": "Connect a family member in FamilyKit first."})
+    body = body_of(event)
+    wait = body.get("waitDays")
+    if wait not in WAIT_DAYS or isinstance(wait, bool):
+        raise BadRequest("Choose a waiting period of 1, 3, 7 or 14 days.")
+    identity = identity_of(peer)
+    if not identity or body.get("contactFingerprint") != identity["fingerprint"]:
+        return reply(409, {"message": "Your family member's secure key changed. Check the safety code again."})
+    envelope = b64(body.get("envelope"), min_bytes=256, max_bytes=512)
+    table.put_item(Item={"userId": user, "recordId": GRANT_PREFIX + peer, "contactUser": peer,
+                         "contactFingerprint": identity["fingerprint"], "envelope": envelope,
+                         "waitDays": wait, "createdAt": now()})
+    return reply(200, {"saved": True})
+
+
+def delete_grant(user, _event):
+    for record in emergency_records(user):
+        if record["recordId"].startswith(GRANT_PREFIX):
+            table.delete_item(Key={"userId": user, "recordId": record["recordId"]})
+    return reply(200, {"deleted": True})
+
+
+def decline_request(user, _event):
+    peer = connected_peer(user)
+    grant = grant_of(user, peer) if peer else None
+    if not grant or not grant.get("releaseAt"):
+        return reply(404, {"message": "There is no emergency request to decline."})
+    table.update_item(Key={"userId": user, "recordId": GRANT_PREFIX + peer},
+                      UpdateExpression="SET lastDeclinedAt = :t REMOVE requestedAt, releaseAt",
+                      ExpressionAttributeValues={":t": now()})
+    return reply(200, {"declined": True})
+
+
+def request_access(user, _event):
+    peer = connected_peer(user)
+    grant = grant_of(peer, user) if peer else None
+    if not grant:
+        return reply(404, {"message": "You are not a trusted contact for this vault."})
+    current = datetime.now(timezone.utc)
+    status = grant_status(grant, identity_of(user), current)
+    if status == "stale":
+        return reply(409, {"message": "Your secure key changed. Ask your family member to add you again."})
+    if status in ("requested", "released"):
+        return reply(200, public_grant(grant, status))
+    declined = parse_time(grant.get("lastDeclinedAt"))
+    if declined and current - declined < DECLINE_COOLDOWN:
+        return reply(429, {"message": "Your last request was declined. You can ask again 24 hours after that."})
+    release = current + timedelta(days=int(grant["waitDays"]))
+    try:
+        table.update_item(Key={"userId": peer, "recordId": GRANT_PREFIX + user},
+                          UpdateExpression="SET requestedAt = :r, releaseAt = :a",
+                          ConditionExpression="attribute_exists(recordId) AND attribute_not_exists(releaseAt)",
+                          ExpressionAttributeValues={":r": current.isoformat(), ":a": release.isoformat()})
+    except ClientError as error:
+        if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+    notify(peer)
+    grant = grant_of(peer, user)
+    return reply(200, public_grant(grant, grant_status(grant, identity_of(user), current)))
+
+
+def cancel_request(user, _event):
+    peer = connected_peer(user)
+    grant = grant_of(peer, user) if peer else None
+    if grant and grant.get("releaseAt"):
+        table.update_item(Key={"userId": peer, "recordId": GRANT_PREFIX + user},
+                          UpdateExpression="REMOVE requestedAt, releaseAt")
+    return reply(200, {"cancelled": True})
+
+
+def released_owner(user):
+    """The owner whose vault this contact may read now, or None."""
+    peer = connected_peer(user)
+    grant = grant_of(peer, user) if peer else None
+    if grant and grant_status(grant, identity_of(user), datetime.now(timezone.utc)) == "released":
+        return peer, grant
+    return None, None
+
+
+def emergency_access(user, _event):
+    owner, grant = released_owner(user)
+    if not owner:
+        return reply(403, {"message": "Emergency access is not open yet."})
+    return reply(200, {"envelope": grant["envelope"], "contactFingerprint": grant["contactFingerprint"],
+                       "items": [public_item(item) for item in list_items(owner)]})
+
+
+def emergency_blob(user, event):
+    owner, _grant = released_owner(user)
+    if not owner:
+        return reply(403, {"message": "Emergency access is not open yet."})
+    return download_url(owner, event)
+
+
 ROUTES = {
     "GET /vault": get_vault,
     "PUT /vault": put_vault,
@@ -284,6 +494,15 @@ ROUTES = {
     "DELETE /vault/items/{itemId}": delete_item,
     "POST /vault/items/{itemId}/blobs": upload_url,
     "GET /vault/items/{itemId}/blobs/{side}": download_url,
+    "GET /vault/emergency": get_emergency,
+    "PUT /vault/emergency/identity": put_identity,
+    "PUT /vault/emergency/grant": put_grant,
+    "DELETE /vault/emergency/grant": delete_grant,
+    "POST /vault/emergency/decline": decline_request,
+    "POST /vault/emergency/request": request_access,
+    "POST /vault/emergency/cancel": cancel_request,
+    "GET /vault/emergency/access": emergency_access,
+    "GET /vault/emergency/items/{itemId}/blobs/{side}": emergency_blob,
 }
 
 

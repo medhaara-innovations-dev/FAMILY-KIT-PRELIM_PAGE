@@ -200,3 +200,14 @@ export async function encryptItem(key, itemId, value) {
 export async function decryptItem(key, itemId, ciphertext) {
   return JSON.parse(decoder.decode(await decryptBytes(key, fromBase64(ciphertext), itemContext(itemId))));
 }
+
+/**
+ * Raw vault key bytes, for sealing a copy to an emergency contact (Phase 4).
+ * Needs the passphrase again; the session key itself is never extractable.
+ */
+export async function exportVaultKeyBytes(header, passphrase) {
+  checkHeader(header);
+  const kek = await passphraseKey(passphrase, fromBase64(header.kdf.salt), header.kdf.iterations);
+  const vaultKey = await unwrap(header.passphrase, kek, true);
+  return new Uint8Array(await subtle().exportKey("raw", vaultKey));
+}

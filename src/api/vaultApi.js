@@ -68,3 +68,21 @@ export async function downloadVaultBlob(itemId, side) {
   if (!response.ok) throw new Error("The card image could not be loaded.");
   return new Uint8Array(await response.arrayBuffer());
 }
+
+// ------------------------------------------------ emergency access (Phase 4)
+
+export const getEmergency = () => vaultRequest("/vault/emergency");
+export const putEmergencyIdentity = publicKey => vaultRequest("/vault/emergency/identity", { method: "PUT", body: { publicKey } });
+export const putEmergencyGrant = grant => vaultRequest("/vault/emergency/grant", { method: "PUT", body: grant });
+export const deleteEmergencyGrant = () => vaultRequest("/vault/emergency/grant", { method: "DELETE" });
+export const declineEmergency = () => vaultRequest("/vault/emergency/decline", { method: "POST" });
+export const requestEmergency = () => vaultRequest("/vault/emergency/request", { method: "POST" });
+export const cancelEmergency = () => vaultRequest("/vault/emergency/cancel", { method: "POST" });
+export const openEmergencyAccess = () => vaultRequest("/vault/emergency/access");
+
+export async function downloadEmergencyBlob(itemId, side) {
+  const { url } = await vaultRequest(`/vault/emergency/items/${encodeURIComponent(itemId)}/blobs/${side}`);
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("The card image could not be loaded.");
+  return new Uint8Array(await response.arrayBuffer());
+}

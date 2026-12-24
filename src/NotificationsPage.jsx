@@ -47,7 +47,7 @@ export default function NotificationsPage() {
       navigate("/login", { replace: true });
       return;
     }
-    const routes = { family: "/family", documents: "/documents", scanner: "/documents/scanner", settings: "/notification-settings" };
+    const routes = { family: "/family", documents: "/documents", scanner: "/documents/scanner", settings: "/notification-settings", emergency: "/emergency-access" };
     if (Object.hasOwn(routes, target)) {
       navigate(routes[target], { replace: true });
       return;

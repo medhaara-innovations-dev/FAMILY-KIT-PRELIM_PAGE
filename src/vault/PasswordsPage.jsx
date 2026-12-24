@@ -210,6 +210,7 @@ export default function PasswordsPage() {
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}
     <button type="button" className="fk-wallet-primary fk-wallet-add" onClick={() => setView({ name: "add" })}><Plus size={18} aria-hidden="true" /> Add password</button>
     <p className="fk-wallet-note"><ShieldCheck size={14} aria-hidden="true" /> End-to-end encrypted. Only you can open these passwords. They are never shared with family members or read by AI.</p>
+    <button type="button" className="fk-wallet-link fk-wallet-emergency-link" onClick={() => navigate("/emergency-access")}>Emergency access: choose who can open your vault</button>
   </>;
 
   const title = view.name === "add" ? "Add Password" : view.name === "edit" ? "Edit Password" : current ? current.value.title : "Passwords";

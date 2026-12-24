@@ -90,6 +90,17 @@ Rules: ownership comes only from the JWT `sub`. Item IDs are UUIDs. Ciphertext f
 - Deploy with `scripts/deploy-mumbai-protected-tier.py` (`--dry-run` first). Each Lambda gets a rollback version before the update.
 - **Not done:** cheque signature blur (needs image detection, planned separately).
 
+## Emergency access (Phase 4)
+
+- **Who:** one trusted contact, the FamilyKit account the owner is connected with (FamilyKit currently allows one connection). Grants are stored per contact (`EMERGENCY#GRANT#<contact>`) so more contacts can be added when multi-member connections arrive.
+- **Keys:** the contact's device creates an RSA-OAEP 3072 key pair. The private key is kept only as an encrypted vault item (`kind: "emergency-identity"`) in the contact's own vault; the public key is published (`EMERGENCY#IDENTITY`). The owner re-enters their passphrase, and the browser seals the raw vault key to the contact's public key with the OAEP label `familykit-emergency:v1:<fingerprint>`. The server stores that envelope and can never open it.
+- **Safety code:** both pages show 6 digits derived from the SHA-256 of the contact's public key. The owner confirms they match before sealing, so a substituted key would be noticed. If the contact's key changes (for example after a vault reset), the grant becomes `stale` and the owner must add them again.
+- **Waiting period:** the owner chooses 1, 3, 7 or 14 days (default 7). A request sets `releaseAt`; repeat requests do not restart the clock. The owner gets a push alert (fixed text in the service worker, sent to all their devices regardless of topic choices) and can decline until `releaseAt`. After a decline the contact must wait 24 hours before asking again.
+- **Release:** after `releaseAt`, `GET /vault/emergency/access` returns the envelope and the owner's encrypted items, and card photos are available through `/vault/emergency/items/{itemId}/blobs/{side}`. The contact's page is read-only. Access ends if the owner removes the contact or the family connection ends; anything the contact already viewed cannot be recalled.
+- **Resets:** resetting a vault deletes that user's emergency records.
+- **Known limit:** alerts are push only until Gmail OTP email works in Mumbai.
+- Files: `src/vault/emergencyCrypto.js` (tests in `emergencyCrypto.test.mjs`), `src/vault/EmergencyAccessPage.jsx` (`/emergency-access`), vault Lambda routes under `/vault/emergency` (tests in `backend/FamilyKit-Vault/tests/test_emergency.py`), push Lambda `familykit.vault` entry point. Deploy with `scripts/deploy-mumbai-emergency-access.py`.
+
 ## Verification
 
 - Crypto round-trip, tamper, wrong-passphrase and recovery tests (`node --test src/vault/vaultCrypto.test.mjs`).
