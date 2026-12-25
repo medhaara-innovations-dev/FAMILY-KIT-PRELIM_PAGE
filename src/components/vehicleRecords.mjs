@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { scannerRequest } from "../api/documentScannerApi.js";
+import { registrationKey } from "./VehicleOriginals.jsx";
+import { namedMemberIds } from "./insuranceMembers.mjs";
+
+/*
+ * Documents → Vehicle & Travel → Vehicle: one row per vehicle (its RC, insurance, PUC… grouped by registration number)
+ * and one per driving licence, listed under the owner / holder named on the document.
+ */
+export const VEHICLE_TYPES = ["Car", "Two-Wheeler", "Other Vehicle", "Driving Licence"];
+export const vehicleTypeLabel = (type) => ({ Car: "Cars", "Two-Wheeler": "Two-Wheelers", "Other Vehicle": "Other Vehicles",
+  "Driving Licence": "Driving Licences" })[type] || type;
+export const orderVehicleTypes = (types) => VEHICLE_TYPES.filter((type) => types.has(type));
+
+const shortName = { "Registration Certificate": "RC", "Vehicle Insurance": "Insurance", "PUC Certificate": "PUC",
+  "Vehicle Fitness Certificate": "Fitness", "Vehicle Permit": "Permit" };
+const docRank = (type) => { const index = Object.keys(shortName).indexOf(type); return index < 0 ? 9 : index; };
+const title = (value) => value.toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+
+function kindOf(text) {
+  if (/\bm[\s.-]*cycle\b|motor\s*cycle|scooter|moped|two[\s-]*wheeler|\bmcw(?:o)?g\b|\b2wn?\b|\bbike\b/i.test(text)) return "Two-Wheeler";
+  if (/motor\s*car|\blmv\b|\bcar\b|four[\s-]*wheeler|\bjeep\b|\bsuv\b/i.test(text)) return "Car";
+  return "";
+}
+
+// Extracted details of the owner's scanned vehicle documents (shared documents carry their own).
+export function useVehicleDetails(records) {
+  const key = JSON.stringify((records || []).filter(({ document }) => document.scanStatus === "READY" &&
+    !document.sharedSource && !document.reviewPending).map(({ document }) => [document.documentId, document.updatedAt]));
+  const [loaded, setLoaded] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const ids = JSON.parse(key);
+    const details = new Map();
+    let index = 0;
+    async function load() {
+      while (index < ids.length && !controller.signal.aborted) {
+        const [id] = ids[index++];
+        try {
+          details.set(id, (await scannerRequest(`/${encodeURIComponent(id)}`, { signal: controller.signal })).extracted);
+        } catch {
+          // The original stays available when its extracted details cannot be loaded.
+        }
+      }
+    }
+    Promise.all(Array.from({ length: Math.min(4, ids.length) }, load)).then(() => {
+      if (!controller.signal.aborted) setLoaded({ key, details });
+    });
+    return () => controller.abort();
+  }, [key]);
+  return loaded?.key === key ? loaded.details : null;
+}
+
+/**
+ * records: [{ document, type }] classified vehicle documents; details: Map(documentId → extracted);
+ * profiles: name-matching profiles ({ memberId, name, matchName?, dateOfBirth? }).
+ * Returns [{ id, type, company, plan, number, members, documents }] — the row shape the insurance screens use.
+ */
+export function vehicleRows(records, details, profiles) {
+  const groups = new Map();
+  for (const { document, type } of records) {
+    if (document.reviewPending) continue;
+    const extracted = document.sharedDetails?.extracted || details.get(document.documentId);
+    const valueOf = (key) => String(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value ?? "").trim();
+    const licence = type === "Driving Licence";
+    const number = licence ? valueOf("licenceNumber") || valueOf("licenseNumber") || valueOf("dlNumber") : registrationKey(extracted);
+    const key = number ? `${licence ? "dl" : "rc"}:${number.toUpperCase()}` : document.documentId;
+    const group = groups.get(key) || { key, licence, number, documents: [], fields: {} };
+    for (const field of ["ownerName", "holderName", "name", "model", "manufacturer", "vehicleClass", "fuelType"]) {
+      const value = valueOf(field);
+      if (value && (!group.fields[field] || type === "Registration Certificate")) group.fields[field] = value;
+    }
+    group.documents.push({ ...document, originalTitle: type || extracted?.documentType || document.documentType || "Vehicle document" });
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ licence, number, documents, fields }) => {
+    documents.sort((a, b) => docRank(a.originalTitle) - docRank(b.originalTitle));
+    const person = licence ? fields.holderName || fields.name : fields.ownerName;
+    const members = [...new Set(documents.flatMap((item) => namedMemberIds(item, person ? [person] : [], [], profiles)))];
+    if (licence) {
+      return { id: documents[0].documentId, type: "Driving Licence", company: "Driving Licence", plan: person ? title(person) : "",
+        number, members, documents };
+    }
+    const { model = "", manufacturer = "" } = fields;
+    const name = model ? [!model.toLowerCase().startsWith(manufacturer.toLowerCase()) && manufacturer, model].filter(Boolean).join(" ") : "";
+    const kind = kindOf(fields.vehicleClass || "") ||
+      kindOf(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
+    const papers = [...new Set(documents.map(({ originalTitle }) => shortName[originalTitle] || originalTitle))];
+    return { id: documents[0].documentId, type: kind, company: name || documents[0].title || documents[0].originalTitle,
+      plan: [fields.fuelType && title(fields.fuelType), papers.join(" · ")].filter(Boolean).join(" • "), number, members, documents };
+  });
+}

@@ -26,7 +26,8 @@ function StripThumb({ record, originalUrl }) {
  * Also used by Insurance: titleOf / labelOf / subtitle replace the Education naming when given.
  */
 export default function EducationDocumentViewer({ records, startId, previews, memberName, originalUrl, onClose,
-  onProfile, onDelete, onManage, onManageRecords, canManage, titleOf = shortName, labelOf = shortName, subtitle }) {
+  onProfile, onDelete, onManage, onManageRecords, canManage, titleOf = shortName, labelOf = shortName, subtitle,
+  extraAction }) { // extraAction: optional first ⋮ item { label, icon, onSelect(item) }, e.g. Bank Accounts' Account Details
   const dialog = useRef(null);
   const stage = useRef(null);
   const inner = useRef(null);
@@ -309,6 +310,8 @@ export default function EducationDocumentViewer({ records, startId, previews, me
       <button className="fk-document-close" type="button" aria-label="Close actions" onClick={() => menu.current?.close()}><X size={18} /></button>
       <h2 id="fk-edu-viewer-actions">Document Actions</h2>
       <div className="fk-edu-actions-list">
+        {extraAction && <button type="button" onClick={() => fromMenu(() => { dialog.current?.close(); extraAction.onSelect(item); })}>
+          <extraAction.icon size={20} aria-hidden="true" /><span>{extraAction.label}</span><ChevronRight size={18} aria-hidden="true" /></button>}
         <button type="button" onClick={() => fromMenu(() => onProfile(item))}>
           <UserRound size={20} aria-hidden="true" /><span>View Profile</span><ChevronRight size={18} aria-hidden="true" /></button>
         <button type="button" disabled={!canManage?.(item)} onClick={() => fromMenu(() => onManageRecords ? onManageRecords([item]) : onManage?.(item))}>

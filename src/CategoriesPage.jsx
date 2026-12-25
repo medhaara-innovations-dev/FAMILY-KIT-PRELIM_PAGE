@@ -53,6 +53,9 @@ import { insuranceLineLabel, insurancePolicyType, orderInsuranceTypes, unknownPo
 import { insuranceCardDisplay, insuranceCompanyDisplay } from "./components/insuranceCompanyDisplay.mjs";
 import InsuranceSummary from "./components/InsuranceSummary.jsx";
 import InsurancePolicyList from "./components/InsurancePolicyList.jsx";
+import VehicleSummary from "./components/VehicleSummary.jsx";
+import { vehicleListTerms, vehicleMemberTerms } from "./components/vehicleTerms.jsx";
+import { orderVehicleTypes, useVehicleDetails, vehicleRows, vehicleTypeLabel } from "./components/vehicleRecords.mjs";
 import InsuranceMemberPolicies from "./components/InsuranceMemberPolicies.jsx";
 import { insuranceMemberIds } from "./components/insuranceMembers.mjs";
 import BillRecordCard from "./components/BillRecordCard.jsx";
@@ -322,6 +325,8 @@ export default function CategoriesPage() {
   const vehicleTravelTile = vehicleTravelOpen ? vehicleTravelTiles.find(([id]) => id === params.get("vehicleTravel")) : null;
   const vehicleTravelGroupId = vehicleTravelTile ? params.get("vehicleTravelGroup") : null;
   const vehicleTravelOriginalId = vehicleTravelGroupId ? params.get("vehicleTravelOriginal") : null;
+  // Vehicle tile: family summary → member's vehicles / one vehicle type → documents (same pattern as Insurance).
+  const vehicleDocumentsOpen = vehicleTravelTile?.[0] === "vehicle" && !vehicleTravelGroupId;
   const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
   const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
   const healthMain = mainCategory?.name === "Health & Reports";
@@ -485,7 +490,7 @@ export default function CategoriesPage() {
 
   // Insurance lists a policy under every member it insures, so it needs every shared profile's documents
   // whichever member is selected (a floater shared from a spouse's account also covers me and our children).
-  const sharedScope = insuranceDocumentsOpen ? "all-family" : selectedFamily;
+  const sharedScope = insuranceDocumentsOpen || vehicleDocumentsOpen ? "all-family" : selectedFamily;
   useEffect(() => {
     const controller = new AbortController();
     const applicable = sharedMembers.filter(({ memberId, isRecipientProfile }) =>
@@ -592,7 +597,7 @@ export default function CategoriesPage() {
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
     // Insurance policies (own and shared) are listed under the members they insure, which needs their extracted
     // details: they are matched to the selected member when the policies are grouped below.
-    (item) => insuranceDocumentsOpen && inDocumentSection(item, "Insurance") ? true : (
+    (item) => (insuranceDocumentsOpen && inDocumentSection(item, "Insurance")) || vehicleDocumentsOpen ? true : (
     ({ memberId, linkedMemberIds, category, sharedSource }) => selectedFamily === "all-family" ||
       ((selectedFamily !== CONNECTED_PROFILE_ID || sharedSource) && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
@@ -679,6 +684,8 @@ export default function CategoriesPage() {
   }) : null;
   const visibleVehicleTravelRecords = vehicleTravelRecords?.filter(({ group }) =>
     !vehicleTravelTile || group === vehicleTravelTile[0]);
+  // Vehicles are listed under the owner / licence holder named on them, so every family vehicle document is loaded.
+  const vehicleDetails = useVehicleDetails(vehicleDocumentsOpen ? visibleVehicleTravelRecords : null);
   const vehicleTravelOriginal = vehicleTravelOriginalId && visibleVehicleTravelRecords?.find(
     ({ document }) => document.documentId === vehicleTravelOriginalId)?.document;
   const sectionDocuments = vehicleTravelOpen ? visibleVehicleTravelRecords?.map(({ document }) => document)
@@ -800,6 +807,18 @@ export default function CategoriesPage() {
     ? insuranceCards.filter(({ members }) => members.includes(selectedFamily)).map(insurancePolicyRow) : [];
   const insuranceLinePolicies = insuranceLineOpen ? insuranceCards.map(insurancePolicyRow) : [];
   const insuranceLineCount = insuranceLinePolicies.filter(({ type }) => type === insuranceLineType).length;
+  const vehicleList = vehicleDocumentsOpen && vehicleDetails ? vehicleRows(visibleVehicleTravelRecords || [], vehicleDetails, insuranceMatchProfiles) : [];
+  const vehicleTypes = orderVehicleTypes(new Set(vehicleList.map(({ type }) => type)));
+  const requestedVehicleLine = params.get("vehicleLine");
+  const vehicleLineType = requestedVehicleLine && (vehicleTypes.includes(requestedVehicleLine) ? requestedVehicleLine : vehicleTypes[0]);
+  const vehicleScreen = vehicleDocumentsOpen && !recordId && !showingAttention;
+  const vehicleLineOpen = vehicleScreen && selectedFamily === "all-family" && Boolean(vehicleLineType);
+  const vehicleSummaryOpen = vehicleScreen && selectedFamily === "all-family" && !vehicleLineOpen;
+  const vehicleMemberOpen = vehicleScreen && selectedFamily !== "all-family";
+  const vehicleLineCount = vehicleList.filter(({ type }) => type === vehicleLineType).length;
+  const stripProfiles = familyFilters.filter(({ id }) => id !== "all-family")
+    .map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName || "" } : profile);
+  const vehicleMemberCount = stripProfiles.filter(({ id }) => vehicleList.some(({ members }) => members.includes(id))).length;
   const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map((group) => {
     const { card, type, documents: originals } = group;
     const item = originals[0];
@@ -952,6 +971,7 @@ export default function CategoriesPage() {
       return next;
     }, { replace: true, state });
     else if (insuranceLineOpen) openInsuranceLine(null);
+    else if (vehicleLineOpen) openVehicleLine(null);
     else if (educationMemberId) selectEducationMember(null);
     else if (warrantyOriginalsId) openWarrantyOriginals(null);
     else if (insuranceOriginalId) openInsuranceOriginals(null);
@@ -983,6 +1003,17 @@ export default function CategoriesPage() {
       else next.delete("vehicleTravelOriginal");
       return next;
     }, { state: { ...state, vehicleTravelTitle: card?.title, vehicleTravelOriginalTitle: original?.originalTitle } });
+  }
+
+  function openVehicleLine(type, replace = false) {
+    setSearchOpen(false);
+    setSearchText("");
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (type) next.set("vehicleLine", type);
+      else next.delete("vehicleLine");
+      return next;
+    }, { replace, state });
   }
 
   function openInsuranceLine(type, replace = false) {
@@ -1140,6 +1171,20 @@ export default function CategoriesPage() {
     setDocumentScope({ title: (identityTypeMenu ? selectedType : vehicleTravelTile?.[1]) || section[0], records });
   }
 
+  // Viewer actions shared by the record screens (document profile, access, removal).
+  const recordViewerActions = {
+    originalUrl: healthOriginalUrl, onProfile: openDocumentProfile, canManage: canManageDocument,
+    onManage: (item) => canManageDocument(item) && openDocumentProfile(item, true),
+    onManageRecords: (items) => setDocumentScope({ title: "Manage Access", memberId: items[0].memberId, records: items }),
+    onDelete: async (item) => {
+      if (item.sharedSource) return;
+      if (item.scanStatus) {
+        await deleteScan(item.documentId);
+        window.dispatchEvent(new Event(DOCUMENT_SAVED));
+      } else await deleteDocument(item.documentId);
+    },
+  };
+
   return (
     <main className={`fk-cat-page${documentsOpen ? " fk-cat-page--documents" : ""}${emptyWarranties ? " fk-cat-page--warranties-empty" : ""}${emptyVehicles || vehicleId ? " fk-cat-page--vehicle-records" : ""}${emptyVehicles ? " fk-cat-page--vehicles-empty" : ""}${healthMain ? " fk-cat-page--health" : ""}${emptyHealth ? " fk-cat-page--health-empty" : ""}${propertyMain ? " fk-cat-page--property" : ""}${emptyProperty ? " fk-cat-page--property-empty" : ""}${billsMain ? " fk-cat-page--bills" : ""}${emptyBills ? " fk-cat-page--bills-empty" : ""}`}>
       <div className={bankPage ? "fk-cat-container bank-page" : "fk-cat-container"}>
@@ -1159,7 +1204,9 @@ export default function CategoriesPage() {
               <ChevronLeft size={19} />
             </button>
 
-            <h1>{moneyDetail || moneyGroup ? ((moneyDetail || moneyGroup) === "Income Tax" ? "Tax" : moneyDetail || moneyGroup) : vehicleTravelTile ? (vehicleTravelOriginalId ? state?.vehicleTravelOriginalTitle ||
+            <h1>{moneyDetail || moneyGroup ? ((moneyDetail || moneyGroup) === "Income Tax" ? "Tax" : moneyDetail || moneyGroup) : vehicleTravelTile ? (vehicleLineOpen ? <>{vehicleTypeLabel(vehicleLineType)}<small className="fk-ins-line-sub">
+                All Family • {vehicleLineCount} {vehicleLineType === "Driving Licence" ? vehicleLineCount === 1 ? "Licence" : "Licences"
+                  : vehicleLineCount === 1 ? "Vehicle" : "Vehicles"}</small></> : vehicleTravelOriginalId ? state?.vehicleTravelOriginalTitle ||
               (vehicleTravelOriginal ? healthDocumentName(vehicleTravelOriginal) : "Document")
               : vehicleTravelGroupId ? state?.vehicleTravelTitle || "Uploaded Originals"
               : record ? healthDocumentName(record) : vehicleTravelTile[1])
@@ -1177,7 +1224,7 @@ export default function CategoriesPage() {
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>}
-              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
+              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1265,7 +1312,7 @@ export default function CategoriesPage() {
               FAMILY FILTERS
               ========================================== */}
 
-          {vehicleTravelOriginalId || folderRecordOpen || propertyOriginalId || (legalGroup && recordId) || insuranceLineOpen ? null : billsMain ? !recordId && <section className="fk-cat-filter-section" aria-label="Bill subcategories">
+          {vehicleTravelOriginalId || folderRecordOpen || propertyOriginalId || (legalGroup && recordId) || insuranceLineOpen || vehicleLineOpen ? null : billsMain ? !recordId && <section className="fk-cat-filter-section" aria-label="Bill subcategories">
             <p className="fk-cat-filter-label">Sub Categories</p>
             <div className="fk-cat-filter-scroll">
               {billTypes.map(([name]) => <button key={name} type="button"
@@ -1361,9 +1408,10 @@ export default function CategoriesPage() {
             </label>
           )}
 
-          {!vehicleTravelGroupId && !legalGroup && !propertyGroupId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
-            {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || vehicleTravelOpen ? ":" : ""} ${selectedLabel}`}
+          {!vehicleTravelGroupId && !legalGroup && !propertyGroupId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleMemberOpen && !vehicleLineOpen && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+            {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
               {matches && insuranceSummaryOpen ? <small className="fk-cat-doc-total">{insuranceMemberCount} {insuranceMemberCount === 1 ? "Member" : "Members"}</small>
+                : matches && vehicleSummaryOpen && vehicleDetails ? <small className="fk-cat-doc-total">{vehicleMemberCount} {vehicleMemberCount === 1 ? "Member" : "Members"}</small>
                 : matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {billsMain
                 ? sectionDocuments.length === 1 ? "Bill" : "Bills" : healthMain
                 ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
@@ -1488,6 +1536,7 @@ export default function CategoriesPage() {
                 ) : bankPage && (!recordId || record) ? <BankAccounts key={recordId || "list"}
                   records={bankRecords} record={record} query={query} label={selectedLabel}
                   summary={selectedFamily === "all-family"} onSelectMember={setSelectedFamily}
+                  member={selectedFamily === "all-family" ? null : selectedFamily} viewerActions={recordViewerActions}
                   profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                   open={item => {
                     setSearchOpen(false);
@@ -1709,6 +1758,15 @@ export default function CategoriesPage() {
                       <ScanLine size={16} aria-hidden="true" /> Scan Documents
                     </button>
                   </div>
+                ) : vehicleScreen ? (!vehicleDetails ? <p role="status">Loading documents…</p>
+                  : vehicleLineOpen ? <InsurancePolicyList key={vehicleLineType} type={vehicleLineType} types={vehicleTypes}
+                    policies={vehicleList} profiles={stripProfiles} onType={(type) => openVehicleLine(type, true)}
+                    accent={categories.find(({ name }) => name === "Vehicles")?.color} terms={vehicleListTerms} {...recordViewerActions} />
+                  : vehicleMemberOpen ? <InsuranceMemberPolicies key={selectedFamily} terms={vehicleMemberTerms}
+                    policies={vehicleList.filter(({ members }) => members.includes(selectedFamily))}
+                    name={stripProfiles.find(({ id }) => id === selectedFamily)?.name || selectedLabel} {...recordViewerActions} />
+                  : <VehicleSummary rows={vehicleList} profiles={stripProfiles} accent={categories.find(({ name }) => name === "Vehicles")?.color}
+                    onSelectMember={setSelectedFamily} onSelectType={(type) => openVehicleLine(type)} />
                 ) : vehicleTravelTile ? (
                   <VehicleTravelGroups records={visibleVehicleTravelRecords} mode={vehicleTravelTile[0]} activeId={vehicleTravelGroupId}
                     onManage={documentAccessAction}

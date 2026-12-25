@@ -28,11 +28,16 @@
 
 .fk-cards-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
 .fk-cards-chips button {
-  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px 0 6px;
-  border: 1px solid #ded4f4; border-radius: 22px; background: #fff; font: 600 13px/1 Poppins, sans-serif; color: #18151d; cursor: pointer;
+  /* Same chip as the family strip everywhere else (CategoriesPage.css .fk-cat-filter). */
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 34px; padding: 5px 12px 5px 6px;
+  border: 1px solid #ded5ef; border-radius: 20px; background: #fff; font: 600 12px "Mulish", sans-serif; color: #30283c;
+  white-space: nowrap; box-sizing: border-box; cursor: pointer;
 }
-.fk-cards-chips button:first-child { padding-left: 14px; }
-.fk-cards-chips button[aria-pressed="true"] { background: #eeff9a; border: 2px solid #2d0b84; }
+.fk-cards-chips button:first-child { padding-left: 12px; }
+.fk-cards-chips button[aria-pressed="true"] {
+  border: 2px solid var(--fk-primary); background: #EFFF94; color: var(--fk-primary); box-shadow: 0 2px 7px #2d0b841c;
+}
+.fk-cards-chips .fk-cards-avatar { width: 23px; height: 23px; border: 1.5px solid #b9a0e7; box-sizing: border-box; }
 .fk-cards-avatar { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex: none; background: #ebe6f7; color: #2d0b84; font: 700 12px/1 Poppins, sans-serif; }
 .fk-cards-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .fk-cards-avatar-lg { width: 46px; height: 46px; font-size: 16px; }

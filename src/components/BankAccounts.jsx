@@ -6,6 +6,8 @@ import { bankAccounts, bankDocumentLabel, maskedBankFields, matchingDocuments } 
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import BankFamilyList from "./BankFamilyList.jsx";
 import BankSummary from "./BankSummary.jsx";
+import InsuranceMemberPolicies from "./InsuranceMemberPolicies.jsx";
+import { Landmark } from "lucide-react";
 import BankAccountCard from "./BankAccountCard.jsx";
 import "./BankAccounts.css";
 
@@ -39,6 +41,20 @@ function useBankFields(records) {
   return { details: result?.key === key ? result.details : new Map(), loading: key !== "[]" && result?.key !== key };
 }
 
+// Wording for the shared member screen (same layout as an Insurance member's policies).
+const KINDS = ["Savings", "Current", "Fixed Deposit", "Recurring Deposit", "Other"];
+const kindLabel = (kind) => ({ "Fixed Deposit": "Fixed Deposit (FD)", "Recurring Deposit": "Recurring Deposit (RD)" })[kind] || kind;
+// Holder names are often printed in capitals; show them as names.
+const nameCase = (value) => value && value === value.toUpperCase() ? value.toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()) : value;
+const accountCount = (count) => `${count} ${count === 1 ? "Account" : "Accounts"}`;
+const bankTerms = {
+  one: "Account", many: "Accounts", numberLabel: "A/c No", empty: "No bank accounts added yet.", section: "bank",
+  lineLabel: kindLabel, chipLabel: kindLabel, rank: (kind) => KINDS.indexOf(kind), icon: () => Landmark,
+  mark: (row) => row.badge || <Landmark size={20} />, groupTotal: (list) => accountCount(list.length),
+  // Viewer strip: bank, plus the document kind when an account has more than one file.
+  stripLabel: (item, row) => row.documents.length === 1 ? row.company : `${row.company} • ${bankDocumentLabel(item)}`,
+};
+
 function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   const [actions, setActions] = useState(false);
   const label = bankDocumentLabel(item);
@@ -55,7 +71,7 @@ function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   </section>;
 }
 
-export default function BankAccounts({ records, profiles, record, query, open, summary, onSelectMember, ...actions }) {
+export default function BankAccounts({ records, profiles, record, query, open, summary, onSelectMember, member, viewerActions, ...actions }) {
   const { details, loading } = useBankFields(records);
   const accounts = bankAccounts(records, details, profiles);
   const current = record && accounts.find(account => account.items.some(item => item.documentId === record.documentId));
@@ -66,6 +82,26 @@ export default function BankAccounts({ records, profiles, record, query, open, s
   // All Family opens the family summary; a selected member (or a search) keeps the account list.
   if (!current && summary && accounts.length && !query) return <div className="bank-records bank-family">
     <BankSummary accounts={accounts} profiles={profiles} onSelectMember={onSelectMember} />
+  </div>;
+  // A selected member opens their accounts, grouped by type; an account opens its documents in the full-screen viewer,
+  // with the account card (number, IFSC, branch, edit) under the viewer's ⋮ → Account Details.
+  if (!current && member && accounts.length && !query) return <div className="bank-records bank-family">
+    <InsuranceMemberPolicies key={member} terms={bankTerms} {...viewerActions}
+      viewerAction={{ label: "Account Details", icon: Landmark, onSelect: (item) => open(item) }}
+      name={profiles.find(({ id }) => id === member)?.name || profiles.find(({ id }) => id === member)?.label || "Family member"}
+      policies={accounts.map((account) => ({
+        id: account.items[0].documentId, type: account.kind, company: account.title, badge: account.initials, account,
+        plan: [account.type || kindLabel(account.kind), nameCase(account.holder), account.pending ? "Review pending" : account.joint && "Joint"]
+          .filter(Boolean).join(" • "),
+        // Only the last four digits are stored; the screen masks everything before them.
+        number: account.suffix ? `•••• ${account.suffix}` : "", documents: account.items.filter((item) => !item.reviewPending),
+      }))}
+      onOpen={({ account }) => {
+        // An account still waiting for review resumes the review instead.
+        if (!account.pending) return false;
+        open(account.items.find((item) => item.reviewPending));
+        return true;
+      }} />
   </div>;
   if (!current) return <div className="bank-records bank-family">
     <BankFamilyList accounts={accounts} profiles={profiles} query={query} open={open} upload={actions.upload} />

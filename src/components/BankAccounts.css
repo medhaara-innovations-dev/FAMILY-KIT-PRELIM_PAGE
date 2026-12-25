@@ -10,11 +10,7 @@
 .bank-page .fk-cat-header h1 { font-size: clamp(16px, 5vw, 20px); }
 .bank-page .fk-cat-back { background: #ffffff32; border: 1px solid white; color: #211b2d; }
 .bank-page .fk-cat-search-btn { width: 32px; height: 32px; }
-.bank-page .fk-cat-filter-label { padding-left: 8%; color: #211b2d; }
-.bank-page .fk-cat-filter-scroll { padding: 4px 8% 10px; }
-.bank-page .fk-cat-filter { min-height: 35px; font: 500 12px Poppins, sans-serif; }
-.bank-page .fk-cat-filter-active { background: white; border: 1px solid #2b0b85; color: #191821; box-shadow: 0 3px 9px #2d0b8429; }
-.bank-page .fk-cat-radio { border: 1px solid #63569d; }
+/* The family strip uses the app-wide chip style (CategoriesPage.css). */
 .bank-records {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

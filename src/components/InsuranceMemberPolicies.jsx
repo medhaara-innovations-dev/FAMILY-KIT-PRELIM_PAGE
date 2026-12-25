@@ -30,11 +30,24 @@ function documentLabel(item, index) {
   return "Other Document";
 }
 
+// Wording and grouping for the screen; other sections (e.g. Vehicles) pass their own.
+export const insuranceTerms = {
+  one: "Policy", many: "Policies", numberLabel: "Policy No", empty: "No insurance policies added yet.", section: "insurance",
+  lineLabel, chipLabel, rank, icon: (type) => ICONS[type] || ShieldCheck,
+  mark: (policy) => initials(policy.company), stripLabel: null,
+};
+
 /**
  * Insurance — one family member's policies (screen 2, opened from the family summary or the family strip).
  * policies: [{ id, type, company, plan, number, documents }] — one entry per policy; documents are its uploaded originals.
  */
-export default function InsuranceMemberPolicies({ name, policies, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage }) {
+// onOpen: optional — called first when a row is tapped; returning true means it was handled and the viewer stays closed.
+export default function InsuranceMemberPolicies({ name, policies, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage,
+  terms = insuranceTerms, onOpen, viewerAction }) {
+  const { one, many, numberLabel, lineLabel: typeLabel, chipLabel: typeChip, rank: typeRank } = terms;
+  const lowerOne = one.toLowerCase();
+  const lowerMany = many.toLowerCase();
+  const numberName = (policy) => typeof numberLabel === "function" ? numberLabel(policy) : numberLabel;
   const picker = useRef(null);
   const [type, setType] = useState("");
   const [picking, setPicking] = useState(null);
@@ -44,7 +57,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   const [error, setError] = useState("");
   const [viewing, setViewing] = useState(null); // documentId the viewer opened on
 
-  const types = [...new Set(policies.map((policy) => policy.type))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const types = [...new Set(policies.map((policy) => policy.type))].sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b));
   const shown = types.filter((value) => !type || value === type);
   // The viewer pages through every document on screen, in list order; each file knows its policy for the header.
   const visible = shown.flatMap((value) => policies.filter((policy) => policy.type === value));
@@ -53,6 +66,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   const stripLabel = (item) => {
     const policy = policyOf(item);
     if (!policy) return "Document";
+    if (terms.stripLabel) return terms.stripLabel(item, policy);
     return policy.documents.length === 1 ? policy.company : `${policy.company} • ${documentLabel(item, policy.documents.indexOf(item))}`;
   };
   const allowed = (policy) => policy.documents.length > 0 && policy.documents.every((item) => canUseDocumentAction(item, picking));
@@ -118,34 +132,35 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
     } finally { setBusy(false); }
   }
 
-  return <section className="fk-ins-member-page" aria-label={`${name} insurance policies`}>
+  return <section className="fk-ins-member-page" aria-label={`${name} ${terms.section} ${lowerMany}`}>
     <div className="fk-ins-member-name">
       <strong>{name}</strong>
-      <span>{plural(policies.length, "Policy", "Policies")}</span>
+      <span>{terms.total ? terms.total(policies) : plural(policies.length, one, many)}</span>
     </div>
 
     {types.length > 0 && <div className="fk-ins-type-chips" role="group" aria-label="Policy type">
       <button type="button" aria-pressed={!type} onClick={() => setType("")}>All ({policies.length})</button>
       {types.map((value) => <button key={value} type="button" aria-pressed={type === value} onClick={() => setType(value)}>
-        {chipLabel(value)} ({policies.filter((policy) => policy.type === value).length})</button>)}
+        {typeChip(value)} ({policies.filter((policy) => policy.type === value).length})</button>)}
     </div>}
 
-    {!policies.length && <p className="fk-ins-empty" role="status">No insurance policies added yet.</p>}
+    {!policies.length && <p className="fk-ins-empty" role="status">{terms.empty}</p>}
     {shown.map((value) => {
       const list = policies.filter((policy) => policy.type === value);
-      const Icon = ICONS[value] || ShieldCheck;
-      return <section key={value} className="fk-ins-group" aria-label={lineLabel(value)}>
+      const Icon = terms.icon(value);
+      return <section key={value} className="fk-ins-group" aria-label={typeLabel(value)}>
         <header>
           <Icon size={20} aria-hidden="true" />
-          <h3>{lineLabel(value)}</h3>
-          <span>{plural(list.length, "Policy", "Policies")}</span>
+          <h3>{typeLabel(value)}</h3>
+          <span>{terms.groupTotal ? terms.groupTotal(list, value) : plural(list.length, one, many)}</span>
         </header>
-        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy" onClick={() => setViewing(policy.documents[0].documentId)}>
-          <span className="fk-ins-policy-mark" aria-hidden="true">{initials(policy.company)}</span>
+        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy"
+          onClick={() => { if (!onOpen?.(policy)) setViewing(policy.documents[0].documentId); }}>
+          <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>
           <span className="fk-ins-policy-text">
             <strong>{policy.company}</strong>
             {policy.plan && <small>{policy.plan}</small>}
-            <small>Policy No: <b>{masked(policy.number)}</b></small>
+            <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>)}
@@ -159,34 +174,35 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
 
     {viewing && viewerRecords.length > 0 && <EducationDocumentViewer records={viewerRecords} startId={viewing}
       memberName={name} originalUrl={originalUrl} onClose={() => setViewing(null)}
-      titleOf={(item) => policyOf(item)?.company || "Insurance Document"}
-      subtitle={(item) => `${name} • Policy No: ${masked(policyOf(item)?.number)}`}
+      titleOf={(item) => policyOf(item)?.company || "Document"}
+      subtitle={(item) => `${name} • ${numberName(policyOf(item))}: ${masked(policyOf(item)?.number)}`}
       labelOf={stripLabel}
-      onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
+      onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage}
+      extraAction={viewerAction} />}
 
     <dialog ref={picker} className="fk-document-dialog fk-edu-picker" aria-labelledby="fk-ins-picker-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) stop(); }}>
       {picking && <>
         <button className="fk-document-close" type="button" aria-label="Close" disabled={busy} onClick={stop}><X size={18} /></button>
-        <h2 id="fk-ins-picker-title">{picking === "share" ? "Share policies" : "Download policies"}</h2>
-        <p className="fk-edu-picker-hint">Tick the policies you want to {picking}. Every document of a policy is included.</p>
+        <h2 id="fk-ins-picker-title">{picking === "share" ? "Share" : "Download"} {lowerMany}</h2>
+        <p className="fk-edu-picker-hint">Tick the {lowerMany} you want to {picking}. Every document of a {lowerOne} is included.</p>
         <div className="fk-edu-picker-bar">
           <span>{picked.length} of {eligible.length} selected</span>
           <button type="button" disabled={busy || !eligible.length} onClick={() => setPicked(allPicked ? [] : eligible.map(({ id }) => id))}>
             {allPicked ? "Clear all" : "Select all"}</button>
         </div>
-        <div className="fk-edu-picker-list" role="group" aria-label="Policies">
+        <div className="fk-edu-picker-list" role="group" aria-label={many}>
           {policies.map((policy) => {
             const ok = allowed(policy);
             const on = picked.includes(policy.id);
             return <button key={policy.id} type="button" className="fk-edu-pick" role="checkbox" aria-checked={on} disabled={!ok || busy}
               onClick={() => { setError(""); setPicked((current) => on ? current.filter((id) => id !== policy.id) : [...current, policy.id]); }}>
               <span className={`fk-edu-check${on ? " is-on" : ""}`} aria-hidden="true">{on && <Check size={14} />}</span>
-              <span className="fk-edu-pick-thumb fk-ins-pick-mark">{initials(policy.company)}</span>
+              <span className="fk-edu-pick-thumb fk-ins-pick-mark">{terms.mark(policy)}</span>
               <span className="fk-edu-pick-text">
                 <strong>{policy.company}</strong>
-                <small>{ok ? `${lineLabel(policy.type)} • ${plural(policy.documents.length, "document", "documents")}`
-                  : `${picking === "share" ? "Sharing" : "Download"} not allowed for this shared policy`}</small>
+                <small>{ok ? `${typeLabel(policy.type)} • ${plural(policy.documents.length, "document", "documents")}`
+                  : `${picking === "share" ? "Sharing" : "Download"} not allowed for this shared ${lowerOne}`}</small>
               </span>
             </button>;
           })}

@@ -59,13 +59,20 @@ function insuredProfile(name, people, profiles) {
  * shared from another account is matched the same way (its linked members belong to that account, so are ignored).
  */
 export function insuranceMemberIds(item, extracted, type, profiles) {
+  if (ASSET_TYPES.has(type)) return namedMemberIds(item, [], [], profiles);
+  const people = Array.isArray(extracted?.insuredPeople) ? extracted.insuredPeople : [];
+  return namedMemberIds(item, Array.isArray(extracted?.coveredMembers) ? extracted.coveredMembers : [], people, profiles);
+}
+
+/**
+ * Family members a record is listed under from the people it names (insured members, a vehicle's owner, a licence holder).
+ * Same rules as insurance: every name must match one family member, otherwise the saved member (and links) are kept too.
+ */
+export function namedMemberIds(item, nameList, people, profiles) {
   const linked = !item.sharedSource && Array.isArray(item.linkedMemberIds) ? item.linkedMemberIds : [];
   const saved = [item.memberId, ...linked].filter(Boolean);
-  if (ASSET_TYPES.has(type)) return [...new Set(saved)];
-  const names = [...new Set((Array.isArray(extracted?.coveredMembers) ? extracted.coveredMembers : [])
-    .filter((name) => typeof name === "string" && name.trim()))];
+  const names = [...new Set(nameList.filter((name) => typeof name === "string" && name.trim()))];
   if (!names.length) return [...new Set(saved)];
-  const people = Array.isArray(extracted?.insuredPeople) ? extracted.insuredPeople : [];
   const matched = names.map((name) => insuredProfile(name, people, profiles));
   const insured = [...matched.filter(Boolean), ...linked];
   // Every insured name resolved: list the policy under exactly those people.
