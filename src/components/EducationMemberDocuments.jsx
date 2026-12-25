@@ -38,7 +38,7 @@ function DocumentRow({ item, originalUrl, onOpen, onPreview }) {
 }
 
 export default function EducationMemberDocuments({ profile, familyProfiles, records, related, career, originalUrl,
-  onProfile, onDelete, onManage, onManageRecords, canManage, onClose, onChangeMember, onRelated, onAllFamily, renderEditor }) {
+  onProfile, onDelete, onManage, onManageRecords, canManage, onClose, onChangeMember, onRelated, onAllFamily }) {
   const page = useRef(null);
   const actionsDialog = useRef(null);
   const picker = useRef(null);
@@ -220,7 +220,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
         <p className="fk-edu-picker-hint">{action.hint}</p>
         <div className="fk-edu-picker-bar">
           <span>{picked.length} of {eligible.length} selected</span>
-          {action.multi && eligible.length > 1 && <button type="button" disabled={busy} onClick={() => {
+          {action.multi && <button type="button" disabled={busy || !eligible.length} onClick={() => {
             setConfirming(false);
             setPicked(allPicked ? [] : eligible.map(keyOf));
           }}>{allPicked ? "Clear all" : "Select all"}</button>}
@@ -285,6 +285,6 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
 
     {active && records.length > 0 && <EducationDocumentViewer records={records} startId={active} previews={previews} memberName={name}
       originalUrl={originalUrl} onClose={() => setActive(null)} onProfile={onProfile} onDelete={onDelete}
-      onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} renderEditor={renderEditor} />}
+      onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
   </section>;
 }

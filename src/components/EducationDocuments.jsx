@@ -683,8 +683,7 @@ function EducationRecords({ profiles, records, familyProfiles = profiles, family
       canManage={canManage} onClose={() => setGallery(null)}
       onAllFamily={() => { setGallery(null); onAllFamily(); }}
       onChangeMember={(member) => setGallery({ ...gallery, member })}
-      onRelated={() => setGallery({ ...gallery, career: !gallery.career })}
-      renderEditor={(item, close) => <EducationDetailsEditor key={item.documentId} item={item} onClose={close} />} />;
+      onRelated={() => setGallery({ ...gallery, career: !gallery.career })} />;
   return <>
     {[false, true].map((career) => {
       const members = profiles.filter((person) => group(person.id, career).length);

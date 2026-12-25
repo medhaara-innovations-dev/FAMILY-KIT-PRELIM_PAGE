@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, EllipsisVertical, FileText, MousePointerClick, MoveHorizontal,
-  Pencil, RefreshCw, Share2, Trash2, UserRound, Users, X, ZoomIn } from "lucide-react";
+  RefreshCw, Share2, Trash2, UserRound, Users, X, ZoomIn } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
-import ScanDetails from "./ScanDetails.jsx";
-import { scannerRequest } from "../api/documentScannerApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, keyOf, openReplacement, shortName } from "./educationItems.mjs";
 
@@ -16,7 +14,7 @@ const hintsSeen = () => { try { return localStorage.getItem(HINTS_KEY) === "seen
  * Pinch or double-tap to zoom, drag to pan or scroll pages, swipe left/right for the next certificate.
  */
 export default function EducationDocumentViewer({ records, startId, previews, memberName, originalUrl, onClose,
-  onProfile, onDelete, onManage, onManageRecords, canManage, renderEditor }) {
+  onProfile, onDelete, onManage, onManageRecords, canManage }) {
   const dialog = useRef(null);
   const stage = useRef(null);
   const inner = useRef(null);
@@ -32,8 +30,6 @@ export default function EducationDocumentViewer({ records, startId, previews, me
   const [hints, setHints] = useState(() => !hintsSeen());
   const [scrolled, setScrolled] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [details, setDetails] = useState(null);
-  const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const viewRef = useRef(view);
@@ -248,7 +244,8 @@ export default function EducationDocumentViewer({ records, startId, previews, me
   const multiPage = pages.total > 1;
 
   return <dialog ref={dialog} className="fk-edu-viewer2" aria-label={`${title} — certificate viewer`}
-    onClose={onClose} onKeyDown={keydown}>
+    // React passes a nested dialog's close (the ⋮ menu) up to this one; only close for our own.
+    onClose={(event) => { if (event.target === dialog.current) onClose(); }} onKeyDown={keydown}>
     <header className="fk-edu-viewer2-header">
       <button type="button" aria-label="Back to documents" onClick={() => dialog.current?.close()}><ArrowLeft size={22} /></button>
       <div className="fk-edu-viewer2-title">
@@ -306,11 +303,6 @@ export default function EducationDocumentViewer({ records, startId, previews, me
           <RefreshCw size={20} aria-hidden="true" /><span>Replace Document</span><ChevronRight size={18} aria-hidden="true" /></button>
         <button type="button" className="is-danger" disabled={!own} onClick={() => fromMenu(() => setConfirming(true))}>
           <Trash2 size={20} aria-hidden="true" /><span>Remove Document</span><ChevronRight size={18} aria-hidden="true" /></button>
-        {item.scanStatus === "READY" && own && <button type="button" onClick={() => fromMenu(() => run(async () =>
-          setDetails(await scannerRequest(`/${encodeURIComponent(item.documentId)}`))))}>
-          <FileText size={20} aria-hidden="true" /><span>Extracted Details</span><ChevronRight size={18} aria-hidden="true" /></button>}
-        {own && item.editableEducationFields?.length > 0 && renderEditor && <button type="button" onClick={() => fromMenu(() => setEditing(item))}>
-          <Pencil size={20} aria-hidden="true" /><span>Edit Details</span><ChevronRight size={18} aria-hidden="true" /></button>}
       </div>
     </dialog>
 
@@ -324,9 +316,5 @@ export default function EducationDocumentViewer({ records, startId, previews, me
       </div>
     </div>}
 
-    {details && <div className="fk-edu-viewer2-sheet">
-      <div className="fk-edu-viewer2-details"><ScanDetails document={details} onClose={() => setDetails(null)} /></div>
-    </div>}
-    {editing && renderEditor?.(editing, () => setEditing(null))}
   </dialog>;
 }

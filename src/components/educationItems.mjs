@@ -20,7 +20,10 @@ export function openReplacement(item) {
 
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 
-/** Card caption: "VARANASI VENKATA SURYA ABHIRAM – Intermediate Consolidated MAY-2022 Marks Memo" → "VVS ABHIRAM Intermediate Marks Memo". */
+/**
+ * Card caption without the holder's name, which the screen already shows above the cards:
+ * "VARANASI VENKATA SURYA ABHIRAM – Intermediate Consolidated MAY-2022 Marks Memo" → "Intermediate Marks Memo".
+ */
 export function shortName(item) {
   const title = nameOf(item) || "";
   const parts = title.match(/^(.+?)\s+[–—-]\s+(\S.*)$/u);
@@ -30,10 +33,7 @@ export function shortName(item) {
     .replace(/\bconsolidated\b/gi, "")
     .replace(/\s*[-–—,]\s*$/u, "")
     .replace(/\s{2,}/g, " ").trim();
-  if (!parts) return tidy(title) || title;
-  const words = parts[1].trim().split(/\s+/);
-  const person = /^[\p{L}.' ]+$/u.test(parts[1]) && words.length > 1
-    ? `${words.slice(0, -1).map((word) => word.replace(/[^\p{L}]/gu, "")[0] || "").join("").toUpperCase()} ${words.at(-1)}`
-    : parts[1].trim();
-  return `${person} ${tidy(parts[2]) || parts[2]}`.trim();
+  const holderFirst = parts && /^[\p{L}.' ]+$/u.test(parts[1]) && parts[1].trim().split(/\s+/).length > 1;
+  const caption = holderFirst ? parts[2] : title;
+  return tidy(caption) || caption;
 }
