@@ -482,12 +482,15 @@ export default function CategoriesPage() {
     return () => controller.abort();
   }, [familyRetry]);
 
+  // Insurance lists a policy under every member it insures, so it needs every shared profile's documents
+  // whichever member is selected (a floater shared from a spouse's account also covers me and our children).
+  const sharedScope = insuranceDocumentsOpen ? "all-family" : selectedFamily;
   useEffect(() => {
     const controller = new AbortController();
     const applicable = sharedMembers.filter(({ memberId, isRecipientProfile }) =>
-      selectedFamily === "all-family" || selectedFamily === `shared:${memberId}` ||
-      (isRecipientProfile && selectedFamily === SELF_PROFILE_ID) ||
-      (memberId === SELF_PROFILE_ID && selectedFamily === connectedOwnerId));
+      sharedScope === "all-family" || sharedScope === `shared:${memberId}` ||
+      (isRecipientProfile && sharedScope === SELF_PROFILE_ID) ||
+      (memberId === SELF_PROFILE_ID && sharedScope === connectedOwnerId));
     setSharedDocuments([]);
     setSharedDocumentsError("");
     if (!applicable.length) return;
@@ -523,7 +526,7 @@ export default function CategoriesPage() {
       if (incomplete) setSharedDocumentsError("Some shared document details could not be loaded.");
     });
     return () => controller.abort();
-  }, [sharedMembers, selectedFamily, connectedOwnerId]);
+  }, [sharedMembers, sharedScope, connectedOwnerId]);
 
   useEffect(() => {
     if (documentsOpen) return;
