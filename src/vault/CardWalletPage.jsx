@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CreditCard, EllipsisVertical, Eye, EyeOff, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { deleteVaultItem, downloadVaultBlob, saveVaultItem, uploadVaultBlob } from "../api/vaultApi.js";
 import { blobContext, decryptBytes, encryptBytes, encryptItem, unlockWithPassphrase } from "./vaultCrypto.js";
@@ -7,6 +7,7 @@ import { lockSession, markAuthenticated, onSessionChange, prepareCardImage, rece
 import { Field, Header, useBusy, useVaultItems } from "./vaultShared.jsx";
 import { ownerOf, useFamilyOwners } from "./familyOwners.js";
 import CardFamilyList from "./CardFamilyList.jsx";
+import CardSummaryList from "./CardSummaryList.jsx";
 import "../MyProfile.css";
 import "./CardWalletPage.css";
 
@@ -255,6 +256,9 @@ export default function CardWalletPage() {
   const navigate = useNavigate();
   const { vault, unlocked, entries: items, setEntries: setItems, gate, error } = useVaultItems("card");
   const [view, setView] = useState({ name: "list" });
+  // Documents → Money → Cards opens the Bank Accounts-style layout; other routes keep the family list.
+  const summaryLayout = useLocation().state?.cardLayout === "summary";
+  const [member, setMember] = useState(null);
   const { owners, loaded: ownersLoaded } = useFamilyOwners();
   const [search, setSearch] = useState(null); // null = search box closed
   const labelled = useRef(new Set());
@@ -314,6 +318,8 @@ export default function CardWalletPage() {
         ? <div className="fk-wallet-card fk-wallet-empty"><CreditCard size={28} aria-hidden="true" />
           <p>No cards yet. Add your family's credit and debit cards so you can check out online without carrying them.</p></div>
         : searched.length === 0 ? <p role="status" className="fk-wallet-note">No cards match “{search}”.</p>
+        : summaryLayout && !query ? <CardSummaryList entries={searched} owners={owners} member={member} onMember={setMember}
+          onOpen={itemId => setView({ name: "detail", itemId })} />
         : <CardFamilyList entries={searched} owners={owners} onOpen={itemId => setView({ name: "detail", itemId })} />}
     </section>
     {error && <p role="alert" className="fk-wallet-error">{error}</p>}

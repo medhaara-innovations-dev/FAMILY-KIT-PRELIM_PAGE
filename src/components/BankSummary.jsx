@@ -15,8 +15,13 @@ const LABELS = { "Fixed Deposit": "Fixed Deposit (FD)", "Recurring Deposit": "Re
 const label = (kind) => LABELS[kind] || kind;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-/** accounts: bankAccounts() output (each has kind and memberId); profiles: family strip profiles, All Family included. */
-export default function BankSummary({ accounts, profiles, onSelectMember }) {
+// Wording and types for the summary; other Money groups (e.g. Saving Schemes) pass their own.
+const bankSummaryTerms = { id: "bank", title: "Bank Accounts Summary", has: "bank accounts", membersTitle: "Members with Bank Accounts",
+  one: "Account", many: "Accounts", kinds: KINDS, always: ALWAYS, label, accent: BANK_ACCENT };
+
+/** accounts: records with kind and memberId (bankAccounts() output); profiles: family strip profiles, All Family included. */
+export default function BankSummary({ accounts, profiles, onSelectMember, terms = bankSummaryTerms }) {
+  const { kinds: KINDS, always: ALWAYS, label, one, many } = terms;
   const people = profiles.filter(({ id }) => id !== "all-family");
   const kinds = KINDS.filter((kind) => ALWAYS.has(kind) || accounts.some((account) => account.kind === kind));
   const members = people.map((profile) => ({ profile, accounts: accounts.filter(({ memberId }) => memberId === profile.id) }))
@@ -25,28 +30,28 @@ export default function BankSummary({ accounts, profiles, onSelectMember }) {
   const cards = unassigned.length ? [...members, { profile: null, accounts: unassigned }] : members;
   const membersText = plural(members.length, "Member", "Members");
 
-  return <div className="fk-ins-summary fk-bank-summary" style={{ "--fk-section-accent": BANK_ACCENT }}>
+  return <div className="fk-ins-summary fk-bank-summary" style={{ "--fk-section-accent": terms.accent }}>
     <h2 className="fk-cat-grid-heading">Results for All Family<small className="fk-cat-doc-total">{membersText}</small></h2>
 
-    <section className="fk-ins-overview" aria-labelledby="fk-bank-overview-title">
+    <section className="fk-ins-overview" aria-labelledby={`fk-${terms.id}-overview-title`}>
       <header className="fk-ins-overview-head">
         <span>
-          <h3 id="fk-bank-overview-title">Bank Accounts Summary</h3>
-          <small>{members.length === 1 ? "1 Member has bank accounts" : `${members.length} Members have bank accounts`}</small>
+          <h3 id={`fk-${terms.id}-overview-title`}>{terms.title}</h3>
+          <small>{members.length === 1 ? `1 Member has ${terms.has}` : `${members.length} Members have ${terms.has}`}</small>
         </span>
-        <b>{plural(accounts.length, "Account", "Accounts")}</b>
+        <b>{plural(accounts.length, one, many)}</b>
       </header>
       <div className="fk-ins-tiles">
         {kinds.map((kind) => <div key={kind} className="fk-ins-tile">
           <small>{label(kind)}</small>
-          <strong>{plural(accounts.filter((account) => account.kind === kind).length, "Account", "Accounts")}</strong>
+          <strong>{plural(accounts.filter((account) => account.kind === kind).length, one, many)}</strong>
         </div>)}
       </div>
     </section>
 
-    <section className="fk-education-records fk-ins-members" aria-labelledby="fk-bank-members-title">
+    <section className="fk-education-records fk-ins-members" aria-labelledby={`fk-${terms.id}-members-title`}>
       <div className="fk-bank-members-head">
-        <h3 id="fk-bank-members-title">Members with Bank Accounts</h3>
+        <h3 id={`fk-${terms.id}-members-title`}>{terms.membersTitle}</h3>
         <span>{membersText}</span>
       </div>
       {cards.map(({ profile, accounts: own }) => {
@@ -60,7 +65,7 @@ export default function BankSummary({ accounts, profiles, onSelectMember }) {
             <strong>{name}</strong>
             <span className="fk-ins-member-meta">
               {profile?.name && <small className="fk-education-relationship">{profile.label}</small>}
-              <b>{plural(own.length, "Account", "Accounts")}</b>
+              <b>{plural(own.length, one, many)}</b>
             </span>
           </span>
         </>;

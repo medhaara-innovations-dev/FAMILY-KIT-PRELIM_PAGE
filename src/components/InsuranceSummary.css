@@ -140,3 +140,13 @@ button.fk-ins-tile:focus-visible { outline: 2px solid var(--fk-focus); outline-o
 .fk-education-member.fk-ins-member .fk-bank-kind-line li:first-child::before {
   content: ""; position: absolute; top: 50%; left: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--fk-primary); transform: translateY(-50%);
 }
+
+/* Card Wallet — Bank Accounts-style layout (opened from Documents → Money → Cards). */
+.fk-card-summary { display: grid; gap: 12px; }
+/* The wallet page styles every h2 as a flex row, so the member count is placed explicitly. */
+.fk-card-summary .fk-cat-grid-heading {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 2px 0;
+  color: #292334; font: 600 17px/1.35 Poppins, sans-serif;
+}
+.fk-card-summary .fk-cat-grid-heading .fk-cat-doc-total { float: none; font-size: .7em; font-weight: 400; }
+.fk-card-summary .fk-ins-tile { border-left-color: var(--fk-section-accent); }

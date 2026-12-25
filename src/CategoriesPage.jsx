@@ -54,6 +54,7 @@ import { insuranceCardDisplay, insuranceCompanyDisplay } from "./components/insu
 import InsuranceSummary from "./components/InsuranceSummary.jsx";
 import InsurancePolicyList from "./components/InsurancePolicyList.jsx";
 import VehicleSummary from "./components/VehicleSummary.jsx";
+import SavingSchemes from "./components/SavingSchemes.jsx";
 import { vehicleListTerms, vehicleMemberTerms } from "./components/vehicleTerms.jsx";
 import { orderVehicleTypes, useVehicleDetails, vehicleRows, vehicleTypeLabel } from "./components/vehicleRecords.mjs";
 import InsuranceMemberPolicies from "./components/InsuranceMemberPolicies.jsx";
@@ -1641,6 +1642,12 @@ export default function CategoriesPage() {
                     </div>
                   </section>
                 )}</MoneyRecords> : <p role="status">This document is unavailable for the selected profile.</p>)
+                : moneyGroup === "Saving Schemes" && !mainCategory && !query && sectionDocuments?.length ? <SavingSchemes
+                  records={sectionDocuments} member={selectedFamily === "all-family" ? null : selectedFamily} onSelectMember={setSelectedFamily}
+                  profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
+                  onOpenRecord={(item) => openSection("Money", item.documentId)} viewerActions={recordViewerActions}
+                  onResume={(item) => item.reviewPending ? navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })
+                    : openSection("Money", item.documentId)} />
                 : moneyGroup ? <MoneyRecords group={moneyGroup} records={sectionDocuments} profiles={familyFilters}
                   filter={moneyFilter} select={selectMoneyFilter} label={selectedLabel}
                   open={item => item.reviewPending ? navigate({pathname:"/documents", search:locationSearch}, {state:{resumeDocumentId:item.documentId}})
@@ -1649,7 +1656,8 @@ export default function CategoriesPage() {
                   onOpen={group => {
                     setSearchText("");
                     // Payment cards live in the end-to-end encrypted Card Wallet.
-                    if (group === "Cards") navigate("/cards");
+                    // From Documents the wallet opens in the Bank Accounts-style layout; the main Money category keeps its list.
+                    if (group === "Cards") navigate("/cards", mainCategory ? undefined : { state: { cardLayout: "summary" } });
                     else setParams(moneyParams({ group }));
                   }} />
                 : identityOverview ? (

@@ -43,7 +43,7 @@ export const insuranceTerms = {
  */
 // onOpen: optional — called first when a row is tapped; returning true means it was handled and the viewer stays closed.
 export default function InsuranceMemberPolicies({ name, policies, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage,
-  terms = insuranceTerms, onOpen, viewerAction }) {
+  terms = insuranceTerms, onOpen, viewerAction, footer = true }) { // footer: false hides Download / Share (e.g. encrypted cards)
   const { one, many, numberLabel, lineLabel: typeLabel, chipLabel: typeChip, rank: typeRank } = terms;
   const lowerOne = one.toLowerCase();
   const lowerMany = many.toLowerCase();
@@ -167,7 +167,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
       </section>;
     })}
 
-    {policies.length > 0 && <div className="fk-edu-footer">
+    {footer && policies.length > 0 && <div className="fk-edu-footer">
       <button type="button" className="fk-edu-secondary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
       <button type="button" className="fk-edu-primary" onClick={() => start("share")}><Share2 size={17} aria-hidden="true" /> Share</button>
     </div>}
