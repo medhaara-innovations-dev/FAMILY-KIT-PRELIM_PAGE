@@ -24,3 +24,16 @@ export function insurancePolicyType(item, extracted) {
   }
   return unknownPolicyType;
 }
+
+const mainLines = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
+
+// Display name of a policy line: vehicle policies read as Motor Insurance.
+export function insuranceLineLabel(type) {
+  return type === "Vehicle Insurance" ? "Motor Insurance" : type === unknownPolicyType ? "Other Insurance" : type;
+}
+
+// Life, Health and Motor first, then other lines alphabetically, unspecified last.
+export function orderInsuranceTypes(types) {
+  const rank = (type) => mainLines.includes(type) ? mainLines.indexOf(type) : type === unknownPolicyType ? 99 : 10;
+  return [...types].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}

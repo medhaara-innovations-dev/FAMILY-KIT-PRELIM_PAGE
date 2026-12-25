@@ -18,7 +18,7 @@ function order(types) {
  * Insurance — family summary (All Family view of the Insurance subcategory).
  * policies: [{ id, type, insurer, members: [memberId], floater }] — one entry per policy, not per uploaded file.
  */
-export default function InsuranceSummary({ policies, profiles, onSelectMember, accent }) {
+export default function InsuranceSummary({ policies, profiles, onSelectMember, onSelectType, accent }) {
   const [floaterInfo, setFloaterInfo] = useState(false);
   const types = order(new Set([...MAIN_TYPES, ...policies.map(({ type }) => type)]));
   const byType = (list, type) => list.filter((policy) => policy.type === type);
@@ -46,9 +46,12 @@ export default function InsuranceSummary({ policies, profiles, onSelectMember, a
       <div className="fk-ins-tiles">
         {types.map((type) => {
           const list = byType(policies, type);
-          return <div key={type} className="fk-ins-tile">
-            <small>{tileLabel(type)}</small><strong>{plural(list.length, "Policy", "Policies")}</strong><em>{caption(list, type)}</em>
-          </div>;
+          const content = <><small>{tileLabel(type)}</small><strong>{plural(list.length, "Policy", "Policies")}</strong><em>{caption(list, type)}</em></>;
+          // A line with policies opens its policy list; an empty line stays a plain tile.
+          return list.length && onSelectType
+            ? <button key={type} type="button" className="fk-ins-tile" onClick={() => onSelectType(type)}
+              aria-label={`${lineLabel(type)}: ${plural(list.length, "policy", "policies")}`}>{content}</button>
+            : <div key={type} className="fk-ins-tile">{content}</div>;
         })}
       </div>
     </section>
