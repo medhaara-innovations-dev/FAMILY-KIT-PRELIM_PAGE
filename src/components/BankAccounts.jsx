@@ -44,8 +44,6 @@ function useBankFields(records) {
 // Wording for the shared member screen (same layout as an Insurance member's policies).
 const KINDS = ["Savings", "Current", "Fixed Deposit", "Recurring Deposit", "Other"];
 const kindLabel = (kind) => ({ "Fixed Deposit": "Fixed Deposit (FD)", "Recurring Deposit": "Recurring Deposit (RD)" })[kind] || kind;
-// Holder names are often printed in capitals; show them as names.
-const nameCase = (value) => value && value === value.toUpperCase() ? value.toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()) : value;
 const accountCount = (count) => `${count} ${count === 1 ? "Account" : "Accounts"}`;
 const bankTerms = {
   one: "Account", many: "Accounts", numberLabel: "A/c No", empty: "No bank accounts added yet.", section: "bank",
@@ -91,7 +89,8 @@ export default function BankAccounts({ records, profiles, record, query, open, s
       name={profiles.find(({ id }) => id === member)?.name || profiles.find(({ id }) => id === member)?.label || "Family member"}
       policies={accounts.map((account) => ({
         id: account.items[0].documentId, type: account.kind, company: account.title, badge: account.initials, account,
-        plan: [account.type || kindLabel(account.kind), nameCase(account.holder), account.pending ? "Review pending" : account.joint && "Joint"]
+        // The member is already selected, so the holder's name is not repeated; joint accounts still say so.
+        plan: [account.type || kindLabel(account.kind), account.pending ? "Review pending" : account.joint && "Joint"]
           .filter(Boolean).join(" • "),
         // Only the last four digits are stored; the screen masks everything before them.
         number: account.suffix ? `•••• ${account.suffix}` : "", documents: account.items.filter((item) => !item.reviewPending),
