@@ -5,6 +5,7 @@ import { downloadDocument } from "../api/documentsApi.js";
 import { bankAccounts, bankDocumentLabel, maskedBankFields, matchingDocuments } from "./bankAccounts.mjs";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import BankFamilyList from "./BankFamilyList.jsx";
+import BankSummary from "./BankSummary.jsx";
 import BankAccountCard from "./BankAccountCard.jsx";
 import "./BankAccounts.css";
 
@@ -54,7 +55,7 @@ function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   </section>;
 }
 
-export default function BankAccounts({ records, profiles, record, query, open, ...actions }) {
+export default function BankAccounts({ records, profiles, record, query, open, summary, onSelectMember, ...actions }) {
   const { details, loading } = useBankFields(records);
   const accounts = bankAccounts(records, details, profiles);
   const current = record && accounts.find(account => account.items.some(item => item.documentId === record.documentId));
@@ -62,6 +63,10 @@ export default function BankAccounts({ records, profiles, record, query, open, .
   const count = originals.length;
   if (loading) return <p role="status">Loading bank accounts…</p>;
   if (record && !current) return <p role="status">This account is unavailable.</p>;
+  // All Family opens the family summary; a selected member (or a search) keeps the account list.
+  if (!current && summary && accounts.length && !query) return <div className="bank-records bank-family">
+    <BankSummary accounts={accounts} profiles={profiles} onSelectMember={onSelectMember} />
+  </div>;
   if (!current) return <div className="bank-records bank-family">
     <BankFamilyList accounts={accounts} profiles={profiles} query={query} open={open} upload={actions.upload} />
   </div>;

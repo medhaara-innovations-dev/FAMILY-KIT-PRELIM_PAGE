@@ -1487,6 +1487,7 @@ export default function CategoriesPage() {
                   : <p role="status">This document is unavailable for the selected profile.</p>
                 ) : bankPage && (!recordId || record) ? <BankAccounts key={recordId || "list"}
                   records={bankRecords} record={record} query={query} label={selectedLabel}
+                  summary={selectedFamily === "all-family"} onSelectMember={setSelectedFamily}
                   profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)}
                   open={item => {
                     setSearchOpen(false);
