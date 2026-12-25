@@ -53,6 +53,7 @@ import { insurancePolicyType, unknownPolicyType } from "./components/insurancePo
 import { insuranceCardDisplay, insuranceCompanyDisplay } from "./components/insuranceCompanyDisplay.mjs";
 import InsuranceSummary from "./components/InsuranceSummary.jsx";
 import InsuranceMemberPolicies from "./components/InsuranceMemberPolicies.jsx";
+import { insuranceMemberIds } from "./components/insuranceMembers.mjs";
 import BillRecordCard from "./components/BillRecordCard.jsx";
 import BillDetails from "./components/BillDetails.jsx";
 import BillPaymentHistory from "./components/BillPaymentHistory.jsx";
@@ -583,9 +584,13 @@ export default function CategoriesPage() {
   // ==========================================
 
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
+    // Own insurance policies are listed under the members they insure, which needs their extracted details: they are
+    // matched to the selected member when the policies are grouped below.
+    (item) => insuranceDocumentsOpen && !item.sharedSource && inDocumentSection(item, "Insurance") ? true : (
     ({ memberId, linkedMemberIds, category, sharedSource }) => selectedFamily === "all-family" ||
       ((selectedFamily !== CONNECTED_PROFILE_ID || sharedSource) && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
+    )(item)
   );
   const insuranceDocuments = insuranceDocumentsOpen
     ? [...(documents || []), ...sharedDocuments].filter((item) => inDocumentSection(item, "Insurance")) : [];
@@ -728,6 +733,8 @@ export default function CategoriesPage() {
   const relatedMemberDocuments = folderOriginalsOpen
     ? memberOriginalGroups.filter((group) => group !== memberOriginalGroup).flatMap(({ documents: originals }) => originals) : [];
   const insuranceDocumentGroups = new Map();
+  const insuranceMatchProfiles = [{ memberId: SELF_PROFILE_ID, name: "Me", matchName: selfProfile?.yourName, dateOfBirth: selfProfile?.dateOfBirth },
+    ...managedMembers];
   if (insuranceDocumentsOpen) {
     for (const item of sectionDocuments || []) {
       if (item.reviewPending) continue;
@@ -744,8 +751,11 @@ export default function CategoriesPage() {
           device: { memberId: item.memberId } },
         plan: insurer ? plan : "", type, number,
         insured: (Array.isArray(details?.coveredMembers) ? details.coveredMembers.find(Boolean) : null) || policy.policyholder,
-        documents: [],
+        documents: [], members: [], caption: "",
       };
+      const extracted = item.sharedDetails?.extracted || details;
+      group.members = [...new Set([...group.members, ...insuranceMemberIds(item, extracted, type, insuranceMatchProfiles)])];
+      group.caption ||= typeof extracted?.title === "string" ? extracted.title.trim() : "";
       group.documents.push(item);
       insuranceDocumentGroups.set(key, group);
     }
@@ -754,17 +764,27 @@ export default function CategoriesPage() {
   // All Family opens the family summary; picking a member keeps the policy cards.
   const insuranceSummaryOpen = insuranceDocumentsOpen && selectedFamily === "all-family" && !insuranceOriginalId && !recordId && !showingAttention;
   const insuranceMemberOpen = insuranceDocumentsOpen && selectedFamily !== "all-family" && !insuranceOriginalId && !recordId && !showingAttention;
-  const insuranceMemberPolicies = insuranceMemberOpen ? insuranceCards.map(({ card, type, plan, number, documents: originals }) => {
-    const item = originals[0];
-    const policy = item.sharedDetails?.extracted?.policy || storedTypes?.get(item.documentId)?.policy || item.policy || {};
-    return { id: card.id, type, documents: originals, company: insuranceCompanyDisplay(policy.insurer) || card.title,
-      plan, number: number || String(policy.policyNumber || "").trim() };
-  }) : [];
-  const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map(({ card, type, documents: originals }) => {
+  // A member's policies: the ones that insure them (shared documents were already matched to the member).
+  const insuranceMemberPolicies = insuranceMemberOpen ? insuranceCards.filter(({ members, documents: originals }) =>
+    members.includes(selectedFamily) || originals.some(({ sharedSource }) => sharedSource))
+    .map(({ card, type, plan, caption, number, documents: originals }) => {
+      const item = originals[0];
+      const policy = item.sharedDetails?.extracted?.policy || storedTypes?.get(item.documentId)?.policy || item.policy || {};
+      const company = insuranceCompanyDisplay(policy.insurer) || card.title;
+      // Every row names the policy: the plan, else the printed title, else the policy type.
+      const title = caption && !/^(?:[\p{L} ]+ )?insurance policy$/iu.test(caption) &&
+        ![company, policy.insurer].some((value) => value && value.toLowerCase() === caption.toLowerCase()) ? caption : "";
+      const typeName = type === unknownPolicyType ? "Insurance Policy"
+        : `${type === "Vehicle Insurance" ? "Motor Insurance" : type} Policy`;
+      return { id: card.id, type, documents: originals, company,
+        plan: plan || policy.planName?.trim() || title || typeName, number: number || String(policy.policyNumber || "").trim() };
+    }) : [];
+  const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map((group) => {
+    const { card, type, documents: originals } = group;
     const item = originals[0];
     const details = item.sharedDetails?.extracted || storedTypes?.get(item.documentId);
     const policy = details?.policy || item.policy || {};
-    const members = [...new Set(originals.flatMap(({ memberId, linkedMemberIds }) => [memberId, ...(linkedMemberIds || [])]))];
+    const members = group.members;
     const covered = Array.isArray(details?.coveredMembers) ? details.coveredMembers.filter(Boolean) : [];
     return { id: card.id, type, members, insurer: insuranceCompanyDisplay(policy.insurer) || policy.insurer?.trim() || "",
       floater: type === "Health Insurance" && (members.length > 1 || covered.length > 1 || /floater/i.test(policy.planName || "")) };
@@ -1698,7 +1718,7 @@ export default function CategoriesPage() {
                         window.dispatchEvent(new Event(DOCUMENT_SAVED));
                       } else await deleteDocument(item.documentId);
                     }} />
-                  {sectionDocuments.filter((item) => item.reviewPending).map((item) =>
+                  {sectionDocuments.filter((item) => item.reviewPending && item.memberId === selectedFamily).map((item) =>
                     <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />)}
                 </>) : insuranceDocumentsOpen ? (
                   <div className="fk-insurance-library">

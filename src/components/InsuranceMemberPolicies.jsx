@@ -3,7 +3,6 @@ import { Car, Check, ChevronRight, Download, HeartPlus, HeartPulse, Share2, Shie
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { unknownPolicyType } from "./insurancePolicyTypes.mjs";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
-import { keyOf } from "./educationItems.mjs";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 
@@ -43,11 +42,19 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   const [shareFiles, setShareFiles] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [viewing, setViewing] = useState(null); // documentIds of the open policy; survives a file being removed from it
-  const open = viewing && policies.find(({ documents }) => documents.some(({ documentId }) => viewing.includes(documentId)));
+  const [viewing, setViewing] = useState(null); // documentId the viewer opened on
 
   const types = [...new Set(policies.map((policy) => policy.type))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const shown = types.filter((value) => !type || value === type);
+  // The viewer pages through every document on screen, in list order; each file knows its policy for the header.
+  const visible = shown.flatMap((value) => policies.filter((policy) => policy.type === value));
+  const viewerRecords = visible.flatMap(({ documents }) => documents);
+  const policyOf = (item) => visible.find(({ documents }) => documents.includes(item));
+  const stripLabel = (item) => {
+    const policy = policyOf(item);
+    if (!policy) return "Document";
+    return policy.documents.length === 1 ? policy.company : `${policy.company} • ${documentLabel(item, policy.documents.indexOf(item))}`;
+  };
   const allowed = (policy) => policy.documents.length > 0 && policy.documents.every((item) => canUseDocumentAction(item, picking));
   const eligible = picking ? policies.filter(allowed) : [];
   const chosen = policies.filter(({ id }) => picked.includes(id));
@@ -133,7 +140,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
           <h3>{lineLabel(value)}</h3>
           <span>{plural(list.length, "Policy", "Policies")}</span>
         </header>
-        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy" onClick={() => setViewing(policy.documents.map(({ documentId }) => documentId))}>
+        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy" onClick={() => setViewing(policy.documents[0].documentId)}>
           <span className="fk-ins-policy-mark" aria-hidden="true">{initials(policy.company)}</span>
           <span className="fk-ins-policy-text">
             <strong>{policy.company}</strong>
@@ -150,10 +157,11 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
       <button type="button" className="fk-edu-primary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
     </div>}
 
-    {open && <EducationDocumentViewer key={open.id} records={open.documents} startId={keyOf(open.documents[0])}
+    {viewing && viewerRecords.length > 0 && <EducationDocumentViewer records={viewerRecords} startId={viewing}
       memberName={name} originalUrl={originalUrl} onClose={() => setViewing(null)}
-      titleOf={() => open.company} subtitle={`${name} • Policy No: ${masked(open.number)}`}
-      labelOf={(item) => documentLabel(item, open.documents.indexOf(item))}
+      titleOf={(item) => policyOf(item)?.company || "Insurance Document"}
+      subtitle={(item) => `${name} • Policy No: ${masked(policyOf(item)?.number)}`}
+      labelOf={stripLabel}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
 
     <dialog ref={picker} className="fk-document-dialog fk-edu-picker" aria-labelledby="fk-ins-picker-title"
