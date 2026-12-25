@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState } from "react";
+import { Car, Check, ChevronRight, Download, HeartPlus, HeartPulse, Share2, ShieldCheck, X } from "lucide-react";
+import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { unknownPolicyType } from "./insurancePolicyTypes.mjs";
+import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
+import { keyOf } from "./educationItems.mjs";
+import "./EducationDocuments.css";
+import "./InsuranceSummary.css";
+
+const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
+const ICONS = { "Life Insurance": HeartPulse, "Health Insurance": HeartPlus, "Vehicle Insurance": Car };
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const lineLabel = (type) => type === "Vehicle Insurance" ? "Motor Insurance" : type === unknownPolicyType ? "Other Insurance" : type;
+const chipLabel = (type) => lineLabel(type).replace(/\s+Insurance$/i, "");
+const rank = (type) => MAIN_TYPES.includes(type) ? MAIN_TYPES.indexOf(type) : type === unknownPolicyType ? 99 : 10;
+const initials = (name) => (name || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).slice(0, 2)
+  .map((word) => word.charAt(0)).join("").toUpperCase() || "?";
+const masked = (number) => {
+  const value = String(number || "").replace(/\s/g, "");
+  if (!value) return "Not available";
+  return value.length > 4 ? `•••• ${value.slice(-4)}` : value;
+};
+
+// Label for a policy's uploaded file in the viewer strip; the first unlabelled file is taken as the policy itself.
+function documentLabel(item, index) {
+  const text = [item.documentType, item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " ");
+  if (/\bproposal\b/i.test(text)) return "Proposal Form";
+  if (/\b(?:premium|receipt|renewal notice|payment)\b/i.test(text)) return "Premium Receipt";
+  if (/\bschedule\b/i.test(text)) return "Policy Schedule";
+  if (/\bpolicy\b/i.test(text) || index === 0) return "Policy Document";
+  return "Other Document";
+}
+
+/**
+ * Insurance — one family member's policies (screen 2, opened from the family summary or the family strip).
+ * policies: [{ id, type, company, plan, number, documents }] — one entry per policy; documents are its uploaded originals.
+ */
+export default function InsuranceMemberPolicies({ name, policies, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage }) {
+  const picker = useRef(null);
+  const [type, setType] = useState("");
+  const [picking, setPicking] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [shareFiles, setShareFiles] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [viewing, setViewing] = useState(null); // documentIds of the open policy; survives a file being removed from it
+  const open = viewing && policies.find(({ documents }) => documents.some(({ documentId }) => viewing.includes(documentId)));
+
+  const types = [...new Set(policies.map((policy) => policy.type))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const shown = types.filter((value) => !type || value === type);
+  const allowed = (policy) => policy.documents.length > 0 && policy.documents.every((item) => canUseDocumentAction(item, picking));
+  const eligible = picking ? policies.filter(allowed) : [];
+  const chosen = policies.filter(({ id }) => picked.includes(id));
+  const allPicked = eligible.length > 0 && eligible.every(({ id }) => picked.includes(id));
+
+  useEffect(() => { if (type && !types.includes(type)) setType(""); }, [type, types.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (picking && picker.current && !picker.current.open) picker.current.showModal(); }, [picking]);
+
+  // Sharing files needs the tap that opens the share sheet, so prepare the files as they are picked.
+  const pickedKey = picking === "share" ? picked.join(",") : "";
+  useEffect(() => {
+    if (!pickedKey) return undefined;
+    const controller = new AbortController();
+    const items = policies.filter(({ id }) => pickedKey.split(",").includes(id)).flatMap(({ documents }) => documents);
+    Promise.all(items.map(async (item) => {
+      const url = item.sharedSource ? await sharedDocumentActionUrl(item.sharedSource, "share") : await originalUrl(item);
+      const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      if (!response.ok) throw new Error("A document could not be prepared for sharing.");
+      const blob = await response.blob();
+      return new File([blob], item.fileName, { type: item.mime || item.contentType || blob.type });
+    })).then((files) => { if (!controller.signal.aborted) setShareFiles({ key: pickedKey, files }); })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause.message); });
+    return () => controller.abort();
+  }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const files = shareFiles?.key === pickedKey && pickedKey ? shareFiles.files : null;
+
+  function start(kind) {
+    setError("");
+    setPicked([]);
+    setPicking(kind);
+  }
+
+  function stop() {
+    picker.current?.close();
+    setPicking(null);
+    setPicked([]);
+  }
+
+  async function confirm() {
+    if (!chosen.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (picking === "download") {
+        for (const item of chosen.flatMap(({ documents }) => documents)) {
+          if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); continue; }
+          const link = document.createElement("a");
+          link.href = await originalUrl(item);
+          link.download = item.fileName;
+          link.click();
+        }
+      } else {
+        if (!files) return;
+        if (!navigator.canShare?.({ files })) throw new Error("This device cannot share these files. You can download them instead.");
+        await navigator.share({ files });
+      }
+      stop();
+    } catch (cause) {
+      if (cause.name === "NotAllowedError") setError("The files are ready. Tap Share again.");
+      else if (cause.name !== "AbortError") setError(cause.message || "Something went wrong. Try again.");
+    } finally { setBusy(false); }
+  }
+
+  return <section className="fk-ins-member-page" aria-label={`${name} insurance policies`}>
+    <div className="fk-ins-member-name">
+      <strong>{name}</strong>
+      <span>{plural(policies.length, "Policy", "Policies")}</span>
+    </div>
+
+    {types.length > 0 && <div className="fk-ins-type-chips" role="group" aria-label="Policy type">
+      <button type="button" aria-pressed={!type} onClick={() => setType("")}>All ({policies.length})</button>
+      {types.map((value) => <button key={value} type="button" aria-pressed={type === value} onClick={() => setType(value)}>
+        {chipLabel(value)} ({policies.filter((policy) => policy.type === value).length})</button>)}
+    </div>}
+
+    {!policies.length && <p className="fk-ins-empty" role="status">No insurance policies added yet.</p>}
+    {shown.map((value) => {
+      const list = policies.filter((policy) => policy.type === value);
+      const Icon = ICONS[value] || ShieldCheck;
+      return <section key={value} className="fk-ins-group" aria-label={lineLabel(value)}>
+        <header>
+          <Icon size={20} aria-hidden="true" />
+          <h3>{lineLabel(value)}</h3>
+          <span>{plural(list.length, "Policy", "Policies")}</span>
+        </header>
+        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy" onClick={() => setViewing(policy.documents.map(({ documentId }) => documentId))}>
+          <span className="fk-ins-policy-mark" aria-hidden="true">{initials(policy.company)}</span>
+          <span className="fk-ins-policy-text">
+            <strong>{policy.company}</strong>
+            {policy.plan && <small>{policy.plan}</small>}
+            <small>Policy No: <b>{masked(policy.number)}</b></small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>)}
+      </section>;
+    })}
+
+    {policies.length > 0 && <div className="fk-edu-footer">
+      <button type="button" className="fk-edu-secondary" onClick={() => start("share")}><Share2 size={17} aria-hidden="true" /> Share</button>
+      <button type="button" className="fk-edu-primary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
+    </div>}
+
+    {open && <EducationDocumentViewer key={open.id} records={open.documents} startId={keyOf(open.documents[0])}
+      memberName={name} originalUrl={originalUrl} onClose={() => setViewing(null)}
+      titleOf={() => open.company} subtitle={`${name} • Policy No: ${masked(open.number)}`}
+      labelOf={(item) => documentLabel(item, open.documents.indexOf(item))}
+      onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
+
+    <dialog ref={picker} className="fk-document-dialog fk-edu-picker" aria-labelledby="fk-ins-picker-title"
+      onCancel={(event) => { event.preventDefault(); if (!busy) stop(); }}>
+      {picking && <>
+        <button className="fk-document-close" type="button" aria-label="Close" disabled={busy} onClick={stop}><X size={18} /></button>
+        <h2 id="fk-ins-picker-title">{picking === "share" ? "Share policies" : "Download policies"}</h2>
+        <p className="fk-edu-picker-hint">Tick the policies you want to {picking}. Every document of a policy is included.</p>
+        <div className="fk-edu-picker-bar">
+          <span>{picked.length} of {eligible.length} selected</span>
+          <button type="button" disabled={busy || !eligible.length} onClick={() => setPicked(allPicked ? [] : eligible.map(({ id }) => id))}>
+            {allPicked ? "Clear all" : "Select all"}</button>
+        </div>
+        <div className="fk-edu-picker-list" role="group" aria-label="Policies">
+          {policies.map((policy) => {
+            const ok = allowed(policy);
+            const on = picked.includes(policy.id);
+            return <button key={policy.id} type="button" className="fk-edu-pick" role="checkbox" aria-checked={on} disabled={!ok || busy}
+              onClick={() => { setError(""); setPicked((current) => on ? current.filter((id) => id !== policy.id) : [...current, policy.id]); }}>
+              <span className={`fk-edu-check${on ? " is-on" : ""}`} aria-hidden="true">{on && <Check size={14} />}</span>
+              <span className="fk-edu-pick-thumb fk-ins-pick-mark">{initials(policy.company)}</span>
+              <span className="fk-edu-pick-text">
+                <strong>{policy.company}</strong>
+                <small>{ok ? `${lineLabel(policy.type)} • ${plural(policy.documents.length, "document", "documents")}`
+                  : `${picking === "share" ? "Sharing" : "Download"} not allowed for this shared policy`}</small>
+              </span>
+            </button>;
+          })}
+        </div>
+        {error && <p className="fk-edu-error" role="alert">{error}</p>}
+        <div className="fk-edu-picker-actions">
+          <button type="button" className="fk-edu-secondary" disabled={busy} onClick={stop}>Cancel</button>
+          <button type="button" className="fk-edu-primary" disabled={busy || !chosen.length || (picking === "share" && !files)} onClick={confirm}>
+            {picking === "share" && chosen.length > 0 && !files ? "Preparing…" : busy ? "Please wait…"
+              : `${picking === "share" ? "Share" : "Download"}${chosen.length ? ` (${chosen.length})` : ""}`}
+          </button>
+        </div>
+      </>}
+    </dialog>
+  </section>;
+}

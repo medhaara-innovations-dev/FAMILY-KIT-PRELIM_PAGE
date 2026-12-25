@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, EllipsisVertical, FileText, MousePointerClick, MoveHorizontal,
   RefreshCw, Share2, Trash2, UserRound, Users, X, ZoomIn } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
+import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, keyOf, openReplacement, shortName } from "./educationItems.mjs";
 
@@ -13,8 +14,19 @@ const hintsSeen = () => { try { return localStorage.getItem(HINTS_KEY) === "seen
  * Education & Career — full-screen certificate viewer (screen 2 of the redesign).
  * Pinch or double-tap to zoom, drag to pan or scroll pages, swipe left/right for the next certificate.
  */
+// Strip thumbnail for viewers opened without previews from a list (Insurance): render the first page itself.
+function StripThumb({ record, originalUrl }) {
+  const box = useRef(null);
+  const preview = useDocumentThumbnail(record, originalUrl, box, true);
+  return <span ref={box} className="fk-edu-viewer2-thumb">
+    {preview?.urls?.[0] ? <img src={preview.urls[0]} alt="" /> : <FileText size={20} aria-hidden="true" />}</span>;
+}
+
+/**
+ * Also used by Insurance: titleOf / labelOf / subtitle replace the Education naming when given.
+ */
 export default function EducationDocumentViewer({ records, startId, previews, memberName, originalUrl, onClose,
-  onProfile, onDelete, onManage, onManageRecords, canManage }) {
+  onProfile, onDelete, onManage, onManageRecords, canManage, titleOf = shortName, labelOf = shortName, subtitle }) {
   const dialog = useRef(null);
   const stage = useRef(null);
   const inner = useRef(null);
@@ -239,7 +251,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
   });
 
   if (!item) return null;
-  const title = shortName(item);
+  const title = titleOf(item);
   const own = !item.sharedSource;
   const multiPage = pages.total > 1;
 
@@ -250,7 +262,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
       <button type="button" aria-label="Back to documents" onClick={() => dialog.current?.close()}><ArrowLeft size={22} /></button>
       <div className="fk-edu-viewer2-title">
         <h2>{title}</h2>
-        <p>{memberName} • Education &amp; Career</p>
+        <p>{subtitle ?? `${memberName} • Education & Career`}</p>
       </div>
       <button type="button" aria-label="Share" disabled={busy || !canUseDocumentAction(item, "share")} onClick={share}><Share2 size={21} /></button>
       <button type="button" aria-label="Download" disabled={busy || !canUseDocumentAction(item, "download")} onClick={download}><Download size={21} /></button>
@@ -273,13 +285,15 @@ export default function EducationDocumentViewer({ records, startId, previews, me
 
     {error && <p className="fk-edu-viewer2-error" role="alert">{error}</p>}
 
-    {records.length > 1 && <nav ref={strip} className="fk-edu-viewer2-strip" aria-label="Certificates">
+    {records.length > 1 && <nav ref={strip} className="fk-edu-viewer2-strip" aria-label="Documents">
       {records.map((record) => {
         const id = keyOf(record);
         const url = previews?.[id]?.url;
+        const thumb = previews ? <span className="fk-edu-viewer2-thumb">{url ? <img src={url} alt="" /> : <FileText size={20} aria-hidden="true" />}</span>
+          : <StripThumb record={record} originalUrl={originalUrl} />;
         return <button key={id} type="button" aria-current={id === keyOf(item)} onClick={() => setCurrentId(id)}>
-          <span className="fk-edu-viewer2-thumb">{url ? <img src={url} alt="" /> : <FileText size={20} aria-hidden="true" />}</span>
-          <span>{shortName(record)}</span>
+          {thumb}
+          <span>{labelOf(record)}</span>
         </button>;
       })}
     </nav>}
