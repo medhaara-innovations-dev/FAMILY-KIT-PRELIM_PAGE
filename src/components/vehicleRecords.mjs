@@ -12,10 +12,21 @@ export const vehicleTypeLabel = (type) => ({ Car: "Cars", "Two-Wheeler": "Two-Wh
   "Driving Licence": "Driving Licences" })[type] || type;
 export const orderVehicleTypes = (types) => VEHICLE_TYPES.filter((type) => types.has(type));
 
+// "AP26BX1234" → "AP 26 XX 1234": state and RTO stay readable, the series is hidden. Anything else shows its last 4 only.
+export function maskedPlate(number) {
+  const value = String(number || "").toUpperCase().replace(/[\s-]+/g, "");
+  const plate = value.match(/^([A-Z]{2})(\d{1,2})([A-Z]{0,3})(\d{1,4})$/);
+  if (plate) return [plate[1], plate[2], plate[3] && "XX", plate[4]].filter(Boolean).join(" ");
+  return value ? `•••• ${value.slice(-4)}` : "";
+}
+
 const shortName = { "Registration Certificate": "RC", "Vehicle Insurance": "Insurance", "PUC Certificate": "PUC",
   "Vehicle Fitness Certificate": "Fitness", "Vehicle Permit": "Permit" };
 const docRank = (type) => { const index = Object.keys(shortName).indexOf(type); return index < 0 ? 9 : index; };
 const title = (value) => value.toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+// "MARUTI SUZUKI BALENO ZETA" → "Maruti Suzuki Baleno Zeta"; short codes such as "SX", "6G" or "MT-15" stay as printed.
+const modelName = (value) => value === value.toUpperCase()
+  ? value.replace(/\p{L}{4,}/gu, (word) => word.charAt(0) + word.slice(1).toLowerCase()) : value;
 
 function kindOf(text) {
   if (/\bm[\s.-]*cycle\b|motor\s*cycle|scooter|moped|two[\s-]*wheeler|\bmcw(?:o)?g\b|\b2wn?\b|\bbike\b/i.test(text)) return "Two-Wheeler";
@@ -66,7 +77,7 @@ export function vehicleRows(records, details, profiles) {
     const number = licence ? valueOf("licenceNumber") || valueOf("licenseNumber") || valueOf("dlNumber") : registrationKey(extracted);
     const key = number ? `${licence ? "dl" : "rc"}:${number.toUpperCase()}` : document.documentId;
     const group = groups.get(key) || { key, licence, number, documents: [], fields: {} };
-    for (const field of ["ownerName", "holderName", "name", "model", "manufacturer", "vehicleClass", "fuelType"]) {
+    for (const field of ["ownerName", "holderName", "name", "model", "manufacturer", "vehicleClass", "fuelType", "registrationDate"]) {
       const value = valueOf(field);
       if (value && (!group.fields[field] || type === "Registration Certificate")) group.fields[field] = value;
     }
@@ -79,14 +90,16 @@ export function vehicleRows(records, details, profiles) {
     const members = [...new Set(documents.flatMap((item) => namedMemberIds(item, person ? [person] : [], [], profiles)))];
     if (licence) {
       return { id: documents[0].documentId, type: "Driving Licence", company: "Driving Licence", plan: person ? title(person) : "",
-        number, members, documents };
+        owner: person ? title(person) : "", number, members, documents };
     }
     const { model = "", manufacturer = "" } = fields;
     const name = model ? [!model.toLowerCase().startsWith(manufacturer.toLowerCase()) && manufacturer, model].filter(Boolean).join(" ") : "";
     const kind = kindOf(fields.vehicleClass || "") ||
       kindOf(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
     const papers = [...new Set(documents.map(({ originalTitle }) => shortName[originalTitle] || originalTitle))];
-    return { id: documents[0].documentId, type: kind, company: name || documents[0].title || documents[0].originalTitle,
-      plan: [fields.fuelType && title(fields.fuelType), papers.join(" · ")].filter(Boolean).join(" • "), number, members, documents };
+    return { id: documents[0].documentId, type: kind, company: modelName(name) || documents[0].title || documents[0].originalTitle,
+      plan: [fields.fuelType && title(fields.fuelType), papers.join(" · ")].filter(Boolean).join(" • "),
+      owner: person ? title(person) : "", fuel: fields.fuelType ? title(fields.fuelType) : "", registrationDate: fields.registrationDate || "",
+      number, members, documents };
   });
 }

@@ -160,7 +160,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
           <span className="fk-ins-policy-text">
             <strong>{policy.company}</strong>
             {policy.plan && <small>{policy.plan}</small>}
-            <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>
+            {numberName(policy) && <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>}
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>)}
@@ -175,7 +175,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
     {viewing && viewerRecords.length > 0 && <EducationDocumentViewer records={viewerRecords} startId={viewing}
       memberName={name} originalUrl={originalUrl} onClose={() => setViewing(null)}
       titleOf={(item) => policyOf(item)?.company || "Document"}
-      subtitle={(item) => `${name} • ${numberName(policyOf(item))}: ${masked(policyOf(item)?.number)}`}
+      subtitle={(item) => numberName(policyOf(item)) ? `${name} • ${numberName(policyOf(item))}: ${masked(policyOf(item)?.number)}` : name}
       labelOf={stripLabel}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage}
       extraAction={viewerAction} />}
