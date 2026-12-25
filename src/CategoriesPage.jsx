@@ -586,9 +586,9 @@ export default function CategoriesPage() {
   // ==========================================
 
   const selectedDocuments = documents && [...documents, ...sharedDocuments].filter(
-    // Own insurance policies are listed under the members they insure, which needs their extracted details: they are
-    // matched to the selected member when the policies are grouped below.
-    (item) => insuranceDocumentsOpen && !item.sharedSource && inDocumentSection(item, "Insurance") ? true : (
+    // Insurance policies (own and shared) are listed under the members they insure, which needs their extracted
+    // details: they are matched to the selected member when the policies are grouped below.
+    (item) => insuranceDocumentsOpen && inDocumentSection(item, "Insurance") ? true : (
     ({ memberId, linkedMemberIds, category, sharedSource }) => selectedFamily === "all-family" ||
       ((selectedFamily !== CONNECTED_PROFILE_ID || sharedSource) && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
@@ -735,8 +735,13 @@ export default function CategoriesPage() {
   const relatedMemberDocuments = folderOriginalsOpen
     ? memberOriginalGroups.filter((group) => group !== memberOriginalGroup).flatMap(({ documents: originals }) => originals) : [];
   const insuranceDocumentGroups = new Map();
+  // Every profile in the family strip, including profiles shared from another account (e.g. a mother-in-law).
+  const familySources = new Map([...managedMembers.map((member) => [member.memberId, member]),
+    ...sharedMembers.map((member) => [`shared:${member.memberId}`, member]),
+    ...(connectedMember ? [[connectedMember.memberId, connectedMember]] : [])]);
   const insuranceMatchProfiles = [{ memberId: SELF_PROFILE_ID, name: "Me", matchName: selfProfile?.yourName, dateOfBirth: selfProfile?.dateOfBirth },
-    ...managedMembers];
+    ...familyFilters.filter(({ id, name }) => id !== "all-family" && id !== SELF_PROFILE_ID && name)
+      .map(({ id, name }) => ({ memberId: id, name, dateOfBirth: familySources.get(id)?.dateOfBirth }))];
   if (insuranceDocumentsOpen) {
     for (const item of sectionDocuments || []) {
       if (item.reviewPending) continue;
@@ -766,9 +771,8 @@ export default function CategoriesPage() {
   // All Family opens the family summary; picking a member keeps the policy cards.
   const insuranceSummaryOpen = insuranceDocumentsOpen && selectedFamily === "all-family" && !insuranceOriginalId && !recordId && !showingAttention;
   const insuranceMemberOpen = insuranceDocumentsOpen && selectedFamily !== "all-family" && !insuranceOriginalId && !recordId && !showingAttention;
-  // A member's policies: the ones that insure them (shared documents were already matched to the member).
-  const insuranceMemberPolicies = insuranceMemberOpen ? insuranceCards.filter(({ members, documents: originals }) =>
-    members.includes(selectedFamily) || originals.some(({ sharedSource }) => sharedSource))
+  // A member's policies: the ones that insure them.
+  const insuranceMemberPolicies = insuranceMemberOpen ? insuranceCards.filter(({ members }) => members.includes(selectedFamily))
     .map(({ card, type, plan, caption, number, documents: originals }) => {
       const item = originals[0];
       const policy = item.sharedDetails?.extracted?.policy || storedTypes?.get(item.documentId)?.policy || item.policy || {};

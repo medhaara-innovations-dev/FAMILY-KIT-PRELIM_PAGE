@@ -36,3 +36,17 @@ test("motor and property policies stay with the policyholder", () => {
 test("a shared surname alone matches nobody", () => {
   assert.deepEqual(ids({ memberId: "spouse" }, { coveredMembers: ["Ravi Noti"] }, "Life Insurance"), ["spouse"]);
 });
+
+test("a profile shared from another account is matched (mother-in-law shared into the spouse's account)", () => {
+  const spouseView = [{ memberId: "PROFILE#SELF", name: "Me", matchName: "Varalakshmi Neelam" },
+    { memberId: "husband", name: "Krishna Mohan Noti" }, { memberId: "shared:mother", name: "Kondamma Noti" }];
+  assert.deepEqual(insuranceMemberIds({ memberId: "PROFILE#SELF" }, { coveredMembers: ["NOTI KONDAMMA"] }, "Health Insurance", spouseView),
+    ["shared:mother"]);
+});
+
+test("a policy shared from another account is listed under the insured member, ignoring that account's links", () => {
+  const ownView = [...profiles, { memberId: "mother", name: "Kondamma Noti" }];
+  const shared = { memberId: "spouse", sharedSource: { memberId: "PROFILE#SELF" }, linkedMemberIds: ["someone-else"] };
+  assert.deepEqual(insuranceMemberIds(shared, { coveredMembers: ["NOTI KONDAMMA"] }, "Health Insurance", ownView), ["mother"]);
+  assert.deepEqual(insuranceMemberIds(shared, { coveredMembers: ["Unknown Person"] }, "Health Insurance", ownView), ["spouse"]);
+});

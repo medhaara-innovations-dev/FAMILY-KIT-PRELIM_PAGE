@@ -21,16 +21,19 @@ function insuredProfile(name, people, profiles) {
  * Family members a policy file is listed under: the people it insures, not its proposer.
  * Falls back to the member it was saved under (plus any linked members) when the insured names are missing
  * or not all of them match a family member, so a policy never disappears from the family view.
+ * profiles are every family profile the viewer sees, including profiles shared from another account; a policy
+ * shared from another account is matched the same way (its linked members belong to that account, so are ignored).
  */
 export function insuranceMemberIds(item, extracted, type, profiles) {
-  const saved = [item.memberId, ...(Array.isArray(item.linkedMemberIds) ? item.linkedMemberIds : [])].filter(Boolean);
-  if (item.sharedSource || ASSET_TYPES.has(type)) return [...new Set(saved)];
+  const linked = !item.sharedSource && Array.isArray(item.linkedMemberIds) ? item.linkedMemberIds : [];
+  const saved = [item.memberId, ...linked].filter(Boolean);
+  if (ASSET_TYPES.has(type)) return [...new Set(saved)];
   const names = [...new Set((Array.isArray(extracted?.coveredMembers) ? extracted.coveredMembers : [])
     .filter((name) => typeof name === "string" && name.trim()))];
   if (!names.length) return [...new Set(saved)];
   const people = Array.isArray(extracted?.insuredPeople) ? extracted.insuredPeople : [];
   const matched = names.map((name) => insuredProfile(name, people, profiles));
-  const insured = [...matched.filter(Boolean), ...(item.linkedMemberIds || [])];
+  const insured = [...matched.filter(Boolean), ...linked];
   // Every insured name resolved: list the policy under exactly those people.
   if (matched.every(Boolean)) return [...new Set(insured)];
   return [...new Set([...insured, ...saved])];
