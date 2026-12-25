@@ -19,7 +19,7 @@ function order(types) {
  * Insurance — family summary (All Family view of the Insurance subcategory).
  * policies: [{ id, type, insurer, members: [memberId], floater }] — one entry per policy, not per uploaded file.
  */
-export default function InsuranceSummary({ policies, profiles, onSelectMember }) {
+export default function InsuranceSummary({ policies, profiles, onSelectMember, accent }) {
   const [floaterInfo, setFloaterInfo] = useState(false);
   const types = order(new Set([...MAIN_TYPES, ...policies.map(({ type }) => type)]));
   const byType = (list, type) => list.filter((policy) => policy.type === type);
@@ -35,7 +35,7 @@ export default function InsuranceSummary({ policies, profiles, onSelectMember })
     return count ? `(${plural(count, "Company", "Companies")})` : "";
   }
 
-  return <div className="fk-ins-summary">
+  return <div className="fk-ins-summary" style={accent ? { "--fk-section-accent": accent } : undefined}>
     <section className="fk-ins-overview" aria-labelledby="fk-ins-overview-title">
       <span className="fk-ins-overview-icon" aria-hidden="true"><ShieldUser size={30} /></span>
       <div className="fk-ins-overview-body">

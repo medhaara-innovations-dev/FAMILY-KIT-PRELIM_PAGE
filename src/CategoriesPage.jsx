@@ -387,7 +387,9 @@ export default function CategoriesPage() {
     ? previewPhase : null;
   const showRecordDetails = params.get("view") === "1";
   const { documents, error: documentsError } = useDocuments(true, true, documentsOpen);
-  const showingAttention = documentsOpen && params.get("attention") === "1";
+  // Education and Insurance use their own summary screens; the generic attention list does not open there.
+  const attentionHidden = ["Education & Career", "Insurance"].includes(section?.[0]);
+  const showingAttention = documentsOpen && params.get("attention") === "1" && !attentionHidden;
   const [attention, setAttention] = useState([]);
   const [attentionError, setAttentionError] = useState("");
   useEffect(() => {
@@ -1385,7 +1387,7 @@ export default function CategoriesPage() {
             </div>
           ) : documentsOpen ? (
             <div className="fk-cat-document-groups">
-              {!folderOriginalsOpen && !propertyGroupId && section?.[0] !== "Education & Career" && !vehicleId && !recordId && !showingAttention && visibleAttention.length > 0 &&
+              {!folderOriginalsOpen && !propertyGroupId && !attentionHidden && !vehicleId && !recordId && !showingAttention && visibleAttention.length > 0 &&
                 <button type="button" className="fk-cat-document-tile fk-doc-attention-banner" onClick={() => {
                   setParams((current) => {
                     const next = new URLSearchParams(current);
@@ -1701,7 +1703,8 @@ export default function CategoriesPage() {
                   <MemberDocumentCards records={sectionDocuments} profiles={familyFilters} other={otherDocumentsOpen}
                     selfName={selfProfile?.yourName} onOpen={openMemberOriginals} />
                 ) : insuranceSummaryOpen ? (<>
-                  <InsuranceSummary policies={insurancePolicies} profiles={insuranceSummaryProfiles} onSelectMember={setSelectedFamily} />
+                  <InsuranceSummary policies={insurancePolicies} profiles={insuranceSummaryProfiles} onSelectMember={setSelectedFamily}
+                    accent={categories.find(({ name }) => name === "Insurance")?.color} />
                   {sectionDocuments.filter((item) => item.reviewPending).map((item) =>
                     <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />)}
                 </>) : insuranceMemberOpen ? (<>

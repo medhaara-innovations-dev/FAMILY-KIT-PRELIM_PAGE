@@ -369,7 +369,8 @@
 }
 .fk-education-records, .fk-education-related { display: grid; gap: 8px; }
 .fk-education-records h3, .fk-education-related h3 { margin: 0; font: 500 15px/1.4 Poppins, sans-serif; }
-.fk-education-member { border-inline-start: 4px solid var(--fk-scan-edge); }
+/* The accent follows the section's icon colour (--fk-section-accent); Education keeps its green. */
+.fk-education-member { border-inline-start: 4px solid var(--fk-section-accent, var(--fk-scan-edge)); }
 .fk-education-member {
   padding: 8px 12px 8px 8px;
   background: var(--bg);
@@ -386,8 +387,8 @@
   background: transparent;
 }
 .fk-education-member .fk-cat-document-tile-icon {
-  color: var(--fk-scan-edge);
-  background: color-mix(in srgb, var(--fk-scan-edge) 9%, var(--bg));
+  color: var(--fk-section-accent, var(--fk-scan-edge));
+  background: color-mix(in srgb, var(--fk-section-accent, var(--fk-scan-edge)) 9%, var(--bg));
 }
 .fk-education-member .fk-cat-document-tile-icon svg { color: inherit; }
 .fk-education-member > .fk-cat-document-tile > svg { color: var(--ink); }
@@ -735,7 +736,11 @@
 .fk-edu-viewer2-header > button:disabled { opacity: .45; cursor: not-allowed; }
 .fk-edu-viewer2-header > button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .fk-edu-viewer2-title { flex: 1; min-width: 0; }
-.fk-edu-viewer2-title h2 { margin: 0; overflow: hidden; color: #fff; font: 600 17px/1.25 Poppins, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+/* Long names wrap to a second line instead of being cut off; the actions stay centred beside them. */
+.fk-edu-viewer2-title h2 {
+  display: -webkit-box; margin: 0; overflow: hidden; color: #fff; font: 600 15px/1.3 Poppins, sans-serif;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere;
+}
 .fk-edu-viewer2-title p {
   display: -webkit-box; margin: 2px 0 0; overflow: hidden; color: #ffffffcc; font: 500 12px/1.3 Mulish, sans-serif;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere;
