@@ -96,8 +96,8 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
       {record.fileName || record.title || record.subcategory}
     </option>)}</select></label>}
     {onProfile ? <button type="button" onClick={() => { dialog.current?.close(); onProfile(); }}><UserRound size={16} /> View Profile</button>
-      : <><button type="button" className="fk-vehicle-actions-share" onClick={share} disabled={busy || !item}><Share2 size={16} /> Share</button>
-        <button type="button" onClick={() => run("download")} disabled={busy || !item}><Download size={16} /> Download</button></>}
+      : <><button type="button" onClick={() => run("download")} disabled={busy || !item}><Download size={16} /> Download</button>
+        <button type="button" className="fk-vehicle-actions-share" onClick={share} disabled={busy || !item}><Share2 size={16} /> Share</button></>}
     <button type="button" disabled={!manage || busy} onClick={manage ? () => { dialog.current?.close(); manage(); } : undefined}><Lock size={16} /> Manage access</button>
     <button type="button" className="fk-vehicle-actions-remove" onClick={() => run("remove")} disabled={busy || !item}><Trash2 size={16} /> Remove</button>
     {(message || shareStatus) && <p role="status">{message || shareStatus}</p>}

@@ -216,6 +216,10 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
         <button type="button" className="fk-document-close" aria-label="Close actions" onClick={() => cardMenu.current?.close()}>
           <X size={16} aria-hidden="true" /></button>
         <h2>More Actions</h2>
+        <button type="button" disabled={!menuOriginal} onClick={() => {
+          cardMenu.current?.close();
+          void viewOriginal(menuOriginal);
+        }}><Download size={16} aria-hidden="true" /> Download</button>
         <button type="button" onClick={async () => {
             if (!navigator.canShare || !navigator.share) {
               setMenuMessage("This browser cannot share files directly. Download the original and attach it in WhatsApp, Mail, or another app.");
@@ -237,10 +241,6 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
               if (cause.name !== "AbortError") setMenuMessage("Could not share the original.");
             }
           }}><Share2 size={16} aria-hidden="true" /> Share</button>
-        <button type="button" disabled={!menuOriginal} onClick={() => {
-          cardMenu.current?.close();
-          void viewOriginal(menuOriginal);
-        }}><Download size={16} aria-hidden="true" /> Download</button>
         <button type="button" disabled={!manageOriginal} onClick={() => {
           cardMenu.current?.close();
           manageOriginal();

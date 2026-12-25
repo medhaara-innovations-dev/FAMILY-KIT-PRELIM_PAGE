@@ -264,8 +264,8 @@ export default function EducationDocumentViewer({ records, startId, previews, me
         <h2>{title}</h2>
         <p>{typeof subtitle === "function" ? subtitle(item) : subtitle ?? `${memberName} • Education & Career`}</p>
       </div>
-      <button type="button" aria-label="Share" disabled={busy || !canUseDocumentAction(item, "share")} onClick={share}><Share2 size={21} /></button>
       <button type="button" aria-label="Download" disabled={busy || !canUseDocumentAction(item, "download")} onClick={download}><Download size={21} /></button>
+      <button type="button" aria-label="Share" disabled={busy || !canUseDocumentAction(item, "share")} onClick={share}><Share2 size={21} /></button>
       <button type="button" aria-label="Document actions" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><EllipsisVertical size={21} /></button>
     </header>
 

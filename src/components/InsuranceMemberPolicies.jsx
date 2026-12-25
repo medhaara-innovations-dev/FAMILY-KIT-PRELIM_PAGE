@@ -153,8 +153,8 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
     })}
 
     {policies.length > 0 && <div className="fk-edu-footer">
-      <button type="button" className="fk-edu-secondary" onClick={() => start("share")}><Share2 size={17} aria-hidden="true" /> Share</button>
-      <button type="button" className="fk-edu-primary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
+      <button type="button" className="fk-edu-secondary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
+      <button type="button" className="fk-edu-primary" onClick={() => start("share")}><Share2 size={17} aria-hidden="true" /> Share</button>
     </div>}
 
     {viewing && viewerRecords.length > 0 && <EducationDocumentViewer records={viewerRecords} startId={viewing}
