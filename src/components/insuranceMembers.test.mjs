@@ -50,3 +50,24 @@ test("a policy shared from another account is listed under the insured member, i
   assert.deepEqual(insuranceMemberIds(shared, { coveredMembers: ["NOTI KONDAMMA"] }, "Health Insurance", ownView), ["mother"]);
   assert.deepEqual(insuranceMemberIds(shared, { coveredMembers: ["Unknown Person"] }, "Health Insurance", ownView), ["spouse"]);
 });
+
+test("a family floater covers a child whose profile writes the leading names as initials", () => {
+  const family = [
+    { memberId: "PROFILE#SELF", name: "Me", matchName: "Varalakshmi Neelam" },
+    { memberId: "spouse", name: "Krishna Mohan Noti" },
+    { memberId: "shared:son", name: "Aarya Vardhan NV" },
+    { memberId: "shared:mother", name: "Kondamma Noti" },
+  ];
+  const item = { memberId: "PROFILE#SELF", linkedMemberIds: ["spouse"] };
+  const covered = ["NEELAM VARALSKHMI", "NOTI KRISHNA MOHAN", "NOTI VENKATA AARYA VARDHAN"];
+  assert.deepEqual(insuranceMemberIds(item, { coveredMembers: covered }, "Health Insurance", family).sort(),
+    ["PROFILE#SELF", "shared:son", "spouse"]);
+  assert.deepEqual(insuranceMemberIds(item, { coveredMembers: ["N V Aarya Vardhan"] }, "Health Insurance", family),
+    ["shared:son", "spouse"]);
+});
+
+test("initials shared by two family members match neither", () => {
+  const family = [{ memberId: "a", name: "Aarya Vardhan NV" }, { memberId: "b", name: "Aarya Vardhan NV" }];
+  assert.deepEqual(insuranceMemberIds({ memberId: "owner" }, { coveredMembers: ["NOTI VENKATA AARYA VARDHAN"] },
+    "Health Insurance", family), ["owner"]);
+});
