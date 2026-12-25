@@ -376,9 +376,12 @@ export default function CategoriesPage() {
   const educationMemberId = educationJourney ? params.get("member") : null;
   const identityOpen = section?.[0] === identitySection;
   const financeOpen = section?.[0] === "Money";
-  const moneyGroup = financeOpen && !mainCategory && moneyGroups.find(([name]) => name === (params.get("group") || params.get("type")))?.[0];
+  // Money opens the same Money screen from Documents and from the main Categories page; category=1 is kept so
+  // Back still returns to Categories.
+  const moneyParams = (extra) => ({ section: "Money", ...(mainCategory ? { category: "1" } : {}), ...extra });
+  const moneyGroup = financeOpen && moneyGroups.find(([name]) => name === (params.get("group") || params.get("type")))?.[0];
   const moneyFilter = params.get("moneyFilter") || (moneyGroup === "Cards" ? "Credit Card" : "All");
-  const selectMoneyFilter = value => setParams({ section: "Money", group: moneyGroup, moneyFilter: value }, { replace: true });
+  const selectMoneyFilter = value => setParams(moneyParams({ group: moneyGroup, moneyFilter: value }), { replace: true });
   const householdJourney = documentsOpen && section?.[0] === "Bills & Warranties" &&
     (params.get("household") === "1" || params.has("device"));
   const householdOpen = scannerAvailable && householdJourney;
@@ -983,7 +986,7 @@ export default function CategoriesPage() {
     else if (vehicleTravelTile && !recordId && !showingAttention) setParams({ section: vehicleTravelFolder });
     else if (vehicleId) openVehicleOriginals(recordId && { id: vehicleId, title: state?.vehicleTitle });
     else if (householdAssetId) openSection(section?.[0]);
-    else if (bankPage && recordId) setParams({ section: "Money", group: "Bank Accounts" });
+    else if (bankPage && recordId) setParams(moneyParams({ group: "Bank Accounts" }));
     else if (moneyGroup && recordId) selectMoneyFilter(moneyFilter);
     else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType || moneyGroup) openSection(section?.[0]);
@@ -1132,7 +1135,7 @@ export default function CategoriesPage() {
   };
 
   const identityTypeMenu = identityOpen && Boolean(selectedType) && !showingAttention;
-  const moneyDetail = financeOpen && !mainCategory && record && moneyGroupOf(record);
+  const moneyDetail = financeOpen && record && moneyGroupOf(record);
   const bankPage = !showingAttention && (moneyDetail || moneyGroup) === "Bank Accounts";
   const bankMember = bankPage && record?.memberId;
   const bankRecords = bankPage && selectedDocuments?.filter(item =>
@@ -1140,7 +1143,7 @@ export default function CategoriesPage() {
     (!record || item.documentId === record.documentId ||
       (!item.sharedSource && !record.sharedSource && !item.reviewPending && item.memberId === record.memberId &&
         record.bankSummary?.groupId && item.bankSummary?.groupId === record.bankSummary.groupId)));
-  const moneyOverview = financeOpen && !mainCategory && !selectedType && !moneyGroup && !recordId && !showingAttention;
+  const moneyOverview = financeOpen && !selectedType && !moneyGroup && !recordId && !showingAttention;
   // Card Wallet cards carry plain-text owner labels, so they can be counted while the vault is locked.
   const [walletCards, setWalletCards] = useState(null);
   useEffect(() => {
@@ -1156,7 +1159,7 @@ export default function CategoriesPage() {
   const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !financeOpen && !mainCategory && !recordId && !showingAttention &&
     !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
     !memberOriginalsOpen && !propertyGroupId && !vehicleTravelGroupId && !legalGroup);
-  const categoryScopeMenu = documentsOpen && section && (mainCategory || educationJourney) && !recordId && !showingAttention &&
+  const categoryScopeMenu = documentsOpen && section && !financeOpen && (mainCategory || educationJourney) && !recordId && !showingAttention &&
     !billHistoryOpen && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId && !memberOriginalsOpen &&
     !propertyGroupId && !vehicleTravelGroupId && !legalGroup && !vehicleId;
 
@@ -1342,7 +1345,7 @@ export default function CategoriesPage() {
                   onClick={() => {
                     if (educationMember) { selectEducationMember(filter.id); return; }
                     if (bankMember === filter.id) return;
-                    if (moneyDetail) setParams({ section: "Money", group: moneyDetail });
+                    if (moneyDetail) setParams(moneyParams({ group: moneyDetail }));
                     if (filter.id !== selectedFamily && identityOpen && recordId) openSection(identitySection, null, selectedType);
                     if (warrantyOriginalsId && filter.id !== selectedFamily) openWarrantyOriginals(null);
                     if (insuranceOriginalId && filter.id !== selectedFamily) openInsuranceOriginals(null);
@@ -1647,7 +1650,7 @@ export default function CategoriesPage() {
                     setSearchText("");
                     // Payment cards live in the end-to-end encrypted Card Wallet.
                     if (group === "Cards") navigate("/cards");
-                    else setParams({ section: "Money", group });
+                    else setParams(moneyParams({ group }));
                   }} />
                 : identityOverview ? (
                   <div className="fk-cat-document-groups fk-cat-identity-grid" aria-label="Identity and Personal document types">
