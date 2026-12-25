@@ -9,32 +9,15 @@ import { scannerRequest } from "../api/documentScannerApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
-import { compactEducationTitle } from "./compactEducationTitle.mjs";
+import { canReplace, formatOf, isCareer, keyOf, nameOf, openReplacement } from "./educationItems.mjs";
+import EducationMemberDocuments from "./EducationMemberDocuments.jsx";
 import { sameNameSpelling } from "./documentNameMatching.mjs";
 import "./EducationDocuments.css";
-
-const keyOf = (item) => item.documentId;
-const nameOf = (item) => {
-  const title = item.title || item.subcategory || item.fileName;
-  return isCareer(item) || title === item.fileName ? title : compactEducationTitle(title);
-};
 
 function certificateCaption(item, memberName) {
   const title = nameOf(item);
   const parts = title?.match(/^(.+?)(?:\s*[–—]\s*|\s+-\s+)(\S.*)$/u);
   return parts && sameNameSpelling(parts[1], memberName) ? parts[2] : title;
-}
-
-const isCareer = (item) => /\b(resume|r?sum?|cv|curriculum vitae|offer letter|appointment letter|employment|experience letter|career)\b/i
-  .test([item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " "));
-const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || item.fileName) ? "PDF"
-  : /image|\.(jpe?g|png)$/i.test(item.mime || item.contentType || item.fileName) ? "IMG" : "";
-const canReplace = (item) => item?.scanStatus === "READY" && !item.sharedSource;
-
-function openReplacement(item) {
-  window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: {
-    replacement: { documentId: item.documentId, memberId: item.memberId, fileName: item.fileName },
-  } }));
 }
 
 function CertificateTile({ item, selected, selecting, toggle, open, originalUrl, onActions, onShare, onDownload, busy }) {
@@ -686,18 +669,22 @@ export default function EducationDocuments(props) {
   return props.journey ? <EducationJourney {...props} /> : <EducationRecords {...props} />;
 }
 
-function EducationRecords({ profiles, records, originalUrl, onProfile, onDelete, onManage, canManage, onAllFamily }) {
+function EducationRecords({ profiles, records, familyProfiles = profiles, familyRecords = records, originalUrl, onProfile, onDelete,
+  onManage, onManageRecords, canManage, onAllFamily }) {
   const [expanded, setExpanded] = useState({});
   const [gallery, setGallery] = useState(null);
   const group = (id, career) => records.filter((item) => item.memberId === id && isCareer(item) === career);
-  const profile = profiles.find(({ id }) => id === gallery?.member);
-  if (profile) return <EducationGallery key={`${profile.id}:${gallery.career}`} profile={profile} profiles={profiles}
-      records={group(profile.id, gallery.career)} related={group(profile.id, !gallery.career)} career={gallery.career}
-      identityStyle
-      originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} canManage={canManage} onClose={() => setGallery(null)}
+  // The member screen can switch to any family member, so it groups every member's records.
+  const memberGroup = (id, career) => familyRecords.filter((item) => item.memberId === id && isCareer(item) === career);
+  const profile = familyProfiles.find(({ id }) => id === gallery?.member);
+  if (profile) return <EducationMemberDocuments key={`${profile.id}:${gallery.career}`} profile={profile} familyProfiles={familyProfiles}
+      records={memberGroup(profile.id, gallery.career)} related={memberGroup(profile.id, !gallery.career)} career={gallery.career}
+      originalUrl={originalUrl} onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords}
+      canManage={canManage} onClose={() => setGallery(null)}
       onAllFamily={() => { setGallery(null); onAllFamily(); }}
       onChangeMember={(member) => setGallery({ ...gallery, member })}
-      onRelated={() => setGallery({ ...gallery, career: !gallery.career })} />;
+      onRelated={() => setGallery({ ...gallery, career: !gallery.career })}
+      renderEditor={(item, close) => <EducationDetailsEditor key={item.documentId} item={item} onClose={close} />} />;
   return <>
     {[false, true].map((career) => {
       const members = profiles.filter((person) => group(person.id, career).length);

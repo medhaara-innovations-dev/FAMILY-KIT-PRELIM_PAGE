@@ -1575,6 +1575,11 @@ export default function CategoriesPage() {
                       ? [...(documents || []), ...sharedDocuments].filter((item) => !item.reviewPending &&
                           inDocumentSection(item, section[0]) && [item.fileName, item.title].some((value) => value?.toLowerCase().includes(query)))
                       : sectionDocuments} onProfile={openDocumentProfile}
+                    familyProfiles={visibleFamilyFilters.filter(({ id }) => id !== "all-family")
+                      .map((profile) => showEducationSelfName && profile.id === SELF_PROFILE_ID
+                        ? { ...profile, name: selfProfile?.yourName || "" } : profile)}
+                    familyRecords={[...(documents || []), ...sharedDocuments].filter((item) => !item.reviewPending &&
+                      inDocumentSection(item, section[0]) && [item.fileName, item.title].some((value) => value?.toLowerCase().includes(query)))}
                     originalUrl={async (item) => item.sharedSource
                       ? (await dependentProfileAction("document", item.sharedSource)).url
                       : item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId)}
