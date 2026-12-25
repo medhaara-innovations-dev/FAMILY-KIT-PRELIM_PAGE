@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronRight, Droplets, Ellipsis, FileText, Folder, HeartPulse, Ruler, TriangleAlert, Weight } from "lucide-react";
+import { CalendarDays, ChevronRight, Droplets, EllipsisVertical, FileText, Folder, HeartPulse, Ruler, TriangleAlert, Weight } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { formatEventDate } from "../eventDates.js";
@@ -69,7 +69,7 @@ function HealthCard({ memberId, profile, records, onOpen, onActions }) {
         View Records <ChevronRight size={16} aria-hidden="true" />
       </button>
       {actionable.length > 0 && <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${name}`}
-        aria-haspopup="dialog" onClick={() => onActions(actionable)}><Ellipsis size={22} aria-hidden="true" /></button>}
+        aria-haspopup="dialog" onClick={() => onActions(actionable)}><EllipsisVertical size={22} aria-hidden="true" /></button>}
     </footer>
   </article>;
 }

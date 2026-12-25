@@ -13,7 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Ellipsis,
+  EllipsisVertical,
   ScanLine,
   IdCard,
   Folder,
@@ -1098,7 +1098,7 @@ export default function CategoriesPage() {
 
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
-                aria-haspopup="dialog" onClick={openSubcategoryActions}><Ellipsis size={20} aria-hidden="true" /></button>}
+                aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>}
               {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !vehicleTravelGroupId && !legalGroup && !propertyGroupId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
@@ -1114,15 +1114,15 @@ export default function CategoriesPage() {
               {moneyDetail ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button>
                 : moneyGroup && !["Cards","Bank Accounts","Saving Schemes"].includes(moneyGroup) ? <MoneySort group={moneyGroup} value={moneyFilter} select={selectMoneyFilter}/>
                 : subcategoryMenu ? <button type="button" className="fk-cat-search-btn" aria-label="Subcategory actions"
-                aria-haspopup="dialog" onClick={openSubcategoryActions}><Ellipsis size={20} aria-hidden="true" /></button>
+                aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : vehicleTravelOriginalId ? <button type="button" className="fk-cat-search-btn" aria-label="More document actions"
                 disabled={!vehicleTravelOriginal || Boolean(vehicleTravelOriginal.sharedSource || vehicleTravelOriginal.reviewPending)}
-                aria-haspopup="dialog" onClick={() => setVehicleActionItem(vehicleTravelOriginal)}><Ellipsis size={20} aria-hidden="true" /></button>
+                aria-haspopup="dialog" onClick={() => setVehicleActionItem(vehicleTravelOriginal)}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : legalGroup ? <button type="button" className="fk-cat-search-btn" aria-label="More legal document actions"
                 disabled={!legalActionRecords?.length} aria-haspopup="dialog"
-                onClick={() => setLegalActionsOpen(true)}><Ellipsis size={20} aria-hidden="true" /></button>
+                onClick={() => setLegalActionsOpen(true)}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : propertyGroupId ? <button type="button" className="fk-cat-search-btn" aria-label="More property document actions"
-                aria-haspopup="dialog" onClick={() => setPropertyActionsOpen(true)}><Ellipsis size={20} aria-hidden="true" /></button>
+                aria-haspopup="dialog" onClick={() => setPropertyActionsOpen(true)}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : billHistoryOpen ? null : billsMain && !recordId ? <button type="button" className="fk-cat-search-btn" aria-label="Payment history"
                 onClick={() => {
                   setSearchOpen(false);
@@ -1138,20 +1138,20 @@ export default function CategoriesPage() {
                   const item = insuranceGroup.documents[0];
                   if (item.sharedSource) openDocumentProfile(item);
                   else setVehicleActionItem(item);
-                }}><Ellipsis size={20} aria-hidden="true" /></button>
+                }}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : memberOriginalsOpen ? <button type="button" className="fk-cat-search-btn" aria-label="More document actions" aria-haspopup="dialog"
                 disabled={folderRecordOpen ? !folderRecord || Boolean(folderRecord.sharedSource || folderRecord.reviewPending) : !memberOriginalGroup}
                 onClick={() => setMemberActionRecords(folderRecordOpen ? [folderRecord] : memberOriginalGroup.documents)}>
-                <Ellipsis size={20} aria-hidden="true" /></button>
+                <EllipsisVertical size={20} aria-hidden="true" /></button>
                 : vehicleId && !recordId ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More actions for registration certificate" aria-haspopup="dialog"
                 disabled={!sectionDocuments?.some((item) => item.documentId === vehicleId && !item.sharedSource)}
                 onClick={() => setVehicleActionItem(sectionDocuments.find((item) => item.documentId === vehicleId && !item.sharedSource))}>
-                <Ellipsis size={20} aria-hidden="true" /></button>
+                <EllipsisVertical size={20} aria-hidden="true" /></button>
                 : !(billsMain && recordId) && !warrantyOriginalsId && !householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => vehiclesMain && !record.sharedSource ? setVehicleActionItem(record) : setPreviewActionsId(record.documentId)}>
-                <Ellipsis size={20} aria-hidden="true" /></button> : <button
+                <EllipsisVertical size={20} aria-hidden="true" /></button> : <button
                 type="button"
                 className="fk-cat-add-btn"
                 onClick={() => documentsOpen
@@ -1681,7 +1681,7 @@ export default function CategoriesPage() {
                           <button type="button" onClick={() => openInsuranceOriginals(card.id)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
                           {originals.some((item) => !item.sharedSource) && <button type="button" aria-label="More document actions"
                             aria-haspopup="dialog" onClick={() => setInsuranceActionRecords(originals.filter((item) => !item.sharedSource))}>
-                            <Ellipsis size={20} aria-hidden="true" /></button>}
+                            <EllipsisVertical size={20} aria-hidden="true" /></button>}
                         </footer>
                       </article>;
                     })}

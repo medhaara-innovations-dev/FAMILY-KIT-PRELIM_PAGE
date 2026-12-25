@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Ellipsis, Lock, Share2, Trash2, X } from "lucide-react";
+import { Download, EllipsisVertical, Lock, Share2, Trash2, X } from "lucide-react";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { warrantyStatus } from "./householdWarrantyStatus.mjs";
@@ -267,7 +267,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
     <article className="fk-aadhaar-review-card fk-household-card">
       <header className="fk-household-device-header"><h2>{deviceName(device)}</h2>
         <button type="button" className="fk-cat-search-btn" aria-label="More device actions" aria-haspopup="dialog"
-          disabled={deletingDevice} onClick={() => menu.current?.showModal()}><Ellipsis size={20} aria-hidden="true" /></button></header>
+          disabled={deletingDevice} onClick={() => menu.current?.showModal()}><EllipsisVertical size={20} aria-hidden="true" /></button></header>
       <Details rows={[["Brand", device.brand], ["Model number", device.modelNumber], ["Serial number", device.serialNumber],
         ["Device category", device.category], ["Status", device.status]]} />
       <button type="button" className="fk-document-primary" onClick={() => upload(device)}>Add Document</button>

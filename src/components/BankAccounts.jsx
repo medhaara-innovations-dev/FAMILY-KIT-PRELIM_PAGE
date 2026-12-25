@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ellipsis } from "lucide-react";
+import { EllipsisVertical } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { downloadDocument } from "../api/documentsApi.js";
 import { bankAccounts, bankDocumentLabel, maskedBankFields, matchingDocuments } from "./bankAccounts.mjs";
@@ -44,7 +44,7 @@ function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   const plain = !item.scanStatus && !item.sharedSource;
   return <section className="bank-original" aria-label={label}>
     <header><strong>{label}</strong>
-      <button type="button" aria-label={label + " actions"} onClick={() => setActions(true)}><Ellipsis size={21}/></button>
+      <button type="button" aria-label={label + " actions"} onClick={() => setActions(true)}><EllipsisVertical size={21}/></button>
     </header>
     <SavedDocumentPreview bankPreview item={item} title={label}
       originalUrl={plain ? () => downloadDocument(item.documentId) : undefined}

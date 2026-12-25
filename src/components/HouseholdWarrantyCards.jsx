@@ -1,4 +1,4 @@
-import { CalendarDays, Clock3, Ellipsis, Eye, FileText, Phone, ShieldCheck, Store, Tag } from "lucide-react";
+import { CalendarDays, Clock3, EllipsisVertical, Eye, FileText, Phone, ShieldCheck, Store, Tag } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { warrantyStatus } from "./householdWarrantyStatus.mjs";
@@ -117,7 +117,7 @@ export function WarrantyCard({ card, onOpen, onView }) {
         {receipt ? "View Receipt" : "View Warranty"} <Eye size={15} aria-hidden="true" />
       </button>
       {onOpen && <button type="button" className="fk-warranty-card-more" aria-label={`More actions for ${title}`} onClick={onOpen}>
-        <Ellipsis size={22} aria-hidden="true" />
+        <EllipsisVertical size={22} aria-hidden="true" />
       </button>}
     </div>
   </article>;

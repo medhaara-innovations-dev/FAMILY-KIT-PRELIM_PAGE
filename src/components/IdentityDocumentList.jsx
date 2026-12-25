@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Download, Ellipsis, Eye, FileText, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
+import { Check, ChevronLeft, Download, EllipsisVertical, Eye, FileText, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { deleteDocument, DOCUMENT_SAVED, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
@@ -180,7 +180,7 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
             <Eye size={16} aria-hidden="true" /> View original file
           </button>
           <button type="button" className="fk-cat-identity-menu-button" aria-label={`More actions for ${holder}`} onClick={() => openActions(item)}>
-            <Ellipsis size={18} aria-hidden="true" />
+            <EllipsisVertical size={18} aria-hidden="true" />
           </button>
         </div>
         </>}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, Eye, FileText, Plus, Search, UserRoundCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, EllipsisVertical, Eye, FileText, Plus, Search, UserRoundCheck } from "lucide-react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
@@ -192,7 +192,7 @@ function NomineeRecord({ record, summaryRelationship, onView, onActions }) {
     <div className="fk-nominee-record-actions">
       <button type="button" onClick={() => onView(record.documentId)}>View Record <Eye size={15} aria-hidden="true" /></button>
       {!record.sharedItem && <button type="button" aria-label={`More actions for ${record.title}`} aria-haspopup="dialog"
-        onClick={() => onActions(item)}><Ellipsis size={19} /></button>}
+        onClick={() => onActions(item)}><EllipsisVertical size={19} /></button>}
     </div>
   </article>;
 }

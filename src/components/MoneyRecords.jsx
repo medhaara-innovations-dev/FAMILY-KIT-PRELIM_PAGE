@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { ChevronDown, ChevronRight, ListFilter, X, Ellipsis } from "lucide-react";
+import { ChevronDown, ChevronRight, ListFilter, X, EllipsisVertical } from "lucide-react";
 import { moneyGroups } from "./MoneyGrid.jsx";
 import "./MoneyRecords.css";
 
@@ -66,7 +66,7 @@ export function MoneyRecords({ group, records, profiles, filter, select, open, r
     <Summary item={record} profiles={profiles} group={group} expanded={expanded} onClick={() => setExpanded(!expanded)}/>
     <div hidden={!expanded}>
       <header>{record.subcategory || record.title || group}
-        {record.scanStatus && <button aria-label="Document actions" onClick={actions}><Ellipsis size={20}/></button>}
+        {record.scanStatus && <button aria-label="Document actions" onClick={actions}><EllipsisVertical size={20}/></button>}
       </header>
       {children}
     </div>

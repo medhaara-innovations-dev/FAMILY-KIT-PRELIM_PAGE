@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Ellipsis, Eye, House, IdCard, Map, MapPin, Tag } from "lucide-react";
+import { EllipsisVertical, Eye, House, IdCard, Map, MapPin, Tag } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { sameNameSpelling } from "./documentNameMatching.mjs";
 import ProfileAvatar from "./ProfileAvatar.jsx";
@@ -56,7 +56,7 @@ export default function PropertyRecordCard({ item, profiles, onView, onActions }
       </>}</div>
       <button type="button" className="fk-vehicle-card-view" onClick={onView}>View Records <Eye size={16} aria-hidden="true" /></button>
       {!sharedSource && <button type="button" className="fk-vehicle-card-menu" aria-haspopup="dialog" aria-label={`More actions for ${title}`}
-        onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>}
+        onClick={onActions}><EllipsisVertical size={22} aria-hidden="true" /></button>}
     </footer>
   </article>;
 }

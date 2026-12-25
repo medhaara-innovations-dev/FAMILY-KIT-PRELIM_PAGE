@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Calendar, ChevronRight, Ellipsis, Fuel, ShieldCheck } from "lucide-react";
+import { Calendar, ChevronRight, EllipsisVertical, Fuel, ShieldCheck } from "lucide-react";
 import { EngineWheelIcon } from "./ReferenceIcons.jsx";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { calendarDate, formatEventDate } from "../eventDates.js";
@@ -78,7 +78,7 @@ export default function VehicleRecordCard({ item, profile, onView, onActions }) 
     <footer className="fk-vehicle-card-footer">
       <button type="button" className="fk-vehicle-card-view" onClick={() => onView(title)}>View Records <ChevronRight size={16} aria-hidden="true" /></button>
       {!item.sharedSource && <button type="button" className="fk-vehicle-card-menu" aria-label={`More actions for ${title}`} aria-haspopup="dialog"
-        onClick={onActions}><Ellipsis size={22} aria-hidden="true" /></button>}
+        onClick={onActions}><EllipsisVertical size={22} aria-hidden="true" /></button>}
     </footer>
     {!item.sharedSource && <VehicleServiceHistory key={item.documentId} vehicleId={item.documentId} title={title} />}
   </article>;

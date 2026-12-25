@@ -16,7 +16,7 @@ function Meta({ item, count }) {
     {format && <span className={`fk-edu-chip${format === "PDF" ? " is-pdf" : " is-image"}`}>
       {format === "PDF" ? <FileText size={13} aria-hidden="true" /> : <Image size={13} aria-hidden="true" />}
       {format === "PDF" ? "PDF" : "Image"}</span>}
-    {count > 0 && <span className="fk-edu-pages"><Layers size={14} aria-hidden="true" /> {count} {count === 1 ? "Page" : "Pages"}</span>}
+    {count > 0 && <span className="fk-edu-pages"><Layers size={13} aria-hidden="true" /> {count} {count === 1 ? "Page" : "Pages"}</span>}
   </span>;
 }
 
@@ -175,7 +175,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
         <h1 id="fk-edu-member-title">Education &amp; Career</h1>
         <div className="fk-cat-header-actions">
           <button type="button" className="fk-cat-search-btn" aria-label="Document actions" aria-haspopup="dialog"
-            disabled={!records.length} onClick={() => actionsDialog.current?.showModal()}><EllipsisVertical size={18} /></button>
+            disabled={!records.length} onClick={() => actionsDialog.current?.showModal()}><EllipsisVertical size={20} /></button>
         </div>
       </header>
       <section className="fk-cat-filter-section">
@@ -259,7 +259,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
 
     <div className="fk-edu-member-name">
       <strong>{name}</strong>
-      <small><FileText size={15} aria-hidden="true" /> {records.length} {records.length === 1 ? "Document" : "Documents"}
+      <small><FileText size={13} aria-hidden="true" /> {records.length} {records.length === 1 ? "Document" : "Documents"}
         {career ? " · Career" : ""}</small>
     </div>
 
@@ -279,8 +279,8 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
     </section>}
 
     {records.length > 0 && <footer className="fk-edu-footer">
-      <button type="button" className="fk-edu-secondary" onClick={() => start("download")}><Download size={19} aria-hidden="true" /> Download</button>
-      <button type="button" className="fk-edu-primary" onClick={() => start("share")}><Share2 size={19} aria-hidden="true" /> Share</button>
+      <button type="button" className="fk-edu-secondary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>
+      <button type="button" className="fk-edu-primary" onClick={() => start("share")}><Share2 size={17} aria-hidden="true" /> Share</button>
     </footer>}
 
     {active && records.length > 0 && <EducationDocumentViewer records={records} startId={active} previews={previews} memberName={name}
