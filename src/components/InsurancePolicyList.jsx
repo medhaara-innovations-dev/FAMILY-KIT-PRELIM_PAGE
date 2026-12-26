@@ -76,7 +76,7 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
               {first.name && <em>{first.label}</em>}
               {rest.length > 0 && <small>+{rest.length} more</small>}
             </span>}
-            <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>
+            {numberName(policy) && <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>}
           </span>
           <ChevronRight size={18} aria-hidden="true" />
         </button>;
@@ -86,7 +86,8 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
     {viewing && records.length > 0 && <EducationDocumentViewer records={records} startId={viewing}
       originalUrl={originalUrl} onClose={() => setViewing(null)}
       titleOf={(item) => policyOf(item)?.company || "Document"}
-      subtitle={(item) => { const policy = policyOf(item); return `${who(policy)} • ${numberName(policy)}: ${masked(policy?.number)}`; }}
+      subtitle={(item) => { const policy = policyOf(item);
+        return numberName(policy) ? `${who(policy)} • ${numberName(policy)}: ${masked(policy?.number)}` : who(policy); }}
       labelOf={(item) => terms.stripLabel?.(item, policyOf(item)) || policyOf(item)?.company || "Document"}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
   </section>;

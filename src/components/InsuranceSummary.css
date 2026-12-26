@@ -126,6 +126,8 @@ button.fk-ins-tile:focus-visible { outline: 2px solid var(--fk-focus); outline-o
 /* Bank Accounts — family summary (shares the Insurance summary layout). */
 .fk-bank-summary .fk-cat-grid-heading { margin: 0; padding: 2px 2px 0; }
 .fk-bank-summary .fk-ins-tile { border-left-color: var(--fk-section-accent); }
+/* Legal counts read "2 Documents", wider than a policy or account count. */
+.fk-summary--legal .fk-ins-tiles { grid-auto-columns: minmax(108px, 1fr); }
 .fk-bank-members-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .fk-bank-members-head h3 { margin: 0; }
 .fk-bank-members-head span { color: #4d485a; font: 400 12px/1.3 Mulish, sans-serif; white-space: nowrap; }

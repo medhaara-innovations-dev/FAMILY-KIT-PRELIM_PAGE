@@ -19,18 +19,22 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const bankSummaryTerms = { id: "bank", title: "Bank Accounts Summary", has: "bank accounts", membersTitle: "Members with Bank Accounts",
   one: "Account", many: "Accounts", kinds: KINDS, always: ALWAYS, label, accent: BANK_ACCENT };
 
-/** accounts: records with kind and memberId (bankAccounts() output); profiles: family strip profiles, All Family included. */
-export default function BankSummary({ accounts, profiles, onSelectMember, terms = bankSummaryTerms }) {
+/**
+ * accounts: records with kind and memberId (bankAccounts() output), or members for a record several people share;
+ * profiles: family strip profiles, All Family included; onSelectKind: optional, makes a tile with records open its list.
+ */
+export default function BankSummary({ accounts, profiles, onSelectMember, onSelectKind, terms = bankSummaryTerms }) {
   const { kinds: KINDS, always: ALWAYS, label, one, many } = terms;
   const people = profiles.filter(({ id }) => id !== "all-family");
   const kinds = KINDS.filter((kind) => ALWAYS.has(kind) || accounts.some((account) => account.kind === kind));
-  const members = people.map((profile) => ({ profile, accounts: accounts.filter(({ memberId }) => memberId === profile.id) }))
+  const owns = (account, id) => account.members ? account.members.includes(id) : account.memberId === id;
+  const members = people.map((profile) => ({ profile, accounts: accounts.filter((account) => owns(account, profile.id)) }))
     .filter(({ accounts: own }) => own.length);
-  const unassigned = accounts.filter(({ memberId }) => !people.some(({ id }) => id === memberId));
+  const unassigned = accounts.filter((account) => !people.some(({ id }) => owns(account, id)));
   const cards = unassigned.length ? [...members, { profile: null, accounts: unassigned }] : members;
   const membersText = plural(members.length, "Member", "Members");
 
-  return <div className="fk-ins-summary fk-bank-summary" style={{ "--fk-section-accent": terms.accent }}>
+  return <div className={`fk-ins-summary fk-bank-summary fk-summary--${terms.id}`} style={{ "--fk-section-accent": terms.accent }}>
     <h2 className="fk-cat-grid-heading">Results for All Family<small className="fk-cat-doc-total">{membersText}</small></h2>
 
     <section className="fk-ins-overview" aria-labelledby={`fk-${terms.id}-overview-title`}>
@@ -42,10 +46,14 @@ export default function BankSummary({ accounts, profiles, onSelectMember, terms 
         <b>{plural(accounts.length, one, many)}</b>
       </header>
       <div className="fk-ins-tiles">
-        {kinds.map((kind) => <div key={kind} className="fk-ins-tile">
-          <small>{label(kind)}</small>
-          <strong>{plural(accounts.filter((account) => account.kind === kind).length, one, many)}</strong>
-        </div>)}
+        {kinds.map((kind) => {
+          const count = accounts.filter((account) => account.kind === kind).length;
+          const content = <><small>{label(kind)}</small><strong>{plural(count, one, many)}</strong></>;
+          return count && onSelectKind
+            ? <button key={kind} type="button" className="fk-ins-tile" onClick={() => onSelectKind(kind)}
+              aria-label={`${label(kind)}: ${plural(count, one.toLowerCase(), many.toLowerCase())}`}>{content}</button>
+            : <div key={kind} className="fk-ins-tile">{content}</div>;
+        })}
       </div>
     </section>
 

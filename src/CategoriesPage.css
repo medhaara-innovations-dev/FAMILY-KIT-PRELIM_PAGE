@@ -840,44 +840,6 @@
 .fk-cat-document-tile strong { font-family: Poppins, sans-serif; font-weight: 600; }
 .fk-cat-document-tile small { margin-top: 3px; color: #4d485a; }
 
-.fk-cat-page:has(:is(.fk-cat-legal-groups, .fk-legal-originals)) {
-  background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
-}
-
-.fk-cat-page:has(.fk-cat-legal-groups) .fk-cat-grid-heading {
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.fk-cat-legal-groups {
-  display: grid;
-  gap: 8px;
-  padding-inline: 6px;
-}
-
-.fk-cat-legal-groups .fk-cat-document-tile {
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  min-height: 70px;
-  gap: 10px;
-}
-
-.fk-cat-legal-groups .fk-cat-document-tile-icon {
-  width: 36px;
-  height: 36px;
-  background: #f5f1ed;
-  color: #844b06;
-}
-
-.fk-cat-legal-caption {
-  display: grid;
-  gap: 2px;
-  font-size: 11px;
-  line-height: 1.25;
-}
-
-.fk-cat-legal-caption strong { font-size: 13px; }
-.fk-cat-legal-caption small { margin: 0; color: #716a80; font-size: 10px; }
-
 .fk-document-scope-dialog label, .fk-document-scope-dialog form { display: grid; gap: 8px; margin-block: 8px; }
 .fk-document-scope-dialog select {
   min-height: 44px;
@@ -949,17 +911,10 @@
   font-family: Poppins, sans-serif;
 }
 
-.fk-cat-page--documents:has(:is(.fk-legal-originals, .fk-original-page-viewer)) .fk-cat-content {
+.fk-cat-page--documents:has(.fk-original-page-viewer) .fk-cat-content {
   margin-bottom: 0;
   padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
-
-.fk-legal-originals {
-  padding: 10px 5px 0;
-}
-
-.fk-legal-originals .fk-cat-legal-groups { padding-inline: 0; }
-.fk-legal-originals .fk-warranty-original-image { height: clamp(110px, 34vw, 170px); }
 
 .fk-cat-page--documents .fk-cat-document-groups.fk-cat-identity-grid {
   display: grid;
