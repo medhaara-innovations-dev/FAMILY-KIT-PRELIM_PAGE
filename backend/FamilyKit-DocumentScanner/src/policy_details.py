@@ -41,7 +41,9 @@ In policy return policyholder (the proposer or policyholder, never another insur
 insurer, planName, coverageType, policyNumber, inceptionDate, startDate, expiryDate, renewalDate,
 nextPremiumDueDate, premium, paymentFrequency and sumInsured. For a motor (car, two-wheeler or
 commercial vehicle) policy also return vehicleRegistrationNumber exactly as printed, vehicleMake and
-vehicleModel of the insured vehicle. Keep the product or plan name
+vehicleModel of the insured vehicle. Return premiumPayingTerm as printed (for example "10 years") and
+lastPremiumDueDate (ISO) only when the premium paying term or the last premium date is printed; do not
+derive them. Keep the product or plan name
 separate from the coverage type (for example, term insurance or health insurance).
 Return nextPremiumDueDate only when the next premium payment date is explicitly printed. Use ISO format
 and keep this date separate from the renewal, start and expiry dates.

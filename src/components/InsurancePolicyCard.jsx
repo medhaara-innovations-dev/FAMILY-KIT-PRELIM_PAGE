@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from "react";
-import { CalendarDays, ChevronDown, CreditCard, Eye, EyeOff, FileText, Phone, ShieldCheck } from "lucide-react";
-import { scannerRequest } from "../api/documentScannerApi.js";
-import { dayNumber, premiumDueDay, singlePremiumPolicy } from "./insurancePremiumSchedule.mjs";
+import { CalendarDays, Check, ChevronDown, CreditCard, Eye, EyeOff, FileText, Phone, ShieldCheck, Upload } from "lucide-react";
+import { saveScanReview, scannerRequest } from "../api/documentScannerApi.js";
+import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { dayNumber, premiumPaidFieldId, premiumPaidThrough, premiumSchedule, singlePremiumPolicy } from "./insurancePremiumSchedule.mjs";
 import ScannedDocumentCard from "./ScannedDocumentCard.jsx";
 import "./InsurancePolicyCard.css";
 
@@ -41,8 +42,12 @@ function policyTypeLabel(policy, documentType) {
 
 
 export default function InsurancePolicyCard({ item, profileName, onViewRecords, onViewDetails }) {
-  const [ownedDetail, setDetail] = useState(null);
+  const [ownedRecord, setRecord] = useState(null);
+  const ownedDetail = ownedRecord?.extracted || null;
   const detail = item.sharedSource ? item.sharedDetails?.extracted : ownedDetail;
+  const customFields = item.sharedSource ? item.sharedDetails?.customFields : ownedRecord?.customFields;
+  const [marking, setMarking] = useState(false);
+  const [markError, setMarkError] = useState("");
   const [fallback, setFallback] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -55,7 +60,7 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
     scannerRequest(`/${encodeURIComponent(item.documentId)}`, { signal: controller.signal })
       .then((record) => {
         if (!controller.signal.aborted) {
-          setDetail(record.extracted);
+          setRecord(record);
           setFallback(!record.extracted?.policy);
         }
       }).catch(() => { if (!controller.signal.aborted) setFallback(true); });
@@ -77,9 +82,13 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const policy = detail?.policy || {};
   const documentType = detail?.documentType || item.subcategory;
   const singlePremium = singlePremiumPolicy(policy);
-  const dueDay = premiumDueDay(policy, documentType, detail?.policyCaptions?.renewalDate, today);
+  const expired = Number.isFinite(dayNumber(policy.expiryDate)) && dayNumber(policy.expiryDate) < today;
+  const schedule = premiumSchedule(policy, documentType, detail?.policyCaptions?.renewalDate, today, premiumPaidThrough(customFields));
+  const dueDay = schedule?.day ?? NaN;
   const due = Number.isFinite(dueDay) ? calendar.format(dueDay * 86400000) : null;
-  const calculatedDue = due && dueDay !== dayNumber(policy.nextPremiumDueDate);
+  // Renewal for yearly cover (motor, health…); a premium otherwise. A worked-out date is marked as scheduled.
+  const dueLabel = schedule?.kind === "renewal" ? "Renewal Due" : due && !schedule.printed ? "Next Scheduled Premium Due"
+    : schedule?.kind === "renewed" || (expired && !/\b(?:life|term)\b/i.test(documentType || "")) ? "Renewal" : "Next Premium Due";
   const daysUntilDue = dueDay - today;
   const portal = portals.find(([name]) => name.test(policy.insurer?.trim().replace(/\.$/, "") || ""));
   const canPay = Boolean(!item.sharedSource && !singlePremium && portal && daysUntilDue >= 0 && daysUntilDue <= 30);
@@ -88,14 +97,35 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const insured = covered[0] || policy.policyholder || profileName;
   const start = dayNumber(policy.startDate);
   const end = dayNumber(policy.expiryDate);
-  const status = Number.isFinite(end) && end < today ? "Expired"
+  const status = expired ? "Expired"
     : Number.isFinite(start) && start > today ? "Upcoming"
       : Number.isFinite(start) && Number.isFinite(end) ? "Active" : null;
   const paymentHint = singlePremium ? "Single-premium policy."
-    : !due ? "No premium due date is available."
+    : !due ? schedule?.kind === "complete" ? "All premiums are paid." : schedule?.kind === "renewed" ? "Renewal marked as paid."
+      : "No premium due date is available."
     : !portal ? "An official payment link is unavailable for this insurer."
       : daysUntilDue < 0 ? "The recorded due date has passed."
         : daysUntilDue > 30 ? "Payment opens 30 days before the due date." : "Payment is unavailable.";
+
+  // Records the payment on the document (as Bills do), so the card moves on to the next due date.
+  async function markPaid() {
+    if (!window.confirm(`Mark the ${schedule.kind === "renewal" ? "renewal" : "premium"} due ${due} as paid?`)) return;
+    setMarking(true);
+    setMarkError("");
+    try {
+      const current = await scannerRequest(`/${encodeURIComponent(item.documentId)}`);
+      const fields = (current.customFields || []).filter(({ id }) => id !== premiumPaidFieldId);
+      setRecord(await saveScanReview(item.documentId, {
+        customFields: [...fields, { id: premiumPaidFieldId, title: "Premium marked paid for due date",
+          value: new Date(dueDay * 86400000).toISOString().slice(0, 10) }],
+        customFieldsRevision: current.customFieldsRevision,
+      }));
+    } catch (failure) {
+      setMarkError(failure.message || "Could not mark the premium as paid.");
+    } finally {
+      setMarking(false);
+    }
+  }
 
   return <article className="fk-insurance-policy">
     <header className="fk-insurance-policy-head">
@@ -115,8 +145,20 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
       {policy.premium && <div><dt>Premium</dt><dd>{policy.premium} {policy.paymentFrequency && <small>{policy.paymentFrequency}</small>}</dd></div>}
     </dl>
     <div className="fk-insurance-policy-due"><CalendarDays size={16} aria-hidden="true" />
-      <span title="Confirm payment status with your insurer.">{calculatedDue ? "Next Scheduled Premium Due" : "Next Premium Due"}</span><strong>{due || (
-        singlePremium ? "No recurring premium" : status === "Expired" ? "Policy expired" : detail ? "Not available" : "—")}</strong></div>
+      <span title="Confirm payment status with your insurer.">{dueLabel}</span><strong>{due || (
+        singlePremium ? "No recurring premium" : expired ? "Policy expired"
+          : schedule?.kind === "complete" ? "All premiums paid" : schedule?.kind === "renewed" ? "Renewal paid"
+            : detail ? "Not available" : "—")}</strong></div>
+    {due && !item.sharedSource && ownedRecord && <div className="fk-insurance-policy-paid">
+      <button type="button" disabled={marking} onClick={markPaid}><Check size={14} aria-hidden="true" />
+        {marking ? "Saving…" : schedule.kind === "renewal" ? "Mark renewal as paid" : "Mark as paid"}</button>
+      {markError && <small role="alert">{markError}</small>}
+    </div>}
+    {(expired || schedule?.kind === "renewed") && !item.sharedSource && <div className="fk-insurance-policy-paid">
+      <small>Upload the renewed policy to track the next renewal.</small>
+      <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD))}>
+        <Upload size={14} aria-hidden="true" /> Upload renewed policy</button>
+    </div>}
     <div id={panelId} className="fk-insurance-policy-expand" data-expanded={expanded} inert={!expanded}>
       <div><section className="fk-insurance-policy-details" aria-label="Policy details">
         <h4>Policy Details</h4>

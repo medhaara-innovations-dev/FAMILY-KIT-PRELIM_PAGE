@@ -1,6 +1,6 @@
 import { calendarHorizon, occurrenceList } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
-import { dayNumber, premiumDueDay } from "./insurancePremiumSchedule.mjs";
+import { dayNumber, premiumDueDay, premiumPaidThrough } from "./insurancePremiumSchedule.mjs";
 import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import { savedDocumentRoute } from "./savedDocumentRoute.mjs";
 
@@ -21,7 +21,8 @@ export function homeSchedule(events, documents, today) {
     }
     if (fields.policy) {
       const policy = fields.policy;
-      const due = premiumDueDay(policy, fields.documentType || doc.subcategory, fields.policyCaptions?.renewalDate, dayNumber(today));
+      const due = premiumDueDay(policy, fields.documentType || doc.subcategory, fields.policyCaptions?.renewalDate, dayNumber(today),
+        premiumPaidThrough(doc.customFields));
       if (Number.isFinite(due)) add(new Date(due * 86400000).toISOString().slice(0,10), "Insurance due");
       add(policy.renewalDate, "Insurance renewal");
       add(policy.expiryDate, "Policy expiry");

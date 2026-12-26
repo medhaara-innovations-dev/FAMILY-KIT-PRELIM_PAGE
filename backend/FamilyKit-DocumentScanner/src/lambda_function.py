@@ -69,7 +69,8 @@ FORMATS = {"application/pdf": ("pdf", 10 * 1024**2, b"%PDF-"),
            "image/png": ("png", 3_750_000, b"\x89PNG\r\n\x1a\n")}
 POLICY_FIELDS = ("policyholder", "insurer", "planName", "inceptionDate", "startDate", "expiryDate",
                  "premium", "paymentFrequency", "policyNumber", "coverageType", "renewalDate", "sumInsured",
-                 "nextPremiumDueDate", "vehicleRegistrationNumber", "vehicleMake", "vehicleModel")
+                 "nextPremiumDueDate", "vehicleRegistrationNumber", "vehicleMake", "vehicleModel",
+                 "premiumPayingTerm", "lastPremiumDueDate")
 DOCUMENT_TYPES = {
     "Aadhaar Card": ("Identity & Personal", ()),
     "PAN Card": ("Identity & Personal", ("Name", "Father's name", "Date of birth", "PAN number")),
@@ -104,7 +105,8 @@ Return one JSON object with keys title, documentType, policy, coveredMembers, ad
 For insurance policies include applicable policy keys: insurer, planName, policyNumber, policyholder, coverageType,
 inceptionDate, startDate, expiryDate, renewalDate, nextPremiumDueDate, sumInsured, premium, paymentFrequency.
 For motor (car, two-wheeler or commercial vehicle) policies also include vehicleRegistrationNumber exactly as printed,
-vehicleMake and vehicleModel. Use strings or null.
+vehicleMake and vehicleModel. Return premiumPayingTerm (for example "10 years") and lastPremiumDueDate (ISO) only
+when printed. Use strings or null.
 Separate the product name in planName from the coverage type. Return nextPremiumDueDate only
 when the next premium payment date is expressly stated. Do not derive it from coverage or billing frequency.
 Keep original policy inception and current coverage start distinct. Use only an explicitly printed

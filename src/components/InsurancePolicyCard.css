@@ -53,6 +53,14 @@
   font-size: 11px;
 }
 .fk-insurance-policy-due strong { margin-inline-start: auto; text-align: end; }
+.fk-insurance-policy-paid { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-top: -2px; }
+.fk-insurance-policy-paid small { flex: 1 1 160px; color: #4d485a; font-size: 11px; }
+.fk-insurance-policy-paid small[role="alert"] { color: #b42318; }
+.fk-insurance-policy-paid button {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px; border: 0;
+  background: transparent; color: #2d0b84; font: 600 11.5px/1.2 Poppins, sans-serif; cursor: pointer; box-shadow: none;
+}
+.fk-insurance-policy-paid button:disabled { opacity: .6; cursor: default; }
 .fk-insurance-policy-expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms ease; }
 .fk-insurance-policy-expand[data-expanded="true"] { grid-template-rows: 1fr; }
 .fk-insurance-policy-expand > div { min-height: 0; overflow: hidden; }

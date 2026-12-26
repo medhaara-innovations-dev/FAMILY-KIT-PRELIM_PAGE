@@ -28,7 +28,7 @@ const title = (value) => value.toLowerCase().replace(/\b\p{L}/gu, (letter) => le
 const modelName = (value) => value === value.toUpperCase()
   ? value.replace(/\p{L}{4,}/gu, (word) => word.charAt(0) + word.slice(1).toLowerCase()) : value;
 
-function kindOf(text) {
+export function vehicleKind(text) {
   if (/\bm[\s.-]*cycle\b|motor\s*cycle|scooter|moped|two[\s-]*wheeler|\bmcw(?:o)?g\b|\b2wn?\b|\bbike\b/i.test(text)) return "Two-Wheeler";
   if (/motor\s*car|\blmv\b|\bcar\b|four[\s-]*wheeler|\bjeep\b|\bsuv\b/i.test(text)) return "Car";
   return "";
@@ -100,8 +100,8 @@ export function vehicleRows(records, details, profiles) {
     const { licence, fields, documents } = group;
     const person = licence ? fields.holderName || fields.name : fields.ownerName;
     const members = [...new Set(documents.flatMap((item) => namedMemberIds(item, person ? [person] : [], [], profiles)))];
-    const kind = licence ? "Driving Licence" : kindOf(fields.vehicleClass || "") || kindOf(group.policyText) ||
-      kindOf(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
+    const kind = licence ? "Driving Licence" : vehicleKind(fields.vehicleClass || "") || vehicleKind(group.policyText) ||
+      vehicleKind(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
     return { ...group, person, members, kind };
   });
   // A motor policy without a vehicle number joins the policyholder's only vehicle of that type; otherwise it stays on its own.

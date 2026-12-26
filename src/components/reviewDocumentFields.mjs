@@ -7,6 +7,7 @@ const policyLabels = {
   inceptionDate: "Policy inception date", startDate: "Policy start date", expiryDate: "Policy expiry date",
   premium: "Premium amount", paymentFrequency: "Payment frequency",
   vehicleRegistrationNumber: "Vehicle registration number", vehicleMake: "Vehicle make", vehicleModel: "Vehicle model",
+  premiumPayingTerm: "Premium paying term", lastPremiumDueDate: "Last premium due date",
 };
 
 const educationOrder = [

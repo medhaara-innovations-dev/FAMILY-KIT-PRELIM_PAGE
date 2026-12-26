@@ -67,7 +67,7 @@ import VehicleRecordActions from "./components/VehicleRecordActions.jsx";
 import HealthRecordCards, { groupMemberDocuments, MemberDocumentCards } from "./components/HealthRecordCards.jsx";
 import PropertyRecordCard from "./components/PropertyRecordCard.jsx";
 import PropertyDocuments from "./components/PropertyDocuments.jsx";
-import VehicleOriginals, { isPucDocument } from "./components/VehicleOriginals.jsx";
+import VehicleOriginals, { isMotorPolicyCandidate, isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
 import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
 import { reviewDocumentRows } from "./components/reviewDocumentFields.mjs";
@@ -1540,7 +1540,8 @@ export default function CategoriesPage() {
                   : <p role="status">{otherDocumentsOpen ? "No documents for this profile." : "No health records for this profile."}</p>) : vehicleId && !recordId ? (
                   <VehicleOriginals vehicleId={vehicleId} profileLabel={profileLabel} onOpenGroup={openVehicleOriginals}
                     records={selectedDocuments.filter((item) => (item.scanStatus === "READY" || item.sharedDetails?.scanStatus === "READY") &&
-                      (inDocumentSection(item, section[0]) || isPucDocument(item)))} />
+                      (inDocumentSection(item, section[0]) || isPucDocument(item) ||
+                        (inDocumentSection(item, "Insurance") && isMotorPolicyCandidate(item))))} />
                 ) : legalGroup && recordId ? (legalRecord ?
                   <FullDocumentViewer key={legalRecord.documentId} item={legalRecord} title={healthDocumentName(legalRecord)}
                     originalUrl={healthOriginalUrl} onClose={goBack} />
