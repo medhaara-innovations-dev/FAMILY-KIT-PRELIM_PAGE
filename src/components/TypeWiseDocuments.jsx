@@ -1,9 +1,10 @@
 /*
- * Documents sections shown type-wise (Legal, Medical Records), in the Insurance / Money layout: All Family opens a summary
+ * Documents sections shown type-wise (Legal, Medical Records, Other Documents), in the Insurance / Money layout: All Family opens a summary
  * (a tile per type and a card per member); a tile opens every document of that type across the family; a member opens
  * their documents grouped by type, with Download / Share; a document opens the full-screen viewer.
  */
-import { FileText, FlaskConical, Gavel, Handshake, Hospital, Pill, ScanLine, ScrollText, Stamp, Syringe, UsersRound } from "lucide-react";
+import { Award, ClipboardList, FileText, FlaskConical, Gavel, Handshake, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText, Stamp, Syringe,
+  UsersRound } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import BankSummary from "./BankSummary.jsx";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
@@ -11,6 +12,7 @@ import InsuranceMemberPolicies from "./InsuranceMemberPolicies.jsx";
 import InsurancePolicyList from "./InsurancePolicyList.jsx";
 import { LEGAL_ALWAYS, LEGAL_KINDS, legalKindOf, legalRows } from "./legalRecords.mjs";
 import { MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
+import { OTHER_ALWAYS, OTHER_KINDS, otherKindOf, otherRows } from "./otherRecords.mjs";
 
 /*
  * Each section: its types (kinds), how documents become rows, the URL parameter of its type list, wording, and type icons
@@ -30,6 +32,13 @@ export const TYPE_WISE_SECTIONS = {
     empty: "No medical records added yet.", tabsLabel: "Medical record type", accentOf: "Health & Reports",
     icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, other: FileText },
     accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", other: "#844B06" },
+  },
+  "Other Documents": {
+    id: "other", param: "otherType", kinds: OTHER_KINDS, always: OTHER_ALWAYS, kindOf: otherKindOf, rows: otherRows,
+    title: "Other Documents Summary", has: "other documents", membersTitle: "Members with Other Documents",
+    empty: "No other documents added yet.", tabsLabel: "Document type", accentOf: "Documents",
+    icons: { ids: IdCard, certificates: Award, letters: Mail, receipts: Receipt, forms: ClipboardList, other: FileText },
+    accents: { ids: "#273FB7", certificates: "#844B06", letters: "#283DC6", receipts: "#13A699", forms: "#C62882", other: "#526F8B" },
   },
 };
 

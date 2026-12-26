@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronRight, Droplets, EllipsisVertical, FileText, Folder, HeartPulse, Ruler, TriangleAlert, Weight } from "lucide-react";
+import { CalendarDays, ChevronRight, Droplets, EllipsisVertical, HeartPulse, Ruler, TriangleAlert, Weight } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
-import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { formatEventDate } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import ProfileAvatar from "./ProfileAvatar.jsx";
@@ -81,44 +80,6 @@ export function groupMemberDocuments(records) {
     groups.get(record.memberId).push(record);
   }
   return groups;
-}
-
-export function MemberDocumentCards({ records, profiles, selfName, onOpen, other = false }) {
-  return <div className="fk-member-document-cards" data-folder={other ? "other" : "medical"}
-    aria-label={other ? "Other documents by family member" : "Medical records by family member"}>
-    {[...groupMemberDocuments(records)].map(([memberId, originals]) => {
-      const profile = profiles.find(({ id }) => id === memberId);
-      const name = (memberId === SELF_PROFILE_ID ? selfName : profile?.name) ||
-        profile?.label || (memberId ? "Family member" : "Unassigned");
-      const Icon = other ? (memberId === SELF_PROFILE_ID ? FileText : Folder) : HeartPulse;
-      const relationship = originals.every((item) => item.sharedSource) ? "Shared" : profile?.label;
-      return <button type="button" className="fk-member-document-card" key={memberId || ""}
-        onClick={() => onOpen(memberId, name)}>
-        <span className="fk-member-document-heading">
-          <span className="fk-member-document-icon"><Icon size={17} aria-hidden="true" /></span>
-          <span className="fk-member-document-identity">
-            <strong>{name}</strong>
-            {(other ? relationship : profile?.label) && <small>{other ? relationship : profile.label}</small>}
-            <span>{other ? "Other Documents" : "Medical Records"}</span>
-          </span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </span>
-        <span className="fk-member-document-originals">
-          {originals.slice(0, 2).map((item) => {
-            const mime = [item.mime, item.contentType];
-            const pdf = mime.some((type) => /^application\/pdf\b/i.test(type || "")) || /\.pdf$/i.test(item.fileName || "");
-            const image = mime.some((type) => /^image\//i.test(type || "")) ||
-              /\.(?:jpe?g|png|webp|avif|heic|heif|gif|bmp|tiff?)$/i.test(item.fileName || "");
-            return <span className="fk-warranty-other-file" key={item.documentId}>
-              {(other ? item.title : item.documentType || item.subcategory) || item.title || item.fileName}
-              {(pdf || image) && <small>{pdf ? "PDF" : "IMG"}</small>}
-            </span>;
-          })}
-          {originals.length > 2 && <small className="fk-member-document-more">+{originals.length - 2} More</small>}
-        </span>
-      </button>;
-    })}
-  </div>;
 }
 
 export default function HealthRecordCards({ records, profiles, onOpen, onActions }) {
