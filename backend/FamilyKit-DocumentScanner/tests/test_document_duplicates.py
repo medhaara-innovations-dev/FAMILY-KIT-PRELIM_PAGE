@@ -8,6 +8,7 @@ import sys
 
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SOURCE))
+import category_names
 import document_duplicates
 import extraction_trace
 import aadhaar_extraction
@@ -68,7 +69,7 @@ class ReviewTests(unittest.TestCase):
         self.draft = {**self.key, **document(), "objectKey": "new", "scanStatus": "READY", "reviewPending": True}
         self.target = {**document(), "userId": "owner", "documentId": "saved",
                        "objectKey": "old", "revision": "old-revision", "linkedMemberIds": ["related"]}
-        self.values = {":member": "member", ":category": "Bills & Warranties", ":sub": "Utility Bill",
+        self.values = {":member": "member", ":category": "Invoice & Warranties", ":sub": "Utility Bill",
                        ":links": [], ":reviewed": "now", ":extracted": self.draft["extracted"]}
         scope = dict(uuid4=uuid4, now=lambda: "now",
                      key_for=lambda user, doc: {"userId": user, "documentId": doc},
@@ -77,8 +78,8 @@ class ReviewTests(unittest.TestCase):
                      scanner_transaction=self.transaction, cleanup_receipt=self.cleanup,
                      public=lambda item, **kwargs: item, InvalidRequest=ValueError,
                      owns_member=lambda user, member: member == "member",
-                     DOCUMENT_CATEGORIES={"Bills & Warranties"}, safe_text=lambda value: value,
-                     observe_config=False, document_duplicates=document_duplicates, extraction_trace=extraction_trace,
+                     DOCUMENT_CATEGORIES={"Invoice & Warranties"}, safe_text=lambda value: value,
+                     observe_config=False, category_names=category_names, document_duplicates=document_duplicates, extraction_trace=extraction_trace,
                      aadhaar_extraction=aadhaar_extraction, caste_certificate_extraction=caste_certificate_extraction,
                      driving_licence_extraction=driving_licence_extraction, education_extraction=education_extraction,
                      income_ews_extraction=income_ews_extraction, household_extraction=household_extraction,
@@ -95,7 +96,7 @@ class ReviewTests(unittest.TestCase):
                                    "details": [{"label": "Amount", "value": "10"}]}
         self.draft["candidateSnapshot"] = {"originalValue": "10"}
         edited = {"documentType": "Utility Bill", "details": [{"label": "Amount", "value": "12"}]}
-        saved = self.save(self.key, self.draft, {"memberId": "member", "category": "Bills & Warranties",
+        saved = self.save(self.key, self.draft, {"memberId": "member", "category": "Invoice & Warranties",
                                                "extracted": edited, "identityVerified": True})
         self.assertEqual(saved["extracted"]["details"][0]["value"], "12")
         self.assertEqual(saved["candidateSnapshot"]["originalValue"], "10")

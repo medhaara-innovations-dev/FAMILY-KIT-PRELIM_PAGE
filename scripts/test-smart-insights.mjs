@@ -14,7 +14,7 @@ function check(documents, options = {}) {
 
 test("flag name, DOB and parent differences with links to the correct records", () => {
   const education = scan("marks", "SSC", { studentName: "Riya Roy", dateOfBirth: "02/11/2001", fatherName: "John", motherName: "Jane" },
-    { category: "Education & Career" });
+    { category: "Education & Work" });
   const licence = scan("licence", "Driving Licence", { name: "Riya Rao", "date of birth": "2001-10-02" });
   licence.extracted.details.push({ fieldKey: "relationship and relative's name", label: "Father’s name", value: "Jay" });
   const birth = scan("birth", "Birth Certificate", { childName: "Riya Rao", motherName: "Julie" });

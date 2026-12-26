@@ -19,10 +19,10 @@ import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
 import ScanProgress from "./ScanProgress.jsx";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import "./ScanReview.css";
-import { documentCategoryLabel } from "./documentCategoryLabels.mjs";
+import { canonicalCategory, documentCategoryLabel } from "./documentCategoryLabels.mjs";
 
-const categories = ["Identity & Personal", "Education & Career", "Money", "Insurance",
-  "Property & Home", "Health & Records", "Legal & Family", "Bills & Warranties", "Other Documents"];
+const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
+  "Property", "Medical Records", "Legal", "Invoice & Warranties", "Other Documents"];
 
 function suggestedCategory(type = "") {
   if (isIncomeOrEwsCertificate(type)) return "Identity & Personal";
@@ -30,12 +30,12 @@ function suggestedCategory(type = "") {
   if (["Ration Card", "Birth Certificate"].includes(type)) return "Family";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
-  if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Career";
+  if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Work";
   if (/bank|tax|payment|statement/i.test(type)) return "Money";
-  if (/medical|prescription|hospital/i.test(type)) return "Health & Records";
-  if (/bill|invoice|warranty/i.test(type)) return "Bills & Warranties";
-  if (/property|deed/i.test(type)) return "Property & Home";
-  if (/legal|agreement/i.test(type)) return "Legal & Family";
+  if (/medical|prescription|hospital/i.test(type)) return "Medical Records";
+  if (/bill|invoice|warranty/i.test(type)) return "Invoice & Warranties";
+  if (/property|deed/i.test(type)) return "Property";
+  if (/legal|agreement/i.test(type)) return "Legal";
   return "Other Documents";
 }
 
@@ -266,14 +266,14 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       setDetail(record);
       setFields(reviewDefaults(record.extracted, record.education));
       setAdditionalCorrections({});
-      const category = record.filingSuggestion?.category;
+      const category = canonicalCategory(record.filingSuggestion?.category);
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
       const resumed = initialMemberId ? takeProfileFiling(scan.documentId) : null;
       setCustomFields(resumed?.customFields ?? record.customFields ?? []);
       if (resumed) {
         setFields(resumed.extracted);
-        setCategory(resumed.category);
+        setCategory(canonicalCategory(resumed.category));
         setSubcategory(resumed.subcategory);
         setLinks(resumed.linkedMemberIds.filter((id) => id !== initialMemberId));
         setIdentityVerified(Boolean(resumed.identityVerified));
@@ -472,7 +472,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     (aadhaarReview || sameNameSpelling(primarySuggestions[0].person.name, primarySuggestions[0].matches[0].displayName))
     ? primarySuggestions[0] : null;
 
-  const educationLayout = Boolean(detail?.education) || category === "Education & Career" ||
+  const educationLayout = Boolean(detail?.education) || category === "Education & Work" ||
     /\beducation certificate\b/i.test(fields?.documentType || "");
   return <div className={reviewingDocument
     ? `fk-scan-review fk-extracted-review fk-aadhaar-review${aadhaarReview ? " fk-aadhaar-reference-review" : ""}${educationLayout && !aadhaarReview ? " fk-education-review" : ""}`

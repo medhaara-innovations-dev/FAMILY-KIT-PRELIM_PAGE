@@ -1,4 +1,4 @@
-import { moneySection } from "./documentCategoryLabels.mjs";
+import { canonicalCategory } from "./documentCategoryLabels.mjs";
 
 export const identitySection = "Identity & Personal";
 export const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
@@ -16,16 +16,16 @@ export function identityType(document) {
   return identityTypes.find((name) => name.toLowerCase() === (identityAliases.get(key) || key)) || "Other identity documents";
 }
 
-const sections = new Set([identitySection, "Education & Career", "Money", "Insurance",
-  "Bills & Warranties", "Property & Home", "Health & Records", "Legal & Family", "Vehicle & Travel", "Other Documents"]);
+const sections = new Set([identitySection, "Education & Work", "Money", "Insurance",
+  "Invoice & Warranties", "Property", "Medical Records", "Legal", "Vehicle & Travel", "Other Documents"]);
 
 export function documentSection(document) {
   if (document.category === "Vehicles") return "Vehicle & Travel";
-  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal & Family";
+  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal";
   if ((!document.category || document.category === "Other Documents") &&
       document.subcategory?.trim().toLowerCase() === "vehicle registration") return "Vehicle & Travel";
   if (document.category === identitySection && identityType(document) === "Other identity documents") return "Other Documents";
-  const category = moneySection(document.category);
+  const category = canonicalCategory(document.category);
   return sections.has(category) ? category : "Other Documents";
 }
 

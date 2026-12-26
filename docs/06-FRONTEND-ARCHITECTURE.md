@@ -13,7 +13,7 @@ Education Documents cards put Replace, Share, and Download beside the preview. O
 Documents → Insurance offers a policy-type filter alongside family filters. The filter uses saved scan classifications when available, including the extracted coverage type, and lists unidentified records under Unspecified Type.
 The insurance document list uses compact cards and groups originals with the same saved insurer and policy number. View Records opens the group's saved originals.
 
-Documents → Property & Home shows saved originals in property cards. A shared property identifier within the same family profile groups originals together. Opening a card shows preview tiles and related property groups within the current family filter. Selecting eligible originals reveals download and share actions. Opening a tile shows a dedicated viewer with page navigation and actions for that original.
+Documents → Property shows saved originals in property cards. A shared property identifier within the same family profile groups originals together. Opening a card shows preview tiles and related property groups within the current family filter. Selecting eligible originals reveals download and share actions. Opening a tile shows a dedicated viewer with page navigation and actions for that original.
 
 Original tiles resolve preview types using file metadata and the downloaded original. If a tile cannot display its preview, users can still open the document.
 
@@ -25,7 +25,7 @@ The Health & Medical folder under Documents groups saved records by family profi
 
 Other Documents uses the same member grouping and original viewer. Its group cards distinguish shared records, and its Uploaded Originals screen shows other populated groups under Others. Preview and file actions use the original document's access permissions.
 
-Documents → Legal & Family groups saved files by their document type or title. The group list reflects the active family filter and search. Opening a group shows thumbnails of the saved originals and other populated legal groups for that family filter. The group supports downloading and sharing eligible selections. Opening a tile shows a dedicated viewer with a full-page preview, page arrows for PDFs, and download and share actions for the original.
+Documents → Legal groups saved files by their document type or title. The group list reflects the active family filter and search. Opening a group shows thumbnails of the saved originals and other populated legal groups for that family filter. The group supports downloading and sharing eligible selections. Opening a tile shows a dedicated viewer with a full-page preview, page arrows for PDFs, and download and share actions for the original.
 
 Nominees shows an illustrated empty state after a successful load with no records for the selected family filter. The header plus and Add Document button both open the shared document upload dialog.
 
@@ -97,6 +97,8 @@ Family Member Profile and the read-only self profile use the same compact card, 
 Total Documents counts the distinct records available through the opened profile's Connected Documents. Owned records shared onward count once, and a shared profile counts only the originals granted to the viewer.
 
 The dashboard uses a single column on narrow displays and two columns on wider displays. From 1200 px, signed-in pages with primary navigation use a full-height left panel. The dashboard uses a main column for reminders, events and family profiles, with Quick Actions and Smart Suggestions in an adjacent column. Categories uses horizontal cards at that breakpoint. Signed-in screens with primary navigation use the shared FamilyBottomNav component. The desktop sidebar places Add above the links and highlights the active section. Narrower widths use the same five-item bottom navigation. Categories, the family directory and supported lists use wider grids from 768 px. Responsive overrides are in `src/responsive.css`.
+
+On phones and tablets the Documents scrolling area ends at the top of the bottom navigation. `FamilyBottomNav` publishes its measured height as the `--fk-bottom-nav-height` CSS variable (0 when the navigation is hidden), because wrapped labels and safe areas change it. The shared Download / Share bar (`.fk-edu-footer`, used by the Education, Insurance, Money, Bank Accounts, Saving Schemes and Vehicle member screens) is pinned to the bottom of that area, directly above the navigation. On a short list the page fills the area so the bar still sits at the bottom; on a long list the rows scroll under the bar and the last row ends above it.
 
 The local Vite configuration generates a release-specific service worker from `src/service-worker.js` for production builds. The manifest at `public/manifest.webmanifest` sets standalone display, app icons, and startup colors. The worker precaches built JavaScript, CSS, and an offline screen. Navigation fetches from the network and displays that screen if the request fails. API responses, credentials, documents, and member records are outside its cache. Registration requires HTTPS or loopback. Use the production preview to check worker behavior locally.
 

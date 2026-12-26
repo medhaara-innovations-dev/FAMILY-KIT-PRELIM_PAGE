@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import DocumentUploadDialog from "./DocumentUploadDialog.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { CreditCard, Plus, UsersRound } from "lucide-react";
@@ -18,6 +18,18 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
   const [uploadOpen, setUploadOpen] = useState(false);
   const [replacement, setReplacement] = useState(null);
   const [suggestedAsset, setSuggestedAsset] = useState(null);
+  const navRef = useRef(null);
+  // Screens that pin actions above the navigation read its real height (labels can wrap; safe areas vary).
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    const nav = navRef.current;
+    if (!nav) { root.setProperty("--fk-bottom-nav-height", "0px"); return () => root.removeProperty("--fk-bottom-nav-height"); }
+    const update = () => root.setProperty("--fk-bottom-nav-height", `${Math.ceil(nav.getBoundingClientRect().height)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    return () => { observer.disconnect(); root.removeProperty("--fk-bottom-nav-height"); };
+  }, [hideNavigation]);
   const openUpload = (event) => {
     setReplacement(event?.detail?.replacement || null);
     setSuggestedAsset(event?.detail?.suggestedAsset || null);
@@ -54,7 +66,7 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
 
   return (
     <>
-    {!hideNavigation && <nav className="fk-family-bottom-nav" aria-label="Main navigation">
+    {!hideNavigation && <nav ref={navRef} className="fk-family-bottom-nav" aria-label="Main navigation">
       <div className="fk-desktop-nav-header">
         <strong>FamilyKit</strong>
         <button type="button" onClick={openUpload} aria-label="Add document">

@@ -1,10 +1,11 @@
+import { canonicalCategoryPermissions } from "./documentCategoryLabels.mjs";
 import { documentSection } from "./savedDocumentRoute.mjs";
 
 export const actions = ["download", "share", "edit", "delete"];
 export function categoryScope(doc) {
   if (doc.category === "Nominees") return "Nominees";
   const section = documentSection(doc);
-  return section === "Bills & Warranties" && /\b(?:warrant(?:y|ies)|invoice|receipt)\b/i.test(doc.subcategory || "") ? "Warranties" : section;
+  return section === "Invoice & Warranties" && /\b(?:warrant(?:y|ies)|invoice|receipt)\b/i.test(doc.subcategory || "") ? "Warranties" : section;
 }
 
 export function documentGrantActions(grant, file) {
@@ -12,7 +13,7 @@ export function documentGrantActions(grant, file) {
   const id = file.id || `${file.scanStatus ? "scan" : "upload"}:${file.documentId}`;
   if (grant.excludedDocumentIds?.includes(id)) return null;
   if (grant.documentAccess === "future" || (["selected", "existing", "categories"].includes(grant.documentAccess) && grant.documentIds?.includes(id))) return grant.documentPermissions?.[id] || [];
-  if (grant.documentAccess === "categories") return grant.categoryPermissions?.[categoryScope(file)] ?? null;
+  if (grant.documentAccess === "categories") return canonicalCategoryPermissions(grant.categoryPermissions)?.[categoryScope(file)] ?? null;
   return null;
 }
 

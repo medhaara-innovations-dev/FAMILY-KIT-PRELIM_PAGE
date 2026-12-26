@@ -1420,7 +1420,7 @@
 
 @media (max-width: 1199px) {
   .fk-cat-page--documents .fk-cat-content {
-    margin-bottom: calc(86px + var(--fk-safe-bottom, 0px));
+    margin-bottom: var(--fk-bottom-nav-height, calc(86px + var(--fk-safe-bottom, 0px)));
   }
 }
 

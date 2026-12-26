@@ -1,3 +1,4 @@
+import { canonicalCategoryPermissions } from "./documentCategoryLabels.mjs";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound, Pencil, Trash2, ShieldCheck } from "lucide-react";
@@ -21,11 +22,6 @@ const groups = [
   ["Financial", ["Bills & Renewals", "Money", "Insurance"]],
   ["Assets & Legal", ["Legal", "Nominees", "Property", "Vehicles", "Warranties"]],
 ];
-const labels = {
-  "Health & Reports": "Health & Medical", "Education & Career": "Education & Work",
-  "Bills & Warranties": "Invoices & Warranties", "Property & Home": "Property",
-  "Health & Records": "Medical", "Legal & Family": "Legal", "Vehicle & Travel": "Vehicles & Trips",
-};
 const levels = [
   ["view", Eye, "View", "Can view details"],
   ["download", Download, "Download", "Can save details"],
@@ -105,7 +101,7 @@ function ConnectedAccountSelection({ owners, documents, connected, onContinue, o
 
 function accessDraft(entry) {
   const grant = entry.access.recipients.find(item => item.id === CONNECTED_PROFILE_ID);
-  const rules = grant.documentAccess === "future" ? Object.fromEntries(categoryKeys.map(key => [key, []])) : grant.categoryPermissions || {};
+  const rules = grant.documentAccess === "future" ? Object.fromEntries(categoryKeys.map(key => [key, []])) : canonicalCategoryPermissions(grant.categoryPermissions) || {};
   const available = new Set(entry.access.documents.map(file => file.id));
   return { rules, files: grant.documentAccess === "future" ? Object.fromEntries(Object.entries(grant.documentPermissions || {}).filter(([id]) => available.has(id))) : savedAccess(grant, entry.access.documents),
     excluded: (grant.excludedDocumentIds || []).filter(id => entry.access.documents.some(file => file.id === id)) };
@@ -205,16 +201,16 @@ function MemberAccess({ member, entries, documentsOpen, openDocuments, onSaved }
   }
 
   function row(name) {
-    const label = labels[name] || name;
     const appearance = documentsOpen ? documentCategoryAppearance(name)
       : categories.find(category => category.name === name);
+    const label = documentsOpen ? name : appearance?.displayLabel || name;
     // A renamed or removed category must not blank the whole page.
     if (!appearance?.Icon) return null;
     const { Icon, color, background } = appearance;
     const isDocuments = name === "Documents";
     const section = documentsOpen ? name : documentSections.find(([, , theme]) => theme === name)?.[0];
     let scope = isDocuments ? categoryKeys.filter(key => key !== "Nominees") : [section || name];
-    if (documentsOpen && name === "Bills & Warranties") scope = [name, "Warranties"];
+    if (documentsOpen && name === "Invoice & Warranties") scope = [name, "Warranties"];
     const content = <><span style={{ color, background }}><Icon size={19} aria-hidden="true" /></span>{label}</>;
     return <div key={name} className="fk-access-row">
       {isDocuments ? <button className="fk-access-label" onClick={openDocuments}>

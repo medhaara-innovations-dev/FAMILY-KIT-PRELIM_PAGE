@@ -46,7 +46,7 @@ class ClassificationTests(unittest.TestCase):
                     {"category": "Money", "subcategory": "Home loan"},
                     {"category": "Money", "subcategory": "Form 16"},
                     {"category": "Insurance", "subcategory": "Health policy"},
-                    {"category": "Education & Career", "subcategory": "Degree certificate"},
+                    {"category": "Education & Work", "subcategory": "Degree certificate"},
                     {"fileName": "bank statement.pdf"}, {}):
             self.assertFalse(pa.is_protected(doc), doc)
 

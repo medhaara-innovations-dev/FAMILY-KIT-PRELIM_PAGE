@@ -11,7 +11,7 @@ const HINTS_KEY = "fk-education-viewer-hints"; // device preference only: whethe
 const hintsSeen = () => { try { return localStorage.getItem(HINTS_KEY) === "seen"; } catch { return false; } };
 
 /**
- * Education & Career — full-screen certificate viewer (screen 2 of the redesign).
+ * Education & Work — full-screen certificate viewer (screen 2 of the redesign).
  * Pinch or double-tap to zoom, drag to pan or scroll pages, swipe left/right for the next certificate.
  */
 // Strip thumbnail for viewers opened without previews from a list (Insurance): render the first page itself.
@@ -263,7 +263,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
       <button type="button" aria-label="Back to documents" onClick={() => dialog.current?.close()}><ArrowLeft size={22} /></button>
       <div className="fk-edu-viewer2-title">
         <h2>{title}</h2>
-        <p>{typeof subtitle === "function" ? subtitle(item) : subtitle ?? `${memberName} • Education & Career`}</p>
+        <p>{typeof subtitle === "function" ? subtitle(item) : subtitle ?? `${memberName} • Education & Work`}</p>
       </div>
       <button type="button" aria-label="Download" disabled={busy || !canUseDocumentAction(item, "download")} onClick={download}><Download size={21} /></button>
       <button type="button" aria-label="Share" disabled={busy || !canUseDocumentAction(item, "share")} onClick={share}><Share2 size={21} /></button>

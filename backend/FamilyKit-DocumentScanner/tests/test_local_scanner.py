@@ -532,7 +532,7 @@ class LocalScannerHttpTests(unittest.TestCase):
                         fixture(fixture_name), "application/pdf", {"provider": "gemini"},
                     )
                 self.assertEqual(extracted["documentType"], kind)
-                self.assertEqual(filing["category"], "Bills & Warranties")
+                self.assertEqual(filing["category"], "Invoice & Warranties")
                 self.assertEqual(extracted["products"][0]["serialNumber"], "QATEST1234")
                 if kind == "Purchase Invoice":
                     self.assertEqual(len(extracted["products"]), 3)
@@ -545,7 +545,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         invoice_path, invoice = self.scan("household-invoice")
         for path, draft in ((warranty_path, warranty), (invoice_path, invoice)):
             status, _ = self.request(path + "/review", {
-                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "memberId": "PROFILE#SELF", "category": "Invoice & Warranties",
                 "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
             })
             self.assertEqual(status, 200)
@@ -563,7 +563,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         for kind in ("household-warranty", "household-invoice", "service-receipt"):
             path, draft = self.scan(kind)
             status, result = self.request(path + "/review", {
-                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "memberId": "PROFILE#SELF", "category": "Invoice & Warranties",
                 "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
             })
             self.assertEqual(status, 200)
@@ -582,7 +582,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         invoice_path, invoice = self.scan("household-invoice")
         for path, draft in ((warranty_path, warranty), (invoice_path, invoice)):
             status, _ = self.request(path + "/review", {
-                "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+                "memberId": "PROFILE#SELF", "category": "Invoice & Warranties",
                 "subcategory": draft["extracted"]["documentType"], "extracted": draft["extracted"],
             })
             self.assertEqual(status, 200)
@@ -608,7 +608,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         self.assertEqual(product["dealerName"], "Fixture Dealer")
         self.assertEqual(product["dealerAddress"], "24 Fixture Market")
         status, saved = self.request(path + "/review", {
-            "memberId": "PROFILE#SELF", "category": "Bills & Warranties",
+            "memberId": "PROFILE#SELF", "category": "Invoice & Warranties",
             "subcategory": "Manufacturer Warranty", "extracted": draft["extracted"],
         })
         self.assertEqual(status, 200)
@@ -619,7 +619,7 @@ class LocalScannerHttpTests(unittest.TestCase):
     def test_household_invoice_multiple_assets_and_separate_warranties(self):
         def save(path, draft, devices, keep_separate=False):
             return self.request(path + "/review", {"memberId": "PROFILE#SELF",
-                "category": "Bills & Warranties", "subcategory": draft["extracted"]["documentType"],
+                "category": "Invoice & Warranties", "subcategory": draft["extracted"]["documentType"],
                 "extracted": draft["extracted"], "householdDevices": devices,
                 "keepSeparateWarranty": keep_separate})
 
@@ -737,7 +737,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         code = scanner(Storage())
         extract_document = code["extract_document"]
         for payload in ({"documentType": "Marks Memo / Sheet"},
-                        {"documentType": "Academic Results Record", "category": "Education & Career"}):
+                        {"documentType": "Academic Results Record", "category": "Education & Work"}):
             discovery = SimpleNamespace(require_payload=lambda: payload)
             with self.subTest(payload=payload), patch.dict(code, {"extract_document": lambda client, request: (
                 extract_document(client, request) if request.scope == "education_extraction" else discovery
@@ -746,7 +746,7 @@ class LocalScannerHttpTests(unittest.TestCase):
                     fixture("education-consolidated"), "application/pdf", {"provider": "gemini"},
                 )
                 self.assertEqual(extracted["documentType"], "Marks Memo")
-                self.assertEqual(filing["category"], "Education & Career")
+                self.assertEqual(filing["category"], "Education & Work")
                 self.assertNotIn("subjects", extracted["education"])
 
     def test_education_marks_save_reopen_and_distinct_originals(self):
@@ -762,7 +762,7 @@ class LocalScannerHttpTests(unittest.TestCase):
         ids = set()
         for path, record in ((certificate_path, certificate), (marks_path, marks)):
             status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
-                "category": "Education & Career", "subcategory": record["extracted"]["documentType"],
+                "category": "Education & Work", "subcategory": record["extracted"]["documentType"],
                 "extracted": record["extracted"],
                 **({"manualEducationResult": "8.5 CGPA"} if path == marks_path else {})})
             self.assertEqual(status, 200, saved)
@@ -782,12 +782,12 @@ class LocalScannerHttpTests(unittest.TestCase):
     def test_household_warranty_first_and_conflicting_serial(self):
         path, draft = self.scan("household-warranty")
         status, saved = self.request(path + "/review", {"memberId": "PROFILE#SELF",
-            "category": "Bills & Warranties", "subcategory": "Manufacturer Warranty",
+            "category": "Invoice & Warranties", "subcategory": "Manufacturer Warranty",
             "extracted": draft["extracted"], "householdDevices": ["new"]})
         self.assertEqual(status, 200)
         asset = saved["household"]["links"][0]["assetId"]
         invoice_path, invoice = self.scan("household-invoice")
-        payload = {"memberId": "PROFILE#SELF", "category": "Bills & Warranties", "subcategory": "Purchase Invoice",
+        payload = {"memberId": "PROFILE#SELF", "category": "Invoice & Warranties", "subcategory": "Purchase Invoice",
                    "extracted": invoice["extracted"], "householdDevices": [asset, "new", "new"]}
         product = payload["extracted"]["products"][0]
         product["serialNumber"] = "DIFFERENT1234"

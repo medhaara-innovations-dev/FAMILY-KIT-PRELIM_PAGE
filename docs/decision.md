@@ -262,3 +262,11 @@ Replaces:
 - **Decision** — Add an owner-scoped device list and detail view inside Invoice & Warranties. Reuse existing page headers, cards, document actions and upload entry point. Show purchase information per invoice line, separate warranty plans and linked originals. Offer link removal without removing originals.
 - **Why** — Make the device the main record while preserving shared invoice originals and each warranty.
 - **Replaces** — Document-only browsing for linked household records in Invoice & Warranties.
+
+## Document folders use their display names as category names
+
+- **Date** — 2026-12-26
+- **Decision** — Category names in code and in new records are the names users see (Education & Work, Invoice & Warranties, Property, Medical Records, Legal). Earlier names stored in saved documents and sharing permissions are translated by one lookup in the app, the scanner and the Connections service.
+- **Why** — The app showed renamed labels but kept the earlier names as keys, so some screens (member profile documents, access permissions) still showed the earlier names. Translating on read avoids a data migration and keeps older app versions and saved links working.
+- **Replaces** — Display-only label mapping in `documentCategoryLabels.mjs` and the separate label list in Access & Permissions.
+

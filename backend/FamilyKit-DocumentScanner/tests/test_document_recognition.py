@@ -18,7 +18,7 @@ from extraction_provider import ExtractionRequest, extract_bedrock
 
 class RecognitionTests(unittest.TestCase):
     def test_academic_fields_use_printed_captions_and_reject_government_ids(self):
-        payload = {"category": "Education & Career", "details": [
+        payload = {"category": "Education & Work", "details": [
             {"label": "Examination seat reference", "fieldKey": "education.exam_candidate_id", "value": "QA-17482"},
             {"label": "Presented as child of", "fieldKey": "person.father_name", "value": "Fixture Parent"},
             {"label": "Additional reference", "fieldKey": "education.exam_candidate_id", "value": "123456789012"},
@@ -107,7 +107,7 @@ class RecognitionTests(unittest.TestCase):
     def test_novel_education_worker_keeps_title_and_uses_existing_editable_rows(self):
         payload = {
             "typeKey": "Education Certificate", "documentType": "Regional Apprenticeship Award",
-            "category": "Education & Career",
+            "category": "Education & Work",
             "recognition": {"printedTitle": "Regional Apprenticeship Award", "type": "Regional Apprenticeship Award",
                             "evidence": {"page": 1, "excerpt": "Regional Apprenticeship Award"}},
             "details": [{"label": "Award date", "value": "2026-12-03"},
@@ -126,8 +126,8 @@ class RecognitionTests(unittest.TestCase):
                      extraction_pilot=extraction_pilot, extraction_trace=extraction_trace,
                      document_validation=Mock(page_count=lambda *_: 1),
                      recover_category_only_extraction=lambda value, _: value, identity_type=lambda _: None,
-                     DOCUMENT_TYPES={"Education Certificate": ("Education & Career", ("Student name",))},
-                     DOCUMENT_CATEGORIES={"Education & Career"}, filing_people=lambda _: [],
+                     DOCUMENT_TYPES={"Education Certificate": ("Education & Work", ("Student name",))},
+                     DOCUMENT_CATEGORIES={"Education & Work"}, filing_people=lambda _: [],
                      now=lambda: "now", bedrock_field_retry=Mock(), read_extraction=lambda *_: {},
                      DETAIL_ALIASES={}, IDENTITY_TYPE_NAMES={}, detail_label_key=dynamic_fields.key)
         nodes = [node for node in tree.body if getattr(node, "name", None) in names]

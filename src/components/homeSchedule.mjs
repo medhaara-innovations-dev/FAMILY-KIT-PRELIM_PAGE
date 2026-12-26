@@ -1,3 +1,4 @@
+import { canonicalCategory } from "./documentCategoryLabels.mjs";
 import { calendarHorizon, occurrenceList } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { dayNumber, premiumDueDay, premiumPaidThrough } from "./insurancePremiumSchedule.mjs";
@@ -38,8 +39,8 @@ export function homeSchedule(events, documents, today) {
     for (const [startDate, label] of dates) {
       if (reminders.has(startDate + title.trim().toLowerCase())) continue;
       items.push({ startDate, title, label, kind:"reminder", eventId: "due-" + doc.documentId + startDate,
-        route: doc.category === "Bills & Warranties"
-          ? "/documents?" + new URLSearchParams({ section:doc.category, category:"1", record:doc.documentId })
+        route: canonicalCategory(doc.category) === "Invoice & Warranties"
+          ? "/documents?" + new URLSearchParams({ section:"Invoice & Warranties", category:"1", record:doc.documentId })
           : savedDocumentRoute(doc) });
     }
   }

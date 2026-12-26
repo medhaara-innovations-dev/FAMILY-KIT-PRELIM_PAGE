@@ -1,3 +1,4 @@
+import { canonicalCategory } from "./documentCategoryLabels.mjs";
 import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useState } from "react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
@@ -31,7 +32,7 @@ export default function ScannedDocumentCard({ item, profileName, inlineDetails =
   return <>
     <article className="fk-cat-document-group fk-cat-scan-card" key={item.documentId}>
       <div>
-        <h4>{inlineDetails ? (item.education || ["Education & Career", "Education & Work"].includes(item.category)
+        <h4>{inlineDetails ? (item.education || canonicalCategory(item.category) === "Education & Work"
           ? compactEducationTitle(item.title || item.subcategory) || item.fileName
           : item.title || item.subcategory || item.fileName) : item.fileName}</h4>
         <p>{profileName && `${profileName} · `}{statusLabels[item.scanStatus] || item.scanStatus}</p>

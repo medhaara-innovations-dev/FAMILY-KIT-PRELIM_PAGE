@@ -7,7 +7,7 @@ import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl }
 import { canReplace, formatOf, keyOf, openReplacement, shortName } from "./educationItems.mjs";
 
 /**
- * Education & Career — one family member's documents (screen 1 of the redesign).
+ * Education & Work — one family member's documents (screen 1 of the redesign).
  * Every action (⋮ actions, Download, Share) opens a pop-up that asks which documents it applies to.
  */
 function Meta({ item, count }) {

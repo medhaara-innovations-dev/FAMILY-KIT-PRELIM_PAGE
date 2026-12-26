@@ -1,6 +1,6 @@
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import DocumentScopeActions from "./components/DocumentScopeActions.jsx";
-import { moneySection, documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
+import { canonicalCategory, documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
 import { MoneyGrid, moneyGroups, moneyGroupOf } from "./components/MoneyGrid.jsx";
 import { MoneyRecords, MoneySort } from "./components/MoneyRecords.jsx";
 import BankAccounts from "./components/BankAccounts.jsx";
@@ -227,13 +227,13 @@ export const categories = [
 
 export const documentSections = [
   ["Identity & Personal", IdCard, "Documents"],
-  ["Education & Career", GraduationCap, "Education"],
+  ["Education & Work", GraduationCap, "Education"],
   ["Money", MoneyIcon, "Money"],
   ["Insurance", HandHeart, "Insurance"],
-  ["Bills & Warranties", ReceiptText, "Bills & Renewals"],
-  ["Property & Home", Houses, "Property"],
-  ["Health & Records", HeartPulse, "Health & Reports"],
-  ["Legal & Family", Scale, "Legal"],
+  ["Invoice & Warranties", ReceiptText, "Bills & Renewals"],
+  ["Property", Houses, "Property"],
+  ["Medical Records", HeartPulse, "Health & Reports"],
+  ["Legal", Scale, "Legal"],
   ["Vehicle & Travel", VehiclesIcon, "Vehicles"],
   ["Other Documents", Folder, "Documents"],
 ];
@@ -318,7 +318,7 @@ export default function CategoriesPage() {
   const { pathname, search: locationSearch, state } = useLocation();
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
-  const section = documentSections.find(([name]) => name === moneySection(params.get("section")));
+  const section = documentSections.find(([name]) => name === canonicalCategory(params.get("section")));
   const mainCategory = documentsOpen && params.get("category") === "1"
     ? categories.find(({ name, route }) => !route && name === section?.[2]) : null;
   const vehicleTravelOpen = documentsOpen && !mainCategory && section?.[0] === vehicleTravelFolder;
@@ -328,15 +328,15 @@ export default function CategoriesPage() {
   const vehicleTravelOriginalId = vehicleTravelGroupId ? params.get("vehicleTravelOriginal") : null;
   // Vehicle tile: family summary → member's vehicles / one vehicle type → documents (same pattern as Insurance).
   const vehicleDocumentsOpen = vehicleTravelTile?.[0] === "vehicle" && !vehicleTravelGroupId;
-  const educationJourney = section?.[0] === "Education & Career" && params.get("journey") === "1";
-  const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Career" && !educationJourney;
+  const educationJourney = section?.[0] === "Education & Work" && params.get("journey") === "1";
+  const educationRecordsOpen = documentsOpen && section?.[0] === "Education & Work" && !educationJourney;
   const healthMain = mainCategory?.name === "Health & Reports";
-  const medicalDocumentsOpen = documentsOpen && !healthMain && section?.[0] === "Health & Records";
+  const medicalDocumentsOpen = documentsOpen && !healthMain && section?.[0] === "Medical Records";
   const otherDocumentsOpen = documentsOpen && section?.[0] === "Other Documents";
   const memberDocumentsOpen = medicalDocumentsOpen || otherDocumentsOpen;
   const propertyMain = mainCategory?.name === "Property";
-  const propertyDocumentsOpen = documentsOpen && !propertyMain && section?.[0] === "Property & Home";
-  const legalDocumentsOpen = documentsOpen && !mainCategory && section?.[0] === "Legal & Family";
+  const propertyDocumentsOpen = documentsOpen && !propertyMain && section?.[0] === "Property";
+  const legalDocumentsOpen = documentsOpen && !mainCategory && section?.[0] === "Legal";
   const legalGroup = legalDocumentsOpen ? legalGroups.find(([id]) => id === params.get("legalGroup")) : null;
   const [legalActionsOpen, setLegalActionsOpen] = useState(false);
   const propertyGroupId = propertyDocumentsOpen ? params.get("propertyGroup") : null;
@@ -383,7 +383,7 @@ export default function CategoriesPage() {
   const moneyGroup = financeOpen && moneyGroups.find(([name]) => name === (params.get("group") || params.get("type")))?.[0];
   const moneyFilter = params.get("moneyFilter") || (moneyGroup === "Cards" ? "Credit Card" : "All");
   const selectMoneyFilter = value => setParams(moneyParams({ group: moneyGroup, moneyFilter: value }), { replace: true });
-  const householdJourney = documentsOpen && section?.[0] === "Bills & Warranties" &&
+  const householdJourney = documentsOpen && section?.[0] === "Invoice & Warranties" &&
     (params.get("household") === "1" || params.has("device"));
   const householdOpen = scannerAvailable && householdJourney;
   const householdAssetId = householdOpen ? params.get("device") : null;
@@ -398,7 +398,7 @@ export default function CategoriesPage() {
   const showRecordDetails = params.get("view") === "1";
   const { documents, error: documentsError } = useDocuments(true, true, documentsOpen);
   // Education and Insurance use their own summary screens; the generic attention list does not open there.
-  const attentionHidden = ["Education & Career", "Insurance"].includes(section?.[0]);
+  const attentionHidden = ["Education & Work", "Insurance"].includes(section?.[0]);
   const showingAttention = documentsOpen && params.get("attention") === "1" && !attentionHidden;
   const [attention, setAttention] = useState([]);
   const [attentionError, setAttentionError] = useState("");
@@ -457,10 +457,10 @@ export default function CategoriesPage() {
     sharedByName: connectedMember?.name,
   })).filter(item => !(item.duplicateOf || []).some(id => (documents || []).some(owned =>
     owned.documentId === id && owned.memberId === item.memberId && !owned.reviewPending)));
-  const educationOpen = section?.[0] === "Education & Career";
+  const educationOpen = section?.[0] === "Education & Work";
   const educationProfileIds = educationOpen
     ? new Set([...(documents || []), ...sharedDocuments]
-      .filter((item) => !item.reviewPending && documentSection(item) === "Education & Career")
+      .filter((item) => !item.reviewPending && documentSection(item) === "Education & Work")
       .map(({ memberId }) => memberId))
     : null;
   const selectedFamily = educationProfileIds && !educationProfileIds.has(requestedFamily)
@@ -644,7 +644,7 @@ export default function CategoriesPage() {
   const warrantyOriginalsId = householdOpen && !householdAssetId ? params.get("originals") : null;
   const emptyWarranties = householdJourney && !warrantyOriginalsId && !householdAssetId && !recordId && !showingAttention &&
     !documentsError && Boolean(selectedDocuments) && !selectedDocuments.some((item) =>
-      inDocumentSection(item, "Bills & Warranties"));
+      inDocumentSection(item, "Invoice & Warranties"));
   const warrantyList = householdOpen && !householdAssetId && !recordId && !showingAttention;
   const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
     selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
@@ -659,7 +659,7 @@ export default function CategoriesPage() {
 
   function countForCategory(category) {
     if (category.route === "/documents") return documentCount;
-    const categorySection = category.name === "Warranties" ? "Bills & Warranties"
+    const categorySection = category.name === "Warranties" ? "Invoice & Warranties"
       : documentSections.find(([, , theme]) => theme === category.name)?.[0];
     if (categorySection) {
       if (documentsError) return null;
@@ -903,7 +903,7 @@ export default function CategoriesPage() {
     }
     if (mainCategory && name === section?.[0]) next.category = "1";
     if (billsMain && name === section?.[0] && billType[0] !== "All") next.billType = billType[0];
-    if (householdJourney && name === "Bills & Warranties") next.household = "1";
+    if (householdJourney && name === "Invoice & Warranties") next.household = "1";
     if (legalGroup && id && name === section?.[0]) next.legalGroup = legalGroup[0];
     if (vehicleTravelTile && name === vehicleTravelFolder) next.vehicleTravel = vehicleTravelTile[0];
     if (insuranceDocumentsOpen && name === "Insurance" && selectedPolicyType) next.policyType = selectedPolicyType;
@@ -1109,14 +1109,14 @@ export default function CategoriesPage() {
     if (category.name === "Education") {
       setSearchOpen(false);
       setSearchText("");
-      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Education & Career", journey: "1" }).toString() },
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Education & Work", journey: "1" }).toString() },
         { state: { selectedFamily } });
       return;
     }
     if (category.name === "Warranties") {
       setSearchOpen(false);
       setSearchText("");
-      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Bills & Warranties", household: "1" }).toString() },
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: "Invoice & Warranties", household: "1" }).toString() },
         { state: { selectedFamily } });
       return;
     }
@@ -1229,7 +1229,7 @@ export default function CategoriesPage() {
               : insuranceLineOpen ? <>{insuranceLineLabel(insuranceLineType)}<small className="fk-ins-line-sub">
                 All Family • {insuranceLineCount} {insuranceLineCount === 1 ? "Policy" : "Policies"}</small></>
               : insuranceOriginalId ? insuranceGroup?.card.title || "Insurance Records" : vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
-              (memberOriginalsOpen ? memberOriginalGroup?.card.title || state?.healthTitle || "Health Records" : medicalDocumentsOpen ? "Health & Medical" : healthMain ? "Health" : mainCategory?.displayLabel ?? mainCategory?.name ??
+              (memberOriginalsOpen ? memberOriginalGroup?.card.title || state?.healthTitle || "Medical Records" : medicalDocumentsOpen ? "Medical Records" : healthMain ? "Health" : mainCategory?.displayLabel ?? mainCategory?.name ??
                 (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : moneyGroup || section?.[0]))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
@@ -1714,7 +1714,7 @@ export default function CategoriesPage() {
                     onOpen={openPropertyDocuments} originalUrl={healthOriginalUrl} actionsOpen={propertyActionsOpen}
                     closeActions={() => setPropertyActionsOpen(false)}
                     onManage={(item) => canManageDocument(item) ? () => openDocumentProfile(item, true) : undefined} />
-                ) : section?.[0] === "Education & Career" ? (
+                ) : section?.[0] === "Education & Work" ? (
                   <EducationDocuments key={educationMemberId || selectedFamily}
                     journey={educationJourney}
                     selectedMember={educationMemberId} onSelectMember={selectEducationMember}
@@ -1927,7 +1927,7 @@ export default function CategoriesPage() {
                   </button>;
                 })}</> : <div className="fk-cat-doc-icon-grid">
                   {documentSections.map(([name, Icon, theme]) => {
-                    const isInvoiceFolder = name === "Bills & Warranties";
+                    const isInvoiceFolder = name === "Invoice & Warranties";
                     const total = new Set(selectedDocuments
                       .filter((document) => name === vehicleTravelFolder
                         ? classifyVehicleTravelDocument(document, documentSection(document)) : inDocumentSection(document, name))

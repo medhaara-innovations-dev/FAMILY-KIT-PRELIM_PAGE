@@ -82,9 +82,6 @@
 .fk-ins-policy-text small { color: #4d485a; font: 400 11px/1.4 Mulish, sans-serif; overflow-wrap: anywhere; }
 .fk-ins-policy-text b { color: #18151d; font-weight: 600; }
 .fk-ins-empty { margin: 8px 0; color: #4d485a; }
-@media (max-width: 1199px) {
-  .fk-cat-page--documents .fk-cat-content:has(.fk-ins-member-page) { margin-bottom: 0; }
-}
 
 /* Summary tiles that open a policy line. */
 button.fk-ins-tile { margin: 0; border-top: 0; border-right: 0; border-bottom: 0; text-align: left; font: inherit; box-shadow: none; cursor: pointer; }

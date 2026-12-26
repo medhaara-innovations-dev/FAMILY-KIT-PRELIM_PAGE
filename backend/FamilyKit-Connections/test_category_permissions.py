@@ -69,6 +69,26 @@ class CategoryPermissionTests(unittest.TestCase):
         status, _ = self.call("POST /dependent-profiles/document", {"memberId": SELF_PROFILE, "documentId": "scan:first", "action": "share"}, self.peer)
         self.assertEqual(status, 403)
 
+    def test_renamed_folders_match_earlier_names(self):
+        # A grant saved with an earlier folder name still covers documents saved under either name, and is stored and
+        # returned under the current name.
+        self.install_grant()
+        grant = next(row for key, row in self.rows.items())
+        self.assertEqual(set(grant["categoryPermissions"]), {"Education & Work"})
+        self.add_document("Education & Career", "earlier")
+        self.add_document("Education & Work", "current")
+        self.add_document("Legal", "legal")
+        status, result = self.call("POST /dependent-profiles/open", {"memberId": SELF_PROFILE}, self.peer)
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(doc["id"] for doc in result["documents"]), ["scan:current", "scan:earlier"])
+        grant["categoryPermissions"] = {"Bills & Warranties": ["download"], "Legal & Family": []}
+        self.documents.clear()
+        self.add_document("Invoice & Warranties", "bill")
+        self.add_document("Legal", "legal")
+        status, result = self.call("POST /dependent-profiles/open", {"memberId": SELF_PROFILE}, self.peer)
+        self.assertEqual(sorted(doc["id"] for doc in result["documents"]), ["scan:bill", "scan:legal"])
+        self.assertEqual(next(doc for doc in result["documents"] if doc["id"] == "scan:bill")["permissions"], ["download"])
+
     def test_shared_pan_matches_own_record_without_returning_number(self):
         request = self.grant_request()
         request["categoryPermissions"] = {"Identity & Personal": []}

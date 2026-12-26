@@ -567,7 +567,7 @@
   font: 600 15px/1 Poppins, sans-serif;
 }
 
-/* Education & Career — family member documents (screen 1). The header and family strip reuse the page's own classes. */
+/* Education & Work — family member documents (screen 1). The header and family strip reuse the page's own classes. */
 .fk-cat-container:has(.fk-edu-member-page) > .fk-cat-top { display: none; }
 .fk-edu-member-page { display: grid; gap: 10px; }
 /* Span the full width like the page header (the shared glass header would otherwise pin it inside the content padding). */
@@ -622,12 +622,18 @@
 }
 .fk-edu-pick-bar.is-danger { background: color-mix(in srgb, #b42318 8%, #fff); color: #b42318; }
 .fk-edu-pick-bar.is-danger button { border-color: #b42318; color: #b42318; }
+/* Download / Share: pinned to the bottom of the scrolling area, which ends at the top of the bottom navigation. */
 .fk-edu-footer {
   position: sticky; bottom: 0; z-index: 4; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
-  margin: 6px -18px 0; padding: 14px 18px; background: linear-gradient(#f6f5f900, #f6f5f9 14px);
+  margin: 6px -18px 0; padding: 10px 18px 12px; border-top: 1px solid #e6e1f0; background: #f6f5f9; box-shadow: 0 -4px 12px #2d0b840d;
 }
+/* The bar is the last thing on the page, so the list ends right above it; on a short list the page fills the
+   scrolling area and the bar still sits at its bottom, right above the navigation. */
+.fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) { padding-bottom: 0; }
+.fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) :has(.fk-edu-footer) { display: flex; flex-direction: column; flex: 1 0 auto; }
+.fk-cat-page--documents .fk-cat-content .fk-edu-footer { margin-top: auto; }
 .fk-edu-footer > :is(.fk-edu-primary, .fk-edu-secondary, .fk-edu-danger) {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: 999px;
   font: 600 13px/1 Poppins, sans-serif; cursor: pointer;
 }
 .fk-edu-primary { border: 1px solid var(--fk-primary); background: var(--fk-primary); color: #fff; }
@@ -661,11 +667,6 @@
   .fk-edu-footer { padding-inline: 14px; }
 }
 
-/* The app's bottom navigation covers the last 86px on phones and tablets; keep Download/Share above it. */
-@media (max-width: 1199px) {
-  .fk-cat-page--documents .fk-cat-content:has(.fk-edu-member-page) { margin-bottom: 0; }
-  .fk-edu-footer { bottom: 0; padding-bottom: calc(96px + var(--fk-safe-bottom, 0px)); }
-}
 
 /* Document picker pop-up: every action asks which documents first. */
 .fk-edu-picker.fk-document-dialog {
@@ -717,7 +718,7 @@
 }
 .fk-edu-picker-actions > button:disabled { opacity: .55; cursor: not-allowed; }
 
-/* Education & Career — certificate viewer (screen 2). */
+/* Education & Work — certificate viewer (screen 2). */
 .fk-edu-viewer2 {
   width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; inset: 0;
   overflow: hidden; color: #18151d; background: linear-gradient(#efeafc, #f3f0fa 40%, #ece7f8);

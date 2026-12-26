@@ -1,5 +1,6 @@
 """Gemini discovers document fields before FamilyKit applies review and privacy controls."""
 
+import category_names
 import re
 
 import aadhaar_extraction
@@ -119,7 +120,7 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
     reported_type = aadhaar_extraction.text(payload.get("documentType"))
     identity_type = (reported_type or "").casefold()
     kind = safe_heading(reported_type, "Unknown Document")
-    category = payload.get("category")
+    category = category_names.canonical_category(payload.get("category"))
     if not isinstance(category, str) or category not in categories:
         category = "Other Documents"
     subject = payload.get("subject")
@@ -222,7 +223,7 @@ def project(payload, categories, page_count, model, timestamp, run_id=None):
         return extracted, None, filing
     evidence = {"details": details, "subject": filing["subject"], "category": category}
     review, extras = document_recognition.review_fields(
-        evidence, page_count, education=category == "Education & Career", discovery=True)
+        evidence, page_count, education=category == "Education & Work", discovery=True)
     filing.update(candidateSnapshot={"version": "1", "mode": "gemini_discovery", "model": model,
                                      "extractedAt": timestamp, "detectedType": kind,
                                      "passes": [dynamic_fields.candidate_snapshot(evidence, page_count, run_id)]},

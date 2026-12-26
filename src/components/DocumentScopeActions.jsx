@@ -1,3 +1,4 @@
+import { canonicalCategoryPermissions } from "./documentCategoryLabels.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronRight, Download, Eye, Link2, Lock, Share2, Trash2, Pencil, UsersRound, UserRound, X } from "lucide-react";
@@ -112,7 +113,7 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
           memberId: member, recipient, relationship: grant.relationship,
           profileAccess: member === ACCOUNT_PROFILE && !ids.length && !categoryMode ? "none" : grant.profileAccess === "edit" ? "edit" : "view",
           documentAccess: categoryMode ? "categories" : ids.length ? "selected" : "none",
-          documentIds: ids, documentPermissions, categoryPermissions: categoryMode ? grant.categoryPermissions : {},
+          documentIds: ids, documentPermissions, categoryPermissions: categoryMode ? canonicalCategoryPermissions(grant.categoryPermissions) : {},
           excludedDocumentIds: categoryMode ? [...new Set(excluded)] : [], expectedRevision: grant.revision,
         });
         setPermissions({ ...latest, recipients: latest.recipients.map((entry) =>

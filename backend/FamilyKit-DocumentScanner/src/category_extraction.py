@@ -23,15 +23,15 @@ SCHEMAS = {
         (("passengerName", "Passenger name"), ("bookingReference", "Booking reference"),
          ("carrier", "Carrier"), ("origin", "Origin"), ("destination", "Destination"),
          ("departureDate", "Departure date"), ("arrivalDate", "Arrival date"))),
-    "Sale Deed": ("Property & Home", "executed deed transferring ownership of real property",
+    "Sale Deed": ("Property", "executed deed transferring ownership of real property",
         (("buyerName", "Buyer name"), ("sellerName", "Seller name"), ("propertyAddress", "Property address"),
          ("registrationNumber", "Registration number"), ("executionDate", "Execution date"),
          ("registrationDate", "Registration date"), ("salePrice", "Sale price")) + PROPERTY_FIELDS),
-    "Property Tax Receipt": ("Property & Home", "receipt recording a property tax payment",
+    "Property Tax Receipt": ("Property", "receipt recording a property tax payment",
         (("ownerName", "Owner name"), ("propertyAddress", "Property address"),
          ("assessmentNumber", "Assessment number"), ("receiptNumber", "Receipt number"),
          ("paymentDate", "Payment date"), ("taxPeriod", "Tax period"), ("amountPaid", "Amount paid")) + PROPERTY_FIELDS),
-    "Service Receipt": ("Bills & Warranties",
+    "Service Receipt": ("Invoice & Warranties",
         "issued repair or maintenance receipt with service evidence such as labour charges, repair parts, or a complaint or service-job reference, even when headed Cash Receipt",
         (("customerName", "Customer name"), ("supplierName", "Supplier name"),
          ("supplierAddress", "Supplier address"), ("supplierPhone", "Supplier phone"),
@@ -42,25 +42,25 @@ SCHEMAS = {
          ("workPerformed", "Work performed"), ("partsReplaced", "Parts replaced"),
          ("labourCharges", "Labour charges"), ("partsCharges", "Parts charges"),
          ("taxAmount", "Tax"), ("totalAmount", "Total amount"), ("warrantyStatus", "Warranty status"))),
-    "Prescription": ("Health & Records", "clinician's prescription for a named patient",
+    "Prescription": ("Medical Records", "clinician's prescription for a named patient",
         (("patientName", "Patient name"), ("prescriber", "Prescriber"), ("facility", "Facility"),
          ("prescriptionDate", "Prescription date"), ("medications", "Medicines and instructions")) + HEALTH_FIELDS),
-    "Lab Report": ("Health & Records", "issued laboratory report with patient test results",
+    "Lab Report": ("Medical Records", "issued laboratory report with patient test results",
         (("patientName", "Patient name"), ("laboratory", "Laboratory"),
          ("sampleDate", "Sample collection date"), ("reportDate", "Report date"), ("results", "Test results")) + HEALTH_FIELDS),
-    "Discharge Summary": ("Health & Records", "hospital discharge summary for a named patient",
+    "Discharge Summary": ("Medical Records", "hospital discharge summary for a named patient",
         (("patientName", "Patient name"), ("facility", "Hospital"), ("treatingDoctor", "Treating doctor"),
          ("admissionDate", "Admission date"), ("dischargeDate", "Discharge date"),
          ("diagnoses", "Diagnoses"), ("procedures", "Procedures performed"),
          ("medications", "Discharge medicines"), ("dischargeInstructions", "Discharge instructions"),
          ("followUpDate", "Follow-up date"), ("followUpInstructions", "Follow-up instructions")) + HEALTH_FIELDS),
-    "Medical Report": ("Health & Records", "patient medical report that is not a prescription, lab report, or discharge summary",
+    "Medical Report": ("Medical Records", "patient medical report that is not a prescription, lab report, or discharge summary",
         (("patientName", "Patient name"), ("facility", "Provider"),
          ("reportDate", "Report date"), ("findings", "Printed findings")) + HEALTH_FIELDS),
-    "Affidavit": ("Legal & Family", "sworn or affirmed declaration",
+    "Affidavit": ("Legal", "sworn or affirmed declaration",
         (("deponentName", "Deponent name"), ("documentTitle", "Document title"),
          ("executionDate", "Execution date"), ("referenceNumber", "Reference number"))),
-    "Agreement": ("Legal & Family", "agreement identifying its parties and terms",
+    "Agreement": ("Legal", "agreement identifying its parties and terms",
         (("firstParty", "First party"), ("otherParties", "Other parties"),
          ("documentTitle", "Document title"), ("executionDate", "Execution date"),
          ("referenceNumber", "Reference number"))),
@@ -106,11 +106,11 @@ def prompt(kind):
         + ("Keep the printed property ID, tax assessment number, Khata number and registration number distinct. "
            "Copy the area with its printed unit. Use only the explicitly stated sale consideration for salePrice. "
            "Do not substitute assessed value, tax, fees or a receipt payment for the sale price. "
-           if category == "Property & Home" else "")
+           if category == "Property" else "")
         + ("Only copy measurements, allergies, reactions and existing conditions explicitly attributed to this patient. "
            "Keep measurement units as printed. Omit negative or uncertain allergy and condition entries. "
            "Never infer a diagnosis or allergy from medicines, procedures, symptoms or lab flags. "
-           "Keep admission, discharge and follow-up dates separate. " if category == "Health & Records" else "")
+           "Keep admission, discharge and follow-up dates separate. " if category == "Medical Records" else "")
         + (
             "Read the supplier and customer blocks separately. The only permitted contact detail is "
             "supplierPhone. Copy the phone number explicitly printed for the supplier or service centre, "
@@ -146,7 +146,7 @@ def project(kind, payload):
             label = re.sub(r"\s*\(\s*[A-Z](?:\s*\+\s*[A-Z])+\s*\)\s*$", "", label, flags=re.I).strip()
         if label and (SENSITIVE.search(label) or AADHAAR.search(label)):
             label = None
-        lines = raw.splitlines()[:60] if category == "Health & Records" and field in {"medications", "results"} else [raw]
+        lines = raw.splitlines()[:60] if category == "Medical Records" and field in {"medications", "results"} else [raw]
         for line in lines:
             value = text(line)
             if (not value or SENSITIVE.search(value) or AADHAAR.search(value)

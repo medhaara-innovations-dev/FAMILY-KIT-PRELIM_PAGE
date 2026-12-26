@@ -66,7 +66,7 @@ class GeminiDiscoveryTests(unittest.TestCase):
         self.assertEqual(shown, extracted)
 
     def project(self, payload):
-        return gemini_discovery.project(payload, {"Education & Career", "Identity & Personal"}, 2,
+        return gemini_discovery.project(payload, {"Education & Work", "Identity & Personal"}, 2,
                                         "gemini-test", "timestamp", "run")
 
     def test_unknown_layout_preserves_printed_labels_and_holder_for_matching(self):

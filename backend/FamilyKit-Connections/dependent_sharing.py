@@ -18,24 +18,41 @@ PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobi
 DOCUMENT_MODES = {"none", "selected", "existing", "future", "categories"}
 SELF_PROFILE = "PROFILE#SELF"
 DOCUMENT_ACTIONS = {"download", "share", "edit", "delete"}
-CATEGORY_SCOPES = {"Identity & Personal", "Education & Career", "Money", "Insurance",
-                   "Bills & Warranties", "Warranties", "Property & Home", "Health & Records",
-                   "Legal & Family", "Vehicle & Travel", "Other Documents", "Nominees"}
+CATEGORY_SCOPES = {"Identity & Personal", "Education & Work", "Money", "Insurance",
+                   "Invoice & Warranties", "Warranties", "Property", "Medical Records",
+                   "Legal", "Vehicle & Travel", "Other Documents", "Nominees"}
+
+# Documents and permissions saved before the folders were renamed (and older app versions) carry the earlier names;
+# they are read as the current names here and nowhere else.
+EARLIER_CATEGORY_NAMES = {
+    "Bills & Warranties": "Invoice & Warranties", "Education & Career": "Education & Work", "Property & Home": "Property",
+    "Health & Records": "Medical Records", "Legal & Family": "Legal",
+    "Finance": "Money", "Finance & Tax": "Money", "Finance and Tax": "Money",
+}
 
 
-LEGACY_MONEY_CATEGORIES = {"Finance", "Finance & Tax", "Finance and Tax"}
+def canonical_category(value):
+    return EARLIER_CATEGORY_NAMES.get(value, value) if isinstance(value, str) else value
+
+
+def canonical_permissions(permissions):
+    if not isinstance(permissions, dict):
+        return permissions
+    merged = {}
+    for key, levels in permissions.items():
+        name = canonical_category(key)
+        merged[name] = sorted(set(merged[name]) | set(levels)) if name in merged and isinstance(levels, list) else levels
+    return merged
 
 
 def category_scope(doc):
-    category = doc.get("category")
-    if category in LEGACY_MONEY_CATEGORIES:
-        category = "Money"
+    category = canonical_category(doc.get("category"))
     subtype = doc.get("subcategory", "").strip().lower()
     if category == "Vehicles" or (category in (None, "Other Documents") and subtype == "vehicle registration"):
         return "Vehicle & Travel"
     if category == "Family" and subtype in {"ration card", "rice card", "birth certificate"}:
-        return "Legal & Family"
-    if category == "Bills & Warranties" and re.search(r"\b(?:warrant(?:y|ies)|invoice|receipt)\b", subtype):
+        return "Legal"
+    if category == "Invoice & Warranties" and re.search(r"\b(?:warrant(?:y|ies)|invoice|receipt)\b", subtype):
         return "Warranties"
     if category == "Identity & Personal" and subtype not in {
         "aadhaar card", "aadhar card", "aadhar", "aadhaar", "birth certificate", "caste certificate",
@@ -48,7 +65,7 @@ def category_scope(doc):
 
 def document_actions(grant, doc):
     return grant.get("documentPermissions", {}).get(doc["id"],
-        grant.get("categoryPermissions", {}).get(category_scope(doc), []))
+        canonical_permissions(grant.get("categoryPermissions", {})).get(category_scope(doc), []))
 
 
 def json_profile(item):
@@ -136,8 +153,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                     if blob.get("objectKey") != object_key or not object_key or blob.get("refCount", 0) < 1:
                         continue
                 yield {"id": f"{source}:{doc_id}", "fileName": item["fileName"],
-                       **{field: item[field] for field in ("category", "subcategory")
-                          if isinstance(item.get(field), str) and item[field]},
+                       **{field: canonical_category(item[field]) if field == "category" else item[field]
+                          for field in ("category", "subcategory") if isinstance(item.get(field), str) and item[field]},
                        "createdAt": item.get("createdAt", ""), "bucket": bucket, "key": object_key}
 
     def document_list(owner, member_id, grant=None):
@@ -147,7 +164,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         excluded = set(grant.get("excludedDocumentIds", [])) if grant else set()
         return [item for item in projected_documents(owner, member_id)
                 if not grant or (item["id"] not in excluded and (grant["documentAccess"] == "future" or item["id"] in selected
-                or (grant["documentAccess"] == "categories" and category_scope(item) in grant.get("categoryPermissions", {}))))]
+                or (grant["documentAccess"] == "categories" and category_scope(item) in canonical_permissions(grant.get("categoryPermissions", {})))))]
 
     def activity(owner, member_id):
         audit = get(f"DEPENDENT-HISTORY#{owner}#{member_id}") or {}
@@ -278,7 +295,8 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
                 "supportsDocumentActions": True,
                 "recipients": [{"id": "connected", "name": (profile(peer) or {}).get("yourName") or "Connected member",
                                 "revision": (current or {}).get("revision", ""),
-                                **{field: current[field] for field in ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "categoryPermissions", "excludedDocumentIds", "relationship") if current and field in current}}],
+                                **{field: canonical_permissions(current[field]) if field == "categoryPermissions" else current[field]
+                                   for field in ("profileAccess", "documentAccess", "documentIds", "documentPermissions", "categoryPermissions", "excludedDocumentIds", "relationship") if current and field in current}}],
                 "documents": [{k: doc[k] for k in ("id", "fileName", "category", "subcategory") if k in doc} for doc in document_list(user, member_id)],
                 "activity": activity(user, member_id),
             })
@@ -320,7 +338,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             document_permissions = {doc_id: actions for doc_id, actions in (current or {}).get("documentPermissions", {}).items()
                                     if doc_id in ids}
         document_permissions = {doc_id: sorted(set(actions)) for doc_id, actions in document_permissions.items()}
-        category_permissions = body.get("categoryPermissions", {})
+        category_permissions = canonical_permissions(body.get("categoryPermissions", {}))
         if (not isinstance(category_permissions, dict) or not category_permissions.keys() <= CATEGORY_SCOPES
                 or any(not isinstance(level, list) or any(not isinstance(action, str) or action not in DOCUMENT_ACTIONS for action in level)
                        for level in category_permissions.values())

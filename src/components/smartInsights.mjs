@@ -95,7 +95,7 @@ function compareRecords(person, records, add) {
       }
       continue;
     }
-    if (!["Identity & Personal", "Education & Career"].includes(documentSection(item)) &&
+    if (!["Identity & Personal", "Education & Work"].includes(documentSection(item)) &&
         type !== "Birth Certificate" && type !== "Driving Licence") continue;
     if (["Bank Accounts", "Bank Passbook", "Ration Card"].includes(type)) continue;
     observe("Name", name, record);

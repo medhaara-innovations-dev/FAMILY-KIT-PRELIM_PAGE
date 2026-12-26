@@ -11,7 +11,7 @@ test("includes today through day 30 across years without a three-item limit", ()
     [today,"2026-12-25","2026-12-29","2027-01-23"]);
 });
 test("combines premiums and unpaid bills, suppresses duplicate calendar reminders", () => {
-  const bill = {documentId:"b", title:"Electricity", category:"Bills & Warranties", extracted:{dueDate:"23/01/2027"}};
+  const bill = {documentId:"b", title:"Electricity", category:"Invoice & Warranties", extracted:{dueDate:"23/01/2027"}};
   const docs = [bill, {...bill,customFields:[{id:"familykit-bill-paid-date"}]},
     {...bill,extracted:{dueDate:"24/01/2027"}}, {documentId:"p",title:"Insurance",category:"Insurance",
     extracted:{policy:{nextPremiumDueDate:"2027-01-01", expiryDate:"2028-01-01"}}}];

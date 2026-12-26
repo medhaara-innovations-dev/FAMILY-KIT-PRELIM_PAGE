@@ -74,7 +74,7 @@ def candidate_snapshot(result, page_count, run_id=None, pass_index=0):
         if value is None or value == "":
             return
         exam_candidate = (
-            result.get("category") == "Education & Career"
+            result.get("category") == "Education & Work"
             and safe_exam_candidate(label, value, semantic)
             and (not row.get("printedLabel") or safe_exam_candidate(row["printedLabel"], value, semantic))
         )
@@ -135,7 +135,7 @@ def candidate_snapshot(result, page_count, run_id=None, pass_index=0):
                 scope = "person"
             if scope == "person" and "personRef" not in field:
                 field["personAssociation"] = "needs_review"
-            if (scope == "document" and result.get("category") == "Education & Career"
+            if (scope == "document" and result.get("category") == "Education & Work"
                     and printed and key(printed) in {"candidate name", "student name", "date of birth"}):
                 scope = "person"
             field.update(extraction_fields.field_metadata(

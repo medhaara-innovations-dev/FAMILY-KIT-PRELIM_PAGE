@@ -6,7 +6,7 @@ import re
 
 from driving_licence_extraction import printed_date, text
 
-CATEGORY = "Education & Career"
+CATEGORY = "Education & Work"
 OTHER = "Other Education Document"
 MARKS = "Marks Memo"
 RANK = "Rank Card"
@@ -40,7 +40,7 @@ ALIASES = {"transfer certificate tc": "Transfer Certificate", "tc": "Transfer Ce
            "original degree certificate": "Original Degree", "degree certificate": "Original Degree",
            "consolidated marks memo": MARKS, "transcript": MARKS, "entrance exam rank card": RANK,
            "pc": "Provisional Certificate", "ph d certificate": "Ph.D. Certificate"}
-IDENTIFICATION = """When a document is an academic education record, return category Education & Career
+IDENTIFICATION = """When a document is an academic education record, return category Education & Work
 and identify its exact document type. Distinguish academic records from career records such as resumes
 and offer letters. Use the title, issuing institution, wording and visible structure across all layouts.
 For an academic record return only category, documentType and typeKey in this identification pass.

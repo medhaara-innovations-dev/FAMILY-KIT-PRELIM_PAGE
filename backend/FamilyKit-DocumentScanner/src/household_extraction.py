@@ -6,7 +6,7 @@ import re
 from document_duplicates import normalize
 from driving_licence_extraction import printed_date, text
 
-CATEGORY = "Bills & Warranties"
+CATEGORY = "Invoice & Warranties"
 INVOICE = "Purchase Invoice"
 SERVICE = "Service Receipt"
 MANUFACTURER = "Manufacturer Warranty"

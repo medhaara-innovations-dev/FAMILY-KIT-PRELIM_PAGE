@@ -13,7 +13,7 @@ import { readEntry } from "./VehicleServiceHistory.jsx";
 import { buildInsights, savedRecords } from "./smartInsights.mjs";
 import { documentSection, identityType } from "./savedDocumentRoute.mjs";
 
-const sections = new Set(["Identity & Personal", "Education & Career", "Insurance", "Vehicle & Travel", "Legal & Family"]);
+const sections = new Set(["Identity & Personal", "Education & Work", "Insurance", "Vehicle & Travel", "Legal"]);
 
 export async function loadSmartInsights(signal) {
   const token = await getValidAccessToken();

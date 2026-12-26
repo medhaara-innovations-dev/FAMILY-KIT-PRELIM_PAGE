@@ -23,7 +23,7 @@ class CategoryExtractionTests(TestCase):
         }}
         result, _, filing = category_extraction.project("Service Receipt", payload)
         self.assertEqual(filing["subject"]["name"], "Demo Customer")
-        self.assertEqual(filing["category"], "Bills & Warranties")
+        self.assertEqual(filing["category"], "Invoice & Warranties")
         self.assertEqual([row["fieldKey"] for row in result["details"]], [
             "customerName", "supplierName", "supplierPhone", "receiptNumber", "labourCharges", "partsCharges", "totalAmount",
         ])
