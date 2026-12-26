@@ -11209,6 +11209,7 @@ html[data-motion] .fk-preview-announcement-track { animation: fk-preview-ticker 
     background: var(--yellow);
     color: var(--fk-preview-purple);
   }
+  .fk-landing-nav-preview .fk-preview-login:hover { border-color: #EFFF94; background: #EFFF94; }
   .fk-preview-join:hover { background: #3d2184; }
   .fk-preview-links > a:not(.fk-preview-join):hover::after { transform: scaleX(1); }
 }
