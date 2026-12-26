@@ -202,7 +202,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   }
   return <section ref={gallery} className="fk-education-gallery fk-education-gallery-page" aria-labelledby="fk-education-title">
     <header className="fk-education-header">
-      <button type="button" aria-label="Back to Education and Career" onClick={onClose}><ArrowLeft size={20} /></button>
+      <button type="button" aria-label="Back to Education and Work" onClick={onClose}><ArrowLeft size={20} /></button>
       <h2 id="fk-education-title">{career ? "Career Documents" : "Education Documents"}</h2>
       {!identityStyle && <button type="button" aria-label="More actions" aria-haspopup="dialog"
         onClick={() => galleryActions.current?.showModal()}><MoreVertical size={20} /></button>}
