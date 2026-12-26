@@ -46,9 +46,10 @@ class CategoryPermissionTests(unittest.TestCase):
                 "categoryPermissions": {"Education & Career": ["download", "edit", "delete"]},
                 "documentIds": [], "documentPermissions": {}, "expectedRevision": ""}
 
-    def add_document(self, category, doc_id):
+    def add_document(self, category, doc_id, subcategory=None):
         self.documents.append({"documentId": doc_id, "memberId": SELF_PROFILE, "fileName": "test.pdf", "category": category,
-                               "objectKey": f"documents/{self.owner}/{doc_id}"})
+                               "objectKey": f"documents/{self.owner}/{doc_id}",
+                               **({"subcategory": subcategory} if subcategory else {})})
 
     def install_grant(self):
         status, _ = self.call("POST /dependent-profiles/grant", self.grant_request())
@@ -88,6 +89,29 @@ class CategoryPermissionTests(unittest.TestCase):
         status, result = self.call("POST /dependent-profiles/open", {"memberId": SELF_PROFILE}, self.peer)
         self.assertEqual(sorted(doc["id"] for doc in result["documents"]), ["scan:bill", "scan:legal"])
         self.assertEqual(next(doc for doc in result["documents"] if doc["id"] == "scan:bill")["permissions"], ["download"])
+
+    def test_bills_have_their_own_scope_and_earlier_grants_still_cover_them(self):
+        request = self.grant_request()
+        request["categoryPermissions"] = {"Bills & Renewals": ["download"], "Warranties": []}
+        status, _ = self.call("POST /dependent-profiles/grant", request)
+        self.assertEqual(status, 200)
+        grant = self.transactions[-1][-1]["Put"]["Item"]
+        self.rows[grant["pk"]] = grant
+        self.assertEqual(set(grant["categoryPermissions"]), {"Bills & Renewals", "Warranties"})
+        self.add_document("Bills & Warranties", "bill", "Electricity Bill")
+        self.add_document("Invoice & Warranties", "invoice", "Purchase Invoice")
+        self.add_document("Invoice & Warranties", "warranty", "Manufacturer Warranty")
+        cases = [
+            ({"Bills & Warranties": ["download"]}, {"scan:bill": ["download"]}),
+            ({"Bills & Renewals": ["share"]}, {"scan:bill": ["share"]}),
+            ({"Bills & Renewals": [], "Invoice & Warranties": ["share"]}, {"scan:bill": []}),
+            ({"Warranties": ["download"]}, {"scan:invoice": ["download"], "scan:warranty": ["download"]}),
+        ]
+        for permissions, expected in cases:
+            grant["categoryPermissions"] = permissions
+            status, result = self.call("POST /dependent-profiles/open", {"memberId": SELF_PROFILE}, self.peer)
+            self.assertEqual(status, 200)
+            self.assertEqual({doc["id"]: doc["permissions"] for doc in result["documents"]}, expected, permissions)
 
     def test_shared_pan_matches_own_record_without_returning_number(self):
         request = self.grant_request()

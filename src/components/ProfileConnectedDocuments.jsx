@@ -1,3 +1,4 @@
+import { isRecurringBill } from "./savedDocumentRoute.mjs";
 import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -15,7 +16,7 @@ import { documentGrantActions } from "./documentAccess.js";
 import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 
 const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
-  "Property", "Medical Records", "Legal", "Invoice & Warranties", "Other Documents", "Vehicle & Travel"];
+  "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents", "Vehicle & Travel"];
 const NO_GRANTS = [];
 const profileShortcuts = [["Documents", IdCard], ["Education", BookOpen], ["Money", Landmark], ["Insurance", ShieldCheck]];
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
@@ -25,7 +26,8 @@ const documentTitle = (item) => {
     ? compactEducationTitle(caption) : caption) || item.fileName;
 };
 const accessFor = (grants, item) => grants.filter(grant => documentGrantActions(grant, item) !== null);
-const displayCategory = ({ category, subcategory }) => category === "Vehicles" ? "Vehicle & Travel"
+const displayCategory = ({ category, subcategory }) => isRecurringBill({ category, subcategory }) ? "Bills & Renewals"
+  : category === "Vehicles" ? "Vehicle & Travel"
   : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Legal"
   : categories.includes(canonicalCategory(category)) ? canonicalCategory(category) : "Other Documents";
 

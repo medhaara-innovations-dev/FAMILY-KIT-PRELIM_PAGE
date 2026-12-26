@@ -21,6 +21,17 @@ class CategoryNamesTests(unittest.TestCase):
         for value in ("Invoice & Warranties", "Identity & Personal", "Vehicles", "Family", "Other Documents", "", None):
             self.assertEqual(category_names.canonical_category(value), value)
 
+    def test_recurring_bills_file_in_bills_and_renewals(self):
+        for kind in ("Electricity Bill", "Water Bill", "Broadband Bill", "DTH Recharge", "OTT Subscription",
+                     "Society Maintenance", "Utility Bill"):
+            for category in ("Invoice & Warranties", "Bills & Warranties"):
+                self.assertEqual(category_names.filing_category(category, kind), "Bills & Renewals", kind)
+        for kind in ("Purchase Invoice", "Tax Invoice", "Manufacturer Warranty", "AMC Contract", "Service Receipt",
+                     "Mobile Phone Purchase Invoice", "Invoice", "Warranty"):
+            self.assertEqual(category_names.filing_category("Invoice & Warranties", kind), "Invoice & Warranties", kind)
+        self.assertEqual(category_names.filing_category("Property", "Water Bill"), "Property")
+        self.assertEqual(category_names.filing_category("Bills & Renewals", None), "Bills & Renewals")
+
     def test_earlier_names_appear_only_in_the_lookup(self):
         for path in SOURCE.glob("*.py"):
             if path.name == "category_names.py":

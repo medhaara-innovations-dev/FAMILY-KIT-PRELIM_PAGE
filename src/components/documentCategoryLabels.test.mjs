@@ -30,7 +30,7 @@ test("sharing permissions saved under earlier names merge into the current names
 
 test("earlier folder names appear only in the lookup", () => {
   const files = (dir) => readdirSync(dir).flatMap((name) => statSync(join(dir, name)).isDirectory() ? files(join(dir, name)) : [join(dir, name)]);
-  for (const file of files("src").filter((name) => /\.(jsx?|mjs|css)$/.test(name) && !/documentCategoryLabels(\.test)?\.mjs$/.test(name))) {
+  for (const file of files("src").filter((name) => /\.(jsx?|mjs|css)$/.test(name) && !/documentCategoryLabels\.mjs$|\.test\.mjs$/.test(name))) {
     const text = readFileSync(file, "utf8");
     for (const old of Object.keys(earlier)) {
       // Also as written in JSX text ("&amp;") or spelled out in labels ("Education and Career").

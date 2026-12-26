@@ -1,6 +1,9 @@
 import { canonicalCategoryPermissions } from "./documentCategoryLabels.mjs";
 import { documentSection } from "./savedDocumentRoute.mjs";
 
+const scopeLevels = (permissions, scope) => scope === "Bills & Renewals" && !permissions?.[scope]
+  ? permissions?.["Invoice & Warranties"] : permissions?.[scope];
+
 export const actions = ["download", "share", "edit", "delete"];
 export function categoryScope(doc) {
   if (doc.category === "Nominees") return "Nominees";
@@ -13,7 +16,7 @@ export function documentGrantActions(grant, file) {
   const id = file.id || `${file.scanStatus ? "scan" : "upload"}:${file.documentId}`;
   if (grant.excludedDocumentIds?.includes(id)) return null;
   if (grant.documentAccess === "future" || (["selected", "existing", "categories"].includes(grant.documentAccess) && grant.documentIds?.includes(id))) return grant.documentPermissions?.[id] || [];
-  if (grant.documentAccess === "categories") return canonicalCategoryPermissions(grant.categoryPermissions)?.[categoryScope(file)] ?? null;
+  if (grant.documentAccess === "categories") return scopeLevels(canonicalCategoryPermissions(grant.categoryPermissions), categoryScope(file)) ?? null;
   return null;
 }
 

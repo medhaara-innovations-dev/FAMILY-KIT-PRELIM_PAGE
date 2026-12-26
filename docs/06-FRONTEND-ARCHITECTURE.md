@@ -122,6 +122,8 @@ The upload and image pickers read selected files into memory before preview. The
 
 The main Invoice & Warranties tile opens the household device list. Each linked device opens its product details and original files. Documents → Invoice & Warranties lists the individual originals. The views read the same saved scans and use the selected family filter.
 
+Bills & Renewals and Invoice & Warranties are separate Documents folders. Bills & Renewals holds recurring payments (electricity, water, gas, internet, mobile, recharges, DTH, subscriptions and society maintenance) and opens with the main Bills & Renewals category. Invoice & Warranties holds one-time purchases (purchase and tax invoices, warranties, extended warranties, AMCs and service records) and belongs to the main Invoice & Warranties category. Both kinds were once filed in one folder, so `isRecurringBill()` in `savedDocumentRoute.mjs` moves a document saved in Invoice & Warranties whose type names a bill, and no purchase or warranty, into Bills & Renewals. Old Bills & Renewals links that named the Invoice & Warranties folder open Bills & Renewals. Home reminders open bills in Bills & Renewals and invoices in their own folder.
+
 Product cards display a single-line heading and prefer the scanner's concise product summary. The original product description stays in the extracted details.
 
 Linked service receipts appear in a product's originals and Service history. Review offers existing products under the selected profile for manual linking. A single-product invoice or warranty can also create a product record in review. Repair charges appear separately from purchase amounts.

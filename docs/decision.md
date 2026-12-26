@@ -270,3 +270,9 @@ Replaces:
 - **Why** — The app showed renamed labels but kept the earlier names as keys, so some screens (member profile documents, access permissions) still showed the earlier names. Translating on read avoids a data migration and keeps older app versions and saved links working.
 - **Replaces** — Display-only label mapping in `documentCategoryLabels.mjs` and the separate label list in Access & Permissions.
 
+## Bills & Renewals and Invoice & Warranties are separate folders
+
+- **Date** — 2026-12-26
+- **Decision** — Recurring bills (electricity, water, gas, internet, mobile, recharges, DTH, subscriptions, society maintenance) file under a Bills & Renewals Documents folder linked to the main Bills & Renewals category. Purchase invoices, warranties, AMCs and service records stay in Invoice & Warranties, linked to the main Invoice & Warranties category. Existing documents are classified on read by their document type, and sharing permissions saved before the split keep covering bills through their Invoice & Warranties entry.
+- **Why** — One combined folder made the main Bills & Renewals list show purchase invoices as unpaid bills (with Mark as paid), and mixed product warranties with monthly bills. Classifying on read needs no rescans or data migration, and does not change what any existing connection can see.
+- **Replaces** — The single Invoice & Warranties folder (earlier Bills & Warranties) for both bills and purchases.

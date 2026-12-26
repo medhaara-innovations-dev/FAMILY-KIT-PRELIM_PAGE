@@ -19,7 +19,7 @@ DOCUMENT_MODES = {"none", "selected", "existing", "future", "categories"}
 SELF_PROFILE = "PROFILE#SELF"
 DOCUMENT_ACTIONS = {"download", "share", "edit", "delete"}
 CATEGORY_SCOPES = {"Identity & Personal", "Education & Work", "Money", "Insurance",
-                   "Invoice & Warranties", "Warranties", "Property", "Medical Records",
+                   "Bills & Renewals", "Invoice & Warranties", "Warranties", "Property", "Medical Records",
                    "Legal", "Vehicle & Travel", "Other Documents", "Nominees"}
 
 # Documents and permissions saved before the folders were renamed (and older app versions) carry the earlier names;
@@ -45,6 +45,33 @@ def canonical_permissions(permissions):
     return merged
 
 
+# Bills & Renewals holds recurring payments (electricity, water, gas, internet, mobile, recharges, DTH, subscriptions,
+# society maintenance); Invoice & Warranties holds one-time purchases (invoices, warranties, AMCs, service records).
+# Both were filed together before, so a document in Invoice & Warranties whose type names a bill is a bill.
+# The same rule runs in the web app (savedDocumentRoute.mjs) and the scanner (category_names.py).
+PURCHASE_TYPE = re.compile(r"\b(?:warrant(?:y|ies)|guarantee|amc|annual maintenance contract|tax invoice|purchase|"
+                           r"service (?:receipt|record|report)|repair|job card)\b", re.I)
+BILL_TYPE = re.compile(r"\b(?:bills?|electricity|power|water|gas|lpg|broadband|internet|wi[ -]?fi|fib(?:er|re)|mobile|"
+                       r"postpaid|prepaid|recharge|top[ -]?up|dth|cable tv|subscriptions?|society maintenance|"
+                       r"maintenance charges?|utility)\b", re.I)
+
+
+def is_recurring_bill(category, document_type):
+    category = canonical_category(category)
+    if category == "Bills & Renewals":
+        return True
+    text = document_type if isinstance(document_type, str) else ""
+    return category == "Invoice & Warranties" and not PURCHASE_TYPE.search(text) and bool(BILL_TYPE.search(text))
+
+
+def scope_levels(permissions, scope):
+    """Permissions saved before Bills & Renewals had its own folder covered bills through Invoice & Warranties."""
+    permissions = canonical_permissions(permissions) or {}
+    if scope == "Bills & Renewals" and scope not in permissions:
+        return permissions.get("Invoice & Warranties")
+    return permissions.get(scope)
+
+
 def category_scope(doc):
     category = canonical_category(doc.get("category"))
     subtype = doc.get("subcategory", "").strip().lower()
@@ -52,6 +79,8 @@ def category_scope(doc):
         return "Vehicle & Travel"
     if category == "Family" and subtype in {"ration card", "rice card", "birth certificate"}:
         return "Legal"
+    if is_recurring_bill(category, doc.get("subcategory")):
+        return "Bills & Renewals"
     if category == "Invoice & Warranties" and re.search(r"\b(?:warrant(?:y|ies)|invoice|receipt)\b", subtype):
         return "Warranties"
     if category == "Identity & Personal" and subtype not in {
@@ -65,7 +94,7 @@ def category_scope(doc):
 
 def document_actions(grant, doc):
     return grant.get("documentPermissions", {}).get(doc["id"],
-        canonical_permissions(grant.get("categoryPermissions", {})).get(category_scope(doc), []))
+        scope_levels(grant.get("categoryPermissions", {}), category_scope(doc)) or [])
 
 
 def json_profile(item):
@@ -164,7 +193,7 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
         excluded = set(grant.get("excludedDocumentIds", [])) if grant else set()
         return [item for item in projected_documents(owner, member_id)
                 if not grant or (item["id"] not in excluded and (grant["documentAccess"] == "future" or item["id"] in selected
-                or (grant["documentAccess"] == "categories" and category_scope(item) in canonical_permissions(grant.get("categoryPermissions", {})))))]
+                or (grant["documentAccess"] == "categories" and scope_levels(grant.get("categoryPermissions", {}), category_scope(item)) is not None)))]
 
     def activity(owner, member_id):
         audit = get(f"DEPENDENT-HISTORY#{owner}#{member_id}") or {}

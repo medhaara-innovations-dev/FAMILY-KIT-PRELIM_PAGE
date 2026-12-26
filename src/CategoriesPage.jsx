@@ -230,7 +230,8 @@ export const documentSections = [
   ["Education & Work", GraduationCap, "Education"],
   ["Money", MoneyIcon, "Money"],
   ["Insurance", HandHeart, "Insurance"],
-  ["Invoice & Warranties", ReceiptText, "Bills & Renewals"],
+  ["Bills & Renewals", ReceiptText, "Bills & Renewals"],
+  ["Invoice & Warranties", BadgeCheck, "Warranties"],
   ["Property", Houses, "Property"],
   ["Medical Records", HeartPulse, "Health & Reports"],
   ["Legal", Scale, "Legal"],
@@ -318,7 +319,10 @@ export default function CategoriesPage() {
   const { pathname, search: locationSearch, state } = useLocation();
   const documentsOpen = pathname === "/documents";
   const [params, setParams] = useSearchParams();
-  const section = documentSections.find(([name]) => name === canonicalCategory(params.get("section")));
+  // Before Bills & Renewals had its own folder, the main Bills & Renewals category opened the combined folder.
+  const requestedSection = canonicalCategory(params.get("section"));
+  const section = documentSections.find(([name]) => name === (requestedSection === "Invoice & Warranties" &&
+    params.get("category") === "1" ? "Bills & Renewals" : requestedSection));
   const mainCategory = documentsOpen && params.get("category") === "1"
     ? categories.find(({ name, route }) => !route && name === section?.[2]) : null;
   const vehicleTravelOpen = documentsOpen && !mainCategory && section?.[0] === vehicleTravelFolder;

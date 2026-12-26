@@ -17,6 +17,9 @@ import { accessChanged, actions, categoryScope, savedAccess, setAction } from ".
 import "./AccessPermissionsPanel.css";
 import "./AccessPermissionsDetail.css";
 
+// Permissions saved before the split covered bills through the combined Invoice & Warranties folder.
+const withBillsScope = (rules) => rules["Invoice & Warranties"] && !rules["Bills & Renewals"]
+  ? { ...rules, "Bills & Renewals": rules["Invoice & Warranties"] } : rules;
 const groups = [
   ["Personal", ["Documents", "Education", "Health & Reports"]],
   ["Financial", ["Bills & Renewals", "Money", "Insurance"]],
@@ -101,7 +104,7 @@ function ConnectedAccountSelection({ owners, documents, connected, onContinue, o
 
 function accessDraft(entry) {
   const grant = entry.access.recipients.find(item => item.id === CONNECTED_PROFILE_ID);
-  const rules = grant.documentAccess === "future" ? Object.fromEntries(categoryKeys.map(key => [key, []])) : canonicalCategoryPermissions(grant.categoryPermissions) || {};
+  const rules = grant.documentAccess === "future" ? Object.fromEntries(categoryKeys.map(key => [key, []])) : withBillsScope(canonicalCategoryPermissions(grant.categoryPermissions) || {});
   const available = new Set(entry.access.documents.map(file => file.id));
   return { rules, files: grant.documentAccess === "future" ? Object.fromEntries(Object.entries(grant.documentPermissions || {}).filter(([id]) => available.has(id))) : savedAccess(grant, entry.access.documents),
     excluded: (grant.excludedDocumentIds || []).filter(id => entry.access.documents.some(file => file.id === id)) };
@@ -210,7 +213,7 @@ function MemberAccess({ member, entries, documentsOpen, openDocuments, onSaved }
     const isDocuments = name === "Documents";
     const section = documentsOpen ? name : documentSections.find(([, , theme]) => theme === name)?.[0];
     let scope = isDocuments ? categoryKeys.filter(key => key !== "Nominees") : [section || name];
-    if (documentsOpen && name === "Invoice & Warranties") scope = [name, "Warranties"];
+    if (section === "Invoice & Warranties") scope = [section, "Warranties"];
     const content = <><span style={{ color, background }}><Icon size={19} aria-hidden="true" /></span>{label}</>;
     return <div key={name} className="fk-access-row">
       {isDocuments ? <button className="fk-access-label" onClick={openDocuments}>

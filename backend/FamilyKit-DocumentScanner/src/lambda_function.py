@@ -97,7 +97,7 @@ DOCUMENT_TYPES = {
     "Medical Report": ("Medical Records", ("Patient name", "Provider", "Report date", "Test name", "Reported result")),
     "Prescription": ("Medical Records", ("Patient name", "Prescriber", "Prescription date", "Prescribed medicines", "Printed directions")),
     "Legal Agreement": ("Legal", ("Parties", "Agreement type", "Effective date", "Expiry date", "Reference")),
-    "Utility Bill": ("Invoice & Warranties", ("Customer name", "Provider", "Billing period", "Amount due", "Due date")),
+    "Utility Bill": ("Bills & Renewals", ("Customer name", "Provider", "Billing period", "Amount due", "Due date")),
     "Invoice": ("Invoice & Warranties", ("Buyer", "Seller", "Invoice number", "Invoice date", "Total", "Due date")),
     "Warranty": ("Invoice & Warranties", ("Product", "Provider", "Purchase date", "Warranty end date", "Reference")),
 }
@@ -1138,7 +1138,7 @@ def extract(content, mime, run=None):
     if academic := route_academic_document(media, category_names.canonical_category(safe_text(value.get("category"))), type_key, document_type):
         return academic
     category, allowed_fields = DOCUMENT_TYPES.get(type_key, (category_names.canonical_category(safe_text(value.get("category"))), ()))
-    category = category_names.canonical_category(category)
+    category = category_names.filing_category(category, type_key if type_key in DOCUMENT_TYPES else document_type)
     category = category if category in DOCUMENT_CATEGORIES else "Other Documents"
     is_policy = category == "Insurance" and (type_key in DOCUMENT_TYPES or bool(re.search(r"insurance|policy", document_type, re.I)))
     subject = named_fields(value.get("subject"), ("name", "dateOfBirth"))
@@ -1563,7 +1563,8 @@ def scan(item):
 
 
 DOCUMENT_CATEGORIES = {"Identity & Personal", "Education & Work", "Money", "Insurance",
-                       "Property", "Medical Records", "Legal", "Invoice & Warranties", "Other Documents", "Vehicles", "Family"}
+                       "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents",
+                       "Vehicles", "Family"}
 
 
 def owns_member(user, member):

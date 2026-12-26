@@ -12,7 +12,7 @@ import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
 import { hideMissingPanFather } from "./ScanDetails.jsx";
-import { savedDocumentRoute } from "./savedDocumentRoute.mjs";
+import { savedDocumentRoute, isRecurringBill } from "./savedDocumentRoute.mjs";
 import { insuredProfileLinks, profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
@@ -22,7 +22,7 @@ import "./ScanReview.css";
 import { canonicalCategory, documentCategoryLabel } from "./documentCategoryLabels.mjs";
 
 const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
-  "Property", "Medical Records", "Legal", "Invoice & Warranties", "Other Documents"];
+  "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents"];
 
 function suggestedCategory(type = "") {
   if (isIncomeOrEwsCertificate(type)) return "Identity & Personal";
@@ -33,6 +33,7 @@ function suggestedCategory(type = "") {
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Work";
   if (/bank|tax|payment|statement/i.test(type)) return "Money";
   if (/medical|prescription|hospital/i.test(type)) return "Medical Records";
+  if (isRecurringBill({ category: "Invoice & Warranties", subcategory: type })) return "Bills & Renewals";
   if (/bill|invoice|warranty/i.test(type)) return "Invoice & Warranties";
   if (/property|deed/i.test(type)) return "Property";
   if (/legal|agreement/i.test(type)) return "Legal";
