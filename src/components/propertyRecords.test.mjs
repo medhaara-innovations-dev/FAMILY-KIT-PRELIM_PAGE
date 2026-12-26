@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { maskedId, propertyKind, propertyRows } from "./propertyRecords.mjs";
+
+const profiles = [{ memberId: "PROFILE#SELF", name: "Me", matchName: "Ravi Kumar" }, { memberId: "m1", name: "Sita Devi" }];
+const doc = (documentId, subcategory, memberId = "PROFILE#SELF") => ({ documentId, subcategory, memberId, title: subcategory, scanStatus: "READY" });
+const extracted = (documentType, fields) => ({ documentType, details: Object.entries(fields).map(([fieldKey, value]) => ({ fieldKey, value })) });
+
+test("a property's deed and tax receipts form one property listed under its owners", () => {
+  const details = new Map([
+    ["deed", extracted("Sale Deed", { buyerName: "RAVI KUMAR and SITA DEVI", sellerName: "A Seller", propertyName: "Flat 302, Sai Residency",
+      propertyType: "Apartment", propertyId: "PID-0045-7781", propertyArea: "1,200 sq ft", registrationDate: "2019-04-12" })],
+    ["tax-24", extracted("Property Tax Receipt", { ownerName: "Ravi Kumar", propertyId: "pid 0045 7781", taxPeriod: "2024-25" })],
+    ["tax-25", extracted("Property Tax Receipt", { ownerName: "Ravi Kumar", assessmentNumber: "AS-99", propertyId: "PID00457781", taxPeriod: "2025-26" })],
+    ["plot", extracted("Sale Deed", { buyerName: "Sita Devi", propertyType: "Residential plot", khataNumber: "KH-12" })],
+    ["ec", extracted("Encumbrance Certificate", {})],
+  ]);
+  const rows = propertyRows([doc("tax-24", "Property Tax Receipt"), doc("deed", "Sale Deed"), doc("tax-25", "Property Tax Receipt"),
+    doc("plot", "Sale Deed", "m1"), doc("ec", "Encumbrance Certificate", "m1")], details, profiles);
+  assert.equal(rows.length, 3);
+  const flat = rows.find(({ type }) => type === "Apartment");
+  assert.equal(flat.title, "Flat 302, Sai Residency");
+  assert.deepEqual(flat.documents.map(({ documentId }) => documentId), ["deed", "tax-25", "tax-24"]);
+  assert.deepEqual(flat.members.sort(), ["PROFILE#SELF", "m1"]);
+  assert.equal(flat.owner, "Ravi Kumar & Sita Devi");
+  assert.equal(flat.propertyId, "PID-0045-7781");
+  assert.equal(flat.area, "1,200 sq ft");
+  const plot = rows.find(({ type }) => type === "Plot & Land");
+  assert.deepEqual(plot.documents.map(({ documentId }) => documentId), ["plot"]);
+  // The EC names no property and Sita owns two, so it is not guessed onto either.
+  const ec = rows.find(({ type }) => type === "Other Property");
+  assert.deepEqual(ec.documents.map(({ documentId }) => documentId), ["ec"]);
+});
+
+test("a paper without property details joins its owner's only property", () => {
+  const details = new Map([["deed", extracted("Sale Deed", { buyerName: "Sita Devi", propertyType: "House", propertyId: "H1" })],
+    ["ec", extracted("Encumbrance Certificate", {})]]);
+  const rows = propertyRows([doc("deed", "Sale Deed", "m1"), doc("ec", "Encumbrance Certificate", "m1")], details, profiles);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].type, "House");
+  assert.equal(rows[0].title, "House");
+  assert.deepEqual(rows[0].members, ["m1"]);
+});
+
+test("unidentified documents and pending reviews", () => {
+  const rows = propertyRows([doc("a", "Rental Agreement"), { ...doc("b", "Sale Deed"), reviewPending: true }], new Map(), profiles);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].type, "Other Property");
+  assert.equal(rows[0].title, "Rental Agreement");
+  assert.deepEqual(rows[0].members, ["PROFILE#SELF"]);
+});
+
+test("property types and masked identifiers", () => {
+  assert.equal(propertyKind("2BHK Flat"), "Apartment");
+  assert.equal(propertyKind("Agricultural land"), "Plot & Land");
+  assert.equal(propertyKind("Independent House"), "House");
+  assert.equal(propertyKind("Shop"), "Commercial");
+  assert.equal(propertyKind(""), "");
+  assert.equal(maskedId("PID-0045-7781"), "•••• 7781");
+});

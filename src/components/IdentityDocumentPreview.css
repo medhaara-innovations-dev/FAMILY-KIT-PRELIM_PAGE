@@ -173,3 +173,40 @@
 .fk-identity-actions-dialog > button:is(.fk-identity-remove, .fk-education-remove):not(.fk-document-close) {
   color: #b42318;
 }
+
+/* The full-page original viewer (FullDocumentViewer) used by the folder screens. */
+.fk-cat-page:has(.fk-original-page-viewer) {
+  background: linear-gradient(#eee7fa 0, #e3dbf6 120px, #f0eef3 175px);
+}
+
+.fk-original-page-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+}
+
+.fk-original-page-frame {
+  display: grid;
+  place-items: center;
+  height: clamp(215px, 56dvh, 580px);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.fk-original-page-frame img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.fk-original-page-viewer .fk-warranty-original-sheet { margin-block-start: auto; }
+
+.fk-original-page-viewer .fk-warranty-original-sheet > small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
