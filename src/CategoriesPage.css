@@ -782,7 +782,6 @@
 }
 
 .fk-cat-vehicle-travel-icon {
-  position: relative;
   display: grid;
   place-items: center;
   width: 34px;
@@ -793,16 +792,6 @@
 }
 
 .fk-cat-vehicle-travel-icon svg { width: 20px; height: 20px; }
-.fk-cat-vehicle-travel-icon small {
-  position: absolute;
-  inset: -3px -3px auto auto;
-  min-width: 15px;
-  padding: 1px 3px;
-  border-radius: 999px;
-  background: #526f8b;
-  color: #fff;
-  font-size: 9px;
-}
 
 .fk-cat-vehicle-travel-tiles strong { font: 500 11px/1.2 Poppins, sans-serif; }
 .fk-cat-vehicle-travel-tiles button > span:last-child { color: #4d485a; font-size: 9px; }

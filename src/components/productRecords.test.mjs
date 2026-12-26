@@ -53,6 +53,25 @@ test("serials and brands keep different devices apart; saved device links join t
   assert.ok(rows.every(({ state }) => state === "Expired"));
 });
 
+test("a serial printed beside a batch code still joins the invoice and the warranty card", () => {
+  const details = new Map([
+    ["war", { documentType: "Manufacturer Warranty", products: [{ productName: "FXL4-XLTZ4A", productSummary: "Exide battery",
+      brand: "Exide", modelNumber: "FXL4-XLTZ4A", serialNumber: "M6G4Z140675 6H41" }] }],
+    ["inv", { documentType: "Purchase Invoice", products: [{ productName: "Exide Battery-xLTZ 4", productSummary: "Battery xLTZ 4",
+      serialNumber: "M6G4Z140675" }] }],
+    // Another battery from the same batch: only the short batch code is shared, so it stays separate.
+    ["other", { documentType: "Manufacturer Warranty", products: [{ brand: "Exide", serialNumber: "K7H2Y550912 6H41" }] }],
+  ]);
+  const rows = productRows([doc("war", "Manufacturer Warranty"), doc("inv", "Purchase Invoice"), doc("other", "Manufacturer Warranty")],
+    details, profiles, today);
+  assert.equal(rows.length, 2);
+  const battery = rows.find(({ documents }) => documents.length === 2);
+  assert.deepEqual(battery.documents.map(({ documentId }) => documentId), ["inv", "war"]);
+  assert.equal(battery.title, "Battery xLTZ 4");
+  assert.equal(battery.brand, "Exide");
+  assert.equal(battery.model, "FXL4-XLTZ4A");
+});
+
 test("papers without product details and pending reviews", () => {
   const rows = productRows([doc("x", "Invoice"), { ...doc("y", "Purchase Invoice"), reviewPending: true }], new Map(), profiles, today);
   assert.equal(rows.length, 1);

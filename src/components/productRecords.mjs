@@ -2,7 +2,7 @@ import { namedMemberIds } from "./insuranceMembers.mjs";
 
 /*
  * Documents → Invoice & Warranties: one row per product. A product's papers (purchase invoice, manufacturer and extended
- * warranties, service receipts) are joined the way the scanner matches household devices: the same serial number, or
+ * warranties, service receipts) are joined the way the scanner matches household devices: the same serial number (ignoring a printed batch code), or
  * the same model number when either has no serial (brands must not differ), or a device link the user saved. An
  * invoice listing several products appears under each of them.
  */
@@ -51,10 +51,19 @@ function productsOf(item, extracted) {
   }];
 }
 
+// A serial is often printed beside a batch or date code ("M6G4Z140675 6H41" on the warranty card, "M6G4Z140675" on the
+// invoice). Serials match when they are the same, or share a whole part of at least 6 characters.
+const serialParts = (value) => new Set(clean(value).split(/[\s,/|;]+/).map(code).filter((part) => part.length >= 6));
+function sameSerial(a, b) {
+  if (code(a) === code(b)) return true;
+  const parts = serialParts(b);
+  return [...serialParts(a)].some((part) => parts.has(part));
+}
+
 // The scanner's household rule: serials decide when both have one; otherwise model numbers, with no conflicting brand.
 function sameProduct(a, b) {
   if (a.assetId && b.assetId) return a.assetId === b.assetId;
-  if (a.serial && b.serial) return code(a.serial) === code(b.serial);
+  if (a.serial && b.serial) return sameSerial(a.serial, b.serial);
   if (a.brand && b.brand && word(a.brand) !== word(b.brand)) return false;
   if (a.model && b.model) return code(a.model) === code(b.model);
   return false;

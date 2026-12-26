@@ -69,8 +69,7 @@ import PropertyRecordCard from "./components/PropertyRecordCard.jsx";
 import PropertyList from "./components/PropertyList.jsx";
 import { propertyRows } from "./components/propertyRecords.mjs";
 import ProductList from "./components/ProductList.jsx";
-import LegalDocuments from "./components/LegalDocuments.jsx";
-import { legalKindOf, legalRows, LEGAL_KINDS } from "./components/legalRecords.mjs";
+import TypeWiseDocuments, { TYPE_WISE_SECTIONS } from "./components/TypeWiseDocuments.jsx";
 import { productRows } from "./components/productRecords.mjs";
 import VehicleOriginals, { isMotorPolicyCandidate, isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
@@ -266,7 +265,9 @@ const productDetailsOf = (response) => response.extracted && { ...response.extra
 const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 
 function inDocumentSection(document, name) {
-  return documentSection(document) === name || (name === identitySection && identityType(document) === "Bank Accounts");
+  // Driving licences always appear in Identity & Personal (Vehicle & Travel leaves them out), wherever they were filed.
+  return documentSection(document) === name ||
+    (name === identitySection && ["Bank Accounts", "Driving Licence"].includes(identityType(document)));
 }
 
 function categoryCountLabel(count) {
@@ -328,10 +329,11 @@ export default function CategoriesPage() {
   const healthMain = mainCategory?.name === "Health & Reports";
   const medicalDocumentsOpen = documentsOpen && !healthMain && section?.[0] === "Medical Records";
   const otherDocumentsOpen = documentsOpen && section?.[0] === "Other Documents";
-  const memberDocumentsOpen = medicalDocumentsOpen || otherDocumentsOpen;
+  const memberDocumentsOpen = otherDocumentsOpen;
   const propertyMain = mainCategory?.name === "Property";
   const propertyDocumentsOpen = documentsOpen && !propertyMain && section?.[0] === "Property";
-  const legalDocumentsOpen = documentsOpen && !mainCategory && section?.[0] === "Legal";
+  // Legal and Medical Records are type-wise: a summary with type tiles and member cards, a type list, and member screens.
+  const typeWise = documentsOpen && !mainCategory ? TYPE_WISE_SECTIONS[section?.[0]] || null : null;
   const billsMain = mainCategory?.name === "Bills & Renewals";
   const billTypes = [
     ["All", null], ["Power", /\b(?:power|electricity|electric|energy)\b/i],
@@ -348,7 +350,7 @@ export default function CategoriesPage() {
   const originalsMemberId = healthMain || memberDocumentsOpen ? params.get(originalsMemberParam) : null;
   const memberOriginalsOpen = originalsMemberId !== null;
   const showEducationSelfName = educationRecordsOpen || educationJourney;
-  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || legalDocumentsOpen || (documentsOpen && section?.[0] === "Invoice & Warranties") || Boolean(vehicleTravelTile) || section?.[0] === identitySection || insuranceDocumentsOpen || section?.[0] === "Money";
+  const loadSelfProfile = showEducationSelfName || healthMain || memberDocumentsOpen || propertyMain || propertyDocumentsOpen || Boolean(typeWise) || (documentsOpen && section?.[0] === "Invoice & Warranties") || Boolean(vehicleTravelTile) || section?.[0] === identitySection || insuranceDocumentsOpen || section?.[0] === "Money";
   const [selfProfile, setSelfProfile] = useState(null);
   useEffect(() => {
     if (!loadSelfProfile) return;
@@ -390,7 +392,7 @@ export default function CategoriesPage() {
   // Education and Insurance use their own summary screens; the generic attention list does not open there.
   // Documents → Invoice & Warranties is product-wise; the main Invoice & Warranties category keeps its device screen.
   const invoiceDocumentsOpen = documentsOpen && !mainCategory && section?.[0] === "Invoice & Warranties" && !householdJourney;
-  const attentionHidden = ["Education & Work", "Insurance", "Property", "Legal"].includes(section?.[0]) || invoiceDocumentsOpen;
+  const attentionHidden = ["Education & Work", "Insurance", "Property"].includes(section?.[0]) || invoiceDocumentsOpen || Boolean(typeWise);
   const showingAttention = documentsOpen && params.get("attention") === "1" && !attentionHidden;
   const [attention, setAttention] = useState([]);
   const [attentionError, setAttentionError] = useState("");
@@ -597,7 +599,7 @@ export default function CategoriesPage() {
     (item) => (insuranceDocumentsOpen && inDocumentSection(item, "Insurance")) || vehicleDocumentsOpen ||
       (propertyDocumentsOpen && inDocumentSection(item, "Property")) ||
       (invoiceDocumentsOpen && inDocumentSection(item, "Invoice & Warranties")) ||
-      (legalDocumentsOpen && inDocumentSection(item, "Legal")) ? true : (
+      (typeWise && inDocumentSection(item, section[0])) ? true : (
     ({ memberId, linkedMemberIds, category, sharedSource }) => selectedFamily === "all-family" ||
       ((selectedFamily !== CONNECTED_PROFILE_ID || sharedSource) && (memberId === selectedFamily ||
         ((documentsOpen || category === "Insurance") && Array.isArray(linkedMemberIds) && linkedMemberIds.includes(selectedFamily))))
@@ -655,6 +657,8 @@ export default function CategoriesPage() {
 
   function countForCategory(category) {
     if (category.route === "/documents") return documentCount;
+    // The Vehicles tile shows how many vehicles the family (or the selected member) has.
+    if (category.name === "Vehicles") return documentsError ? null : vehicleDetails ? vehicleCount : undefined;
     const categorySection = category.name === "Warranties" ? "Invoice & Warranties"
       : documentSections.find(([, , theme]) => theme === category.name)?.[0];
     if (categorySection) {
@@ -684,13 +688,21 @@ export default function CategoriesPage() {
   }) : null;
   const visibleVehicleTravelRecords = vehicleTravelRecords?.filter(({ group }) =>
     !vehicleTravelTile || group === vehicleTravelTile[0]);
+  // Vehicles are listed under the owner named on them, so every family vehicle document is loaded. The Vehicle card on
+  // the Vehicle & Travel screen and the Vehicles tile on Categories count vehicles the same way that screen lists them.
+  const vehicleOverview = vehicleTravelOpen && !vehicleTravelTile;
+  const vehicleSource = vehicleDocumentsOpen ? matches || [] : (vehicleOverview || !documentsOpen) && documents
+    ? [...documents, ...sharedDocuments] : null;
+  const vehicleInputs = vehicleDocumentsOpen ? visibleVehicleTravelRecords || [] : vehicleSource ? vehicleSource.flatMap((document) => {
+    const classification = classifyVehicleTravelDocument(document, documentSection(document));
+    return classification?.group === "vehicle" ? [{ document, ...classification }] : [];
+  }) : null;
   // Motor policies filed under Insurance belong with their vehicle too; their saved details confirm the policy type.
-  const motorPolicyCandidates = vehicleDocumentsOpen ? (matches || []).filter((item) => inDocumentSection(item, "Insurance") &&
-    !vehicleTravelRecords?.some(({ document }) => document.documentId === item.documentId) &&
+  const motorPolicyCandidates = vehicleSource ? vehicleSource.filter((item) => inDocumentSection(item, "Insurance") &&
+    !vehicleInputs.some(({ document }) => document.documentId === item.documentId) &&
     [unknownPolicyType, "Vehicle Insurance"].includes(insurancePolicyType(item, item.sharedDetails?.extracted))) : [];
-  // Vehicles are listed under the owner / licence holder named on them, so every family vehicle document is loaded.
-  const vehicleDetails = useVehicleDetails(vehicleDocumentsOpen
-    ? [...(visibleVehicleTravelRecords || []), ...motorPolicyCandidates.map((document) => ({ document, type: "Vehicle Insurance" }))] : null);
+  const vehicleDetails = useVehicleDetails(vehicleInputs
+    ? [...vehicleInputs, ...motorPolicyCandidates.map((document) => ({ document, type: "Vehicle Insurance" }))] : null);
   const propertyDetails = useVehicleDetails(propertyDocumentsOpen
     ? (matches || []).filter((item) => inDocumentSection(item, "Property")).map((document) => ({ document })) : null);
   const productDetails = useVehicleDetails(invoiceDocumentsOpen
@@ -705,23 +717,25 @@ export default function CategoriesPage() {
     (!selectedType || identityType(document) === selectedType) &&
     (!billsMain || recordId || !billType[1] || billType[1].test([document.subcategory, document.title, document.fileName]
       .filter(Boolean).join(" ").replace(/_/g, " "))));
-  // Legal, in the Insurance / Money layout: a summary with type tiles and member cards, a type list, and member screens.
-  const legalDetails = useVehicleDetails(legalDocumentsOpen
-    ? (matches || []).filter((item) => inDocumentSection(item, "Legal")).map((document) => ({ document })) : null);
-  const legalScreen = legalDocumentsOpen && !recordId && !showingAttention && Boolean(sectionDocuments?.length);
-  const legalKindsShown = LEGAL_KINDS.map(([id]) => id).filter((id) => sectionDocuments?.some((item) => !item.reviewPending && legalKindOf(item) === id));
-  const requestedLegalType = params.get("legalType");
-  const legalType = legalScreen && selectedFamily === "all-family" && requestedLegalType
-    ? legalKindsShown.includes(requestedLegalType) ? requestedLegalType : legalKindsShown[0] || null : null;
-  const legalTypeCount = legalType ? sectionDocuments.filter((item) => !item.reviewPending && legalKindOf(item) === legalType).length : 0;
+  // Type-wise sections list documents under the people named on them, so every family document is loaded.
+  const typeWiseDetails = useVehicleDetails(typeWise
+    ? (matches || []).filter((item) => inDocumentSection(item, section[0])).map((document) => ({ document })) : null);
+  const typeWiseScreen = Boolean(typeWise) && !recordId && !showingAttention && Boolean(sectionDocuments?.length);
+  const typeWiseKinds = typeWise ? typeWise.kinds.map(([id]) => id)
+    .filter((id) => sectionDocuments?.some((item) => !item.reviewPending && typeWise.kindOf(item) === id)) : [];
+  const requestedTypeWiseKind = typeWise ? params.get(typeWise.param) : null;
+  const typeWiseKind = typeWiseScreen && selectedFamily === "all-family" && requestedTypeWiseKind
+    ? typeWiseKinds.includes(requestedTypeWiseKind) ? requestedTypeWiseKind : typeWiseKinds[0] || null : null;
+  const typeWiseKindCount = typeWiseKind
+    ? sectionDocuments.filter((item) => !item.reviewPending && typeWise.kindOf(item) === typeWiseKind).length : 0;
 
-  function openLegalType(type, replace = false) {
+  function openTypeWiseKind(kind, replace = false) {
     setSearchOpen(false);
     setSearchText("");
     setParams((current) => {
       const next = new URLSearchParams(current);
-      if (type) next.set("legalType", type);
-      else next.delete("legalType");
+      if (kind) next.set(typeWise.param, kind);
+      else next.delete(typeWise.param);
       return next;
     }, { replace, state });
   }
@@ -810,8 +824,8 @@ export default function CategoriesPage() {
   const motorPolicies = vehicleDetails ? motorPolicyCandidates.filter((item) =>
     insurancePolicyType(item, item.sharedDetails?.extracted || vehicleDetails.get(item.documentId)) === "Vehicle Insurance")
     .map((document) => ({ document, type: "Vehicle Insurance" })) : [];
-  const vehicleList = vehicleDocumentsOpen && vehicleDetails
-    ? vehicleRows([...(visibleVehicleTravelRecords || []), ...motorPolicies], vehicleDetails, insuranceMatchProfiles) : [];
+  const vehicleList = vehicleInputs && vehicleDetails
+    ? vehicleRows([...vehicleInputs, ...motorPolicies], vehicleDetails, insuranceMatchProfiles) : [];
   const vehicleScreen = vehicleDocumentsOpen && !recordId && !showingAttention;
   // Vehicle-wise: the family's (or the selected member's) vehicles; a vehicle opens its own document list.
   const vehicleShown = selectedFamily === "all-family" ? vehicleList : vehicleList.filter(({ members }) => members.includes(selectedFamily));
@@ -836,7 +850,7 @@ export default function CategoriesPage() {
     : productList.filter(({ members }) => members.includes(selectedFamily));
   const productItemId = productScreen ? params.get("productItem") : null;
   const productItem = productItemId ? productList.find(({ id }) => id === productItemId) : null;
-  const legalList = legalScreen && legalDetails ? legalRows(sectionDocuments, legalDetails, insuranceMatchProfiles) : [];
+  const typeWiseList = typeWiseScreen && typeWiseDetails ? typeWise.rows(sectionDocuments, typeWiseDetails, insuranceMatchProfiles) : [];
   // Family strip profiles with All Family, as the Money summaries use them.
   const stripAllProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
   const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map((group) => {
@@ -998,7 +1012,7 @@ export default function CategoriesPage() {
       return next;
     }, { replace: true, state });
     else if (insuranceLineOpen) openInsuranceLine(null);
-    else if (legalType) openLegalType(null);
+    else if (typeWiseKind) openTypeWiseKind(null);
     else if (vehicleItemId) openVehicleItem(null);
     else if (propertyItemId) openPropertyItem(null);
     else if (productItemId) openProductItem(null);
@@ -1241,8 +1255,8 @@ export default function CategoriesPage() {
               : record ? healthDocumentName(record) : vehicleTravelTile[1])
               : folderOriginalsOpen ? (folderRecordOpen ? (folderRecord ? healthDocumentName(folderRecord) : "Document")
               : otherDocumentsOpen ? `${memberOriginalGroup?.card.title || state?.healthTitle || "Other"} Documents` : "Home Documents")
-              : legalType ? <>{LEGAL_KINDS.find(([id]) => id === legalType)[1]}<small className="fk-ins-line-sub">
-                All Family • {legalTypeCount} {legalTypeCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">{section[0]}</small>{propertyItem?.title || "Property"}</>
+              : typeWiseKind ? <>{typeWise.kinds.find(([id]) => id === typeWiseKind)[1]}<small className="fk-ins-line-sub">
+                All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">{section[0]}</small>{propertyItem?.title || "Property"}</>
               : productItemId ? <><small className="fk-cat-parent">{section[0]}</small>{productItem?.title || "Product"}</>
               : billHistoryOpen ? "Payment History" : billPaymentPreview === "confirmed" ? "Payment Successful" : billPaymentOpen ? "Payment Method" : billsMain && recordId ? (/\b(?:electricity|power)\b/i.test([record?.subcategory, record?.title, record?.fileName].join(" ")) ? "Electricity Bill" : record?.subcategory || "Bill Details")
               : insuranceLineOpen ? <>{insuranceLineLabel(insuranceLineType)}<small className="fk-ins-line-sub">
@@ -1254,7 +1268,7 @@ export default function CategoriesPage() {
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>}
-              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !legalDocumentsOpen && !propertyDocumentsOpen && !invoiceDocumentsOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
+              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !typeWise && !propertyDocumentsOpen && !invoiceDocumentsOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1337,7 +1351,7 @@ export default function CategoriesPage() {
               FAMILY FILTERS
               ========================================== */}
 
-          {vehicleTravelOriginalId || folderRecordOpen || insuranceLineOpen || legalType ? null : billsMain ? !recordId && <section className="fk-cat-filter-section" aria-label="Bill subcategories">
+          {vehicleTravelOriginalId || folderRecordOpen || insuranceLineOpen || typeWiseKind ? null : billsMain ? !recordId && <section className="fk-cat-filter-section" aria-label="Bill subcategories">
             <p className="fk-cat-filter-label">Sub Categories</p>
             <div className="fk-cat-filter-scroll">
               {billTypes.map(([name]) => <button key={name} type="button"
@@ -1381,7 +1395,7 @@ export default function CategoriesPage() {
                     }
                     if (propertyItemId && filter.id !== selectedFamily) openPropertyItem(null);
                     if (productItemId && filter.id !== selectedFamily) openProductItem(null);
-                    if (legalType && filter.id !== selectedFamily) openLegalType(null, true);
+                    if (typeWiseKind && filter.id !== selectedFamily) openTypeWiseKind(null, true);
                     setSelectedFamily(filter.id);
                   }}
                   aria-pressed={
@@ -1436,8 +1450,8 @@ export default function CategoriesPage() {
             </label>
           )}
 
-          {!vehicleTravelGroupId && !legalScreen && !propertyItemId && !productItemId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
-            {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${legalDocumentsOpen || memberDocumentsOpen || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
+          {!vehicleTravelGroupId && !typeWiseScreen && !propertyItemId && !productItemId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+            {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${typeWise || memberDocumentsOpen || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
               {matches && insuranceSummaryOpen ? <small className="fk-cat-doc-total">{insuranceMemberCount} {insuranceMemberCount === 1 ? "Member" : "Members"}</small>
                 : matches && vehicleScreen && vehicleDetails ? <small className="fk-cat-doc-total">{vehicleCount} {vehicleCount === 1 ? "Vehicle" : "Vehicles"}</small>
                 : matches && propertyScreen && propertyDetails && sectionDocuments.length > 0 ? <small className="fk-cat-doc-total">{propertyShown.length} {propertyShown.length === 1 ? "Property" : "Properties"}</small>
@@ -1456,7 +1470,7 @@ export default function CategoriesPage() {
             ========================================== */}
 
         <section className="fk-cat-content" tabIndex={documentsOpen ? 0 : undefined}
-          aria-labelledby={emptyCategoryTitle || (vehicleTravelGroupId || legalType || propertyItemId || productItemId || billHistoryOpen || insuranceOriginalId || recordId || memberOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
+          aria-labelledby={emptyCategoryTitle || (vehicleTravelGroupId || typeWiseKind || propertyItemId || productItemId || billHistoryOpen || insuranceOriginalId || recordId || memberOriginalsOpen || vehicleId || warrantyList ? undefined : "all-categories-heading")}
           aria-label={insuranceOriginalId ? "Insurance originals" : recordId ? "Document details" : memberOriginalsOpen ? "Medical originals" : vehicleId ? "Vehicle originals" : warrantyList ? "Warranty results" : undefined}>
           {billHistoryOpen ? (documentsError ? <p role="alert">{documentsError}</p>
             : sectionDocuments ? <BillPaymentHistory records={sectionDocuments} search={searchText} />
@@ -1785,12 +1799,16 @@ export default function CategoriesPage() {
                     {vehicleTravelTiles.map(([id, title, Icon]) => {
                       const records = vehicleTravelRecords.filter(({ group }) => group === id);
                       const documentCount = new Set(records.map(({ document }) => document.sharedSource?.documentId ?? document.documentId)).size;
-                      const typeCount = new Set(records.map(({ type }) => type).filter(Boolean)).size;
+                      // Vehicle shows how many vehicles the family has; Travel & Trips shows how many travel documents.
+                      const vehicle = id === "vehicle";
+                      const count = vehicle ? vehicleDetails ? vehicleCount : null : documentCount;
+                      const counted = count === null ? "loading" : vehicle ? `${count} ${count === 1 ? "vehicle" : "vehicles"}`
+                        : `${count} ${count === 1 ? "document" : "documents"}`;
                       return <button key={id} type="button" onClick={() => setParams({ section: vehicleTravelFolder, vehicleTravel: id })}
-                        aria-label={`${title}, ${documentCount} ${documentCount === 1 ? "document" : "documents"}, ${typeCount} ${typeCount === 1 ? "type" : "types"}`}>
-                        <span className="fk-cat-vehicle-travel-icon"><Icon size={20} aria-hidden="true" /><small>{documentCount}</small></span>
+                        aria-label={`${title}, ${counted}`}>
+                        <span className="fk-cat-vehicle-travel-icon"><Icon size={20} aria-hidden="true" /></span>
                         <strong>{title}</strong>
-                        <span>{typeCount} {typeCount === 1 ? "Type" : "Types"}</span>
+                        <span aria-hidden="true">{count ?? "–"}</span>
                       </button>;
                     })}
                   </div>
@@ -1812,12 +1830,12 @@ export default function CategoriesPage() {
                     onManage={documentAccessAction}
                     originalId={vehicleTravelOriginalId}
                     profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl} />
-                ) : legalScreen ? (!legalDetails ? <p role="status">Loading documents…</p>
-                  : <LegalDocuments rows={legalList} profiles={stripAllProfiles}
-                    member={selectedFamily === "all-family" ? null : selectedFamily} kind={legalType}
-                    onSelectMember={setSelectedFamily} onSelectKind={openLegalType}
+                ) : typeWiseScreen ? (!typeWiseDetails ? <p role="status">Loading documents…</p>
+                  : <TypeWiseDocuments key={section[0]} section={typeWise} rows={typeWiseList} profiles={stripAllProfiles}
+                    member={selectedFamily === "all-family" ? null : selectedFamily} kind={typeWiseKind}
+                    onSelectMember={setSelectedFamily} onSelectKind={openTypeWiseKind}
                     onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })}
-                    accent={categories.find(({ name }) => name === "Legal")?.color} viewerActions={recordViewerActions} />
+                    accent={categories.find(({ name }) => name === typeWise.accentOf)?.color} viewerActions={recordViewerActions} />
                 ) : selectedType ? (
                   <IdentityDocumentList key={`${selectedType}:${selectedFamily}`} records={sectionDocuments}
                     profiles={familyFilters.map(profile => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile)} documentType={selectedType} cardPreview={identityOpen}

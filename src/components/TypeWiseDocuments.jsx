@@ -1,0 +1,91 @@
+/*
+ * Documents sections shown type-wise (Legal, Medical Records), in the Insurance / Money layout: All Family opens a summary
+ * (a tile per type and a card per member); a tile opens every document of that type across the family; a member opens
+ * their documents grouped by type, with Download / Share; a document opens the full-screen viewer.
+ */
+import { FileText, FlaskConical, Gavel, Handshake, Hospital, Pill, ScanLine, ScrollText, Stamp, Syringe, UsersRound } from "lucide-react";
+import { formatEventDate } from "../eventDates.js";
+import BankSummary from "./BankSummary.jsx";
+import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
+import InsuranceMemberPolicies from "./InsuranceMemberPolicies.jsx";
+import InsurancePolicyList from "./InsurancePolicyList.jsx";
+import { LEGAL_ALWAYS, LEGAL_KINDS, legalKindOf, legalRows } from "./legalRecords.mjs";
+import { MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
+
+/*
+ * Each section: its types (kinds), how documents become rows, the URL parameter of its type list, wording, and type icons
+ * and accents (taken from existing FamilyKit colours).
+ */
+export const TYPE_WISE_SECTIONS = {
+  Legal: {
+    id: "legal", param: "legalType", kinds: LEGAL_KINDS, always: LEGAL_ALWAYS, kindOf: legalKindOf, rows: legalRows,
+    title: "Legal Documents Summary", has: "legal documents", membersTitle: "Members with Legal Documents",
+    empty: "No legal documents added yet.", tabsLabel: "Legal document type", accentOf: "Legal",
+    icons: { estate: ScrollText, attorney: Stamp, agreements: Handshake, notices: Gavel, guardianship: UsersRound, other: FileText },
+    accents: { estate: "#844B06", attorney: "#2D0B84", agreements: "#283DC6", notices: "#C62828", guardianship: "#C62882", other: "#526F8B" },
+  },
+  "Medical Records": {
+    id: "medical", param: "medicalType", kinds: MEDICAL_KINDS, always: MEDICAL_ALWAYS, kindOf: medicalKindOf, rows: medicalRows,
+    title: "Medical Records Summary", has: "medical records", membersTitle: "Members with Medical Records",
+    empty: "No medical records added yet.", tabsLabel: "Medical record type", accentOf: "Health & Reports",
+    icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, other: FileText },
+    accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", other: "#844B06" },
+  },
+};
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const withDate = (row) => {
+  const date = normalizedBirthDate(row.date || "");
+  return { ...row, plan: [row.plan, date.length === 10 ? formatEventDate(date) : row.date].filter(Boolean).join(" • ") };
+};
+const numberLabel = (row) => row?.number ? "Ref No" : "";
+
+/**
+ * section: a TYPE_WISE_SECTIONS entry; rows: its rows() output; profiles: family strip profiles (All Family included);
+ * member: selected profile id or null; kind: the open type list, if any; onResume(item) reopens a document still in review.
+ */
+export default function TypeWiseDocuments({ section, rows, profiles, member, kind, onSelectMember, onSelectKind, onResume, accent,
+  viewerActions }) {
+  const { kinds: KINDS, icons, accents } = section;
+  const order = KINDS.map(([id]) => id);
+  const fullName = (value) => KINDS.find(([id]) => id === value)?.[1] || "Documents";
+  const shortName = (value) => KINDS.find(([id]) => id === value)?.[2] || "Other";
+  const mark = (row) => { const Icon = icons[row.type] || FileText; return <Icon size={20} />; };
+  const people = profiles.filter(({ id }) => id !== "all-family");
+  const ready = rows.filter(({ pending }) => !pending).map(withDate);
+  const kinds = order.filter((id) => ready.some(({ type }) => type === id));
+
+  if (kind && !member) {
+    return <InsurancePolicyList key={kind} type={kind} types={kinds} policies={ready} profiles={people} onType={(value) => onSelectKind(value, true)}
+      accent={accent} {...viewerActions} terms={{
+        one: "Document", many: "Documents", numberLabel, lineLabel: fullName, tabLabel: shortName, accents, mark,
+        tabsLabel: section.tabsLabel, nameFirst: true, heading: fullName, stripLabel: (item, row) => row?.company || "Document",
+      }} />;
+  }
+
+  if (!member) {
+    return <div className="bank-records bank-family">
+      <BankSummary accounts={rows.map((row) => ({ ...row, kind: row.type }))} profiles={profiles} onSelectMember={onSelectMember}
+        onSelectKind={(value) => onSelectKind(value)} terms={{
+          id: section.id, title: section.title, has: section.has, membersTitle: section.membersTitle,
+          one: "Document", many: "Documents", kinds: order, always: new Set(section.always), label: shortName, accent }} />
+    </div>;
+  }
+
+  const name = people.find(({ id }) => id === member)?.name || people.find(({ id }) => id === member)?.label || "Family member";
+  return <div className="bank-records bank-family" style={accent ? { "--fk-section-accent": accent } : undefined}>
+    <InsuranceMemberPolicies key={member} {...viewerActions} name={name}
+      policies={rows.filter(({ members }) => members.includes(member)).map(withDate)}
+      terms={{
+        one: "Document", many: "Documents", section: section.id, empty: section.empty, numberLabel,
+        lineLabel: fullName, chipLabel: shortName, rank: (value) => order.indexOf(value), icon: (value) => icons[value] || FileText,
+        mark, groupTotal: (list) => plural(list.length, "Document", "Documents"), stripLabel: (item, row) => row.company,
+      }}
+      onOpen={(row) => {
+        // A document still waiting for review resumes the review instead.
+        if (!row.pending) return false;
+        onResume(row.items[0]);
+        return true;
+      }} />
+  </div>;
+}

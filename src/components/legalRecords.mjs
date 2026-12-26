@@ -1,8 +1,8 @@
-import { namedMemberIds } from "./insuranceMembers.mjs";
+import { kindOf, splitNames, typeWiseRows } from "./typeWiseRecords.mjs";
 
 /*
- * Documents → Legal: document types and one row per document, listed under every family member who is a party to it
- * (the deponent of an affidavit, the parties to an agreement), as joint insurance policies list under everyone covered.
+ * Documents → Legal: document types, and one row per document listed under every family member who is a party to it
+ * (the deponent of an affidavit, the parties to an agreement).
  */
 // [id, full name (group headers, type list), short name (tiles, chips), how it is recognised]; "other" catches the rest.
 export const LEGAL_KINDS = [
@@ -15,41 +15,10 @@ export const LEGAL_KINDS = [
   ["other", "Other Legal Documents", "Other", null],
 ];
 export const LEGAL_ALWAYS = ["estate", "attorney", "agreements"];
+export const legalKindOf = (item) => kindOf(item, LEGAL_KINDS);
 
-export function legalKindOf(item) {
-  for (const value of [item.subcategory, item.documentType, item.title, item.fileName]) {
-    if (!value) continue;
-    const kind = LEGAL_KINDS.find(([, , , pattern]) => pattern?.test(value.replace(/[_-]+/g, " ")));
-    if (kind) return kind[0];
-  }
-  return "other";
-}
-
-const clean = (value) => String(value ?? "").trim();
-// "A. Kumar and S. Kumar" / "A. Kumar & S. Kumar" / "A. Kumar, S. Kumar" → each party.
-const parties = (value) => clean(value).split(/\s+(?:and|&)\s+|\s*[;,]\s*(?=\p{Lu})/u).map(clean).filter(Boolean);
-const documentName = (item) => clean(item.title) || clean(item.subcategory) || clean(item.fileName) || "Legal document";
-
-/**
- * records: the Legal section's documents; details: Map(documentId → extracted) (shared documents carry their own);
- * profiles: name-matching profiles ({ memberId, name, matchName?, dateOfBirth? }).
- * Returns rows in the shape the insurance screens use: [{ id, type, company, plan, number, date, members, memberId, documents,
- * items, pending }].
- */
-export function legalRows(records, details, profiles) {
-  return records.map((item) => {
-    const extracted = item.sharedDetails?.extracted || details.get(item.documentId);
-    const valueOf = (key) => clean(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value);
-    const names = [valueOf("deponentName"), valueOf("firstParty"), ...parties(valueOf("otherParties"))].filter(Boolean);
-    const members = item.reviewPending ? [item.memberId].filter(Boolean) : namedMemberIds(item, names, [], profiles);
-    const name = documentName(item);
-    const type = clean(extracted?.documentType) || clean(item.subcategory);
-    return {
-      id: item.documentId, type: legalKindOf(item), company: name,
-      plan: type && type.toLowerCase() !== name.toLowerCase() ? type : "",
-      number: valueOf("referenceNumber"), date: valueOf("executionDate"), members, memberId: members[0] || item.memberId,
-      documents: item.reviewPending ? [] : [item], items: [item], pending: Boolean(item.reviewPending),
-      ...(item.reviewPending ? { plan: "Review pending" } : {}),
-    };
-  });
-}
+export const legalRows = (records, details, profiles) => typeWiseRows(records, details, profiles, {
+  kinds: LEGAL_KINDS, fallback: "Legal document",
+  names: (valueOf) => [valueOf("deponentName"), valueOf("firstParty"), ...splitNames(valueOf("otherParties"))],
+  date: (valueOf) => valueOf("executionDate"),
+});

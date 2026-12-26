@@ -15,7 +15,6 @@ const vehicleTypes = [
   ["Registration Certificate", /\b(?:vehicle registration|registration certificate of vehicle|rc book|vehicle rc)\b/],
   ["PUC Certificate", /\b(?:puc|pucc|pollution under control)\b/],
   ["Vehicle Insurance", /\b(?:motor vehicle|vehicle|motor|car|bike|two wheeler|four wheeler) insurance\b/],
-  ["Driving Licence", /\bdriv(?:ing|ers?) licen[cs]e\b/],
   ["Vehicle Fitness Certificate", /\b(?:vehicle fitness certificate|certificate of fitness)\b/],
   ["Vehicle Permit", /\b(?:vehicle|transport vehicle) permit\b/],
 ];
@@ -23,9 +22,13 @@ const vehicleTypes = [
 const normalize = (value) => String(value || "").toLowerCase().replace(/\.[a-z0-9]+$/i, "")
   .replace(/[^a-z0-9]+/g, " ").trim();
 
+// Driving licences are identity documents: they are listed in Identity & Personal, not with the vehicles.
+const drivingLicence = /\bdriv(?:ing|ers?) licen[cs]e\b/;
+
 export function classifyVehicleTravelDocument(item, savedSection) {
   const labels = [item.documentType, item.subcategory, item.title, item.fileName].map(normalize).filter(Boolean);
   for (const label of labels) {
+    if (drivingLicence.test(label)) return null;
     const travel = travelTypes.find(([, pattern]) => pattern.test(label));
     if (travel) return { group: "travel", type: travel[0] };
     const vehicle = vehicleTypes.find(([, pattern]) => pattern.test(label));
