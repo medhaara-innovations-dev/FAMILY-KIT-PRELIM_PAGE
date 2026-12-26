@@ -688,8 +688,13 @@ export default function CategoriesPage() {
   }) : null;
   const visibleVehicleTravelRecords = vehicleTravelRecords?.filter(({ group }) =>
     !vehicleTravelTile || group === vehicleTravelTile[0]);
+  // Motor policies filed under Insurance belong with their vehicle too; their saved details confirm the policy type.
+  const motorPolicyCandidates = vehicleDocumentsOpen ? (matches || []).filter((item) => inDocumentSection(item, "Insurance") &&
+    !vehicleTravelRecords?.some(({ document }) => document.documentId === item.documentId) &&
+    [unknownPolicyType, "Vehicle Insurance"].includes(insurancePolicyType(item, item.sharedDetails?.extracted))) : [];
   // Vehicles are listed under the owner / licence holder named on them, so every family vehicle document is loaded.
-  const vehicleDetails = useVehicleDetails(vehicleDocumentsOpen ? visibleVehicleTravelRecords : null);
+  const vehicleDetails = useVehicleDetails(vehicleDocumentsOpen
+    ? [...visibleVehicleTravelRecords, ...motorPolicyCandidates.map((document) => ({ document, type: "Vehicle Insurance" }))] : null);
   const vehicleTravelOriginal = vehicleTravelOriginalId && visibleVehicleTravelRecords?.find(
     ({ document }) => document.documentId === vehicleTravelOriginalId)?.document;
   const sectionDocuments = vehicleTravelOpen ? visibleVehicleTravelRecords?.map(({ document }) => document)
@@ -811,7 +816,11 @@ export default function CategoriesPage() {
     ? insuranceCards.filter(({ members }) => members.includes(selectedFamily)).map(insurancePolicyRow) : [];
   const insuranceLinePolicies = insuranceLineOpen ? insuranceCards.map(insurancePolicyRow) : [];
   const insuranceLineCount = insuranceLinePolicies.filter(({ type }) => type === insuranceLineType).length;
-  const vehicleList = vehicleDocumentsOpen && vehicleDetails ? vehicleRows(visibleVehicleTravelRecords || [], vehicleDetails, insuranceMatchProfiles) : [];
+  const motorPolicies = vehicleDetails ? motorPolicyCandidates.filter((item) =>
+    insurancePolicyType(item, item.sharedDetails?.extracted || vehicleDetails.get(item.documentId)) === "Vehicle Insurance")
+    .map((document) => ({ document, type: "Vehicle Insurance" })) : [];
+  const vehicleList = vehicleDocumentsOpen && vehicleDetails
+    ? vehicleRows([...(visibleVehicleTravelRecords || []), ...motorPolicies], vehicleDetails, insuranceMatchProfiles) : [];
   const vehicleScreen = vehicleDocumentsOpen && !recordId && !showingAttention;
   // Vehicle-wise: the family's (or the selected member's) vehicles; a vehicle opens its own document list.
   const vehicleShown = selectedFamily === "all-family" ? vehicleList : vehicleList.filter(({ members }) => members.includes(selectedFamily));

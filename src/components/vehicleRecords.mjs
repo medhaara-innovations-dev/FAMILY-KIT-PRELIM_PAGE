@@ -62,8 +62,15 @@ export function useVehicleDetails(records) {
   return loaded?.key === key ? loaded.details : null;
 }
 
+// A policy's vehicle number as printed ("AP 26 AT 9411") in the same form registrationKey() returns ("AP26AT9411").
+const plateKey = (value) => {
+  const plate = String(value || "").toUpperCase().replace(/[\s.-]+/g, "");
+  return /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{6,14}$/.test(plate) ? plate : "";
+};
+
 /**
- * records: [{ document, type }] classified vehicle documents; details: Map(documentId → extracted);
+ * records: [{ document, type }] classified vehicle documents (motor policies filed under Insurance arrive as
+ * "Vehicle Insurance"); details: Map(documentId → extracted);
  * profiles: name-matching profiles ({ memberId, name, matchName?, dateOfBirth? }).
  * Returns [{ id, type, company, plan, number, members, documents }] — the row shape the insurance screens use.
  */
@@ -72,30 +79,48 @@ export function vehicleRows(records, details, profiles) {
   for (const { document, type } of records) {
     if (document.reviewPending) continue;
     const extracted = document.sharedDetails?.extracted || details.get(document.documentId);
+    const policy = extracted?.policy || {};
     const valueOf = (key) => String(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value ?? "").trim();
     const licence = type === "Driving Licence";
-    const number = licence ? valueOf("licenceNumber") || valueOf("licenseNumber") || valueOf("dlNumber") : registrationKey(extracted);
+    const number = licence ? valueOf("licenceNumber") || valueOf("licenseNumber") || valueOf("dlNumber")
+      : registrationKey(extracted) || plateKey(policy.vehicleRegistrationNumber);
     const key = number ? `${licence ? "dl" : "rc"}:${number.toUpperCase()}` : document.documentId;
-    const group = groups.get(key) || { key, licence, number, documents: [], fields: {} };
+    const group = groups.get(key) || { key, licence, number, documents: [], fields: {}, policyText: "" };
+    // A motor policy names the policyholder, make and model; the RC's own values win when both are present.
+    const values = { ownerName: policy.policyholder, manufacturer: policy.vehicleMake, model: policy.vehicleModel };
     for (const field of ["ownerName", "holderName", "name", "model", "manufacturer", "vehicleClass", "fuelType", "registrationDate"]) {
-      const value = valueOf(field);
+      const value = valueOf(field) || String(values[field] || "").trim();
       if (value && (!group.fields[field] || type === "Registration Certificate")) group.fields[field] = value;
     }
+    if (extracted?.policy) group.policyText += ` ${policy.planName || ""} ${policy.coverageType || ""}`;
     group.documents.push({ ...document, originalTitle: type || extracted?.documentType || document.documentType || "Vehicle document" });
     groups.set(key, group);
   }
-  return [...groups.values()].map(({ licence, number, documents, fields }) => {
-    documents.sort((a, b) => docRank(a.originalTitle) - docRank(b.originalTitle));
+  const rows = [...groups.values()].map((group) => {
+    const { licence, fields, documents } = group;
     const person = licence ? fields.holderName || fields.name : fields.ownerName;
     const members = [...new Set(documents.flatMap((item) => namedMemberIds(item, person ? [person] : [], [], profiles)))];
+    const kind = licence ? "Driving Licence" : kindOf(fields.vehicleClass || "") || kindOf(group.policyText) ||
+      kindOf(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
+    return { ...group, person, members, kind };
+  });
+  // A motor policy without a vehicle number joins the policyholder's only vehicle of that type; otherwise it stays on its own.
+  for (const row of rows.filter((item) => !item.number && !item.licence &&
+    item.documents.every(({ originalTitle }) => originalTitle === "Vehicle Insurance"))) {
+    const matches = rows.filter((other) => other !== row && other.number && !other.licence && !other.merged &&
+      (row.kind === "Other Vehicle" || other.kind === row.kind) && other.members.some((id) => row.members.includes(id)));
+    if (matches.length !== 1) continue;
+    matches[0].documents.push(...row.documents);
+    row.merged = true;
+  }
+  return rows.filter(({ merged }) => !merged).map(({ licence, number, documents, fields, person, members, kind }) => {
+    documents.sort((a, b) => docRank(a.originalTitle) - docRank(b.originalTitle));
     if (licence) {
       return { id: documents[0].documentId, type: "Driving Licence", company: "Driving Licence", plan: person ? title(person) : "",
         owner: person ? title(person) : "", number, members, documents };
     }
     const { model = "", manufacturer = "" } = fields;
     const name = model ? [!model.toLowerCase().startsWith(manufacturer.toLowerCase()) && manufacturer, model].filter(Boolean).join(" ") : "";
-    const kind = kindOf(fields.vehicleClass || "") ||
-      kindOf(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
     const papers = [...new Set(documents.map(({ originalTitle }) => shortName[originalTitle] || originalTitle))];
     return { id: documents[0].documentId, type: kind, company: modelName(name) || documents[0].title || documents[0].originalTitle,
       plan: [fields.fuelType && title(fields.fuelType), papers.join(" · ")].filter(Boolean).join(" • "),
