@@ -331,7 +331,7 @@ export default function CardWalletPage() {
 
   return <div className="fk-my-profile-page fk-push fk-wallet">
     <Header title={view.name === "add" ? "Add Card" : view.name === "edit" ? "Edit Card" : current ? current.card.bank : "Cards"}
-      subtitle={view.name === "list" ? "Manage debit and credit cards for your family." : undefined} onBack={back} onLock={lock}
+      subtitle={view.name === "list" && !summaryLayout ? "Manage debit and credit cards for your family." : undefined} onBack={back} onLock={lock}
       actions={view.name === "list" && !gate && <>
         <button type="button" className="fk-wallet-lock" aria-label={search === null ? "Search cards" : "Close search"}
           aria-pressed={search !== null} onClick={() => setSearch(search === null ? "" : null)}>
