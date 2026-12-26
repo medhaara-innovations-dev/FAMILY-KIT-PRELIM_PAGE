@@ -34,8 +34,10 @@ export function vehicleKind(text) {
   return "";
 }
 
-// Extracted details of the owner's scanned vehicle documents (shared documents carry their own).
-export function useVehicleDetails(records) {
+// Extracted details of the owner's scanned documents (shared documents carry their own). pick(response) chooses what is
+// kept per document; Vehicles and Property keep the extracted details.
+const extractedOf = (response) => response.extracted;
+export function useVehicleDetails(records, pick = extractedOf) {
   const key = JSON.stringify((records || []).filter(({ document }) => document.scanStatus === "READY" &&
     !document.sharedSource && !document.reviewPending).map(({ document }) => [document.documentId, document.updatedAt]));
   const [loaded, setLoaded] = useState(null);
@@ -48,7 +50,7 @@ export function useVehicleDetails(records) {
       while (index < ids.length && !controller.signal.aborted) {
         const [id] = ids[index++];
         try {
-          details.set(id, (await scannerRequest(`/${encodeURIComponent(id)}`, { signal: controller.signal })).extracted);
+          details.set(id, pick(await scannerRequest(`/${encodeURIComponent(id)}`, { signal: controller.signal })));
         } catch {
           // The original stays available when its extracted details cannot be loaded.
         }
