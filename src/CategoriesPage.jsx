@@ -1974,7 +1974,8 @@ export default function CategoriesPage() {
                     <ChevronRight size={17} aria-hidden="true" />
                   </button>;
                 })}</> : <div className="fk-cat-doc-icon-grid">
-                  {documentSections.map(([name, Icon, theme]) => {
+                  {/* Bills are opened from the main Bills & Renewals category, so Documents shows no Bills & Renewals folder. */}
+                  {documentSections.filter(([name]) => name !== "Bills & Renewals").map(([name, Icon, theme]) => {
                     const isInvoiceFolder = name === "Invoice & Warranties";
                     const total = new Set(selectedDocuments
                       .filter((document) => name === vehicleTravelFolder
