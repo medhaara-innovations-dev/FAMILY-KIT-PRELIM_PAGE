@@ -64,6 +64,7 @@ function DonationRow({ row, originalUrl, onOpen }) {
       <strong>{dateText(row.date)}</strong>
       {row.pending ? <small className="fk-idt-extra">Review pending</small>
         : row.place && <small className="fk-blood-place">{row.place}</small>}
+      {!row.pending && row.city && <small className="fk-blood-place">{row.city}</small>}
       {row.purpose && <span className="fk-cat-identity-record-relationship">{row.purpose}</span>}
     </span>
     <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
@@ -230,7 +231,7 @@ function DonationDetails({ row, name, originalUrl, onClose, onEdit, onDeleted, o
   }
 
   const fields = [["Donor", name], ["Donation date", formatEventDate(donation.donationDate)],
-    ["Blood bank, camp or hospital", row.place], ["Donated for", donation.donatedFor], ["Notes", donation.notes]];
+    ["Blood bank, camp or hospital", row.place], ["City", row.city], ["Donated for", donation.donatedFor], ["Notes", donation.notes]];
   return <dialog ref={ref} className={`fk-document-dialog fk-edu-picker fk-blood-dialog${confirming ? " is-danger" : ""}`}
     aria-labelledby="fk-blood-details-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
     <div className="fk-blood-dialog-head">

@@ -30,10 +30,35 @@ export const medicalRows = (records, details, profiles) => typeWiseRows(records,
 // Printed donation dates are read like every other printed date in these sections.
 export const donationDate = printedDate;
 
+// Well-known hospital names that stay in capitals.
+const ACRONYMS = new Set(["AIIMS", "KIMS", "NIMS", "ESI", "ESIC", "CMC", "AIG", "PGI", "PGIMER", "JIPMER", "IMA", "SVIMS", "MGM"]);
+const SMALL_WORDS = new Set(["of", "and", "the", "for", "in", "at", "by", "on"]);
+// Short words without vowels that are not acronyms.
+const PLAIN_WORDS = new Set(["ST", "DR", "MR", "MRS", "MS", "SMT"]);
+/**
+ * A name printed in capitals ("INDIAN RED CROSS SOCIETY BLOOD CENTER") reads in title case ("Indian Red Cross Society
+ * Blood Center"); short words without vowels ("NTR") and well-known names ("AIIMS") stay in capitals. Mixed case is kept.
+ */
+export function readableName(value) {
+  const name = String(value ?? "").trim();
+  if (!/[A-Z]/.test(name) || /[a-z]/.test(name)) return name;
+  let first = true;
+  return name.replace(/(['’]?)([A-Z]+)/g, (_, apostrophe, word) => {
+    const start = first;
+    first = false;
+    if (apostrophe) return apostrophe + word.toLowerCase();
+    if (ACRONYMS.has(word) || (word.length <= 5 && !/[AEIOUY]/.test(word) && !PLAIN_WORDS.has(word))) return word;
+    const lower = word.toLowerCase();
+    return !start && SMALL_WORDS.has(lower) ? lower : lower[0].toUpperCase() + lower.slice(1);
+  });
+}
+// "voluntary" / "VOLUNTARY" → "Voluntary".
+const capitalised = (value) => { const text = readableName(value); return text && text[0].toUpperCase() + text.slice(1); };
+
 /**
  * Documents → Medical Records → Blood Donations: one row per donation certificate, under its donor (the name on the
  * certificate, or the profile it was saved under), with the donation date ("YYYY-MM-DD" when it reads as a date), the blood
- * bank or camp, and the kind of donation when the certificate says (Voluntary, Replacement).
+ * bank or camp and its city, and the kind of donation when the certificate says (Voluntary, Replacement).
  */
 export function bloodDonationRows(records, details, profiles) {
   const donations = records.filter((item) => medicalKindOf(item) === "blood");
@@ -43,8 +68,9 @@ export function bloodDonationRows(records, details, profiles) {
     const valueOf = (key) => String(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value ?? "").trim();
     return {
       ...row, item, date: donationDate(row.date),
-      place: valueOf("bloodBank") || valueOf("facility") || valueOf("organisation") || "",
-      purpose: valueOf("donationType") || "",
+      place: readableName(valueOf("bloodBank") || valueOf("facility") || valueOf("organisation")),
+      city: readableName(valueOf("bloodBankCity")),
+      purpose: capitalised(valueOf("donationType")),
     };
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -63,7 +89,9 @@ export function bloodHistoryRows(certificateRows, donations, ownIds) {
     if (certificate) linked.add(certificate.id);
     return {
       id: donation.donationId, memberId: donation.memberId, donation, item: certificate?.item || null,
-      date: donation.donationDate, place: donation.place || certificate?.place || "", purpose: donation.donatedFor || "",
+      date: donation.donationDate, place: readableName(donation.place) || certificate?.place || "",
+      // The certificate's city goes with the certificate's blood bank, not a place typed in by hand.
+      city: donation.place ? "" : certificate?.city || "", purpose: donation.donatedFor || "",
     };
   });
   return [...added, ...certificateRows.filter(({ id }) => !linked.has(id))].sort((a, b) => b.date.localeCompare(a.date));
