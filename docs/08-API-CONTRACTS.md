@@ -193,6 +193,8 @@ Document reconciliation can send expectedDocumentProfileName on a name-only prof
 
 ### Document attention summaries
 
+The family tree status uses this endpoint. The Documents screens no longer call it.
+
 GET /scans?attention=1 returns attention summaries for the authenticated owner's scanner records, plus a pending flag for scans still processing. Each document appears once with review and expiry reasons when applicable. Pending or stalled review drafts are excluded from saved upload totals. Expiry uses explicit stored validity or expiry dates and a UTC date comparison. DOCUMENT_EXPIRY_ALERT_DAYS accepts 0 through 365 and defaults to 30. Shared-document and ordinary upload responses retain their existing contracts.
 
 Saved Identity & Personal scanner records can include an identitySummary on GET /scans. It contains the extracted type, available holder name, and at most the final four identifier characters. Existing records and list consumers do not require migration.

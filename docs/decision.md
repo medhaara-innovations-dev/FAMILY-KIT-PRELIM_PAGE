@@ -276,3 +276,10 @@ Replaces:
 - **Decision** — Recurring bills (electricity, water, gas, internet, mobile, recharges, DTH, subscriptions, society maintenance) file under a Bills & Renewals Documents folder linked to the main Bills & Renewals category. Purchase invoices, warranties, AMCs and service records stay in Invoice & Warranties, linked to the main Invoice & Warranties category. Existing documents are classified on read by their document type, and sharing permissions saved before the split keep covering bills through their Invoice & Warranties entry.
 - **Why** — One combined folder made the main Bills & Renewals list show purchase invoices as unpaid bills (with Mark as paid), and mixed product warranties with monthly bills. Classifying on read needs no rescans or data migration, and does not change what any existing connection can see.
 - **Replaces** — The single Invoice & Warranties folder (earlier Bills & Warranties) for both bills and purchases.
+
+## Documents no longer shows attention alerts
+
+- **Date** — 2026-12-28
+- **Decision** — Documents has no "documents need your attention" banner, no attention list screen and no red count badges on its folders, on the overview or in any section. Each section's redesigned screens (type lists, product cards, summary cards) are the only way into saved documents. A saved link with `attention=1` opens the normal Documents screen. The scanner's expiry and review checks, the GET /scans?attention=1 endpoint and the family tree status that uses it are unchanged.
+- **Why** — The banner led to the earlier generic card list (View, Download original, Delete), which bypassed the redesigned section screens and repeated what those screens already show.
+- **Replaces** — D-011 and D-037, and the attention banner kept by D-025, D-032 and D-036.

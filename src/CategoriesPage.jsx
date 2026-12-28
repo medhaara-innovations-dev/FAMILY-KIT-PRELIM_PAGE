@@ -6,10 +6,9 @@ import { MoneyRecords, MoneySort } from "./components/MoneyRecords.jsx";
 import BankAccounts from "./components/BankAccounts.jsx";
 
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
-  Bell,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -44,7 +43,7 @@ import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityTypeDocuments from "./components/IdentityTypeDocuments.jsx";
 import { identityRows, pluralType } from "./components/identityRows.mjs";
 import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
-import SavedDocumentPreview, { FullDocumentViewer } from "./components/SavedDocumentPreview.jsx";
+import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
 import WarrantyOriginals, { warrantyProductName } from "./components/WarrantyOriginals.jsx";
 import HouseholdDeviceDetails from "./components/HouseholdDeviceDetails.jsx";
@@ -401,41 +400,8 @@ export default function CategoriesPage() {
     ? previewPhase : null;
   const showRecordDetails = params.get("view") === "1";
   const { documents, error: documentsError } = useDocuments(true, true, documentsOpen);
-  // Education and Insurance use their own summary screens; the generic attention list does not open there.
   // Documents → Invoice & Warranties is product-wise; the main Invoice & Warranties category keeps its device screen.
   const invoiceDocumentsOpen = documentsOpen && !mainCategory && section?.[0] === "Invoice & Warranties" && !householdJourney;
-  const attentionHidden = ["Education & Work", "Insurance", "Property"].includes(section?.[0]) || invoiceDocumentsOpen || Boolean(typeWise);
-  const showingAttention = documentsOpen && params.get("attention") === "1" && !attentionHidden;
-  const [attention, setAttention] = useState([]);
-  const [attentionError, setAttentionError] = useState("");
-  useEffect(() => {
-    if (!documentsOpen || !scannerAvailable) return;
-    let controller;
-    let timer;
-    function refresh() {
-      window.clearTimeout(timer);
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      scannerRequest("?attention=1", { signal: request.signal }).then((result) => {
-        if (request.signal.aborted) return;
-        setAttention(result.attention || []);
-        setAttentionError("");
-        if (result.pending) timer = window.setTimeout(refresh, 3000);
-      }).catch(() => {
-        if (!request.signal.aborted) setAttentionError("Document alerts are unavailable.");
-      });
-    }
-    refresh();
-    window.addEventListener(DOCUMENT_SAVED, refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearTimeout(timer);
-      controller?.abort();
-      window.removeEventListener(DOCUMENT_SAVED, refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [documentsOpen]);
   const [downloadError, setDownloadError] = useState("");
   const [previewActionsId, setPreviewActionsId] = useState(null);
   const [vehicleActionItem, setVehicleActionItem] = useState(null);
@@ -652,16 +618,10 @@ export default function CategoriesPage() {
   const requestedPolicyType = params.get("policyType");
   const selectedPolicyType = policyTypeOptions.includes(requestedPolicyType) ? requestedPolicyType : "";
   const warrantyOriginalsId = householdOpen && !householdAssetId ? params.get("originals") : null;
-  const emptyWarranties = householdJourney && !warrantyOriginalsId && !householdAssetId && !recordId && !showingAttention &&
+  const emptyWarranties = householdJourney && !warrantyOriginalsId && !householdAssetId && !recordId &&
     !documentsError && Boolean(selectedDocuments) && !selectedDocuments.some((item) =>
       inDocumentSection(item, "Invoice & Warranties"));
-  const warrantyList = householdOpen && !householdAssetId && !recordId && !showingAttention;
-  const scopedAttention = [...new Map(attention.filter(({ memberId, linkedMemberIds }) =>
-    selectedFamily === "all-family" || (selectedFamily !== CONNECTED_PROFILE_ID &&
-      (memberId === selectedFamily || linkedMemberIds?.includes(selectedFamily))))
-    .map((item) => [item.documentId, item])).values()];
-  const visibleAttention = section
-    ? scopedAttention.filter((item) => documentSection(item) === section[0]) : scopedAttention;
+  const warrantyList = householdOpen && !householdAssetId && !recordId;
 
   const documentCount = documentsError ? null : selectedDocuments?.length;
   const otherFamilySelected = !["all-family", SELF_PROFILE_ID].includes(selectedFamily);
@@ -732,7 +692,7 @@ export default function CategoriesPage() {
   // Type-wise sections list documents under the people named on them, so every family document is loaded.
   const typeWiseDetails = useVehicleDetails(typeWise
     ? (matches || []).filter((item) => inDocumentSection(item, section[0])).map((document) => ({ document })) : null);
-  const typeWiseScreen = Boolean(typeWise) && !recordId && !showingAttention && Boolean(sectionDocuments?.length);
+  const typeWiseScreen = Boolean(typeWise) && !recordId && Boolean(sectionDocuments?.length);
   const typeWiseKinds = typeWise ? typeWise.kinds.map(([id]) => id)
     .filter((id) => sectionDocuments?.some((item) => !item.reviewPending && typeWise.kindOf(item) === id)) : [];
   const requestedTypeWiseKind = typeWise ? params.get(typeWise.param) : null;
@@ -753,13 +713,13 @@ export default function CategoriesPage() {
   }
   const vehiclesMain = mainCategory?.name === "Vehicles";
   const vehicleId = vehiclesMain ? params.get("vehicle") : null;
-  const emptyVehicles = vehiclesMain && !vehicleId && !query && !recordId && !showingAttention &&
+  const emptyVehicles = vehiclesMain && !vehicleId && !query && !recordId &&
     !documentsError && sectionDocuments?.length === 0;
-  const emptyHealth = healthMain && !memberOriginalsOpen && !query && !recordId && !showingAttention &&
+  const emptyHealth = healthMain && !memberOriginalsOpen && !query && !recordId &&
     !documentsError && sectionDocuments?.length === 0;
-  const emptyProperty = propertyMain && !query && !recordId && !showingAttention &&
+  const emptyProperty = propertyMain && !query && !recordId &&
     !documentsError && sectionDocuments?.length === 0;
-  const emptyBills = billsMain && !billHistoryOpen && !recordId && !showingAttention && !documentsError && sectionDocuments?.length === 0;
+  const emptyBills = billsMain && !billHistoryOpen && !recordId && !documentsError && sectionDocuments?.length === 0;
   const memberOriginalGroups = memberOriginalsOpen ? [...groupMemberDocuments(sectionDocuments || [])].map(([id, originals]) => ({
     card: { id: id || "", title: id === SELF_PROFILE_ID ? selfProfile?.yourName || state?.healthTitle || "Me"
       : familyFilters.find((profile) => profile.id === id)?.name || (id === originalsMemberId ? state?.healthTitle : null) || "Family member",
@@ -806,10 +766,10 @@ export default function CategoriesPage() {
   const insuranceLineType = requestedInsuranceLine && (insuranceLineTypes.includes(requestedInsuranceLine)
     ? requestedInsuranceLine : insuranceLineTypes[0]);
   const insuranceLineOpen = insuranceDocumentsOpen && selectedFamily === "all-family" && Boolean(insuranceLineType) &&
-    !insuranceOriginalId && !recordId && !showingAttention;
+    !insuranceOriginalId && !recordId;
   // All Family opens the family summary; picking a member keeps the policy cards.
-  const insuranceSummaryOpen = insuranceDocumentsOpen && selectedFamily === "all-family" && !insuranceLineOpen && !insuranceOriginalId && !recordId && !showingAttention;
-  const insuranceMemberOpen = insuranceDocumentsOpen && selectedFamily !== "all-family" && !insuranceOriginalId && !recordId && !showingAttention;
+  const insuranceSummaryOpen = insuranceDocumentsOpen && selectedFamily === "all-family" && !insuranceLineOpen && !insuranceOriginalId && !recordId;
+  const insuranceMemberOpen = insuranceDocumentsOpen && selectedFamily !== "all-family" && !insuranceOriginalId && !recordId;
   // One row per policy for the member and policy-line screens.
   const insurancePolicyRow = ({ card, type, plan, caption, number, members, documents: originals }) => {
       const item = originals[0];
@@ -833,7 +793,7 @@ export default function CategoriesPage() {
     .map((document) => ({ document, type: "Vehicle Insurance" })) : [];
   const vehicleList = vehicleInputs && vehicleDetails
     ? vehicleRows([...vehicleInputs, ...motorPolicies], vehicleDetails, insuranceMatchProfiles) : [];
-  const vehicleScreen = vehicleDocumentsOpen && !recordId && !showingAttention;
+  const vehicleScreen = vehicleDocumentsOpen && !recordId;
   // Vehicle-wise: the family's (or the selected member's) vehicles; a vehicle opens its own document list.
   const vehicleShown = selectedFamily === "all-family" ? vehicleList : vehicleList.filter(({ members }) => members.includes(selectedFamily));
   const vehicleItemId = vehicleScreen ? params.get("vehicleItem") : null;
@@ -842,7 +802,7 @@ export default function CategoriesPage() {
   const stripProfiles = familyFilters.filter(({ id }) => id !== "all-family")
     .map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName || "" } : profile);
   // Property-wise: the family's (or the selected member's) properties; a property opens its details and documents.
-  const propertyScreen = propertyDocumentsOpen && !recordId && !showingAttention;
+  const propertyScreen = propertyDocumentsOpen && !recordId;
   const propertyList = propertyScreen && propertyDetails
     ? propertyRows((sectionDocuments || []).filter((item) => !item.reviewPending), propertyDetails, insuranceMatchProfiles) : [];
   const propertyShown = selectedFamily === "all-family" ? propertyList
@@ -850,7 +810,7 @@ export default function CategoriesPage() {
   const propertyItemId = propertyScreen ? params.get("propertyItem") : null;
   const propertyItem = propertyItemId ? propertyList.find(({ id }) => id === propertyItemId) : null;
   // Product-wise: one card per product (its invoice, warranties and service receipts together), with warranty status.
-  const productScreen = invoiceDocumentsOpen && !recordId && !showingAttention;
+  const productScreen = invoiceDocumentsOpen && !recordId;
   const productList = productScreen && productDetails
     ? productRows(sectionDocuments || [], productDetails, insuranceMatchProfiles, localDay()) : [];
   const productShown = selectedFamily === "all-family" ? productList
@@ -1034,12 +994,12 @@ export default function CategoriesPage() {
     else if (memberOriginalsOpen) openMemberOriginals(null, memberOriginalGroup?.card.title);
     else if (vehicleTravelGroupId) openVehicleTravelGroup(vehicleTravelOriginalId
       ? { id: vehicleTravelGroupId, title: state?.vehicleTravelTitle } : null);
-    else if (vehicleTravelTile && !recordId && !showingAttention) setParams({ section: vehicleTravelFolder });
+    else if (vehicleTravelTile && !recordId) setParams({ section: vehicleTravelFolder });
     else if (vehicleId) openVehicleOriginals(recordId && { id: vehicleId, title: state?.vehicleTitle });
     else if (householdAssetId) openSection(section?.[0]);
     else if (bankPage && recordId) setParams(moneyParams({ group: "Bank Accounts" }));
     else if (moneyGroup && recordId) selectMoneyFilter(moneyFilter);
-    else if (showingAttention || recordId) openSection(section?.[0], null, selectedType);
+    else if (recordId) openSection(section?.[0], null, selectedType);
     else if (selectedType || moneyGroup) openSection(section?.[0]);
     else if (educationJourney || householdJourney || mainCategory) navigate("/categories", { state: { selectedFamily: "all-family" } });
     else if (section) openSection();
@@ -1181,16 +1141,16 @@ export default function CategoriesPage() {
     }
   };
 
-  const identityTypeMenu = identityOpen && Boolean(selectedType) && !showingAttention;
+  const identityTypeMenu = identityOpen && Boolean(selectedType);
   const moneyDetail = financeOpen && record && moneyGroupOf(record);
-  const bankPage = !showingAttention && (moneyDetail || moneyGroup) === "Bank Accounts";
+  const bankPage = (moneyDetail || moneyGroup) === "Bank Accounts";
   const bankMember = bankPage && record?.memberId;
   const bankRecords = bankPage && selectedDocuments?.filter(item =>
     documentSection(item) === "Money" && moneyGroupOf(item) === "Bank Accounts" &&
     (!record || item.documentId === record.documentId ||
       (!item.sharedSource && !record.sharedSource && !item.reviewPending && item.memberId === record.memberId &&
         record.bankSummary?.groupId && item.bankSummary?.groupId === record.bankSummary.groupId)));
-  const moneyOverview = financeOpen && !selectedType && !moneyGroup && !recordId && !showingAttention;
+  const moneyOverview = financeOpen && !selectedType && !moneyGroup && !recordId;
   // Card Wallet cards carry plain-text owner labels, so they can be counted while the vault is locked.
   const [walletCards, setWalletCards] = useState(null);
   useEffect(() => {
@@ -1203,10 +1163,10 @@ export default function CategoriesPage() {
   }, [moneyOverview]);
   const visibleWalletCards = walletCards && (selectedFamily === "all-family"
     ? walletCards : walletCards.filter(({ memberId }) => memberId === selectedFamily));
-  const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !financeOpen && !mainCategory && !recordId && !showingAttention &&
+  const subcategoryMenu = identityTypeMenu || (documentsOpen && section && !financeOpen && !mainCategory && !recordId &&
     !selectedType && !educationJourney && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId &&
     !memberOriginalsOpen && !vehicleTravelGroupId);
-  const categoryScopeMenu = documentsOpen && section && !financeOpen && (mainCategory || educationJourney) && !recordId && !showingAttention &&
+  const categoryScopeMenu = documentsOpen && section && !financeOpen && (mainCategory || educationJourney) && !recordId &&
     !billHistoryOpen && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId && !memberOriginalsOpen &&
     !vehicleTravelGroupId && !vehicleId;
 
@@ -1434,7 +1394,7 @@ export default function CategoriesPage() {
             )}
           </section>}
 
-          {insuranceDocumentsOpen && !insuranceSummaryOpen && !insuranceMemberOpen && !insuranceOriginalId && !recordId && !showingAttention && insuranceDocuments.length > 0 && (
+          {insuranceDocumentsOpen && !insuranceSummaryOpen && !insuranceMemberOpen && !insuranceOriginalId && !recordId && insuranceDocuments.length > 0 && (
             <label className="fk-insurance-type-filter">
               <span>Policy Type</span>
               <select value={selectedPolicyType} onChange={(event) => {
@@ -1515,36 +1475,9 @@ export default function CategoriesPage() {
             </div>
           ) : documentsOpen ? (
             <div className="fk-cat-document-groups">
-              {!attentionHidden && !vehicleId && !recordId && !showingAttention && visibleAttention.length > 0 &&
-                <button type="button" className="fk-cat-document-tile fk-doc-attention-banner" onClick={() => {
-                  setParams((current) => {
-                    const next = new URLSearchParams(current);
-                    next.set("attention", "1");
-                    return next;
-                  });
-                }}>
-                  <Bell size={20} aria-hidden="true" />
-                  <span>{visibleAttention.length} {visibleAttention.length === 1 ? "document needs" : "documents need"} your attention</span>
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>}
-              {!recordId && attentionError && <p role="status">{attentionError}</p>}
               {documentsError ? <p role="alert">{documentsError}</p>
                 : !matches ? <p role="status">Loading documents...</p>
-                : showingAttention ? (
-                  <section className="fk-cat-document-groups" aria-label="Documents needing attention">
-                    {visibleAttention.length === 0 && <p role="status">No documents need attention.</p>}
-                    {visibleAttention.map((item) => <div key={item.documentId} className="fk-cat-document-group">
-                      {item.reviewPending && <strong>{item.fileName}</strong>}
-                      <p>{item.memberId ? profileLabel(item.memberId) : "Unassigned"} / {documentSection(item)}</p>
-                      <ul>{item.reasons.map(({ code, label, date }) => <li key={code}>
-                        {label}{date && ` (${date})`}
-                      </li>)}</ul>
-                      {item.reviewPending ? <Link to={{ pathname: "/documents", search: locationSearch }}
-                        state={{ resumeDocumentId: item.documentId }}>Resume review</Link>
-                        : <ScannedDocumentCard item={item} profileName={profileLabel(item.memberId)} />}
-                    </div>)}
-                  </section>
-                ) : insuranceOriginalId ? (insuranceGroup ? <WarrantyOriginals key={insuranceOriginalId}
+                : insuranceOriginalId ? (insuranceGroup ? <WarrantyOriginals key={insuranceOriginalId}
                   group={insuranceGroup} others={insuranceGroups.filter((group) => group !== insuranceGroup)}
                   onOpenGroup={({ id }) => openInsuranceOriginals(id)} profileLabel={profileLabel}
                   documentName={healthDocumentName} groupName={healthGroupName} getOriginalUrl={healthOriginalUrl}
@@ -1945,15 +1878,9 @@ export default function CategoriesPage() {
                       .filter((document) => name === vehicleTravelFolder
                         ? classifyVehicleTravelDocument(document, documentSection(document)) : inDocumentSection(document, name))
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;
-                      const notificationCount = scopedAttention.filter((item) => documentSection(item) === name).length;
                     const colors = categories.find((category) => category.name === theme);
                     return <button className="fk-cat-doc-icon-tile" type="button" key={name} onClick={() => openSection(name)}
-                      style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color,
-                        "--fk-folder-alert": categories.find((category) => category.name === "Important Contacts")?.color }}>
-                        {notificationCount > 0 && <span className="fk-cat-doc-icon-badge"
-                          aria-label={`${notificationCount} ${notificationCount === 1 ? "document needs" : "documents need"} attention`}>
-                          {notificationCount}
-                        </span>}
+                      style={{ "--fk-doc-tint": colors.background, "--fk-doc-color": colors.color }}>
                       <span className="fk-cat-doc-folder-front">
                         <span className="fk-cat-doc-icon-circle">
                           {isInvoiceFolder ? <img src={invoiceIcon} alt="" /> : <Icon size={26} aria-hidden="true" />}

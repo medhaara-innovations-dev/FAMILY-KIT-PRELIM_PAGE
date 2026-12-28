@@ -1476,27 +1476,6 @@
   object-fit: contain;
 }
 
-.fk-doc-attention-banner {
-  width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  background: var(--lavender);
-  color: var(--fk-primary);
-}
-.fk-cat-doc-icon-badge {
-  position: absolute;
-  z-index: 1;
-  inset: calc(var(--fk-folder-paper-height) - 16px) var(--fk-folder-paper-inset) auto auto;
-  display: grid;
-  min-width: 14px;
-  min-height: 14px;
-  padding-inline: 3px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--fk-folder-alert, var(--fk-primary));
-  color: var(--bg);
-  font: 600 10px/1 Poppins, sans-serif;
-}
-
 .fk-saved-preview-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--fk-space-1); }
 .fk-saved-preview img { display: block; width: 100%; height: auto; object-fit: contain; margin-block-start: var(--fk-space-1); border-radius: 10px; }
 .fk-saved-preview footer { overflow-wrap: anywhere; }
