@@ -56,6 +56,10 @@ function Thumb({ item, originalUrl, className }) {
     : <span className={`${className} fk-blood-nothumb`}><Droplet size={24} aria-hidden="true" /></span>;
 }
 
+// "Indian Red Cross Society Blood Center, Nellore"; a name that already ends with its city is left as it is.
+const placeWithCity = ({ place, city }) => !city || place.toLowerCase().endsWith(city.toLowerCase()) ? place
+  : [place, city].filter(Boolean).join(", ");
+
 function DonationRow({ row, originalUrl, onOpen }) {
   return <article className="fk-edu-row fk-idt-row fk-blood-row">
     <button type="button" className="fk-idt-open" aria-label={`Open the donation of ${dateText(row.date)}`} onClick={onOpen} />
@@ -63,8 +67,7 @@ function DonationRow({ row, originalUrl, onOpen }) {
     <span className="fk-edu-row-text fk-blood-row-text">
       <strong>{dateText(row.date)}</strong>
       {row.pending ? <small className="fk-idt-extra">Review pending</small>
-        : row.place && <small className="fk-blood-place">{row.place}</small>}
-      {!row.pending && row.city && <small className="fk-blood-place">{row.city}</small>}
+        : (row.place || row.city) && <small className="fk-blood-place">{placeWithCity(row)}</small>}
       {row.purpose && <span className="fk-cat-identity-record-relationship">{row.purpose}</span>}
     </span>
     <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
