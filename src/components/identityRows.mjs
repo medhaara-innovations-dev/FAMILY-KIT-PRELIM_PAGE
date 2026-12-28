@@ -12,6 +12,12 @@ export const NUMBER_LABELS = {
   "Caste Certificate": "Certificate Number", "Income Certificate": "Certificate Number", "EWS Certificate": "Certificate Number",
   "Bank Accounts": "Account Number",
 };
+// The row's one-line label ("A/c No: XXXX6102"); the full label above names it for the eye button and the viewer.
+export const SHORT_LABELS = {
+  "Aadhaar Card": "Aadhaar", "PAN Card": "PAN", "Driving Licence": "DL No", Passport: "Passport No", "Voter Card": "Voter ID",
+  "Ration Card": "Ration No", "Birth Certificate": "Reg. No", "Caste Certificate": "Cert. No", "Income Certificate": "Cert. No",
+  "EWS Certificate": "Cert. No", "Bank Accounts": "A/c No",
+};
 // How the full number is read back: a review action, or the PIN-checked Aadhaar reveal.
 export const REVEAL_ACTIONS = {
   "Aadhaar Card": "aadhaar", "PAN Card": "revealPan", "Voter Card": "revealVoterId", "Ration Card": "revealRationCard",
@@ -83,6 +89,7 @@ export function identityRows(records, profiles, type, details, today) {
       relation: profile?.label || (item.sharedSource ? "Shared" : ""),
       profile,
       numberLabel: NUMBER_LABELS[type] || "Number",
+      shortLabel: SHORT_LABELS[type] || "No",
       masked: maskedNumber(type, suffix),
       // Shared documents of those types ask the sharing service, which checks the document is still shared (and, for
       // Aadhaar, the viewer's own PIN).

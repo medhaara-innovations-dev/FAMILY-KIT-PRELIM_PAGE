@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CalendarClock, ChevronRight, Eye, EyeOff, FileText, IdCard, Info } from "lucide-react";
+import { CalendarClock, ChevronRight, Eye, EyeOff, FileText, Info } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { formatEventDate } from "../eventDates.js";
@@ -41,9 +41,7 @@ function NumberLine({ row, type }) {
   if (!row.masked) return null;
   return <>
     <span className="fk-idt-number">
-      <IdCard size={16} aria-hidden="true" />
-      <span>{row.numberLabel}</span>
-      <b>{number || row.masked}</b>
+      <span className="fk-idt-value"><span>{row.shortLabel}:</span><b>{number || row.masked}</b></span>
       {row.reveal && <button type="button" className="fk-idt-eye" disabled={busy}
         aria-label={number ? `Hide ${row.numberLabel}` : `Show ${row.numberLabel}`} onClick={toggle}>
         {number ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button>}

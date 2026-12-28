@@ -55,6 +55,7 @@ test("bank rows: the account's last four digits only, and the kind of proof for 
     bankSummary: { bankName: "State Bank of India", suffix: "4521", documentKind: "Cancelled Cheque" } }], profiles, "Bank Accounts", extracted, today);
   assert.equal(row.masked, "XXXX4521");
   assert.equal(row.numberLabel, "Account Number");
+  assert.equal(row.shortLabel, "A/c No");
   assert.deepEqual(row.bank, { paper: "Cancelled Cheque" });
   assert.equal(row.reveal, "revealBankAccount");
 });
