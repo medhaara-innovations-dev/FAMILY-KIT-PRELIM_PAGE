@@ -1243,7 +1243,7 @@ export default function CategoriesPage() {
               : bloodOpen ? <><small className="fk-cat-parent">{section[0]}</small>Blood Donations</>
               : memberTypeKind ? <><small className="fk-cat-parent">{section[0]}</small>{typeWise.kinds.find(([id]) => id === memberTypeKind)[1]}</>
               : typeWiseKind ? <>{typeWise.kinds.find(([id]) => id === typeWiseKind)[1]}<small className="fk-ins-line-sub">
-                All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">{section[0]}</small>{propertyItem?.title || "Property"}</>
+                All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">Property Details</small>{propertyItem?.title || "Property"}</>
               : productItemId ? <><small className="fk-cat-parent">{section[0]}</small>{productItem?.title || "Product"}</>
               : billHistoryOpen ? "Payment History" : billPaymentPreview === "confirmed" ? "Payment Successful" : billPaymentOpen ? "Payment Method" : billsMain && recordId ? (/\b(?:electricity|power)\b/i.test([record?.subcategory, record?.title, record?.fileName].join(" ")) ? "Electricity Bill" : record?.subcategory || "Bill Details")
               : insuranceLineOpen ? <>{insuranceLineLabel(insuranceLineType)}<small className="fk-ins-line-sub">

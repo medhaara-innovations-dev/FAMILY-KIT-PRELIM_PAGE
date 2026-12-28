@@ -1,4 +1,5 @@
 import { namedMemberIds } from "./insuranceMembers.mjs";
+import { printedDate } from "./typeWiseRecords.mjs";
 
 /*
  * Documents → Property: one row per property. A property's papers (sale deed, tax receipts, EC…) are joined by any
@@ -17,6 +18,38 @@ export function propertyKind(text) {
 }
 
 // "123456789012" → "•••• 9012"; an identifier stays hidden until the user asks to see it.
+// State and country names add nothing to a card's location line.
+const REGIONS = new Set(["india", "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh", "goa", "gujarat", "haryana",
+  "himachal pradesh", "jharkhand", "karnataka", "kerala", "madhya pradesh", "maharashtra", "manipur", "meghalaya", "mizoram", "nagaland",
+  "odisha", "orissa", "punjab", "rajasthan", "sikkim", "tamil nadu", "telangana", "tripura", "uttar pradesh", "uttarakhand",
+  "west bengal", "delhi", "new delhi", "jammu and kashmir", "ladakh", "puducherry", "chandigarh", "ap", "ts"]);
+/** "Flat 302, Sai Residency, Madhapur, Hyderabad 500081, Telangana" → "Madhapur, Hyderabad": the address's last two places. */
+export function shortLocation(address) {
+  const parts = String(address || "").replace(/\b(?:pin(?:\s*code)?\s*[:.-]?\s*)?\d{3}\s?\d{3}\b/gi, "")
+    .split(/[,\n]/).map((part) => part.replace(/[\s.-]+$/, "").replace(/^[\s-]+/, "").trim())
+    .filter((part) => /\p{L}/u.test(part) && !REGIONS.has(part.toLowerCase().replace(/\./g, "")));
+  return parts.slice(-2).join(", ");
+}
+
+// The date each paper is known by, in order; any other saved "…date" field (not a birth, expiry or validity date) comes after.
+const DATE_FIELDS = [["registrationDate", "Registration Date"], ["paymentDate", "Receipt Date"], ["receiptDate", "Receipt Date"],
+  ["approvalDate", "Approval Date"], ["issueDate", "Issue Date"], ["certificateDate", "Certificate Date"], ["executionDate", "Execution Date"]];
+/**
+ * A paper's own saved date and its label ({ date: "YYYY-MM-DD", label: "Registration Date" }), or null when none reads as a
+ * date — a date is never guessed.
+ */
+export function documentDate(details) {
+  const rows = (details || []).filter(({ fieldKey, value }) => fieldKey && typeof value === "string" && printedDate(value));
+  for (const [key, label] of DATE_FIELDS) {
+    const row = rows.find(({ fieldKey }) => fieldKey === key);
+    if (row) return { date: printedDate(row.value), label };
+  }
+  const other = rows.find(({ fieldKey }) => /date/i.test(fieldKey) && !/birth|expir|valid|from|to$|till/i.test(fieldKey));
+  // Another date keeps its printed caption ("Date of issue").
+  const label = other && String(other.label || other.fieldKey.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).trim();
+  return other ? { date: printedDate(other.value), label: label.replace(/^./, (letter) => letter.toUpperCase()) } : null;
+}
+
 export const maskedId = (value) => { const text = String(value || "").trim(); return text ? `•••• ${text.slice(-4)}` : ""; };
 
 const deedType = /\b(?:sale|gift|conveyance|title|partition|settlement)\s+deed\b/i;
@@ -31,7 +64,7 @@ const ownerNames = (value) => String(value || "").split(/\s+(?:and|&)\s+|\s*[;,]
 /**
  * records: the Property section's documents; details: Map(documentId → extracted) (shared documents carry their own);
  * profiles: name-matching profiles ({ memberId, name, matchName?, dateOfBirth? }).
- * Returns [{ id, type, title, owner, members, area, propertyId, address, registrationDate, documents }].
+ * Returns [{ id, type, title, owner, members, area, propertyId, address, location, registrationDate, documents }].
  */
 export function propertyRows(records, details, profiles) {
   const entries = records.filter((item) => !item.reviewPending).map((item) => {
@@ -43,7 +76,7 @@ export function propertyRows(records, details, profiles) {
       .map(([kind, value]) => kind === "id" ? identifier(value) && `id:${identifier(value)}` : addressKey(value) && `address:${addressKey(value)}`)
       .filter(Boolean);
     const owners = ownerNames(valueOf("buyerName") || valueOf("ownerName"));
-    return { item, name, keys, owners, members: namedMemberIds(item, owners, [], profiles),
+    return { item, name, keys, owners, dated: documentDate(extracted?.details), members: namedMemberIds(item, owners, [], profiles),
       fields: Object.fromEntries(["propertyName", "propertyType", "propertyId", "khataNumber", "assessmentNumber",
         "propertyArea", "propertyAddress", "registrationDate", "taxPeriod"].map((key) => [key, valueOf(key)])) };
   });
@@ -77,7 +110,8 @@ export function propertyRows(records, details, profiles) {
     const field = (key) => papers.find((entry) => entry.fields[key])?.fields[key] || "";
     const owners = [...new Map(papers.flatMap((entry) => entry.owners).map((name) => [name.toLowerCase().replace(/\s+/g, " "), capitalised(name)])).values()];
     const type = propertyKind(field("propertyType")) || propertyKind(field("propertyName")) || propertyKind(field("propertyAddress")) || "Other Property";
-    const documents = papers.map(({ item, name, fields }) => ({ ...item, originalTitle: name, period: fields.taxPeriod }));
+    const documents = papers.map(({ item, name, fields, dated }) => ({ ...item, originalTitle: name, period: fields.taxPeriod,
+      documentDate: dated?.date || "", dateLabel: dated?.label || "" }));
     return {
       id: documents[0].documentId, type,
       title: capitalised(field("propertyName")) || (type === "Other Property" ? documents[0].originalTitle : type),
@@ -85,7 +119,8 @@ export function propertyRows(records, details, profiles) {
       members: [...new Set(papers.flatMap((entry) => entry.members))],
       area: field("propertyArea"), propertyId: field("propertyId") || field("khataNumber") || field("assessmentNumber"),
       idLabel: field("propertyId") ? "Property ID" : field("khataNumber") ? "Khata No." : "Assessment No.",
-      address: capitalised(field("propertyAddress")), registrationDate: field("registrationDate"), documents,
+      address: capitalised(field("propertyAddress")), location: shortLocation(capitalised(field("propertyAddress"))),
+      registrationDate: field("registrationDate"), documents,
     };
   });
 }

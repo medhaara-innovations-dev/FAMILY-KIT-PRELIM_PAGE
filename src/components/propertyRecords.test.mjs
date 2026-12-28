@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { maskedId, propertyKind, propertyRows } from "./propertyRecords.mjs";
+import { documentDate, maskedId, propertyKind, propertyRows, shortLocation } from "./propertyRecords.mjs";
 
 const profiles = [{ memberId: "PROFILE#SELF", name: "Me", matchName: "Ravi Kumar" }, { memberId: "m1", name: "Sita Devi" }];
 const doc = (documentId, subcategory, memberId = "PROFILE#SELF") => ({ documentId, subcategory, memberId, title: subcategory, scanStatus: "READY" });
@@ -10,7 +10,7 @@ test("a property's deed and tax receipts form one property listed under its owne
   const details = new Map([
     ["deed", extracted("Sale Deed", { buyerName: "RAVI KUMAR and SITA DEVI", sellerName: "A Seller", propertyName: "Flat 302, Sai Residency",
       propertyType: "Apartment", propertyId: "PID-0045-7781", propertyArea: "1,200 sq ft", registrationDate: "2019-04-12" })],
-    ["tax-24", extracted("Property Tax Receipt", { ownerName: "Ravi Kumar", propertyId: "pid 0045 7781", taxPeriod: "2024-25" })],
+    ["tax-24", extracted("Property Tax Receipt", { ownerName: "Ravi Kumar", propertyId: "pid 0045 7781", taxPeriod: "2024-25", paymentDate: "05/04/2024" })],
     ["tax-25", extracted("Property Tax Receipt", { ownerName: "Ravi Kumar", assessmentNumber: "AS-99", propertyId: "PID00457781", taxPeriod: "2025-26" })],
     ["plot", extracted("Sale Deed", { buyerName: "Sita Devi", propertyType: "Residential plot", khataNumber: "KH-12" })],
     ["ec", extracted("Encumbrance Certificate", {})],
@@ -25,6 +25,9 @@ test("a property's deed and tax receipts form one property listed under its owne
   assert.equal(flat.owner, "Ravi Kumar & Sita Devi");
   assert.equal(flat.propertyId, "PID-0045-7781");
   assert.equal(flat.area, "1,200 sq ft");
+  // Each paper keeps its own saved date; a paper without one has none.
+  assert.deepEqual(flat.documents.map(({ documentDate: date, dateLabel }) => [date, dateLabel]),
+    [["2019-04-12", "Registration Date"], ["", ""], ["2024-04-05", "Receipt Date"]]);
   const plot = rows.find(({ type }) => type === "Plot & Land");
   assert.deepEqual(plot.documents.map(({ documentId }) => documentId), ["plot"]);
   // The EC names no property and Sita owns two, so it is not guessed onto either.
@@ -57,4 +60,22 @@ test("property types and masked identifiers", () => {
   assert.equal(propertyKind("Shop"), "Commercial");
   assert.equal(propertyKind(""), "");
   assert.equal(maskedId("PID-0045-7781"), "•••• 7781");
+});
+
+test("property cards show the address's last two places as the location", () => {
+  assert.equal(shortLocation("Flat 302, Sai Residency, Madhapur, Hyderabad 500081"), "Madhapur, Hyderabad");
+  assert.equal(shortLocation("Plot 14, Survey No. 221/3, Kavali Road, Nellore, Andhra Pradesh - 524001, India"), "Kavali Road, Nellore");
+  assert.equal(shortLocation("H.No 4-12, Gandhi Nagar, Nellore, PIN: 524 003, A.P."), "Gandhi Nagar, Nellore");
+  assert.equal(shortLocation("Kavali"), "Kavali");
+  assert.equal(shortLocation(""), "");
+});
+
+test("a property paper's date is its own saved date, never a guess", () => {
+  const rows = (fields) => Object.entries(fields).map(([fieldKey, value]) => ({ fieldKey, value }));
+  assert.deepEqual(documentDate(rows({ executionDate: "10/08/2018", registrationDate: "12 Aug 2018" })), { date: "2018-08-12", label: "Registration Date" });
+  assert.deepEqual(documentDate(rows({ paymentDate: "05-04-2026" })), { date: "2026-04-05", label: "Receipt Date" });
+  assert.deepEqual(documentDate([{ fieldKey: "dateOfIssue", label: "Date of issue", value: "20/07/2018" }]), { date: "2018-07-20", label: "Date of issue" });
+  assert.equal(documentDate(rows({ dateOfBirth: "01/01/1980", validTill: "01/01/2030" })), null);
+  assert.equal(documentDate(rows({ registrationDate: "2018" })), null);
+  assert.equal(documentDate(undefined), null);
 });
