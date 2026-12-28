@@ -42,7 +42,7 @@ import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
 import { buildNomineeCards, nomineeProfiles } from "./components/nomineeCards.mjs";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityTypeDocuments from "./components/IdentityTypeDocuments.jsx";
-import { identityRows, pluralType } from "./components/identityRows.mjs";
+import { identityRows, pluralType, REVEAL_ACTIONS } from "./components/identityRows.mjs";
 import IdentityDocumentIcon from "./components/IdentityDocumentIcon.jsx";
 import SavedDocumentPreview from "./components/SavedDocumentPreview.jsx";
 import EducationDocuments from "./components/EducationDocuments.jsx";
@@ -843,7 +843,9 @@ export default function CategoriesPage() {
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
   const identityRecords = selectedDocuments?.filter((document) => inDocumentSection(document, identitySection)) || [];
   const identityTypeProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
-  const identityDetails = useVehicleDetails(identityOpen && ["Passport", "Driving Licence", "Bank Accounts"].includes(selectedType) && !recordId
+  // Saved details give Passport / Driving Licence expiry, the bank and IFSC, and the full number for types the scanner
+  // has no reveal action for.
+  const identityDetails = useVehicleDetails(identityOpen && selectedType && (selectedType === "Bank Accounts" || !REVEAL_ACTIONS[selectedType]) && !recordId
     ? (sectionDocuments || []).map((document) => ({ document })) : null);
   const identityList = identityOpen && selectedType && !recordId
     ? identityRows(sectionDocuments || [], identityTypeProfiles, selectedType, identityDetails, localDay()) : [];

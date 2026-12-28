@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, Check, ChevronRight, Download, Eye, EyeOff, FileText, IdCard, Info, Landmark, Share2, X } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
+import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { formatEventDate } from "../eventDates.js";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
@@ -21,12 +22,16 @@ function NumberLine({ row, type }) {
   const [error, setError] = useState("");
   async function toggle() {
     if (number) { setNumber(""); return; }
+    if (row.reveal === "saved") { setNumber(row.fullNumber); return; }
     setBusy(true);
     setError("");
     try {
       const path = `/${encodeURIComponent(row.id)}`;
-      // Aadhaar asks for the PIN first; the other numbers come from the owner's saved review.
-      const result = row.reveal === "aadhaar" ? await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" })
+      // Aadhaar asks for the PIN first; the other numbers come from the owner's saved review. A shared document asks
+      // the sharing service (Aadhaar there asks for the viewer's own PIN).
+      const result = row.reveal === "shared"
+        ? await dependentProfileAction("document", { ...row.item.sharedSource, action: "revealNumber" })
+        : row.reveal === "aadhaar" ? await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" })
         : await scannerRequest(`${path}/review`, { data: { action: row.reveal } });
       if (typeof result?.number !== "string" || !result.number || /[*•]/.test(result.number)) throw new Error("The full number is unavailable.");
       setNumber(formatRevealed(type, result.number));

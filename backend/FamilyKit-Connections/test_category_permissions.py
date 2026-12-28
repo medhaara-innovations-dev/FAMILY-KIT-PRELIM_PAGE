@@ -31,8 +31,8 @@ class CategoryPermissionTests(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
-    def call(self, route, data, user=None):
-        result = route_request(route, data, user or self.owner,
+    def call(self, route, data, user=None, step_up_token=None):
+        result = route_request(route, data, user or self.owner, step_up_token=step_up_token,
             db=SimpleNamespace(Table=lambda name: self.scans if name == "scans" else self.uploads),
             table=SimpleNamespace(name="connections"), members=self.members, s3=self.s3,
             photo_bucket="photos", family_record=lambda account: self.family,
@@ -168,6 +168,50 @@ class CategoryPermissionTests(unittest.TestCase):
             client.return_value.invoke.return_value = {"Payload": io.BytesIO(b'{"statusCode":200}')}
             self.assertEqual(self.call("POST /dependent-profiles/document", {**body, "action": "delete"}, self.peer)[0], 200)
             self.assertEqual(json.loads(client.return_value.invoke.call_args.kwargs["Payload"])["routeKey"], "DELETE /scans/{documentId}")
+
+    def share_identity(self, doc_id, extracted, **fields):
+        request = self.grant_request()
+        request["categoryPermissions"] = {"Identity & Personal": []}
+        self.assertEqual(self.call("POST /dependent-profiles/grant", request)[0], 200)
+        grant = self.transactions[-1][-1]["Put"]["Item"]
+        self.rows[grant["pk"]] = grant
+        self.add_document("Identity & Personal", doc_id, extracted["documentType"])
+        self.documents[-1].update(scanStatus="READY", extracted=extracted, **fields)
+        self.scans.get_item.return_value = {"Item": self.documents[-1]}
+
+    def test_shared_numbers_use_the_owner_reveal(self):
+        self.share_identity("pan", {"documentType": "PAN Card", "details": []})
+        body = {"memberId": SELF_PROFILE, "documentId": "scan:pan", "action": "revealNumber"}
+        with patch("dependent_sharing.boto3.client") as client:
+            client.return_value.invoke.return_value = {"Payload": io.BytesIO(json.dumps(
+                {"statusCode": 200, "body": json.dumps({"number": "ABCDE1234F"})}).encode())}
+            self.assertEqual(self.call("POST /dependent-profiles/document", body, self.peer), (200, {"number": "ABCDE1234F"}))
+            event = json.loads(client.return_value.invoke.call_args.kwargs["Payload"])
+            self.assertEqual(event["routeKey"], "POST /scans/{documentId}/review")
+            self.assertEqual(json.loads(event["body"]), {"action": "revealPan"})
+            self.assertEqual(event["requestContext"]["authorizer"]["jwt"]["claims"]["sub"], self.owner)
+            # A document that is not shared with the caller is never read.
+            client.reset_mock()
+            self.assertEqual(self.call("POST /dependent-profiles/document", {**body, "documentId": "scan:other"}, self.peer)[0], 404)
+            client.return_value.invoke.assert_not_called()
+
+    def test_shared_aadhaar_needs_the_callers_own_pin(self):
+        self.share_identity("aadhaar", {"documentType": "Aadhaar Card"}, aadhaarNumber="987654321234")
+        body = {"memberId": SELF_PROFILE, "documentId": "scan:aadhaar", "action": "revealNumber"}
+        status, result = self.call("POST /dependent-profiles/document", body, self.peer)
+        self.assertEqual((status, result["code"]), (403, "PIN_REQUIRED"))
+        with patch("dependent_sharing.protected_access.token_valid", side_effect=lambda token, user: token == "pass" and user == self.peer):
+            self.assertEqual(self.call("POST /dependent-profiles/document", body, self.peer, "pass"), (200, {"number": "987654321234"}))
+
+    def test_unshared_or_unready_documents_reveal_nothing(self):
+        self.share_identity("pending", {"documentType": "PAN Card"}, reviewPending=True)
+        body = {"memberId": SELF_PROFILE, "documentId": "scan:pending", "action": "revealNumber"}
+        with patch("dependent_sharing.boto3.client") as client:
+            self.assertEqual(self.call("POST /dependent-profiles/document", body, self.peer)[0], 404)
+            client.return_value.invoke.assert_not_called()
+        key = f"DEPENDENT#{self.peer}#{self.owner}#{SELF_PROFILE}"
+        self.rows[key]["documentAccess"] = "none"
+        self.assertEqual(self.call("POST /dependent-profiles/document", body, self.peer)[0], 404)
 
 
 if __name__ == "__main__":

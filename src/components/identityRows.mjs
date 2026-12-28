@@ -32,18 +32,28 @@ export function maskedNumber(type, suffix) {
 export const formatRevealed = (type, number) => type === "Aadhaar Card" ? number.replace(/(\d{4})(?=\d)/g, "$1 ") : number;
 
 const clean = (value) => String(value ?? "").trim();
-// The number fields the scanner reads its list summary from (identity_list_summary), in the same order.
-const NUMBER_KEYS = ["pan number", "licence number", "voter card number", "passport number", "registration number",
+// The number fields the scanner reads its list summary from (identity_list_summary), in the same order, plus the
+// passport extraction's own key.
+const NUMBER_KEYS = ["pan number", "licence number", "voter card number", "passport number", "passportNumber", "registration number",
   "caste certificate number", "certificate number", "account number", "rice card number",
   "pan last four", "licence last four", "passport last four"];
-// A shared document has no list summary, so take the last four characters from its shared details.
-function sharedSuffix(extracted) {
+function savedNumber(extracted) {
   const values = new Map((Array.isArray(extracted?.details) ? extracted.details : [])
     .filter((row) => row && typeof row.label === "string")
     .map((row) => [row.fieldKey || row.label.toLowerCase(), clean(row.value)]));
-  const number = clean(extracted?.aadhaar?.lastFourDigits) || NUMBER_KEYS.map((key) => values.get(key)).find(Boolean) || "";
-  const identifier = number.replace(/[^A-Za-z0-9]/g, "");
+  return clean(extracted?.aadhaar?.lastFourDigits) || NUMBER_KEYS.map((key) => values.get(key)).find(Boolean) || "";
+}
+// The last four characters of the saved number (a shared document has no list summary). The scanner masks some numbers
+// before they leave it ("•••• 234F", or just the last four), so this works on masked values too.
+function savedSuffix(extracted) {
+  const identifier = savedNumber(extracted).replace(/[^A-Za-z0-9]/g, "");
   return identifier.length >= 4 ? identifier.slice(-4) : "";
+}
+// The full number, when the saved details carry it unmasked (Driving Licence, Passport, certificates).
+function fullSavedNumber(extracted) {
+  const number = savedNumber(extracted);
+  const identifier = number.replace(/[^A-Za-z0-9]/g, "");
+  return !/[*•]/.test(number) && !/^[Xx]{4,}/.test(identifier) && identifier.length > 4 ? number : "";
 }
 const paperName = (item) => ({ "Bank Account": "Passbook" })[bankDocumentLabel(item)] || bankDocumentLabel(item);
 
@@ -58,8 +68,12 @@ export function identityRows(records, profiles, type, details, today) {
     const valueOf = (key) => clean(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value);
     const profile = profiles.find(({ id }) => id === item.memberId);
     const bank = type === "Bank Accounts";
-    const suffix = (bank ? item.bankSummary?.suffix : "") || item.identitySummary?.identifierSuffix ||
-      (item.sharedDetails ? sharedSuffix(item.sharedDetails.extracted) : "");
+    const suffix = (bank ? item.bankSummary?.suffix : "") || item.identitySummary?.identifierSuffix || savedSuffix(extracted);
+    const own = !item.sharedSource;
+    const ready = item.scanStatus === "READY" || item.sharedDetails?.scanStatus === "READY";
+    // The eye reads the full number: the owner's numbers the scanner masks come from its reveal actions; numbers the
+    // saved details already carry in full (also on shared documents) are shown from those.
+    const fullNumber = ready && !item.reviewPending && !(own && REVEAL_ACTIONS[type]) ? fullSavedNumber(extracted) : "";
     const expiries = type === "Passport" ? [valueOf("expiryDate")]
       : type === "Driving Licence" ? [valueOf("nonTransportValidity"), valueOf("transportValidity")] : [];
     const expiry = expiries.map((value) => normalizedBirthDate(value)).filter((value) => value.length === 10).sort().pop() || "";
@@ -70,8 +84,11 @@ export function identityRows(records, profiles, type, details, today) {
       profile,
       numberLabel: NUMBER_LABELS[type] || "Number",
       masked: maskedNumber(type, suffix),
-      // Only the owner's ready scans can be read back in full.
-      reveal: item.scanStatus === "READY" && !item.sharedSource && !item.reviewPending ? REVEAL_ACTIONS[type] || null : null,
+      // Shared documents of those types ask the sharing service, which checks the document is still shared (and, for
+      // Aadhaar, the viewer's own PIN).
+      reveal: ready && !item.reviewPending && REVEAL_ACTIONS[type] ? own ? REVEAL_ACTIONS[type] : "shared"
+        : fullNumber ? "saved" : null,
+      fullNumber,
       expiry: expiry ? { date: expiry, expired: expiry < today } : null,
       bank: bank ? { name: clean(item.bankSummary?.bankName) || valueOf("bankName"), ifsc: valueOf("ifsc"), paper: paperName(item) } : null,
       // A document still waiting for review reopens the review instead of the viewer.

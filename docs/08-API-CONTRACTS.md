@@ -173,6 +173,8 @@ The Connections API provides JWT-protected `/dependent-profiles` routes. Grants 
 
 For shared scanned documents, `POST /dependent-profiles/open` includes the original saved `category` and `subcategory` when available. It does not return extracted identity fields for categorization. The Connections execution role needs those two projected attributes on the scanner table before the handler is released.
 
+`POST /dependent-profiles/document` accepts `action: "revealNumber"` for a scanned identity document covered by the caller's active grant. It returns `{ number }` for display only. PAN, Voter ID, Ration Card, Caste Certificate and Bank Details numbers come from the owner's scanner reveal action; Aadhaar needs the caller's own recent PIN pass (403 `PIN_REQUIRED` otherwise) and reads the stored number. Documents not shared with the caller, still in review or not ready return 404 without reading the number.
+
 `POST /dependent-profiles/document` accepts `action: "checkAadhaarDuplicate"` with an owner-scoped `draftId`. The Connections handler reads a ready scanner draft and checks only scanned originals covered by the recipient's active grant. It compares the stored full Aadhaar number or an identical file checksum for a confirmed Aadhaar original. The response returns only a matching granted reference and the sender's display name, or a null duplicate. The endpoint never returns Aadhaar numbers or checksums. Its scanner-table GetItem policy permits only the keys and fields used for this comparison.
 
 ### Connected family events and contacts

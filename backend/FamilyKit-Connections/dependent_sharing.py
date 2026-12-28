@@ -18,6 +18,10 @@ PROFILE_FIELDS = ("name", "dateOfBirth", "bloodGroup", "height", "weight", "mobi
 DOCUMENT_MODES = {"none", "selected", "existing", "future", "categories"}
 SELF_PROFILE = "PROFILE#SELF"
 DOCUMENT_ACTIONS = {"download", "share", "edit", "delete"}
+# The owner's reveal action for each shared identity number the scanner masks. Aadhaar is read separately and, as for
+# the owner, needs the caller's own recent FamilyKit PIN.
+SHARED_REVEALS = {"PAN Card": "revealPan", "Voter ID": "revealVoterId", "Ration Card": "revealRationCard",
+                  "Caste Certificate": "revealCasteCertificate", "Bank Details": "revealBankAccount"}
 CATEGORY_SCOPES = {"Identity & Personal", "Education & Work", "Money", "Insurance",
                    "Bills & Renewals", "Invoice & Warranties", "Warranties", "Property", "Medical Records",
                    "Legal", "Vehicle & Travel", "Other Documents", "Nominees"}
@@ -485,6 +489,37 @@ def route_request(route, body, user, *, db, table, members, s3, photo_bucket, fa
             public_detail["customFields"] = [field for field in detail.get("customFields", [])
                                              if field.get("id") == "familykit-bill-paid-date"]
             return reply(200, {"details": public_detail})
+        if action == "revealNumber":
+            # The full number of a document shared with the caller (the grant check above). The number is returned only
+            # for display and is never stored in the caller's account.
+            unavailable = reply(404, {"message": "The full number is unavailable."})
+            scanner = os.environ.get("SCANS_TABLE")
+            if not doc["id"].startswith("scan:") or not scanner or not os.environ.get("PUBLIC_LAZY_ENROLLMENT"):
+                return unavailable
+            document_id = doc["id"].split(":", 1)[1]
+            original = db.Table(scanner).get_item(Key={"userId": peer, "documentId": document_id},
+                                                  ConsistentRead=True).get("Item") or {}
+            if (original.get("memberId") != member_id or original.get("reviewPending") or original.get("internalKind")
+                    or original.get("scanStatus") != "READY"):
+                return unavailable
+            document_type = (original.get("extracted") or {}).get("documentType")
+            if document_type == "Aadhaar Card":
+                if not protected_access.token_valid(step_up_token, user):
+                    return reply(403, protected_access.PIN_REQUIRED)
+                number = original.get("aadhaarNumber")
+                return reply(200, {"number": number}) if isinstance(number, str) and re.fullmatch(r"[0-9]{12}", number) else unavailable
+            if document_type not in SHARED_REVEALS:
+                return unavailable
+            # Use the owner's own reveal so each number is read exactly as the owner sees it.
+            event = {"routeKey": "POST /scans/{documentId}/review", "pathParameters": {"documentId": document_id},
+                     "body": json.dumps({"action": SHARED_REVEALS[document_type]}),
+                     "requestContext": {"authorizer": {"jwt": {"claims": {"sub": peer, "token_use": "access"}}}}}
+            result = boto3.client("lambda").invoke(FunctionName=scanner, Payload=json.dumps(event).encode())
+            response = json.load(result["Payload"])
+            if result.get("FunctionError") or response.get("statusCode") != 200:
+                return unavailable
+            number = json.loads(response.get("body") or "{}").get("number")
+            return reply(200, {"number": number}) if isinstance(number, str) and number else unavailable
         if action != "view" and (not isinstance(action, str)
                                  or action not in document_actions(grant, doc)):
             return reply(403, {"message": "You do not have permission for this document action."})

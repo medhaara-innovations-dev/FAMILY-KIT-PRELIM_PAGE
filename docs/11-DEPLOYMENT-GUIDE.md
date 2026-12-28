@@ -102,6 +102,8 @@ On 2026-12-15, the nominee-share API projection was deployed to the Sydney Famil
 
 On 2026-12-15, explicit insurance premium due-date and coverage-type extraction was deployed to the Sydney FamilyKit-DocumentScanner Lambda. AWS verified the matching package hash and reported Active and Successful at revision 832bbad2-8182-4870-bec3-ec8376a0ead5. The insurance card layout requires a frontend release.
 
+On 2026-12-28, the shared identity number reveal (`revealNumber`) was deployed to `familykit-mumbai-connections` in Mumbai. Only `dependent_sharing.py` changed; the rest of the live package was reused unchanged. AWS reported Active and Successful at revision `46e89335-e2ac-4586-bf21-e1801f40ae6a` with package hash `SXCLjGkG2salduVTOl1ChJcFK1ciX6tjLJ0DC27/Vd4=` matching the uploaded package. No IAM or environment changes were needed.
+
 On 2026-12-17, the Manage Access backend update was deployed to `FamilyKit-Connections` in Sydney. AWS reported Active and Successful at revision `319c54c1-5473-4bf1-ae7a-16d8e94a4818` with a matching package hash. Only `dependent_sharing.py` changed in the deployment ZIP. The updated Manage Access UI requires a separate frontend release.
 
 The shared document categorization backend was deployed to the same function at revision `97cc3a10-4034-435e-893b-c547c3304806`. The execution role's existing scanner-table query gained access to the `category` and `subcategory` attributes. AWS reported Active and Successful and the package checksum matched. The categorized recipient view requires the corresponding frontend release.
