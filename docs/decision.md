@@ -283,3 +283,10 @@ Replaces:
 - **Decision** — Documents has no "documents need your attention" banner, no attention list screen and no red count badges on its folders, on the overview or in any section. Each section's redesigned screens (type lists, product cards, summary cards) are the only way into saved documents. A saved link with `attention=1` opens the normal Documents screen. The scanner's expiry and review checks, the GET /scans?attention=1 endpoint and the family tree status that uses it are unchanged.
 - **Why** — The banner led to the earlier generic card list (View, Download original, Delete), which bypassed the redesigned section screens and repeated what those screens already show.
 - **Replaces** — D-011 and D-037, and the attention banner kept by D-025, D-032 and D-036.
+
+## Money uses a rupee coin icon
+
+- **Date** — 2026-12-28
+- **Decision** — The Money category icon (main Categories grid and Documents grid) is a rupee coin: a circle with the rupee sign, in the existing Money blue and tint. It uses the same line weight as its neighbours (1.8 in Categories, the icon library's 2 in Documents).
+- **Why** — The earlier wallet, coin stack and rupee drawing was too detailed for a 26 px tile: its rupee sign and coin stripes blurred together and it looked heavier than the other category icons. Owner-approved from four options.
+- **Replaces** — The wallet and coin stack Money icon.
