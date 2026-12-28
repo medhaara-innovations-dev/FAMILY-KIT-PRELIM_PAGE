@@ -57,3 +57,16 @@ test("bank rows: bank, IFSC, the kind of proof and the account's last four digit
   assert.deepEqual(row.bank, { name: "State Bank of India", ifsc: "SBIN0001234", paper: "Cancelled Cheque" });
   assert.equal(row.reveal, "revealBankAccount");
 });
+
+test("shared identity documents show the masked number from their shared details", () => {
+  const shared = (documentId, extracted) => ({ documentId, memberId: "shared:PROFILE#SELF", scanStatus: "READY",
+    sharedSource: { memberId: "PROFILE#SELF", documentId }, sharedDetails: { scanStatus: "READY", extracted } });
+  const pan = (value) => ({ documentType: "PAN Card", details: [{ label: "Name", value: "Ravi" }, { label: "PAN Number", value }] });
+  // The sharing service sends the scanner's masked PAN ("•••• 234F"), never the full number.
+  const rows = identityRows([shared("s1", pan("•••• 234F")), shared("s2", pan("AB 1")), shared("s3", { details: [] })],
+    profiles, "PAN Card", null, "2026-12-28");
+  assert.deepEqual(rows.map(({ id, masked, reveal }) => [id, masked, reveal]),
+    [["s1", "XXXXXX234F", null], ["s2", "", null], ["s3", "", null]]);
+  const aadhaar = identityRows([shared("s4", { aadhaar: { lastFourDigits: "4321" } })], profiles, "Aadhaar Card", null, "2026-12-28");
+  assert.equal(aadhaar[0].masked, "XXXX XXXX 4321");
+});

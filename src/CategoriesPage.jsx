@@ -39,6 +39,7 @@ import { ImportantContactsIcon, MoneyIcon, NotesIcon, VehiclesIcon } from "./com
 import useDocuments from "./components/useDocuments.js";
 import { listPolicyNominees, scannerAvailable, scannerRequest } from "./api/documentScannerApi.js";
 import { sharedNomineeGroups } from "./components/sharedNominees.mjs";
+import { buildNomineeCards, nomineeProfiles } from "./components/nomineeCards.mjs";
 import IdentityDocumentList from "./components/IdentityDocumentList.jsx";
 import IdentityTypeDocuments from "./components/IdentityTypeDocuments.jsx";
 import { identityRows, pluralType } from "./components/identityRows.mjs";
@@ -641,8 +642,10 @@ export default function CategoriesPage() {
     }
     const records = categoryRecords[category.route];
     if (!records) return records;
-    if (category.route === "/nominees") return new Set([...records, ...sharedNomineeGroups(sharedDocuments)]
-      .map(({ name }) => name.normalize("NFKC").trim().toLowerCase())).size;
+    // Count nominee cards exactly as the Nominees page shows them (one per person).
+    if (category.route === "/nominees") return buildNomineeCards([...records, ...sharedNomineeGroups(sharedDocuments)],
+      nomineeProfiles({ selfId: SELF_PROFILE_ID, selfName: selfProfile?.yourName || "", connectedMember, sharedMembers,
+        members: managedMembers })).length;
     if (category.route === "/important-contacts") return records.length;
     const matchingRecords = category.route === "/events" && otherFamilySelected ? records.filter(({ familyEvent }) => familyEvent === true)
       : selectedFamily === "all-family" ? records : records.filter(

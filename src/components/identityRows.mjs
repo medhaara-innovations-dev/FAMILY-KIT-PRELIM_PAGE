@@ -32,6 +32,19 @@ export function maskedNumber(type, suffix) {
 export const formatRevealed = (type, number) => type === "Aadhaar Card" ? number.replace(/(\d{4})(?=\d)/g, "$1 ") : number;
 
 const clean = (value) => String(value ?? "").trim();
+// The number fields the scanner reads its list summary from (identity_list_summary), in the same order.
+const NUMBER_KEYS = ["pan number", "licence number", "voter card number", "passport number", "registration number",
+  "caste certificate number", "certificate number", "account number", "rice card number",
+  "pan last four", "licence last four", "passport last four"];
+// A shared document has no list summary, so take the last four characters from its shared details.
+function sharedSuffix(extracted) {
+  const values = new Map((Array.isArray(extracted?.details) ? extracted.details : [])
+    .filter((row) => row && typeof row.label === "string")
+    .map((row) => [row.fieldKey || row.label.toLowerCase(), clean(row.value)]));
+  const number = clean(extracted?.aadhaar?.lastFourDigits) || NUMBER_KEYS.map((key) => values.get(key)).find(Boolean) || "";
+  const identifier = number.replace(/[^A-Za-z0-9]/g, "");
+  return identifier.length >= 4 ? identifier.slice(-4) : "";
+}
 const paperName = (item) => ({ "Bank Account": "Passbook" })[bankDocumentLabel(item)] || bankDocumentLabel(item);
 
 /**
@@ -45,8 +58,8 @@ export function identityRows(records, profiles, type, details, today) {
     const valueOf = (key) => clean(extracted?.details?.find(({ fieldKey }) => fieldKey === key)?.value);
     const profile = profiles.find(({ id }) => id === item.memberId);
     const bank = type === "Bank Accounts";
-    const suffix = bank ? item.bankSummary?.suffix || item.identitySummary?.identifierSuffix : item.identitySummary?.identifierSuffix ||
-      (type === "Aadhaar Card" ? item.sharedDetails?.extracted?.aadhaar?.lastFourDigits : "");
+    const suffix = (bank ? item.bankSummary?.suffix : "") || item.identitySummary?.identifierSuffix ||
+      (item.sharedDetails ? sharedSuffix(item.sharedDetails.extracted) : "");
     const expiries = type === "Passport" ? [valueOf("expiryDate")]
       : type === "Driving Licence" ? [valueOf("nonTransportValidity"), valueOf("transportValidity")] : [];
     const expiry = expiries.map((value) => normalizedBirthDate(value)).filter((value) => value.length === 10).sort().pop() || "";
