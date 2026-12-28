@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Copy, History, Share2 } from "lucide-react";
+import { Copy, History, Share2, ChevronLeft } from "lucide-react";
 import { createReferral } from "./api/familyConnectionsApi.js";
 import "./ReferFamilyPage.css";
 import familyArtwork from "./assets/images/family.png";
@@ -33,7 +33,7 @@ export default function ReferFamilyPage() {
   };
   return <main className="fk-referral-page">
     <header className="fk-referral-header">
-      <Link to="/my-profile" aria-label="Back to Profile & Settings"><ArrowLeft size={21} /></Link>
+      <Link to="/my-profile" aria-label="Back to Profile & Settings"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></Link>
       <h1>Refer a Family</h1><Link className="fk-referral-history-link" to="/refer-family/history" aria-label="Referral history"><History size={20} /></Link>
     </header>
     <section className="fk-referral-hero" aria-label="Refer FamilyKit">
@@ -49,5 +49,5 @@ export default function ReferFamilyPage() {
 }
 
 export function ReferFamilyHistoryPage() {
-  return <main className="fk-referral-page"><header className="fk-referral-header"><Link to="/refer-family" aria-label="Back to Refer a Family"><ArrowLeft size={21} /></Link><h1>Refer History</h1><span /></header><section className="fk-referral-history"><h2>Sent invitations</h2><p className="fk-referral-empty">Universal invitation links can be shared with anyone. Individual referrals and sign-ups are not currently tracked.</p></section></main>;
+  return <main className="fk-referral-page"><header className="fk-referral-header"><Link to="/refer-family" aria-label="Back to Refer a Family"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></Link><h1>Refer History</h1><span /></header><section className="fk-referral-history"><h2>Sent invitations</h2><p className="fk-referral-empty">Universal invitation links can be shared with anyone. Individual referrals and sign-ups are not currently tracked.</p></section></main>;
 }

@@ -129,7 +129,7 @@ export default function InstalledAppLaunch({ fromSignOut = false }) {
     <section className="fk-pwa-tour" aria-label="FamilyKit onboarding">
       <header className="fk-pwa-tour-header">
         {slide > 0 && <button type="button" className="fk-pwa-back" aria-label="Previous screen" onClick={() => setSlide(slide - 1)}>
-          <ChevronLeft size={19} aria-hidden="true" />
+          <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </button>}
         <strong>FamilyKit</strong>
         <button type="button" className="fk-pwa-skip" onClick={finish}>Skip</button>

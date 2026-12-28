@@ -265,7 +265,7 @@ export default function MyProfile() {
             else if (fromFamily) navigate(state?.familyView === "list" ? "/family?view=list" : "/family");
             else navigate("/my-family");
           }}>
-          <ChevronLeft size={22} />
+          <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </button>
         <h1>{readOnly ? "My Profile" : profileForm ? "Edit Profile" : "Profile & Settings"}</h1>
         <span />

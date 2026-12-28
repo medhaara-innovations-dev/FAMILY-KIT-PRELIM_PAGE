@@ -66,8 +66,8 @@ export default function ReportProblemPage() {
     <div className="fk-help-shell fk-report-shell">
       <header className="fk-help-header">
         {reviewing ? <button type="button" className="fk-report-back" aria-label="Back to edit report" onClick={() => setReviewing(false)}>
-          <ChevronLeft size={19} aria-hidden="true" />
-        </button> : <Link to="/help-support" aria-label="Back to Help & Support"><ChevronLeft size={19} aria-hidden="true" /></Link>}
+          <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
+        </button> : <Link to="/help-support" aria-label="Back to Help & Support"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></Link>}
         <h1>{reviewing ? "Review Problem" : "Report a Problem"}</h1>
       </header>
       {reviewing ? <section key="review" className="fk-report-stage">

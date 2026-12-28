@@ -235,7 +235,7 @@ export default function NotesPage() {
             onClick={() => navigate(fromCategories ? "/categories" : "/my-family", { replace: true })}
             aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
 
           <h1>My Notes</h1>

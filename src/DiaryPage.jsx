@@ -63,7 +63,7 @@ export default function DiaryPage() {
         <div className="diary-fixed-content">
           <header className="diary-topbar">
             <button type="button" className="diary-back" onClick={() => navigate(fromCategories ? "/categories" : "/my-family", { replace: true })} aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}>
-              <ChevronLeft size={18} />
+              <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
             </button>
             <h1>Dear Diary</h1>
             <button type="button" className="diary-search-button" aria-label="Search diary entries" aria-expanded={searchOpen} onClick={() => { setSearchOpen((current) => !current); setSearchText(""); }}>

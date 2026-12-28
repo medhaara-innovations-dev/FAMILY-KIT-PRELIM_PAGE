@@ -122,7 +122,7 @@ export default function ResetPinPage() {
     </section> : <section className="fk-pwa-access fk-reset-pin">
       <button type="button" className="fk-reset-pin-back" aria-label={step === "confirm" ? "Back to Create new PIN" : "Back to Profile & Settings"}
         disabled={busy} onClick={() => step === "confirm" ? show("new") : navigate("/my-profile")}>
-        <ChevronLeft size={20} aria-hidden="true" />
+        <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
       </button>
       <h1 id="fk-reset-pin-heading">{signedIn && screen ? screen[0] : "Reset PIN"}</h1>
       {!signedIn ? <button type="button" className="fk-pwa-primary" onClick={() => navigate("/login")}>Sign in</button>

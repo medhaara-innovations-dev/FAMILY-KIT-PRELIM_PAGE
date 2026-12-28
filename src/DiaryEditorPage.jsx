@@ -161,7 +161,7 @@ export default function DiaryEditorPage() {
       <div className="diary-editor-container">
         <header className="diary-editor-topbar">
           <button type="button" className="diary-editor-back" onClick={() => navigate("/diary", { state: { fromCategories } })} aria-label="Back to diary">
-            <ChevronLeft size={19} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <span>Dear Diary</span>
           {isEditing ? (

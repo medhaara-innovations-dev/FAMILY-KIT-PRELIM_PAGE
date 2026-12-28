@@ -17,6 +17,18 @@ export function propertyKind(text) {
   return "";
 }
 
+// The Property Summary groups, in tile order; a group shows only when a property belongs to it.
+export const PROPERTY_GROUPS = [["residential", "Residential"], ["commercial", "Commercial"], ["agricultural", "Agricultural Land"],
+  ["plots", "Open Plots / Land"], ["other", "Other"]];
+const agricultural = /\b(?:agricultur\w*|farm\w*|acres?|cents|cultivat\w*|wet\s*land|dry\s*land|patta\w*|adangal|pahani|khasra|khatauni|ror[\s-]*1b)\b/i;
+/** A property's summary group: houses and apartments are Residential; land is Agricultural when its papers say so. */
+export function propertyGroup(type, text) {
+  if (type === "House" || type === "Apartment") return "residential";
+  if (type === "Commercial") return "commercial";
+  if (agricultural.test(String(text || ""))) return "agricultural";
+  return type === "Plot & Land" ? "plots" : "other";
+}
+
 // "123456789012" → "•••• 9012"; an identifier stays hidden until the user asks to see it.
 // State and country names add nothing to a card's location line.
 const REGIONS = new Set(["india", "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh", "goa", "gujarat", "haryana",
@@ -64,7 +76,7 @@ const ownerNames = (value) => String(value || "").split(/\s+(?:and|&)\s+|\s*[;,]
 /**
  * records: the Property section's documents; details: Map(documentId → extracted) (shared documents carry their own);
  * profiles: name-matching profiles ({ memberId, name, matchName?, dateOfBirth? }).
- * Returns [{ id, type, title, owner, members, area, propertyId, address, location, registrationDate, documents }].
+ * Returns [{ id, type, group, title, owner, members, area, propertyId, address, location, registrationDate, documents }].
  */
 export function propertyRows(records, details, profiles) {
   const entries = records.filter((item) => !item.reviewPending).map((item) => {
@@ -114,6 +126,8 @@ export function propertyRows(records, details, profiles) {
       documentDate: dated?.date || "", dateLabel: dated?.label || "" }));
     return {
       id: documents[0].documentId, type,
+      group: propertyGroup(type, [field("propertyType"), field("propertyName"), field("propertyAddress"), field("propertyArea"),
+        ...papers.map(({ name }) => name)].join(" ")),
       title: capitalised(field("propertyName")) || (type === "Other Property" ? documents[0].originalTitle : type),
       owner: owners.slice(0, 2).join(" & ") + (owners.length > 2 ? ` +${owners.length - 2}` : ""),
       members: [...new Set(papers.flatMap((entry) => entry.members))],

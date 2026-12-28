@@ -94,7 +94,7 @@ export default function SharedDependentProfile() {
     <header className="fk-profile-header fk-glass-header">
       <button type="button" onClick={() => navigate(backPath)}
         aria-label={fromHome ? "Back to Home" : "Back to My Family"}>
-        <ChevronLeft size={22} aria-hidden="true" />
+        <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
       </button>
       <h1>Family Member Profile</h1>
       {member?.profileAccess === "edit" && !form ? (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { documentDate, maskedId, propertyKind, propertyRows, shortLocation } from "./propertyRecords.mjs";
+import { documentDate, maskedId, propertyGroup, propertyKind, propertyRows, shortLocation } from "./propertyRecords.mjs";
 
 const profiles = [{ memberId: "PROFILE#SELF", name: "Me", matchName: "Ravi Kumar" }, { memberId: "m1", name: "Sita Devi" }];
 const doc = (documentId, subcategory, memberId = "PROFILE#SELF") => ({ documentId, subcategory, memberId, title: subcategory, scanStatus: "READY" });
@@ -78,4 +78,16 @@ test("a property paper's date is its own saved date, never a guess", () => {
   assert.equal(documentDate(rows({ dateOfBirth: "01/01/1980", validTill: "01/01/2030" })), null);
   assert.equal(documentDate(rows({ registrationDate: "2018" })), null);
   assert.equal(documentDate(undefined), null);
+});
+
+test("property summary groups: residential, commercial, agricultural land, open plots and other", () => {
+  assert.equal(propertyGroup("House", ""), "residential");
+  assert.equal(propertyGroup("Apartment", "Flat 302"), "residential");
+  assert.equal(propertyGroup("Commercial", "Shop No. 4"), "commercial");
+  assert.equal(propertyGroup("Plot & Land", "Agricultural land, Sy. No. 221, 2.5 acres"), "agricultural");
+  assert.equal(propertyGroup("Plot & Land", "Residential plot 240 sq yd"), "plots");
+  assert.equal(propertyGroup("Other Property", "Pattadar Passbook"), "agricultural");
+  assert.equal(propertyGroup("Other Property", "Encumbrance Certificate"), "other");
+  const details = new Map([["deed", extracted("Sale Deed", { buyerName: "Sita Devi", propertyType: "Agricultural land", propertyArea: "2 acres", khataNumber: "KH-7" })]]);
+  assert.equal(propertyRows([doc("deed", "Sale Deed", "m1")], details, profiles)[0].group, "agricultural");
 });

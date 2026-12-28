@@ -608,7 +608,7 @@ export default function LoginPage() {
               onClick={() => navigate(-1)}
               aria-label="Go back"
             >
-              <ChevronLeft size={20} aria-hidden="true" />
+              <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
             </button>
 
             <AuthBrandLink />

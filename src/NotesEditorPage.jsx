@@ -256,7 +256,7 @@ export default function NotesEditorPage() {
             onClick={handleBack}
             aria-label="Back to My Notes"
           >
-            <ChevronLeft size={22} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
 
           <h1>

@@ -77,7 +77,7 @@ import { bloodDonationRows } from "./components/medicalRecords.mjs";
 import { productRows } from "./components/productRecords.mjs";
 import VehicleOriginals, { isMotorPolicyCandidate, isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
-import { documentSection, identitySection, identityType, identityTypes, savedDocumentRoute } from "./components/savedDocumentRoute.mjs";
+import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
 import { reviewDocumentRows } from "./components/reviewDocumentFields.mjs";
 export { documentSection } from "./components/savedDocumentRoute.mjs";
 import VehicleTravelGroups from "./components/VehicleTravelGroups.jsx";
@@ -1231,7 +1231,7 @@ export default function CategoriesPage() {
               onClick={goBack}
               aria-label={documentsOpen ? "Back" : "Back to dashboard"}
             >
-              <ChevronLeft size={19} />
+              <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
             </button>
 
             <h1>{moneyDetail || moneyGroup ? ((moneyDetail || moneyGroup) === "Income Tax" ? "Tax" : moneyDetail || moneyGroup) : vehicleTravelTile ? (vehicleScreen ? <><small className="fk-cat-parent">{section[0]}</small>
@@ -1681,7 +1681,7 @@ export default function CategoriesPage() {
                     member={selectedFamily === "all-family" ? null : selectedFamily} itemId={productItemId} onOpen={openProductItem}
                     {...recordViewerActions} />
                 ) : propertyScreen && sectionDocuments.length > 0 ? (!propertyDetails ? <p role="status">Loading documents…</p>
-                  : <PropertyList rows={propertyItemId ? propertyList : propertyShown} profiles={stripProfiles}
+                  : <PropertyList rows={propertyItemId ? propertyList : propertyShown} summaryRows={propertyShown} profiles={stripProfiles}
                     accent={categories.find(({ name }) => name === "Property")?.color}
                     member={selectedFamily === "all-family" ? null : selectedFamily} itemId={propertyItemId} onOpen={openPropertyItem}
                     {...recordViewerActions} />
@@ -1787,8 +1787,7 @@ export default function CategoriesPage() {
                 ) : selectedType ? (
                   <IdentityTypeDocuments key={`${selectedType}:${selectedFamily}`} type={selectedType} rows={identityList}
                     {...recordViewerActions}
-                    onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })}
-                    onDetails={(item) => kycBankDocument(item) ? navigate(savedDocumentRoute(item)) : openSection(identitySection, item.documentId, selectedType)} />
+                    onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })} />
                 ) : insuranceLineOpen ? (
                   <InsurancePolicyList key={insuranceLineType} type={insuranceLineType} types={insuranceLineTypes} policies={insuranceLinePolicies}
                     profiles={familyFilters.filter(({ id }) => id !== "all-family")

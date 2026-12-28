@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CalendarClock, ChevronRight, Eye, EyeOff, FileText, Info } from "lucide-react";
+import { CalendarClock, ChevronRight, Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { formatEventDate } from "../eventDates.js";
@@ -13,7 +13,7 @@ import "./IdentityTypeDocuments.css";
 /*
  * Documents → Identity & Personal → one type (PAN Cards, Aadhaar Cards, Bank Accounts…), in the Education member layout:
  * one row per document (thumbnail, family member, masked number), Download / Share above the bottom navigation, and the
- * full-screen viewer, whose ⋮ adds Document Details (the saved details and their edit) to the usual actions.
+ * full-screen viewer with the usual ⋮ actions.
  */
 function NumberLine({ row, type }) {
   const [number, setNumber] = useState("");
@@ -78,9 +78,9 @@ function IdentityRow({ row, type, title, originalUrl, onOpen }) {
 
 /**
  * type: the identity type ("PAN Card"); rows: identityRows(); originalUrl, onProfile, onDelete, onManage, onManageRecords,
- * canManage: the viewer's actions; onDetails(item): opens the document's saved details.
+ * canManage: the viewer's actions; onResume(item): reopens a scan still waiting for review.
  */
-export default function IdentityTypeDocuments({ type, rows, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage, onDetails,
+export default function IdentityTypeDocuments({ type, rows, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage,
   onResume }) {
   const [viewing, setViewing] = useState(null);
   const title = type === "Bank Accounts" ? "Bank Account" : type;
@@ -100,7 +100,6 @@ export default function IdentityTypeDocuments({ type, rows, originalUrl, onProfi
         titleOf: (item) => type === "Bank Accounts" ? rowOf(item)?.bank?.paper || title : title,
         subtitle: (item) => { const row = rowOf(item); return row ? [row.name, row.masked && `${row.numberLabel}: ${row.masked}`].filter(Boolean).join(" • ") : ""; },
         labelOf: (item) => rowOf(item)?.name || title,
-        extraAction: { label: "Document Details", icon: Info, onSelect: onDetails },
       }} />
   </section>;
 }

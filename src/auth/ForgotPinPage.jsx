@@ -273,7 +273,7 @@ export default function ForgotPinPage() {
               onClick={handleBack}
               aria-label={fromProfileSettings ? "Back to Profile & Settings" : "Back to login"}
             >
-              <ChevronLeft size={20} aria-hidden="true" />
+              <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
             </button>
 
             <span className="forgot-pin-mobile-brand">

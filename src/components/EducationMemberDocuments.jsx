@@ -171,7 +171,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
   return <section ref={page} className="fk-edu-member-page" aria-labelledby="fk-edu-member-title">
     <div className="fk-cat-top fk-glass-header fk-edu-member-top">
       <header className="fk-cat-header">
-        <button type="button" className="fk-cat-back" aria-label="Back to Education and Work" onClick={onClose}><ChevronLeft size={19} /></button>
+        <button type="button" className="fk-cat-back" aria-label="Back to Education and Work" onClick={onClose}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
         <h1 id="fk-edu-member-title">Education &amp; Work</h1>
         <div className="fk-cat-header-actions">
           <button type="button" className="fk-cat-search-btn" aria-label="Document actions" aria-haspopup="dialog"

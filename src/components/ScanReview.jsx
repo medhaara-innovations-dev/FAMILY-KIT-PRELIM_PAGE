@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
-import { ArrowLeft, ArrowLeftRight, Check, CheckCircle2, ChevronLeft, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowLeftRight, Check, CheckCircle2, ChevronLeft, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteScan, downloadScan, linkBloodDonationCertificate, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
@@ -507,7 +507,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <header className="fk-review-screen-header">
           <button type="button" className="fk-aadhaar-review-back" aria-label="Back to scan status" disabled={busy}
             onClick={() => { setEditingAadhaar(false); setChoosingAadhaarProfile(false); setReturnedToScan(true); setPhase("scan"); }}>
-            {aadhaarReview ? <ChevronLeft size={22} aria-hidden="true" /> : <ArrowLeft size={20} aria-hidden="true" />}
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <h2 className="fk-aadhaar-review-title">Review Document</h2>
         </header>

@@ -72,7 +72,7 @@ export default function NotificationSettings() {
 
   return <div className="fk-my-profile-page fk-profile-settings-page fk-push">
     <header className="fk-push-header">
-      <button type="button" aria-label="Back to Profile & Settings" onClick={() => navigate("/my-profile")}><ChevronLeft size={22} /></button>
+      <button type="button" aria-label="Back to Profile & Settings" onClick={() => navigate("/my-profile")}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
       <div><h1>Manage Notifications</h1><p>Select your preferred notifications</p></div>
     </header>
     <main className="fk-my-profile-main">

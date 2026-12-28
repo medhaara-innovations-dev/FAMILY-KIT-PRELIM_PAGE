@@ -99,7 +99,7 @@ export default function NotesViewPage() {
             onClick={handleBack}
             aria-label="Back to All Entries"
           >
-            <ChevronLeft size={21} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
 
           <h1>My Notes</h1>

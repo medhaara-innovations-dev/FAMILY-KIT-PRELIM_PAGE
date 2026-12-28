@@ -771,7 +771,7 @@ export default function SignupPage() {
           <section className="signup-welcome-panel">
             <div className="signup-mobile-topbar">
               <button type="button" className="signup-mobile-back" aria-label="Go back" onClick={() => { window.location.assign("/"); }}>
-                <ChevronLeft size={15} strokeWidth={1.8} aria-hidden="true" />
+                <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
               </button>
               <AuthBrandLink className="signup-mobile-brand" />
             </div>
@@ -856,7 +856,7 @@ export default function SignupPage() {
           <section className="signup-welcome-panel">
             <div className="signup-mobile-topbar">
               <button type="button" className="signup-mobile-back" aria-label="Back to email signup" onClick={() => { setError(""); setStep(1); }}>
-                <ChevronLeft size={15} strokeWidth={1.8} aria-hidden="true" />
+                <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
               </button>
               <span className="signup-mobile-brand">Verify email address</span>
             </div>
@@ -973,7 +973,7 @@ export default function SignupPage() {
           <section className="signup-welcome-panel">
             <div className="signup-mobile-family-topbar">
               <button type="button" className="signup-mobile-family-back" aria-label="Back to verification" onClick={() => { setError(""); setStep(2); }}>
-                <ChevronLeft size={20} aria-hidden="true" />
+                <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
               </button>
               <span className="signup-mobile-family-title">Create your family</span>
             </div>
@@ -1082,7 +1082,7 @@ export default function SignupPage() {
           <section className="signup-welcome-panel">
             <div className="signup-mobile-review-topbar">
               <button type="button" className="signup-mobile-review-back" aria-label="Back to family details" onClick={() => { setError(""); setStep(3); }}>
-                <ChevronLeft size={20} aria-hidden="true" />
+                <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
               </button>
               <span className="signup-mobile-review-title">Your Family</span>
             </div>
@@ -1150,7 +1150,7 @@ export default function SignupPage() {
 
           <section className="signup-welcome-panel">
             <div className="signup-mobile-pin-topbar">
-              <button type="button" className="signup-mobile-pin-back" aria-label="Go back" onClick={() => { setError(""); setStep(4); }}><ChevronLeft size={20} aria-hidden="true" /></button>
+              <button type="button" className="signup-mobile-pin-back" aria-label="Go back" onClick={() => { setError(""); setStep(4); }}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
               <span className="signup-mobile-pin-title">App lock</span>
               <span className="signup-mobile-pin-progress">1 of 2</span>
             </div>
@@ -1240,7 +1240,7 @@ export default function SignupPage() {
 
           <section className="signup-welcome-panel">
             <div className="signup-mobile-pin-topbar">
-              <button type="button" className="signup-mobile-pin-back" aria-label="Go back" onClick={() => { setError(""); setStep(5); }}><ChevronLeft size={20} aria-hidden="true" /></button>
+              <button type="button" className="signup-mobile-pin-back" aria-label="Go back" onClick={() => { setError(""); setStep(5); }}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
               <span className="signup-mobile-pin-title">App lock</span>
               <span className="signup-mobile-pin-progress">2 of 2</span>
             </div>

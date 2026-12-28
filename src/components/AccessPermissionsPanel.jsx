@@ -335,7 +335,7 @@ export function AccessPermissionsPage() {
     <div className={member ? "fk-access-panel fk-access-detail" : owner ? "fk-access-panel fk-connected-selection" : "fk-access-panel fk-access-first"}>
       <header>
         <button aria-label="Back" onClick={() => member || window.history.state?.idx
-          ? navigate(-1) : navigate("/my-profile", { replace: true })}><ChevronLeft size={18} /></button>
+          ? navigate(-1) : navigate("/my-profile", { replace: true })}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
         <h1>{member ? member.name + "’s Access" : owner ? "Select Connected Account" : "Access & Permissions"}</h1>
         <p>{member ? `Select the categories of ${owners.length > 1 ? "the selected family members’" : owner.memberId === SELF_PROFILE_ID ? "your" : owner.name + "’s"} documents you’d like to share with ${member.name}.`
           : owner ? "Choose a connected family account to share the selected family records with." : "Manage who can view, download and share your and your family records."}</p>

@@ -278,7 +278,7 @@ export default function NotesDetailsPage() {
             disabled={saving}
             aria-label="Back to note editor"
           >
-            <ChevronLeft size={22} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
 
           <h1>AI Extracted Details</h1>

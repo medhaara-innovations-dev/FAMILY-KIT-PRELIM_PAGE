@@ -29,6 +29,7 @@ Quick Actions, Categories, and the Notes screen share the stacked Notes SVG. Imp
 | Dashboard gradient | `#C4ADFF` to `#F0EEF3` |
 | Glass header | `blur(12px)` |
 | Typography | Poppins headings and Mulish body |
+| Back button | Every page's back button: 36px circle, white at 35% opacity with a 2px white border, near-black (`#18151D`) 24px `ChevronLeft` (stroke 2.25). The arrow carries `fk-back-icon`; one rule in `GlassHeader.css` styles its button on every page. In-page "Back" text buttons, previous-page or previous-month arrows and the full-screen document viewer keep their own styles |
 
 Preserve approved desktop and mobile layouts, typography, spacing, gradients and component behavior. Changes to approved designs and new colors require explicit approval. Other source tokens and breakpoints need owner confirmation before adoption as standards.
 

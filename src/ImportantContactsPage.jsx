@@ -186,7 +186,7 @@ export default function ImportantContactsPage() {
         <header className="fk-ic-header">
           <button type="button" className="fk-ic-round fk-ic-back"
             onClick={() => fromCategories ? navigate(-1) : navigate("/my-family")}
-            aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}><ChevronLeft size={19} /></button>
+            aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
           <h1>Important Contacts</h1>
           <button type="button" className="fk-ic-round fk-ic-search-toggle" onClick={() => { setSearchOpen((v) => !v); setSearch(""); }} aria-label="Search contacts"><Search size={19} /></button>
           <button type="button" className="fk-ic-round fk-ic-plus" onClick={openAdd} disabled={loading || categories.length === 0} aria-label="Add contact"><Plus size={19} /></button>

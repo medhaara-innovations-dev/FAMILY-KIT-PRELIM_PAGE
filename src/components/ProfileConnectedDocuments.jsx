@@ -492,7 +492,7 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
 
   return <>
     <header ref={header} className="fk-profile-record-header">
-      <button type="button" aria-label="Back to connected documents" onClick={onClose}><ChevronLeft size={20} /></button>
+      <button type="button" aria-label="Back to connected documents" onClick={onClose}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
       <h2>{documentTitle(item)}</h2>
       {profileLayout && <button type="button" aria-label="More document actions" onClick={() => setMenuOpen(true)}>
         <EllipsisVertical size={20} aria-hidden="true" />

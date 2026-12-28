@@ -264,7 +264,7 @@ export default function FamilyMembersPage() {
         <div className="fk-family-header-left">
           <button type="button" className="fk-family-icon-button fk-family-back"
             onClick={() => navigate("/my-family")} aria-label="Back to dashboard">
-            <ChevronLeft size={22} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <h1>My Family</h1>
         </div>

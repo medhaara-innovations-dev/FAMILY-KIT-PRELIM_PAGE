@@ -68,7 +68,7 @@ export default function SmartSuggestionsPage() {
       <header className="fk-ss-header">
         <button type="button" className="fk-ss-header-button" aria-label="Go back"
           onClick={() => window.history.state?.idx ? navigate(-1) : navigate("/my-family", { replace: true })}>
-          <ChevronLeft size={19} />
+          <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </button>
         <h1>Smart Insights</h1>
         <button type="button" className="fk-ss-search-button" aria-label="Search" onClick={() => navigate("/search")}><Search size={17} /></button>

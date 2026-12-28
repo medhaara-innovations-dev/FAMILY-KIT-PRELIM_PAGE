@@ -1,13 +1,13 @@
 /*
  * Documents → Property: a property-wise screen (summary card + one card per property) for the family or one member,
- * and a property's Property Details: a compact card (type, owner, location) and its documents as thumbnail rows with
- * their saved date, Download / Share and the full-screen viewer, like the Education document lists.
+ * and a property's Property Details: the same Property Summary card, then its documents as thumbnail rows with their
+ * saved date, Download / Share and the full-screen viewer, like the Education document lists.
  */
 import { useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, House, Houses, LandPlot, MapPin, Store, UserRound } from "lucide-react";
+import { Building2, ChevronRight, FileText, House, Houses, LandPlot, MapPin, Store } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import RecordListActions from "./RecordListActions.jsx";
-import { PROPERTY_TYPES } from "./propertyRecords.mjs";
+import { PROPERTY_GROUPS } from "./propertyRecords.mjs";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
@@ -17,7 +17,6 @@ import "./PropertyList.css";
 const ICONS = { House, Apartment: Building2, "Plot & Land": LandPlot, Commercial: Store, "Other Property": Houses };
 // Card accents taken from existing FamilyKit colours (Property, Bank Accounts, Vehicles, Health & Reports, brand purple).
 const ACCENTS = { House: "#9E28C6", Apartment: "#273FB7", "Plot & Land": "#526F8B", Commercial: "#C62882", "Other Property": "#2D0B84" };
-const TILE_NAMES = { House: "Houses", Apartment: "Apartments", "Plot & Land": "Plots & Land", Commercial: "Commercial", "Other Property": "Other" };
 const TYPE_NAMES = { House: "House", Apartment: "Apartment", "Plot & Land": "Plot / Land", Commercial: "Commercial", "Other Property": "Property" };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const paperName = (item) => item.originalTitle || item.title || item.fileName || "Document";
@@ -50,19 +49,31 @@ function PropertyDocument({ item, originalUrl, onOpen }) {
   </article>;
 }
 
-function PropertyDetail({ row, owner, accent, ...viewerActions }) {
+/**
+ * The Property Summary card, like the Insurance and Medical Records summaries: the number of properties for the selected
+ * family filter and a tile per group that has properties (Residential, Commercial, Agricultural Land, Open Plots / Land).
+ */
+function PropertySummary({ rows, subtitle }) {
+  const groups = PROPERTY_GROUPS.map(([id, label]) => [label, rows.filter(({ group }) => group === id).length]).filter(([, count]) => count);
+  return <section className="fk-ins-overview fk-prop-summary" aria-labelledby="fk-plist-overview-title">
+    <header className="fk-ins-overview-head">
+      <span><h3 id="fk-plist-overview-title">Property Summary</h3><small>{subtitle}</small></span>
+      <b>{plural(rows.length, "Property", "Properties")}</b>
+    </header>
+    {groups.length > 0 && <div className="fk-ins-tiles">
+      {groups.map(([label, count]) => <div key={label} className="fk-ins-tile">
+        <small>{label}</small><strong>{plural(count, "Property", "Properties")}</strong>
+      </div>)}
+    </div>}
+  </section>;
+}
+
+function PropertyDetail({ row, summary, accent, ...viewerActions }) {
   const [viewing, setViewing] = useState(null);
-  const Icon = ICONS[row.type] || Houses;
-  const facts = [[Icon, "Type", TYPE_NAMES[row.type]], [UserRound, "Owner", owner], [MapPin, "Location", row.address]]
-    .filter(([, , value]) => value);
   const records = row.documents.map((item) => ({ id: item.documentId, item, name: documentName(item) }));
   return <section className="fk-vlist-detail fk-prop-detail" aria-label={row.title}
     style={{ "--fk-section-accent": accent, "--fk-vehicle-accent": ACCENTS[row.type] }}>
-    <article className="fk-vlist-facts fk-prop-facts">
-      <span className="fk-vlist-facts-image" aria-hidden="true"><Icon size={34} strokeWidth={1.5} /></span>
-      <div><dl>{facts.map(([FactIcon, label, value]) =>
-        <div key={label}><dt><FactIcon size={16} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}</dl></div>
-    </article>
+    {summary}
 
     <div className="fk-vlist-docs-head">
       <h3>Property Documents</h3>
@@ -80,41 +91,26 @@ function PropertyDetail({ row, owner, accent, ...viewerActions }) {
 }
 
 /**
- * rows: propertyRows() output already filtered to the selected profile; profiles: strip profiles without All Family;
+ * rows: propertyRows() output already filtered to the selected profile (every property while one is open, to find it);
+ * summaryRows: the properties the summary counts (the selected family filter's); profiles: strip profiles without All Family;
  * member: selected profile id, or null for All Family; itemId: the open property, if any.
  */
-export default function PropertyList({ rows, profiles, accent, member, itemId, onOpen, ...viewerActions }) {
+export default function PropertyList({ rows, summaryRows = rows, profiles, accent, member, itemId, onOpen, ...viewerActions }) {
   const nameOf = (id) => { const profile = profiles.find((item) => item.id === id); return profile?.name || profile?.label || ""; };
   const ownerOf = (row) => row.owner || row.members.map(nameOf).filter(Boolean).join(" & ");
+
+  const owners = new Set(summaryRows.flatMap(({ members }) => members)).size;
+  const summary = <PropertySummary rows={summaryRows} subtitle={member ? summaryRows.length ? `Owned by ${nameOf(member)}` : "No property added yet"
+    : owners === 1 ? "1 Family Member owns property" : `${owners} Family Members own property`} />;
 
   if (itemId) {
     const row = rows.find(({ id }) => id === itemId);
     if (!row) return <p role="status">This property is unavailable for the selected profile.</p>;
-    return <PropertyDetail key={row.id} row={row} owner={ownerOf(row)} accent={accent} {...viewerActions} />;
+    return <PropertyDetail key={row.id} row={row} summary={summary} accent={accent} {...viewerActions} />;
   }
 
-  const types = PROPERTY_TYPES.filter((type) => rows.some((row) => row.type === type));
-  const owners = new Set(rows.flatMap(({ members }) => members)).size;
-
   return <div className="fk-vlist-list" style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <section className="fk-vlist-overview" aria-labelledby="fk-plist-overview-title">
-      <span className="fk-vlist-overview-icon" aria-hidden="true"><Houses size={30} /></span>
-      <span className="fk-vlist-overview-text">
-        <h3 id="fk-plist-overview-title">Property Summary</h3>
-        <strong>{plural(rows.length, "Property", "Properties")}</strong>
-        <small>{member ? rows.length ? `Owned by ${nameOf(member)}` : "No property added yet"
-          : owners === 1 ? "1 Family Member owns property" : `${owners} Family Members own property`}</small>
-      </span>
-      {types.length > 0 && <ul className="fk-vlist-overview-tiles">
-        {types.map((type) => {
-          const Icon = ICONS[type];
-          return <li key={type} style={{ "--fk-vehicle-accent": ACCENTS[type] }}>
-            <span><Icon size={16} aria-hidden="true" />{TILE_NAMES[type]}</span>
-            <strong>{rows.filter((row) => row.type === type).length}</strong>
-          </li>;
-        })}
-      </ul>}
-    </section>
+    {summary}
 
     <h3 className="fk-vlist-list-title">Property List</h3>
     {!rows.length && <p role="status">No property documents added yet.</p>}

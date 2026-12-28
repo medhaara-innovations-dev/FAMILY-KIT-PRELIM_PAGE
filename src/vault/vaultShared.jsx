@@ -12,7 +12,7 @@ import { onSessionChange, sessionKey, unlockSession } from "./vaultSession.js";
 
 export function Header({ title, subtitle, onBack, onLock, actions }) {
   return <header className="fk-push-header fk-wallet-header">
-    <button type="button" aria-label="Back" onClick={onBack}><ChevronLeft size={22} /></button>
+    <button type="button" aria-label="Back" onClick={onBack}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
     <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
     {actions}
     {onLock && <button type="button" className="fk-wallet-lock" aria-label="Lock vault" onClick={onLock}><Lock size={18} /></button>}

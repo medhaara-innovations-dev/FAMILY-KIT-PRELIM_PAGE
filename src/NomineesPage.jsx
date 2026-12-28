@@ -244,7 +244,7 @@ export default function NomineesPage() {
               else if (nomineeId) { setParams({}); setSearch(""); setSearchOpen(false); }
               else navigate("/categories", { state: { selectedFamily: state?.selectedFamily } });
             }}>
-            <ChevronLeft size={19} />
+            <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <h1>{record ? "Document" : nomineeId ? "Nominee Profile" : populated ? "Nominee" : "Nominees"}</h1>
           <div className="fk-cat-header-actions">

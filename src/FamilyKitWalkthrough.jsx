@@ -60,7 +60,7 @@ export default function FamilyKitWalkthrough({ stepParam }) {
     <div className={`fk-walk-shell${step ? " fk-walk-shell--step" : ""}`}>
       <header className="fk-walk-header">
         <Link className="fk-walk-back" to={step ? stepPath(step - 1) : "/help-support"} aria-label={step ? "Previous screen" : "Back to Help & Support"}>
-          <ChevronLeft size={16} aria-hidden="true" />
+          <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </Link>
         {step ? <div>
           <p>Step {step} of {steps.length}</p>
