@@ -24,16 +24,20 @@ const contentErrorMessages = new Set([
   "The uploaded content does not match its file type.",
 ]);
 
-export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset, bloodDonation }) {
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset, bloodDonation,
+  bloodCertificate, initialImages }) {
   // Blood Donations → Add Certificate: the first certificate saved for that person is linked to the donation.
   const [donationLink, setDonationLink] = useState(bloodDonation || null);
+  // Blood Donations → Add Donation → Upload Certificate: filed as a blood donation certificate (bloodCertificate.memberId may be null).
+  const forBlood = Boolean(donationLink || bloodCertificate);
   const dialog = useRef(null);
   const replacementPicker = useRef(null);
   const closeScanReview = useRef(null);
   const [scan, setScan] = useState(initialScan);
-  const [mode, setMode] = useState("");
+  // A certificate photo attached in Blood Donations opens in Upload Images, as if it had been picked there.
+  const [mode, setMode] = useState(initialImages?.length ? "images" : "");
   const [cameraTitle, setCameraTitle] = useState("Scan document");
-  const [pages, setPages] = useState([]);
+  const [pages, setPages] = useState(() => initialImages || []);
   const staged = useRef(null);
   const [pending, setPending] = useState(null);
   const [pdfUpload, setPdfUpload] = useState(null);
@@ -183,8 +187,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
       {replacement && <p>Replacing {replacement.fileName}</p>}
       {donationLink && <p>Certificate for the blood donation on {formatEventDate(donationLink.donationDate)}</p>}
-      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId || donationLink?.memberId}
-        replacementTarget={replacement} suggestedAsset={suggestedAsset} bloodDonation={donationLink} onDonationLinked={() => setDonationLink(null)} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+      {!donationLink && bloodCertificate && <p>Blood donation certificate</p>}
+      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId || donationLink?.memberId || bloodCertificate?.memberId || undefined}
+        replacementTarget={replacement} suggestedAsset={suggestedAsset} bloodDonation={donationLink} bloodCertificate={forBlood} onDonationLinked={() => setDonationLink(null)} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
         profileError={profileError} onRetryProfiles={() => setRetry((value) => value + 1)}
         onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(readyFile); }}>

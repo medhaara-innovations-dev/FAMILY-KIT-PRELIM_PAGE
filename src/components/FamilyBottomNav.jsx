@@ -19,6 +19,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
   const [replacement, setReplacement] = useState(null);
   const [suggestedAsset, setSuggestedAsset] = useState(null);
   const [bloodDonation, setBloodDonation] = useState(null);
+  const [bloodCertificate, setBloodCertificate] = useState(null);
+  const [initialImages, setInitialImages] = useState(null);
   const navRef = useRef(null);
   // Screens that pin actions above the navigation read its real height (labels can wrap; safe areas vary).
   useLayoutEffect(() => {
@@ -35,6 +37,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
     setReplacement(event?.detail?.replacement || null);
     setSuggestedAsset(event?.detail?.suggestedAsset || null);
     setBloodDonation(event?.detail?.bloodDonation || null);
+    setBloodCertificate(event?.detail?.bloodCertificate || null);
+    setInitialImages(event?.detail?.files || null);
     setUploadOpen(true);
   };
   useEffect(() => {
@@ -60,6 +64,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
     setUploadOpen(false);
     setReplacement(null);
     setBloodDonation(null);
+    setBloodCertificate(null);
+    setInitialImages(null);
     setResumedScan(null);
     if (draftId) {
       const { resumeDocumentId, createdMemberId, ...state } = location.state;
@@ -103,7 +109,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
     </div>}
     {resumedScan?.documentId === draftId && resumedScan
       ? <DocumentUploadDialog key={draftId} initialScan={resumedScan} initialMemberId={createdMemberId} onClose={closeUpload} />
-      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} replacement={replacement} suggestedAsset={suggestedAsset} bloodDonation={bloodDonation} />}
+      : uploadOpen && <DocumentUploadDialog onClose={closeUpload} replacement={replacement} suggestedAsset={suggestedAsset} bloodDonation={bloodDonation}
+        bloodCertificate={bloodCertificate} initialImages={initialImages} />}
     </>
   );
 }

@@ -708,16 +708,21 @@ export default function CategoriesPage() {
     ? typeWiseKinds.includes(requestedTypeWiseKind) ? requestedTypeWiseKind : typeWiseKinds[0] || null : null;
   const typeWiseKindCount = typeWiseKind
     ? sectionDocuments.filter((item) => !item.reviewPending && typeWise.kindOf(item) === typeWiseKind).length : 0;
+  // A family member's type (from their summary): their thumbnails of that type.
+  const memberTypeKind = !bloodOpen && typeWiseScreen && selectedFamily !== "all-family"
+    && typeWise.kinds.some(([id]) => id === requestedTypeWiseKind) ? requestedTypeWiseKind : null;
 
-  function openTypeWiseKind(kind, replace = false) {
+  // fromMember: opened from a family member's summary, so Back returns to it.
+  function openTypeWiseKind(kind, replace = false, fromMember = false) {
     setSearchOpen(false);
     setSearchText("");
+    const { typeWiseFromMember: _, ...rest } = state || {};
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (kind) next.set(typeWise.param, kind);
       else next.delete(typeWise.param);
       return next;
-    }, { replace, state });
+    }, { replace, state: kind && fromMember ? { ...rest, typeWiseFromMember: true } : rest });
   }
   const vehiclesMain = mainCategory?.name === "Vehicles";
   const vehicleId = vehiclesMain ? params.get("vehicle") : null;
@@ -826,6 +831,9 @@ export default function CategoriesPage() {
   const productItemId = productScreen ? params.get("productItem") : null;
   const productItem = productItemId ? productList.find(({ id }) => id === productItemId) : null;
   const typeWiseList = typeWiseScreen && typeWiseDetails ? typeWise.rows(sectionDocuments, typeWiseDetails, insuranceMatchProfiles) : [];
+  // Blood donations are added for Me and the family members this account manages (not a linked or shared profile).
+  const bloodOwnIds = new Set([SELF_PROFILE_ID, ...managedMembers.map(({ memberId }) => memberId)
+    .filter((memberId) => memberId !== connectedMember?.linkedMemberId)]);
   // Family strip profiles with All Family, as the Money summaries use them.
   const stripAllProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
   const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map((group) => {
@@ -993,8 +1001,8 @@ export default function CategoriesPage() {
       return next;
     }, { replace: true, state });
     else if (insuranceLineOpen) openInsuranceLine(null);
-    else if (bloodOpen && selectedFamily !== "all-family") setSelectedFamily("all-family");
-    else if (bloodOpen || typeWiseKind) openTypeWiseKind(null);
+    else if (bloodOpen && selectedFamily !== "all-family" && !state?.typeWiseFromMember) setSelectedFamily("all-family");
+    else if (bloodOpen || typeWiseKind || memberTypeKind) openTypeWiseKind(null);
     else if (vehicleItemId) openVehicleItem(null);
     else if (propertyItemId) openPropertyItem(null);
     else if (productItemId) openProductItem(null);
@@ -1233,6 +1241,7 @@ export default function CategoriesPage() {
               : record ? healthDocumentName(record) : vehicleTravelTile[1])
               : identityTypeMenu && !recordId ? <><small className="fk-cat-parent">{identitySection}</small>{pluralType(selectedType)}</>
               : bloodOpen ? <><small className="fk-cat-parent">{section[0]}</small>Blood Donations</>
+              : memberTypeKind ? <><small className="fk-cat-parent">{section[0]}</small>{typeWise.kinds.find(([id]) => id === memberTypeKind)[1]}</>
               : typeWiseKind ? <>{typeWise.kinds.find(([id]) => id === typeWiseKind)[1]}<small className="fk-ins-line-sub">
                 All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">{section[0]}</small>{propertyItem?.title || "Property"}</>
               : productItemId ? <><small className="fk-cat-parent">{section[0]}</small>{productItem?.title || "Product"}</>
@@ -1368,7 +1377,6 @@ export default function CategoriesPage() {
                     if (memberOriginalsOpen && filter.id !== selectedFamily) openMemberOriginals(null);
                     if (propertyItemId && filter.id !== selectedFamily) openPropertyItem(null);
                     if (productItemId && filter.id !== selectedFamily) openProductItem(null);
-                    if (typeWiseKind && filter.id !== selectedFamily) openTypeWiseKind(null, true);
                     setSelectedFamily(filter.id);
                   }}
                   aria-pressed={
@@ -1766,14 +1774,14 @@ export default function CategoriesPage() {
                     profiles={stripAllProfiles} member={selectedFamily === "all-family" ? null : selectedFamily}
                     bloodGroups={new Map([[SELF_PROFILE_ID, selfProfile?.bloodGroup], ...[...familySources].map(([id, member]) => [id, member.bloodGroup])]
                       .filter(([, group]) => typeof group === "string" && group.trim()))}
-                    ownIds={new Set([SELF_PROFILE_ID, ...managedMembers.map(({ memberId }) => memberId)
-                      .filter((memberId) => memberId !== connectedMember?.linkedMemberId)])}
+                    ownIds={bloodOwnIds}
                     onSelectMember={setSelectedFamily} viewerActions={recordViewerActions}
                     onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })} />
                 ) : typeWiseScreen ? (!typeWiseDetails ? <p role="status">Loading documents…</p>
                   : <TypeWiseDocuments key={section[0]} section={typeWise} rows={typeWiseList} profiles={stripAllProfiles}
-                    member={selectedFamily === "all-family" ? null : selectedFamily} kind={typeWiseKind}
-                    onSelectMember={setSelectedFamily} onSelectKind={openTypeWiseKind}
+                    member={selectedFamily === "all-family" ? null : selectedFamily} kind={typeWiseKind || memberTypeKind}
+                    onSelectMember={setSelectedFamily} onSelectKind={openTypeWiseKind} ownIds={bloodOwnIds}
+                    onOpenMemberKind={(kind) => openTypeWiseKind(kind, false, true)}
                     onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })}
                     accent={categories.find(({ name }) => name === typeWise.accentOf)?.color} viewerActions={recordViewerActions} />
                 ) : selectedType ? (

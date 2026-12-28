@@ -103,7 +103,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, bloodDonation, onDonationLinked, profileError, onRetryProfiles }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, bloodDonation, bloodCertificate, onDonationLinked, profileError, onRetryProfiles }) {
   const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -270,8 +270,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const category = canonicalCategory(record.filingSuggestion?.category);
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
-      // Blood Donations → Add Certificate: file it where the donation history lists it.
-      if (bloodDonation) {
+      // Blood Donations → Add Certificate / Upload Certificate: file it where the donation history lists it.
+      if (bloodDonation || bloodCertificate) {
         setCategory("Medical Records");
         if (!/blood\s*donat|donor/i.test(record.filingSuggestion?.subcategory || record.extracted?.documentType || "")) {
           setSubcategory("Blood Donation Certificate");

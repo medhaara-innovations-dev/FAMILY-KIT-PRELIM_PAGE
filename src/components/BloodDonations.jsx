@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Award, CalendarClock, ChevronRight, Droplet, EllipsisVertical, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Award, CalendarClock, ChevronRight, Droplet, EllipsisVertical, FileText, Image, Pencil, Plus, ScanLine, Trash2, X } from "lucide-react";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { deleteBloodDonation, listBloodDonations, saveBloodDonation } from "../api/documentScannerApi.js";
 import { formatEventDate } from "../eventDates.js";
 import { bloodHistoryRows } from "./medicalRecords.mjs";
+import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import RecordListActions from "./RecordListActions.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
@@ -15,8 +16,9 @@ import "./BloodDonations.css";
 /*
  * Documents → Medical Records → Blood Donations. All Family: a family summary and a card per donor. A family member (or
  * their card): their history, newest first. A certificate opens in the full-screen viewer with Download / Share; a donation
- * added by hand opens its details (Edit, Delete, Add Certificate). Donations are added for Me and the family members this
- * account manages, never on profiles shared from another account.
+ * added by hand opens its details (Edit, Delete, Add Certificate). Add Donation offers the usual certificate upload (the scanner
+ * reads it) or manual entry, which can attach a certificate photo from the gallery. Donations are added for Me and the family
+ * members this account manages, never on profiles shared from another account.
  */
 export const DONATED_FOR = ["Voluntary", "For a Family Member", "For a Friend", "For a Patient"];
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -48,21 +50,20 @@ function CertificateThumb({ item, originalUrl, className }) {
   </span>;
 }
 
-// The certificate's first page, or a drop for a donation without a certificate.
+// The certificate's first page, or a blood drop for a donation added without one.
 function Thumb({ item, originalUrl, className }) {
   return item ? <CertificateThumb item={item} originalUrl={originalUrl} className={className} />
-    : <span className={className}><Droplet size={22} aria-hidden="true" className="fk-blood-drop" /></span>;
+    : <span className={`${className} fk-blood-nothumb`}><Droplet size={24} aria-hidden="true" /></span>;
 }
 
 function DonationRow({ row, originalUrl, onOpen }) {
   return <article className="fk-edu-row fk-idt-row fk-blood-row">
     <button type="button" className="fk-idt-open" aria-label={`Open the donation of ${dateText(row.date)}`} onClick={onOpen} />
-    <Thumb item={row.item} originalUrl={originalUrl} className={`fk-edu-thumb${row.item ? "" : " fk-blood-nothumb"}`} />
+    <Thumb item={row.item} originalUrl={originalUrl} className="fk-edu-thumb" />
     <span className="fk-edu-row-text fk-blood-row-text">
       <strong>{dateText(row.date)}</strong>
       {row.pending ? <small className="fk-idt-extra">Review pending</small>
         : row.place && <small className="fk-blood-place">{row.place}</small>}
-      {!row.item && <small className="fk-blood-place">No certificate</small>}
       {row.purpose && <span className="fk-cat-identity-record-relationship">{row.purpose}</span>}
     </span>
     <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
@@ -79,16 +80,62 @@ function useModal(open) {
   return ref;
 }
 
-/** Add Donation / Edit: date (not in the future), the family member, where, who it was for and notes. */
+/** Add Donation: upload the certificate as usual (no typing needed), or enter the donation by hand. */
+function AddChoice({ onUpload, onManual, onClose }) {
+  const ref = useModal(true);
+  return <dialog ref={ref} className="fk-document-dialog fk-edu-picker fk-blood-dialog" aria-labelledby="fk-blood-choice-title"
+    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <button className="fk-document-close" type="button" aria-label="Close" onClick={onClose}><X size={18} /></button>
+    <h2 id="fk-blood-choice-title">Add Donation</h2>
+    <p className="fk-edu-picker-hint">Have the certificate? Upload it. The date and blood bank are read from it, so there is no need to
+      enter the donation again.</p>
+    <div className="fk-blood-choices">
+      <button type="button" className="fk-edu-pick fk-blood-choice" onClick={onUpload}>
+        <span className="fk-blood-choice-icon"><ScanLine size={22} aria-hidden="true" /></span>
+        <span className="fk-edu-pick-text"><strong>Upload Certificate</strong><small>Scan it, or choose a photo or PDF</small></span>
+        <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
+      </button>
+      <button type="button" className="fk-edu-pick fk-blood-choice" onClick={onManual}>
+        <span className="fk-blood-choice-icon"><Pencil size={20} aria-hidden="true" /></span>
+        <span className="fk-edu-pick-text"><strong>Enter Manually</strong><small>Type the details; add a certificate photo if you have one</small></span>
+        <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
+      </button>
+    </div>
+  </dialog>;
+}
+
+/**
+ * Add Donation / Edit: date (not in the future), the family member, where, who it was for and notes, and (while the donation
+ * has no certificate) an optional certificate photo from the gallery, which goes through the usual review after saving.
+ */
 function DonationForm({ donation, people, memberId, onClose, onSaved }) {
   const ref = useModal(true);
   const [values, setValues] = useState(() => ({
     memberId: donation?.memberId || memberId, donationDate: donation?.donationDate || "", place: donation?.place || "",
     donatedFor: donation?.donatedFor || DONATED_FOR[0], notes: donation?.notes || "",
   }));
+  const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (field) => (event) => setValues((current) => ({ ...current, [field]: event.target.value }));
+
+  async function choosePhoto(event) {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    // The same check as Upload Images, where the photo opens next.
+    if (!/\.(jpe?g|png)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
+      setError("Choose a JPEG or PNG photo up to 10 MB.");
+      return;
+    }
+    try {
+      // Copy it now: a photo picked from the gallery can stop being readable later.
+      setPhoto((await snapshotSelectedFiles([file]))[0]);
+    } catch {
+      setError("The photo could not be read. Choose it again.");
+    }
+  }
   const movesCertificate = donation?.certificateId && values.memberId !== donation.memberId;
 
   async function submit(event) {
@@ -99,8 +146,7 @@ function DonationForm({ donation, people, memberId, onClose, onSaved }) {
     setBusy(true);
     setError("");
     try {
-      await saveBloodDonation({ ...donation, ...values });
-      onSaved();
+      onSaved(await saveBloodDonation({ ...donation, ...values }), photo);
     } catch (cause) {
       setError(cause.message || "The donation could not be saved. Try again.");
       setBusy(false);
@@ -132,6 +178,14 @@ function DonationForm({ donation, people, memberId, onClose, onSaved }) {
       <label><span>Notes <small>(optional)</small></span>
         <textarea rows={3} value={values.notes} maxLength={500} disabled={busy} onChange={set("notes")} />
       </label>
+      {!donation?.certificateId && <div className="fk-blood-attach">
+        <span className="fk-blood-attach-title">Certificate <small>(optional)</small></span>
+        {photo ? <div className="fk-blood-attached"><Image size={18} aria-hidden="true" /><span>{photo.name}</span>
+          <button type="button" aria-label="Remove the photo" disabled={busy} onClick={() => setPhoto(null)}><X size={16} /></button></div>
+          : <label className="fk-blood-gallery"><Image size={18} aria-hidden="true" /> Upload from gallery
+            <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={choosePhoto} /></label>}
+        {photo && <p className="fk-blood-note">After saving, check the certificate details; it is then added to this donation.</p>}
+      </div>}
       {error && <p className="fk-edu-error" role="alert">{error}</p>}
       <div className="fk-edu-picker-actions">
         <button type="button" className="fk-edu-secondary" disabled={busy} onClick={onClose}>Cancel</button>
@@ -215,31 +269,42 @@ function DonationDetails({ row, name, originalUrl, onClose, onEdit, onDeleted, o
 }
 
 /**
+ * The account's donations added without a certificate, reloaded when a document is saved. donations is null while loading.
+ * enabled false skips the request (a section or profile that cannot have them).
+ */
+export function useBloodDonations(enabled = true) {
+  const [donations, setDonations] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const controller = new AbortController();
+    listBloodDonations(controller.signal)
+      .then((list) => { if (!controller.signal.aborted) { setDonations(list); setLoadError(""); } })
+      .catch((cause) => { if (!controller.signal.aborted) setLoadError(cause.message || "Donations added without a certificate could not be loaded."); });
+    return () => controller.abort();
+  }, [enabled, count]);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const refresh = () => setCount((value) => value + 1);
+    window.addEventListener(DOCUMENT_SAVED, refresh);
+    return () => window.removeEventListener(DOCUMENT_SAVED, refresh);
+  }, [enabled]);
+  return { donations, loadError, reload: () => setCount((value) => value + 1) };
+}
+
+/**
  * rows: bloodDonationRows() (the certificates); profiles: family strip profiles ({ id, name, label, connectedPhotoUrl }), All
  * Family included; member: the selected profile id, or null for All Family; bloodGroups: Map(profile id → blood group from the
  * profile); ownIds: the profiles donations can be added for; onSelectMember(id); onResume(item) reopens a certificate still in
  * review; viewerActions: the viewer's actions.
  */
 export default function BloodDonations({ rows, profiles, member, bloodGroups, ownIds, onSelectMember, onResume, viewerActions }) {
-  const [donations, setDonations] = useState(null);
-  const [loadError, setLoadError] = useState("");
-  const [reload, setReload] = useState(0);
+  const { donations, loadError, reload } = useBloodDonations();
   const [viewing, setViewing] = useState(null);
   const [detailId, setDetailId] = useState(null);
   const [form, setForm] = useState(null); // { donation } — donation is absent when adding
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listBloodDonations(controller.signal)
-      .then((list) => { if (!controller.signal.aborted) { setDonations(list); setLoadError(""); } })
-      .catch((cause) => { if (!controller.signal.aborted) setLoadError(cause.message || "Donations added without a certificate could not be loaded."); });
-    return () => controller.abort();
-  }, [reload]);
-  useEffect(() => {
-    const refresh = () => setReload((count) => count + 1);
-    window.addEventListener(DOCUMENT_SAVED, refresh);
-    return () => window.removeEventListener(DOCUMENT_SAVED, refresh);
-  }, []);
+  const [choosing, setChoosing] = useState(null); // memberId suggested for the new donation
 
   const people = profiles.filter(({ id }) => id !== "all-family");
   const own = people.filter(({ id }) => ownIds.has(id));
@@ -247,12 +312,23 @@ export default function BloodDonations({ rows, profiles, member, bloodGroups, ow
   const history = bloodHistoryRows(rows, donations || [], ownIds);
   const rowsOf = (id) => history.filter(({ memberId }) => memberId === id);
   const detail = history.find(({ id, donation }) => donation && id === detailId);
-  const changed = () => { setForm(null); setDetailId(null); setReload((count) => count + 1); };
+  const changed = () => { setForm(null); setDetailId(null); reload(); };
+  // A certificate photo attached while entering a donation goes through the usual review, then is linked to the donation.
+  const saved = (donation, photo) => {
+    changed();
+    if (photo) window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { bloodDonation: donation, files: [photo] } }));
+  };
   const addButton = (memberId) => <button type="button" className="fk-blood-add" disabled={donations === null && !loadError}
-    onClick={() => setForm({ memberId })}><Plus size={15} aria-hidden="true" /> Add Donation</button>;
+    onClick={() => setChoosing({ memberId })}><Plus size={15} aria-hidden="true" /> Add Donation</button>;
   const dialogs = <>
     {loadError && <p className="fk-blood-empty fk-blood-error" role="alert">{loadError}</p>}
-    {form && <DonationForm donation={form.donation} people={own} memberId={form.memberId} onClose={() => setForm(null)} onSaved={changed} />}
+    {choosing && <AddChoice onClose={() => setChoosing(null)}
+      onManual={() => { setForm({ memberId: choosing.memberId }); setChoosing(null); }}
+      onUpload={() => {
+        setChoosing(null);
+        window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { bloodCertificate: { memberId: member || null } } }));
+      }} />}
+    {form && <DonationForm donation={form.donation} people={own} memberId={form.memberId} onClose={() => setForm(null)} onSaved={saved} />}
     {detail && !form && <DonationDetails row={detail} name={nameOf(people.find(({ id }) => id === detail.memberId))}
       originalUrl={viewerActions.originalUrl} onClose={() => setDetailId(null)} onDeleted={changed}
       onEdit={() => setForm({ donation: detail.donation })}

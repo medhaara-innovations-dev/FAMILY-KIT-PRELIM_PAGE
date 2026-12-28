@@ -1,18 +1,20 @@
 /*
  * Documents sections shown type-wise (Legal, Medical Records, Other Documents), in the Insurance / Money layout: All Family opens a summary
- * (a tile per type and a card per member); a tile opens every document of that type across the family; a member opens
- * their documents grouped by type, with Download / Share; a document opens the full-screen viewer.
+ * (a tile per type and a card per member); a tile opens every document of that type across the family. A member opens the
+ * same summary with their counts and a card per type; a type opens their thumbnails, with Download / Share; a thumbnail opens
+ * the full-screen viewer. Medical Records → Blood Donations has its own screen (BloodDonations.jsx).
  */
 import { Award, ClipboardList, Droplet, FileText, FlaskConical, Gavel, Handshake, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText, Stamp, Syringe,
   UsersRound } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import BankSummary from "./BankSummary.jsx";
-import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
-import InsuranceMemberPolicies from "./InsuranceMemberPolicies.jsx";
+import { useBloodDonations } from "./BloodDonations.jsx";
 import InsurancePolicyList from "./InsurancePolicyList.jsx";
 import { LEGAL_ALWAYS, LEGAL_KINDS, legalKindOf, legalRows } from "./legalRecords.mjs";
-import { MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
+import { bloodHistoryRows, MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
 import { OTHER_ALWAYS, OTHER_KINDS, otherKindOf, otherRows } from "./otherRecords.mjs";
+import { printedDate } from "./typeWiseRecords.mjs";
+import { TypeWiseMemberList, TypeWiseMemberSummary } from "./TypeWiseMember.jsx";
 
 /*
  * Each section: its types (kinds), how documents become rows, the URL parameter of its type list, wording, and type icons
@@ -21,14 +23,14 @@ import { OTHER_ALWAYS, OTHER_KINDS, otherKindOf, otherRows } from "./otherRecord
 export const TYPE_WISE_SECTIONS = {
   Legal: {
     id: "legal", param: "legalType", kinds: LEGAL_KINDS, always: LEGAL_ALWAYS, kindOf: legalKindOf, rows: legalRows,
-    title: "Legal Documents Summary", has: "legal documents", membersTitle: "Members with Legal Documents",
+    title: "Legal Documents Summary", has: "legal documents", membersTitle: "Members with Legal Documents", typesTitle: "Legal Document Types",
     empty: "No legal documents added yet.", tabsLabel: "Legal document type", accentOf: "Legal",
     icons: { estate: ScrollText, attorney: Stamp, agreements: Handshake, notices: Gavel, guardianship: UsersRound, other: FileText },
     accents: { estate: "#844B06", attorney: "#2D0B84", agreements: "#283DC6", notices: "#C62828", guardianship: "#C62882", other: "#526F8B" },
   },
   "Medical Records": {
     id: "medical", param: "medicalType", kinds: MEDICAL_KINDS, always: MEDICAL_ALWAYS, kindOf: medicalKindOf, rows: medicalRows,
-    title: "Medical Records Summary", has: "medical records", membersTitle: "Members with Medical Records",
+    title: "Medical Records Summary", has: "medical records", membersTitle: "Members with Medical Records", typesTitle: "Medical Record Types",
     empty: "No medical records added yet.", tabsLabel: "Medical record type", accentOf: "Health & Reports",
     icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, blood: Droplet, other: FileText },
     accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", blood: "#C62882",
@@ -36,26 +38,29 @@ export const TYPE_WISE_SECTIONS = {
   },
   "Other Documents": {
     id: "other", param: "otherType", kinds: OTHER_KINDS, always: OTHER_ALWAYS, kindOf: otherKindOf, rows: otherRows,
-    title: "Other Documents Summary", has: "other documents", membersTitle: "Members with Other Documents",
+    title: "Other Documents Summary", has: "other documents", membersTitle: "Members with Other Documents", typesTitle: "Other Document Types",
     empty: "No other documents added yet.", tabsLabel: "Document type", accentOf: "Documents",
     icons: { ids: IdCard, certificates: Award, letters: Mail, receipts: Receipt, forms: ClipboardList, other: FileText },
     accents: { ids: "#273FB7", certificates: "#844B06", letters: "#283DC6", receipts: "#13A699", forms: "#C62882", other: "#526F8B" },
   },
 };
 
-const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const withDate = (row) => {
-  const date = normalizedBirthDate(row.date || "");
-  return { ...row, plan: [row.plan, date.length === 10 ? formatEventDate(date) : row.date].filter(Boolean).join(" • ") };
+  const date = printedDate(row.date);
+  return { ...row, plan: [row.plan, date ? formatEventDate(date) : row.date].filter(Boolean).join(" • ") };
 };
 const numberLabel = (row) => row?.number ? "Ref No" : "";
 
 /**
  * section: a TYPE_WISE_SECTIONS entry; rows: its rows() output; profiles: family strip profiles (All Family included);
- * member: selected profile id or null; kind: the open type list, if any; onResume(item) reopens a document still in review.
+ * member: selected profile id or null; kind: the open type, if any (All Family: the family's list; a member: their
+ * thumbnails); onResume(item) reopens a document still in review; onOpenMemberKind(kind): a type opened from a member's
+ * summary; ownIds: the profiles blood donations can be added for (Medical Records).
  */
-export default function TypeWiseDocuments({ section, rows, profiles, member, kind, onSelectMember, onSelectKind, onResume, accent,
-  viewerActions }) {
+export default function TypeWiseDocuments({ section, rows, profiles, member, kind, onSelectMember, onSelectKind, onOpenMemberKind, onResume,
+  accent, viewerActions, ownIds }) {
+  const medicalMember = section.id === "medical" && Boolean(member);
+  const { donations } = useBloodDonations(medicalMember && !kind);
   const { kinds: KINDS, icons, accents } = section;
   const order = KINDS.map(([id]) => id);
   const fullName = (value) => KINDS.find(([id]) => id === value)?.[1] || "Documents";
@@ -83,19 +88,20 @@ export default function TypeWiseDocuments({ section, rows, profiles, member, kin
   }
 
   const name = people.find(({ id }) => id === member)?.name || people.find(({ id }) => id === member)?.label || "Family member";
-  return <div className="bank-records bank-family" style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <InsuranceMemberPolicies key={member} {...viewerActions} name={name}
-      policies={rows.filter(({ members }) => members.includes(member)).map(withDate)}
-      terms={{
-        one: "Document", many: "Documents", section: section.id, empty: section.empty, numberLabel,
-        lineLabel: fullName, chipLabel: shortName, rank: (value) => order.indexOf(value), icon: (value) => icons[value] || FileText,
-        mark, groupTotal: (list) => plural(list.length, "Document", "Documents"), stripLabel: (item, row) => row.company,
-      }}
-      onOpen={(row) => {
-        // A document still waiting for review resumes the review instead.
-        if (!row.pending) return false;
-        onResume(row.items[0]);
-        return true;
-      }} />
-  </div>;
+  if (kind) {
+    return <TypeWiseMemberList key={`${member}:${kind}`} rows={rows.filter(({ members, type }) => type === kind && members.includes(member))}
+      name={name} title={fullName(kind)} typeAccent={accents[kind]} empty={`No ${fullName(kind).toLowerCase()} for ${name} yet.`}
+      onResume={onResume} viewerActions={viewerActions} />;
+  }
+  // Blood Donations counts donations added without a certificate too, as its own screen does.
+  let blood = null;
+  if (medicalMember) {
+    const certificates = rows.filter(({ type, members }) => type === "blood" && members.includes(member))
+      .map((row) => ({ id: row.id, item: row.items[0], memberId: member, pending: row.pending, date: printedDate(row.date), place: row.place }));
+    const history = bloodHistoryRows(certificates, donations || [], ownIds?.has(member) ? new Set([member]) : new Set());
+    blood = { donations: history.length, certificates: history.filter(({ item, pending }) => item && !pending).length,
+      last: history.filter(({ pending }) => !pending).find(({ date }) => date)?.date, canAdd: Boolean(ownIds?.has(member)) };
+  }
+  return <TypeWiseMemberSummary key={member} section={section} rows={rows} member={member} name={name} accent={accent}
+    onOpenKind={onOpenMemberKind} blood={blood} />;
 }
