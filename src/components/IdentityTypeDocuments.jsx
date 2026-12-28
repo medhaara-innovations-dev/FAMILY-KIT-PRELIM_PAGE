@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, Check, ChevronRight, Download, Eye, EyeOff, FileText, IdCard, Info, Landmark, Share2, X } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, Download, Eye, EyeOff, FileText, IdCard, Info, Share2, X } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
@@ -72,8 +72,6 @@ function IdentityRow({ row, type, title, originalUrl, onOpen }) {
         </span>
       </span>
       {row.pending ? <small className="fk-idt-extra">Review pending</small> : <NumberLine row={row} type={type} />}
-      {row.bank && (row.bank.name || row.bank.ifsc || row.bank.paper) && <small className="fk-idt-extra">
-        <Landmark size={14} aria-hidden="true" />{[row.bank.name, row.bank.ifsc && `IFSC ${row.bank.ifsc}`, row.bank.paper].filter(Boolean).join(" · ")}</small>}
       {row.expiry && <small className={`fk-idt-extra${row.expiry.expired ? " is-expired" : ""}`}>
         <CalendarClock size={14} aria-hidden="true" />{row.expiry.expired ? "Expired on" : "Valid till"} {formatEventDate(row.expiry.date)}</small>}
     </span>

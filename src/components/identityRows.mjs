@@ -3,8 +3,8 @@ import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 
 /*
  * Documents → Identity & Personal → one type (PAN Card, Aadhaar Card, Bank Accounts…): one row per document, with the
- * family member it belongs to, its masked number, and the expiry (Passport, Driving Licence) or bank and IFSC (Bank
- * Accounts) when the saved details have them.
+ * family member it belongs to, its masked number, and the expiry (Passport, Driving Licence) when the saved details
+ * have it. Bank Accounts rows show the account number only, like the other types; the kind of proof titles the viewer.
  */
 export const NUMBER_LABELS = {
   "Aadhaar Card": "Aadhaar Number", "PAN Card": "PAN Number", "Driving Licence": "Licence Number", Passport: "Passport Number",
@@ -90,7 +90,7 @@ export function identityRows(records, profiles, type, details, today) {
         : fullNumber ? "saved" : null,
       fullNumber,
       expiry: expiry ? { date: expiry, expired: expiry < today } : null,
-      bank: bank ? { name: clean(item.bankSummary?.bankName) || valueOf("bankName"), ifsc: valueOf("ifsc"), paper: paperName(item) } : null,
+      bank: bank ? { paper: paperName(item) } : null,
       // A document still waiting for review reopens the review instead of the viewer.
       pending: Boolean(item.reviewPending),
     };

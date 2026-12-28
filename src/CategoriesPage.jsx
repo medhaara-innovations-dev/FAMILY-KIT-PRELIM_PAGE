@@ -845,7 +845,7 @@ export default function CategoriesPage() {
   const identityTypeProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
   // Saved details give Passport / Driving Licence expiry, the bank and IFSC, and the full number for types the scanner
   // has no reveal action for.
-  const identityDetails = useVehicleDetails(identityOpen && selectedType && (selectedType === "Bank Accounts" || !REVEAL_ACTIONS[selectedType]) && !recordId
+  const identityDetails = useVehicleDetails(identityOpen && selectedType && !REVEAL_ACTIONS[selectedType] && !recordId
     ? (sectionDocuments || []).map((document) => ({ document })) : null);
   const identityList = identityOpen && selectedType && !recordId
     ? identityRows(sectionDocuments || [], identityTypeProfiles, selectedType, identityDetails, localDay()) : [];

@@ -49,13 +49,13 @@ test("passport and licence expiry; Aadhaar reveal asks for the PIN", () => {
   assert.equal(aadhaar.expiry, null);
 });
 
-test("bank rows: bank, IFSC, the kind of proof and the account's last four digits", () => {
+test("bank rows: the account's last four digits only, and the kind of proof for the viewer title", () => {
   const extracted = new Map([["chq", details({ ifsc: "SBIN0001234" })]]);
   const [row] = identityRows([{ documentId: "chq", memberId: "PROFILE#SELF", scanStatus: "READY", subcategory: "Cancelled Cheque",
     bankSummary: { bankName: "State Bank of India", suffix: "4521", documentKind: "Cancelled Cheque" } }], profiles, "Bank Accounts", extracted, today);
   assert.equal(row.masked, "XXXX4521");
   assert.equal(row.numberLabel, "Account Number");
-  assert.deepEqual(row.bank, { name: "State Bank of India", ifsc: "SBIN0001234", paper: "Cancelled Cheque" });
+  assert.deepEqual(row.bank, { paper: "Cancelled Cheque" });
   assert.equal(row.reveal, "revealBankAccount");
 });
 
