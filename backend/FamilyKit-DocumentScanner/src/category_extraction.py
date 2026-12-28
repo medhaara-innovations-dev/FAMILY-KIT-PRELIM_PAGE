@@ -56,8 +56,9 @@ SCHEMAS = {
          ("followUpDate", "Follow-up date"), ("followUpInstructions", "Follow-up instructions")) + HEALTH_FIELDS),
     "Blood Donation Certificate": ("Medical Records",
         "certificate, donor card or acknowledgement issued to a named blood donor for a blood donation",
-        (("donorName", "Donor name"), ("bloodBank", "Blood bank or camp"), ("donationDate", "Donation date"),
-         ("donationType", "Donation type"), ("bloodGroup", "Blood group"))),
+        (("donorName", "Donor name"), ("bloodBank", "Blood bank or camp"), ("bloodBankCity", "Blood centre city"),
+         ("bloodBankAddress", "Blood centre address"), ("bloodBankPhone", "Blood centre phone"),
+         ("donationDate", "Donation date"), ("donationType", "Donation type"), ("bloodGroup", "Blood group"))),
     "Medical Report": ("Medical Records",
         "patient medical report that is not a prescription, lab report, discharge summary, or blood donation certificate",
         (("patientName", "Patient name"), ("facility", "Provider"),
@@ -118,10 +119,14 @@ def prompt(kind):
            "Keep measurement units as printed. Omit negative or uncertain allergy and condition entries. "
            "Never infer a diagnosis or allergy from medicines, procedures, symptoms or lab flags. "
            "Keep admission, discharge and follow-up dates separate. " if category == "Medical Records" else "")
-        + ("For bloodBank, copy the blood bank, blood centre, hospital or camp where the blood was collected, "
-           "not a sponsor or organiser named only in a slogan. Use the date the blood was donated for donationDate; "
-           "do not use a printing, issue or validity date. Copy donationType only when printed, such as Voluntary "
-           "or Replacement; do not infer it. Copy bloodGroup only when it is printed for this donor. "
+        + ("For bloodBank, copy only the name of the blood bank, blood centre, hospital or camp where the blood was "
+           "collected, without its address, not a sponsor or organiser named only in a slogan. Copy that centre's full "
+           "printed address to bloodBankAddress and its town or city, as printed in that address, to bloodBankCity. "
+           "The only permitted contact detail is bloodBankPhone: copy the phone number printed for that blood centre, "
+           "even when captioned Cell, Mobile, Tel or Ph, keeping it separate from the address. Never use the donor's "
+           "contact number, and omit the phone if ownership or digits are unclear. Use the date the blood was donated "
+           "for donationDate; do not use a printing, issue or validity date. Copy donationType only when printed, "
+           "such as Voluntary or Replacement; do not infer it. Copy bloodGroup only when it is printed for this donor. "
            if kind == "Blood Donation Certificate" else "")
         + (
             "Read the supplier and customer blocks separately. The only permitted contact detail is "
@@ -139,7 +144,7 @@ def prompt(kind):
             "Never use a subtotal "
             "as the final total, calculate amounts, or include a worksheet formula in the total caption. "
             "Return confirmed false for purchase invoices, warranty certificates and generic payment receipts."
-            if kind == "Service Receipt" else "Never return contact details."
+            if kind == "Service Receipt" else "" if kind == "Blood Donation Certificate" else "Never return contact details."
         )
     )
 

@@ -81,7 +81,10 @@ class CategoryExtractionTests(TestCase):
         self.assertIsNone(category_extraction.recognized_type("Blood Test Report"))
         payload = {"confirmed": True, "fields": {
             "donorName": {"value": "Demo Donor", "printedLabel": "Donor"},
-            "bloodBank": {"value": "Demo Blood Centre, Nellore", "printedLabel": None},
+            "bloodBank": {"value": "Demo Blood Centre", "printedLabel": None},
+            "bloodBankCity": {"value": "Nellore"},
+            "bloodBankAddress": {"value": "12 Demo Road, Nellore - 524001", "printedLabel": "Address"},
+            "bloodBankPhone": {"value": "0861 200 0000", "printedLabel": "Ph"},
             "donationDate": {"value": "14/06/2026", "printedLabel": "Date of Donation"},
             "donationType": {"value": "Voluntary"},
             "bloodGroup": {"value": "O+ve"},
@@ -92,13 +95,19 @@ class CategoryExtractionTests(TestCase):
         self.assertEqual((filing["category"], filing["subcategory"], filing["subject"]["name"]),
                          ("Medical Records", "Blood Donation Certificate", "Demo Donor"))
         self.assertEqual([(row["fieldKey"], row["label"], row["value"]) for row in result["details"]], [
-            ("donorName", "Donor", "Demo Donor"), ("bloodBank", "Blood bank or camp", "Demo Blood Centre, Nellore"),
+            ("donorName", "Donor", "Demo Donor"), ("bloodBank", "Blood bank or camp", "Demo Blood Centre"),
+            ("bloodBankCity", "Blood centre city", "Nellore"), ("bloodBankAddress", "Address", "12 Demo Road, Nellore - 524001"),
+            ("bloodBankPhone", "Ph", "0861 200 0000"),
             ("donationDate", "Date of Donation", "14/06/2026"), ("donationType", "Donation type", "Voluntary"),
             ("bloodGroup", "Blood group", "O+ve"),
         ])
         prompt = category_extraction.prompt("Blood Donation Certificate")
         self.assertIn("donationDate: Donation date", prompt)
         self.assertIn("do not use a printing, issue or validity date", prompt)
+        self.assertIn("The only permitted contact detail is bloodBankPhone", prompt)
+        self.assertIn("Never use the donor's contact number", prompt)
+        self.assertNotIn("Never return contact details", prompt)
+        self.assertIn("Never return contact details", category_extraction.prompt("Lab Report"))
         self.assertNotIn("donation", category_extraction.prompt("Lab Report").split("Never return Aadhaar")[1])
         self.assertIn("blood donation certificate", category_extraction.SCHEMAS["Medical Report"][1])
 
