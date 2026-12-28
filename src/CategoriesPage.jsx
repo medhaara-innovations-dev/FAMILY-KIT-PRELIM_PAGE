@@ -72,6 +72,8 @@ import PropertyList from "./components/PropertyList.jsx";
 import { propertyRows } from "./components/propertyRecords.mjs";
 import ProductList from "./components/ProductList.jsx";
 import TypeWiseDocuments, { TYPE_WISE_SECTIONS } from "./components/TypeWiseDocuments.jsx";
+import BloodDonations from "./components/BloodDonations.jsx";
+import { bloodDonationRows } from "./components/medicalRecords.mjs";
 import { productRows } from "./components/productRecords.mjs";
 import VehicleOriginals, { isMotorPolicyCandidate, isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
@@ -699,7 +701,10 @@ export default function CategoriesPage() {
   const typeWiseKinds = typeWise ? typeWise.kinds.map(([id]) => id)
     .filter((id) => sectionDocuments?.some((item) => !item.reviewPending && typeWise.kindOf(item) === id)) : [];
   const requestedTypeWiseKind = typeWise ? params.get(typeWise.param) : null;
-  const typeWiseKind = typeWiseScreen && selectedFamily === "all-family" && requestedTypeWiseKind
+  // Medical Records → Blood Donations has its own screen, which keeps the family strip: All Family shows the family summary,
+  // a family member their donation history. It opens before the first certificate too.
+  const bloodOpen = typeWise?.id === "medical" && requestedTypeWiseKind === "blood" && !recordId;
+  const typeWiseKind = !bloodOpen && typeWiseScreen && selectedFamily === "all-family" && requestedTypeWiseKind
     ? typeWiseKinds.includes(requestedTypeWiseKind) ? requestedTypeWiseKind : typeWiseKinds[0] || null : null;
   const typeWiseKindCount = typeWiseKind
     ? sectionDocuments.filter((item) => !item.reviewPending && typeWise.kindOf(item) === typeWiseKind).length : 0;
@@ -843,8 +848,7 @@ export default function CategoriesPage() {
     : emptyWarranties ? "fk-warranties-empty-title" : undefined;
   const identityRecords = selectedDocuments?.filter((document) => inDocumentSection(document, identitySection)) || [];
   const identityTypeProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
-  // Saved details give Passport / Driving Licence expiry, the bank and IFSC, and the full number for types the scanner
-  // has no reveal action for.
+  // Saved details give Passport / Driving Licence expiry and the full number for types the scanner has no reveal action for.
   const identityDetails = useVehicleDetails(identityOpen && selectedType && !REVEAL_ACTIONS[selectedType] && !recordId
     ? (sectionDocuments || []).map((document) => ({ document })) : null);
   const identityList = identityOpen && selectedType && !recordId
@@ -989,7 +993,8 @@ export default function CategoriesPage() {
       return next;
     }, { replace: true, state });
     else if (insuranceLineOpen) openInsuranceLine(null);
-    else if (typeWiseKind) openTypeWiseKind(null);
+    else if (bloodOpen && selectedFamily !== "all-family") setSelectedFamily("all-family");
+    else if (bloodOpen || typeWiseKind) openTypeWiseKind(null);
     else if (vehicleItemId) openVehicleItem(null);
     else if (propertyItemId) openPropertyItem(null);
     else if (productItemId) openProductItem(null);
@@ -1227,6 +1232,7 @@ export default function CategoriesPage() {
               : vehicleTravelGroupId ? state?.vehicleTravelTitle || "Uploaded Originals"
               : record ? healthDocumentName(record) : vehicleTravelTile[1])
               : identityTypeMenu && !recordId ? <><small className="fk-cat-parent">{identitySection}</small>{pluralType(selectedType)}</>
+              : bloodOpen ? <><small className="fk-cat-parent">{section[0]}</small>Blood Donations</>
               : typeWiseKind ? <>{typeWise.kinds.find(([id]) => id === typeWiseKind)[1]}<small className="fk-ins-line-sub">
                 All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">{section[0]}</small>{propertyItem?.title || "Property"}</>
               : productItemId ? <><small className="fk-cat-parent">{section[0]}</small>{productItem?.title || "Product"}</>
@@ -1417,7 +1423,7 @@ export default function CategoriesPage() {
             </label>
           )}
 
-          {!vehicleTravelGroupId && !typeWiseScreen && !propertyItemId && !productItemId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!vehicleTravelGroupId && !typeWiseScreen && !bloodOpen && !propertyItemId && !productItemId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${typeWise || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
               {matches && insuranceSummaryOpen ? <small className="fk-cat-doc-total">{insuranceMemberCount} {insuranceMemberCount === 1 ? "Member" : "Members"}</small>
                 : matches && vehicleScreen && vehicleDetails ? <small className="fk-cat-doc-total">{vehicleCount} {vehicleCount === 1 ? "Vehicle" : "Vehicles"}</small>
@@ -1755,6 +1761,15 @@ export default function CategoriesPage() {
                     onManage={documentAccessAction}
                     originalId={vehicleTravelOriginalId}
                     profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl} />
+                ) : bloodOpen ? (!typeWiseDetails ? <p role="status">Loading documents…</p>
+                  : <BloodDonations rows={bloodDonationRows(sectionDocuments || [], typeWiseDetails, insuranceMatchProfiles)}
+                    profiles={stripAllProfiles} member={selectedFamily === "all-family" ? null : selectedFamily}
+                    bloodGroups={new Map([[SELF_PROFILE_ID, selfProfile?.bloodGroup], ...[...familySources].map(([id, member]) => [id, member.bloodGroup])]
+                      .filter(([, group]) => typeof group === "string" && group.trim()))}
+                    ownIds={new Set([SELF_PROFILE_ID, ...managedMembers.map(({ memberId }) => memberId)
+                      .filter((memberId) => memberId !== connectedMember?.linkedMemberId)])}
+                    onSelectMember={setSelectedFamily} viewerActions={recordViewerActions}
+                    onResume={(item) => navigate({ pathname: "/documents", search: locationSearch }, { state: { resumeDocumentId: item.documentId } })} />
                 ) : typeWiseScreen ? (!typeWiseDetails ? <p role="status">Loading documents…</p>
                   : <TypeWiseDocuments key={section[0]} section={typeWise} rows={typeWiseList} profiles={stripAllProfiles}
                     member={selectedFamily === "all-family" ? null : selectedFamily} kind={typeWiseKind}

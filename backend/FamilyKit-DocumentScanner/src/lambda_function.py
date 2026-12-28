@@ -33,6 +33,7 @@ import income_ews_extraction
 import education_extraction
 import household_extraction
 import bank_details_extraction
+import blood_donations
 import category_extraction
 import category_names
 import dynamic_fields
@@ -2699,6 +2700,24 @@ def saved_versions(user, doc):
         args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
+def blood_donation_action(user, donation_id, data):
+    action = blood_donations.ACTIONS.get(data.get("action"))
+    if not action:
+        raise InvalidRequest("Unsupported blood donation action.")
+    try:
+        if action is blood_donations.save:
+            return response(200, action(scans, user, donation_id, data, owns_member))
+        return response(200, action(scans, user, donation_id, data))
+    except blood_donations.Invalid as exc:
+        raise InvalidRequest(str(exc)) from None
+    except LookupError as exc:
+        return response(404, {"message": "Certificate not found." if exc.args == ("certificate",) else "Blood donation not found."})
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+            raise
+        return response(409, {"message": "This donation was changed elsewhere. Refresh and try again."})
+
+
 def api(event):
     claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
     if claims.get("token_use") != "access":
@@ -2715,6 +2734,9 @@ def api(event):
         query = event.get("queryStringParameters") or {}
         if query.get("household"):
             return household_device_view(user, query["household"])
+        if query.get("donations") == "1":
+            return response(200, {"donations": blood_donations.list_donations(
+                scans, Key("userId").eq(user) & Key("documentId").begins_with(blood_donations.PREFIX))})
         drafts = query.get("drafts") == "1"
         attention = query.get("attention") == "1"
         nominees_only = query.get("nominees") == "1"
@@ -2766,6 +2788,9 @@ def api(event):
         asset_id = unquote(raw_id)
         if asset_id.startswith("_asset#"):
             return delete_household_device(user, "_asset#" + str(UUID(asset_id.removeprefix("_asset#"))))
+    if (route == "POST /scans/{documentId}/review" and isinstance(raw_id, str)
+            and unquote(raw_id).startswith(blood_donations.PREFIX)):
+        return blood_donation_action(user, unquote(raw_id), json.loads(event.get("body") or "{}"))
     doc = str(UUID(raw_id))
     key = key_for(user, doc)
     if route == "POST /scans/{documentId}/complete":

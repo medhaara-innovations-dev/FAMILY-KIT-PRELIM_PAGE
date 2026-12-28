@@ -54,7 +54,12 @@ SCHEMAS = {
          ("diagnoses", "Diagnoses"), ("procedures", "Procedures performed"),
          ("medications", "Discharge medicines"), ("dischargeInstructions", "Discharge instructions"),
          ("followUpDate", "Follow-up date"), ("followUpInstructions", "Follow-up instructions")) + HEALTH_FIELDS),
-    "Medical Report": ("Medical Records", "patient medical report that is not a prescription, lab report, or discharge summary",
+    "Blood Donation Certificate": ("Medical Records",
+        "certificate, donor card or acknowledgement issued to a named blood donor for a blood donation",
+        (("donorName", "Donor name"), ("bloodBank", "Blood bank or camp"), ("donationDate", "Donation date"),
+         ("donationType", "Donation type"), ("bloodGroup", "Blood group"))),
+    "Medical Report": ("Medical Records",
+        "patient medical report that is not a prescription, lab report, discharge summary, or blood donation certificate",
         (("patientName", "Patient name"), ("facility", "Provider"),
          ("reportDate", "Report date"), ("findings", "Printed findings")) + HEALTH_FIELDS),
     "Affidavit": ("Legal", "sworn or affirmed declaration",
@@ -71,6 +76,8 @@ ALIASES = {
     "medical prescription": "Prescription",
     "laboratory report": "Lab Report",
     "hospital discharge summary": "Discharge Summary",
+    **dict.fromkeys(("blood donor certificate", "blood donation card", "blood donor card", "certificate of blood donation",
+                     "blood donation acknowledgement", "blood donor identity card"), "Blood Donation Certificate"),
     "repair receipt": "Service Receipt",
 }
 IDENTIFICATION = "\nFor these types, use the exact documentType from the following list when confirmed: " + "; ".join(
@@ -111,6 +118,11 @@ def prompt(kind):
            "Keep measurement units as printed. Omit negative or uncertain allergy and condition entries. "
            "Never infer a diagnosis or allergy from medicines, procedures, symptoms or lab flags. "
            "Keep admission, discharge and follow-up dates separate. " if category == "Medical Records" else "")
+        + ("For bloodBank, copy the blood bank, blood centre, hospital or camp where the blood was collected, "
+           "not a sponsor or organiser named only in a slogan. Use the date the blood was donated for donationDate; "
+           "do not use a printing, issue or validity date. Copy donationType only when printed, such as Voluntary "
+           "or Replacement; do not infer it. Copy bloodGroup only when it is printed for this donor. "
+           if kind == "Blood Donation Certificate" else "")
         + (
             "Read the supplier and customer blocks separately. The only permitted contact detail is "
             "supplierPhone. Copy the phone number explicitly printed for the supplier or service centre, "

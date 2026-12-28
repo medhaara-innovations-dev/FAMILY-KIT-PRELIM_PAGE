@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { medicalKindOf, medicalRows } from "./medicalRecords.mjs";
+import { bloodDonationRows, bloodHistoryRows, donationDate, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
 
 const profiles = [{ memberId: "PROFILE#SELF", name: "Me", matchName: "Ravi Kumar" }, { memberId: "m1", name: "Sita Devi" }];
 const doc = (documentId, subcategory, memberId = "PROFILE#SELF", extra = {}) => ({ documentId, subcategory, memberId, title: subcategory, ...extra });
@@ -36,4 +36,59 @@ test("a record is listed under its patient, with its facility and date", () => {
   assert.deepEqual(row("unknown").members, ["m1"]);
   assert.equal(row("new").pending, true);
   assert.equal(row("new").plan, "Review pending");
+});
+
+test("blood donation certificates are their own type, not lab reports", () => {
+  assert.equal(medicalKindOf({ subcategory: "Blood Donation Certificate" }), "blood");
+  assert.equal(medicalKindOf({ subcategory: "Medical Report", title: "Voluntary Blood Donor Certificate" }), "blood");
+  assert.equal(medicalKindOf({ subcategory: "Medical Report", fileName: "blood_donation_2026.jpg" }), "blood");
+  assert.equal(medicalKindOf({ subcategory: "Blood Test Report" }), "labs");
+  assert.equal(medicalKindOf({ subcategory: "Complete Blood Count (CBC)" }), "labs");
+});
+
+test("blood donation rows: donor, date, blood bank, newest first", () => {
+  const extracted = new Map([
+    ["d1", details({ patientName: "Sita Devi", facility: "Red Cross Blood Centre, Nellore", reportDate: "12/08/2026" }, "Medical Report")],
+    ["d2", details({ donorName: "SITA DEVI", bloodBank: "Narayana Blood Bank", donationDate: "2025-08-20", donationType: "Voluntary" }, "Blood Donation Certificate")],
+    ["d3", details({}, "Medical Report")],
+  ]);
+  const rows = bloodDonationRows([doc("d1", "Blood Donation Certificate", "PROFILE#SELF"), doc("d2", "Blood Donation Certificate", "PROFILE#SELF"),
+    doc("d3", "Blood Donation Certificate", "m1"), doc("rx", "Prescription", "m1")], extracted, profiles);
+  assert.deepEqual(rows.map(({ id, memberId, date, place, purpose }) => [id, memberId, date, place, purpose]), [
+    ["d1", "m1", "2026-08-12", "Red Cross Blood Centre, Nellore", ""],
+    ["d2", "m1", "2025-08-20", "Narayana Blood Bank", "Voluntary"],
+    // Without a readable donor or date it stays under the profile it was saved under, after the dated ones.
+    ["d3", "m1", "", "", ""],
+  ]);
+});
+
+test("blood donation history merges donations added by hand with certificates", () => {
+  const certificates = [
+    { id: "c1", memberId: "PROFILE#SELF", item: { documentId: "c1" }, date: "2026-05-01", place: "Certificate bank", purpose: "" },
+    { id: "c2", memberId: "m1", item: { documentId: "c2" }, date: "", place: "", purpose: "" },
+    { id: "c3", memberId: "m1", item: { documentId: "c3" }, date: "2026-07-01", place: "", purpose: "", pending: true },
+  ];
+  const donations = [
+    { donationId: "_donation#a", memberId: "PROFILE#SELF", donationDate: "2026-05-02", donatedFor: "Voluntary", certificateId: "c1" },
+    { donationId: "_donation#b", memberId: "m1", donationDate: "2026-09-10", place: "Camp", donatedFor: "For a Friend", certificateId: "gone" },
+    { donationId: "_donation#c", memberId: "removed", donationDate: "2026-10-01", donatedFor: "Voluntary" },
+    { donationId: "_donation#d", memberId: "m1", donationDate: "2026-06-01", donatedFor: "For a Patient", certificateId: "c3" },
+  ];
+  const rows = bloodHistoryRows(certificates, donations, new Set(["PROFILE#SELF", "m1"]));
+  assert.deepEqual(rows.map(({ id, date, place, purpose, item }) => [id, date, place, purpose, item?.documentId ?? null]), [
+    ["_donation#b", "2026-09-10", "Camp", "For a Friend", null],
+    ["c3", "2026-07-01", "", "", "c3"],
+    ["_donation#d", "2026-06-01", "", "For a Patient", null],
+    ["_donation#a", "2026-05-02", "Certificate bank", "Voluntary", "c1"],
+    ["c2", "", "", "", "c2"],
+  ]);
+});
+
+test("printed donation dates", () => {
+  for (const printed of ["14/06/2026", "14-06-2026", "14.06.2026", "14 Jun 2026", "14-Jun-2026", "14th June, 2026", "June 14, 2026", "2026-06-14"]) {
+    assert.equal(donationDate(printed), "2026-06-14", printed);
+  }
+  assert.equal(donationDate("Sept 3 2026"), "2026-09-03");
+  for (const unread of ["", "2026", "31/02/2026", "14 Junk 2026", "14/6/26", "Voluntary"]) assert.equal(donationDate(unread), "", unread);
+  assert.equal(medicalKindOf({ subcategory: "Blood Donation Certificate" }), "blood");
 });

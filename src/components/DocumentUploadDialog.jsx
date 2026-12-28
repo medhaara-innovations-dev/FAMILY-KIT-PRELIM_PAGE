@@ -6,6 +6,7 @@ import { getFamilyMembers } from "../api/familyMembersApi.js";
 import { connectionsEnabled, familyConnection, prepareConnectedDocumentProfile } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { DOCUMENT_SAVED, saveDocument, uploadDocument } from "../api/documentsApi.js";
+import { formatEventDate } from "../eventDates.js";
 import { completeScan, scannerAvailable, scanFileMime, stageScan } from "../api/documentScannerApi.js";
 import CapturePages from "./CapturePages.jsx";
 import SmartDocumentScanner from "./SmartDocumentScanner.jsx";
@@ -23,7 +24,9 @@ const contentErrorMessages = new Set([
   "The uploaded content does not match its file type.",
 ]);
 
-export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset }) {
+export default function DocumentUploadDialog({ onClose, initialScan = null, initialMemberId, replacement, suggestedAsset, bloodDonation }) {
+  // Blood Donations → Add Certificate: the first certificate saved for that person is linked to the donation.
+  const [donationLink, setDonationLink] = useState(bloodDonation || null);
   const dialog = useRef(null);
   const replacementPicker = useRef(null);
   const closeScanReview = useRef(null);
@@ -179,8 +182,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
       </button>
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
       {replacement && <p>Replacing {replacement.fileName}</p>}
-      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId}
-        replacementTarget={replacement} suggestedAsset={suggestedAsset} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
+      {donationLink && <p>Certificate for the blood donation on {formatEventDate(donationLink.donationDate)}</p>}
+      {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId || donationLink?.memberId}
+        replacementTarget={replacement} suggestedAsset={suggestedAsset} bloodDonation={donationLink} onDonationLinked={() => setDonationLink(null)} profilesReady={members !== null && Boolean(self?.yourName)} profiles={[{ memberId: SELF_PROFILE_ID, name: "Me", matchName: self?.yourName, dateOfBirth: self?.dateOfBirth }, ...(members || [])]}
         closeRequestRef={closeScanReview} onDone={onClose} onRestart={reset}
         profileError={profileError} onRetryProfiles={() => setRetry((value) => value + 1)}
         onNextOriginal={queuedOriginals.length ? nextOriginal : undefined} /> : <form onSubmit={(event) => { event.preventDefault(); save(readyFile); }}>
@@ -216,7 +220,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
           <p className="fk-document-device-label">Upload from your device</p>
           <div className="fk-document-options" role="group" aria-label="Upload from your device">
             <label className="fk-document-file"><span className="fk-document-tile-icon"><FileText size={18} aria-hidden="true" /></span> {scannerAvailable && !replacement ? "Upload files" : "Upload PDF"}
-              <input type="file" multiple={scannerAvailable && !replacement} accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
+              <input type="file" multiple={scannerAvailable && !replacement && !donationLink} accept={scannerAvailable && !replacement ? ".pdf,.jpg,.jpeg,.png" : ".pdf,application/pdf"} disabled={(!scannerAvailable && !member) || busy} onChange={selectFile} />
             </label>
             <button type="button" className="fk-document-file" disabled={(!scannerAvailable && !member) || busy} onClick={() => setMode("images")}>
               <span className="fk-document-tile-icon"><Image size={18} aria-hidden="true" /></span> Upload Images

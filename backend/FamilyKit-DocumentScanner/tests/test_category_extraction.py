@@ -75,6 +75,33 @@ class CategoryExtractionTests(TestCase):
         self.assertEqual(extracted["documentType"], "RC Book")
         self.assertEqual(filing["category"], "Vehicles")
 
+    def test_blood_donation_certificate_fields_and_aliases(self):
+        for name in ("Blood Donation Certificate", "Blood Donor Card", "blood donor certificate", "Certificate of Blood Donation"):
+            self.assertEqual(category_extraction.recognized_type(name), "Blood Donation Certificate", name)
+        self.assertIsNone(category_extraction.recognized_type("Blood Test Report"))
+        payload = {"confirmed": True, "fields": {
+            "donorName": {"value": "Demo Donor", "printedLabel": "Donor"},
+            "bloodBank": {"value": "Demo Blood Centre, Nellore", "printedLabel": None},
+            "donationDate": {"value": "14/06/2026", "printedLabel": "Date of Donation"},
+            "donationType": {"value": "Voluntary"},
+            "bloodGroup": {"value": "O+ve"},
+            "donorPhone": {"value": "90000 00000"},
+            "donorAadhaar": {"value": "2345 6789 0123"},
+        }}
+        result, _, filing = category_extraction.project("Blood Donation Certificate", payload)
+        self.assertEqual((filing["category"], filing["subcategory"], filing["subject"]["name"]),
+                         ("Medical Records", "Blood Donation Certificate", "Demo Donor"))
+        self.assertEqual([(row["fieldKey"], row["label"], row["value"]) for row in result["details"]], [
+            ("donorName", "Donor", "Demo Donor"), ("bloodBank", "Blood bank or camp", "Demo Blood Centre, Nellore"),
+            ("donationDate", "Date of Donation", "14/06/2026"), ("donationType", "Donation type", "Voluntary"),
+            ("bloodGroup", "Blood group", "O+ve"),
+        ])
+        prompt = category_extraction.prompt("Blood Donation Certificate")
+        self.assertIn("donationDate: Donation date", prompt)
+        self.assertIn("do not use a printing, issue or validity date", prompt)
+        self.assertNotIn("donation", category_extraction.prompt("Lab Report").split("Never return Aadhaar")[1])
+        self.assertIn("blood donation certificate", category_extraction.SCHEMAS["Medical Report"][1])
+
     def test_medical_results_preserve_units_and_omit_sensitive_values(self):
         payload = {"confirmed": True, "fields": {
             "patientName": {"value": "Aadhaar 2345 6789 0123"},

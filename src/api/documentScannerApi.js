@@ -26,6 +26,46 @@ export async function listPolicyNominees(signal) {
   return nominees;
 }
 
+// Blood donations recorded without a certificate. Kept in the scanner service as small internal records;
+// a certificate added later stays a normal scan and is linked by its documentId.
+export async function listBloodDonations(signal) {
+  if (!scannerAvailable) return [];
+  const { donations } = await scannerRequest("?donations=1", { signal });
+  if (!Array.isArray(donations)) throw new Error("Blood donations are unavailable.");
+  return donations;
+}
+
+function newUuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // randomUUID needs HTTPS; getRandomValues also works when testing over the local network.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function bloodDonationAction(donationId, data) {
+  return scannerRequest(`/${encodeURIComponent(donationId)}/review`, { data });
+}
+
+export function saveBloodDonation(donation) {
+  const donationId = donation.donationId || `_donation#${newUuid()}`;
+  const { memberId, donationDate, place = "", donatedFor, notes = "", revision } = donation;
+  return bloodDonationAction(donationId, {
+    action: "saveBloodDonation", memberId, donationDate, place, donatedFor, notes,
+    ...(donation.donationId && { expectedRevision: revision }),
+  });
+}
+
+export function deleteBloodDonation({ donationId, revision }) {
+  return bloodDonationAction(donationId, { action: "deleteBloodDonation", expectedRevision: revision });
+}
+
+export function linkBloodDonationCertificate({ donationId }, certificateId) {
+  return bloodDonationAction(donationId, { action: "linkBloodDonationCertificate", certificateId });
+}
+
 export async function stageScan(file, mime, reviewRequired = false) {
   const { documentId, upload, reviewSupported, autoAssignSupported } = await scannerRequest("/upload", { data: { mime } });
   if (reviewRequired && (!reviewSupported || !autoAssignSupported)) throw new Error("The document review service needs an update before this flow can be used.");

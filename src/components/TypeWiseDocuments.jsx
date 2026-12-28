@@ -3,7 +3,7 @@
  * (a tile per type and a card per member); a tile opens every document of that type across the family; a member opens
  * their documents grouped by type, with Download / Share; a document opens the full-screen viewer.
  */
-import { Award, ClipboardList, FileText, FlaskConical, Gavel, Handshake, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText, Stamp, Syringe,
+import { Award, ClipboardList, Droplet, FileText, FlaskConical, Gavel, Handshake, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText, Stamp, Syringe,
   UsersRound } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import BankSummary from "./BankSummary.jsx";
@@ -30,8 +30,9 @@ export const TYPE_WISE_SECTIONS = {
     id: "medical", param: "medicalType", kinds: MEDICAL_KINDS, always: MEDICAL_ALWAYS, kindOf: medicalKindOf, rows: medicalRows,
     title: "Medical Records Summary", has: "medical records", membersTitle: "Members with Medical Records",
     empty: "No medical records added yet.", tabsLabel: "Medical record type", accentOf: "Health & Reports",
-    icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, other: FileText },
-    accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", other: "#844B06" },
+    icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, blood: Droplet, other: FileText },
+    accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", blood: "#C62882",
+      other: "#844B06" },
   },
   "Other Documents": {
     id: "other", param: "otherType", kinds: OTHER_KINDS, always: OTHER_ALWAYS, kindOf: otherKindOf, rows: otherRows,

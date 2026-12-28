@@ -7,7 +7,7 @@ import { updateFamilyKitProfile } from "../auth/authService.js";
 import { ArrowLeft, ArrowLeftRight, Check, CheckCircle2, ChevronLeft, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
-import { deleteScan, downloadScan, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
+import { deleteScan, downloadScan, linkBloodDonationCertificate, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
@@ -103,7 +103,7 @@ function IdentityComparison({ previous, incoming }) {
   ))}</dl>;
 }
 
-export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, profileError, onRetryProfiles }) {
+export default function ScanReview({ scan, profiles, profilesReady, onDone, onRestart, onNextOriginal, initialMemberId, closeRequestRef, replacementTarget, suggestedAsset, bloodDonation, onDonationLinked, profileError, onRetryProfiles }) {
   const [customFields, setCustomFields] = useState([]);
   const navigate = useNavigate();
   const [phase, setPhase] = useState("scan");
@@ -270,6 +270,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       const category = canonicalCategory(record.filingSuggestion?.category);
       setCategory(categories.includes(category) ? category : suggestedCategory(record.extracted?.documentType));
       setSubcategory((record.filingSuggestion?.subcategory || record.extracted?.documentType || "").slice(0, 100));
+      // Blood Donations → Add Certificate: file it where the donation history lists it.
+      if (bloodDonation) {
+        setCategory("Medical Records");
+        if (!/blood\s*donat|donor/i.test(record.filingSuggestion?.subcategory || record.extracted?.documentType || "")) {
+          setSubcategory("Blood Donation Certificate");
+        }
+      }
       const resumed = initialMemberId ? takeProfileFiling(scan.documentId) : null;
       setCustomFields(resumed?.customFields ?? record.customFields ?? []);
       if (resumed) {
@@ -400,6 +407,18 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
       }
       setSaved(record);
       if (record.cleanupPending) setError("Document replaced. Cleanup of the previous file is pending.");
+      if (bloodDonation) {
+        if (memberId !== bloodDonation.memberId) {
+          setError("Document saved under another family member, so it was not added to the blood donation.");
+        } else {
+          try {
+            await linkBloodDonationCertificate(bloodDonation, record.documentId || scan.documentId);
+            onDonationLinked?.();
+          } catch {
+            setError("Document saved. It could not be added to the blood donation. Open the donation and try again.");
+          }
+        }
+      }
       window.dispatchEvent(new Event(DOCUMENT_SAVED));
       if (reminder) {
         try {
