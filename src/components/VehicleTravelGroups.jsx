@@ -3,13 +3,19 @@ import { CarFront, ChevronRight, Plane } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { registrationKey } from "./VehicleOriginals.jsx";
+import AssetDetail from "./AssetDetail.jsx";
 import WarrantyOriginals from "./WarrantyOriginals.jsx";
 import { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
 
 const groupTitle = (card) => card.title;
 const originalTitle = (item) => item.originalTitle;
 
-export default function VehicleTravelGroups({ records, mode, activeId, originalId, profiles, selfName, onOpen, originalUrl, onManage }) {
+/**
+ * viewerActions: the shared record viewer actions; an open Travel & Trips group lists its documents as the approved
+ * thumbnail cards with Download / Share and the full-screen viewer (AssetDetail). Vehicle groups keep the Uploaded Originals.
+ */
+export default function VehicleTravelGroups({ records, mode, activeId, originalId, profiles, selfName, onOpen, originalUrl, onManage,
+  viewerActions }) {
   const [loaded, setLoaded] = useState(null);
   const requestKey = JSON.stringify(records.filter(({ document }) =>
     document.scanStatus === "READY" && !document.sharedSource && !document.reviewPending)
@@ -78,6 +84,11 @@ export default function VehicleTravelGroups({ records, mode, activeId, originalI
     return original ? <FullDocumentViewer key={original.documentId} item={original} title={originalTitle(original)}
       originalUrl={originalUrl} onClose={() => onOpen(active.card)} />
       : <p role="status">This document is unavailable for the selected group.</p>;
+  }
+  if (activeId && !vehicle) {
+    return active ? <AssetDetail key={active.card.id} title={active.card.title} Icon={Plane} facts={null} heading="Travel Documents"
+      documents={active.documents} documentName={originalTitle} viewerSubtitle={originalTitle} thumbnailCards {...viewerActions} />
+      : <p role="status">This group is unavailable for the selected profile.</p>;
   }
   if (activeId) {
     return active ? <WarrantyOriginals key={active.card.id} group={active} others={[]} variant="fk-vehicle-travel-originals"

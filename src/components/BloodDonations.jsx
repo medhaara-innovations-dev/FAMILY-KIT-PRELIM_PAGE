@@ -71,7 +71,6 @@ function DonationRow({ row, originalUrl, onOpen }) {
         : (row.place || row.city) && <small className="fk-blood-place">{placeWithCity(row)}</small>}
       {row.purpose && <span className="fk-cat-identity-record-relationship">{row.purpose}</span>}
     </span>
-    <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
   </article>;
 }
 

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, UserRound } from "lucide-react";
 import { insuranceLineLabel } from "./insurancePolicyTypes.mjs";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 import { useReopenDocument } from "./documentReturn.js";
+import useDocumentThumbnail from "./useDocumentThumbnail.js";
 
 // Subtle line accents taken from existing FamilyKit category colours (brand purple, Health & Reports, Vehicles);
 // any other line uses the Insurance section colour.
@@ -19,7 +20,19 @@ const masked = (number) => {
   return value.length > 4 ? `•••• ${value.slice(-4)}` : value;
 };
 
-// Wording for the screen; other sections (e.g. Vehicles) pass their own.
+// A record's first page for terms.thumbnails lists, or its mark until the page loads (or when it has none).
+function RecordThumb({ item, originalUrl, children }) {
+  const box = useRef(null);
+  const preview = useDocumentThumbnail(item, originalUrl, box, true);
+  const [broken, setBroken] = useState(false);
+  const url = preview?.urls?.[0];
+  return <span ref={box} className="fk-edu-thumb fk-ins-line-thumb" aria-hidden="true">
+    {url && !broken ? <img src={url} alt="" draggable="false" onError={() => setBroken(true)} /> : children}
+  </span>;
+}
+
+// Wording for the screen; other sections (e.g. Vehicles) pass their own. thumbnails: show each record as the approved
+// thumbnail card (its first page instead of the mark, no arrow).
 const insuranceListTerms = { one: "Policy", many: "Policies", numberLabel: "Policy No", lineLabel: insuranceLineLabel, tabLabel,
   accents: ACCENTS, mark: (policy) => initials(policy.company), tabsLabel: "Insurance type" };
 
@@ -68,8 +81,10 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
         // Insurance leads with the plan name; sections such as Vehicles lead with the record's name.
         const [main, sub] = terms.nameFirst ? [policy.company, policy.plan]
           : [policy.plan || policy.company, policy.plan && policy.plan !== policy.company ? policy.company : ""];
-        return <button key={policy.id} type="button" className="fk-ins-line-card" onClick={() => setViewing(policy.documents[0].documentId)}>
-          <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>
+        return <button key={policy.id} type="button" className={`fk-ins-line-card${terms.thumbnails ? " fk-ins-line-card--thumb" : ""}`}
+          onClick={() => setViewing(policy.documents[0].documentId)}>
+          {terms.thumbnails ? <RecordThumb item={policy.documents[0]} originalUrl={originalUrl}>{terms.mark(policy)}</RecordThumb>
+            : <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>}
           <span className="fk-ins-line-text">
             <strong>{main}</strong>
             {sub && <small className="fk-ins-line-company">{sub}</small>}
@@ -81,7 +96,7 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
             </span>}
             {numberName(policy) && <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>}
           </span>
-          <ChevronRight size={18} aria-hidden="true" />
+          {!terms.thumbnails && <ChevronRight size={18} aria-hidden="true" />}
         </button>;
       })}
     </div>

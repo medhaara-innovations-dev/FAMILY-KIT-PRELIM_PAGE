@@ -1804,7 +1804,8 @@ export default function CategoriesPage() {
                   <VehicleTravelGroups records={visibleVehicleTravelRecords} mode={vehicleTravelTile[0]} activeId={vehicleTravelGroupId}
                     onManage={documentAccessAction}
                     originalId={vehicleTravelOriginalId}
-                    profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl} />
+                    profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl}
+                    viewerActions={recordViewerActions} />
                 ) : bloodOpen ? (!typeWiseDetails ? <p role="status">Loading documents…</p>
                   : <BloodDonations rows={bloodDonationRows(sectionDocuments || [], typeWiseDetails, insuranceMatchProfiles)}
                     profiles={stripAllProfiles} member={selectedFamily === "all-family" ? null : selectedFamily}
@@ -2007,7 +2008,9 @@ export default function CategoriesPage() {
           BOTTOM NAVIGATION
           ========================================== */}
 
-      <FamilyBottomNav active="category" hideNavigation={Boolean(bankPage || vehicleTravelGroupId || (billsMain && recordId))} />
+      {/* An open Travel & Trips group is a thumbnail-card list like the other sections, so it keeps the navigation. */}
+      <FamilyBottomNav active="category" hideNavigation={Boolean(bankPage || (vehicleTravelGroupId
+        && (vehicleTravelTile?.[0] !== "travel" || vehicleTravelOriginalId)) || (billsMain && recordId))} />
       {documentScope && <DocumentScopeActions scope={documentScope} profiles={familyFilters}
         canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
       {memberActionRecords && <VehicleRecordActions

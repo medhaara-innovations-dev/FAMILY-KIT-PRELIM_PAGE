@@ -74,7 +74,7 @@ export default function TypeWiseDocuments({ section, rows, profiles, member, kin
     return <InsurancePolicyList key={kind} type={kind} types={kinds} policies={ready} profiles={people} onType={(value) => onSelectKind(value, true)}
       accent={accent} {...viewerActions} terms={{
         one: "Document", many: "Documents", numberLabel, lineLabel: fullName, tabLabel: shortName, accents, mark,
-        tabsLabel: section.tabsLabel, nameFirst: true, heading: fullName, stripLabel: (item, row) => row?.company || "Document",
+        tabsLabel: section.tabsLabel, nameFirst: true, thumbnails: true, heading: fullName, stripLabel: (item, row) => row?.company || "Document",
       }} />;
   }
 
