@@ -16,6 +16,7 @@ import useDocuments from "./useDocuments.js";
 import { accessChanged, actions, categoryScope, savedAccess, setAction } from "./documentAccess.js";
 import "./AccessPermissionsPanel.css";
 import "./AccessPermissionsDetail.css";
+import { RETURN_BACK } from "./documentReturn.js";
 
 // Permissions saved before the split covered bills through the combined Invoice & Warranties folder.
 const withBillsScope = (rules) => rules["Invoice & Warranties"] && !rules["Bills & Renewals"]
@@ -354,8 +355,8 @@ export function AccessPermissionsPage() {
             }
             open({ ownerIds, recipientId: CONNECTED_PROFILE_ID });
           }}
-          onConnect={() => navigate("/family?view=list", { state: { openFamilyInvitation: true } })} /> : <>
-          <button className="fk-access-family" onClick={() => navigate("/family?view=list")}>
+          onConnect={() => navigate("/family?view=list", { state: { openFamilyInvitation: true, [RETURN_BACK]: true } })} /> : <>
+          <button className="fk-access-family" onClick={() => navigate("/family?view=list", { state: { [RETURN_BACK]: true } })}>
             <span className="fk-access-avatar"><UsersRound size={27} fill="currentColor" strokeWidth={1} /></span>
             <span className="fk-access-identity">
               <strong>{family.name ? family.name.replace(/\s+family$/i, "") + " Family" : "My Family"}</strong>

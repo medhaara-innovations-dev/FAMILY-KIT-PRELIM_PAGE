@@ -6,6 +6,7 @@ import { EventDialog, EventForm } from "./components/EventDialog.jsx";
 import { deleteEvent, listEvents, saveEvent } from "./api/eventsApi.js";
 import { calendarDate, calendarHorizon, completedEventList, formatEventDate, occurrenceList } from "./eventDates.js";
 import "./EventsCalendarPage.css";
+import { returnsBack } from "./components/documentReturn.js";
 
 const dateParts = new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"});
 const monthTitle = new Intl.DateTimeFormat("en-GB", {timeZone:"UTC",month:"long",year:"numeric"});
@@ -186,7 +187,7 @@ export default function EventsCalendarPage(){
   }
   return <div className="fk-events-page">
     <main className="fk-events-content">
-      <div className="fk-events-heading"><button type="button" aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"} onClick={() => navigate(backPath, { replace: true })}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button><h1>Events</h1></div>
+      <div className="fk-events-heading"><button type="button" aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"} onClick={() => returnsBack(location.state) ? navigate(-1) : navigate(backPath, { replace: true })}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button><h1>Events</h1></div>
       <section className="fk-events-calendar" aria-label="Events calendar">
         <header className="fk-events-calendar-header">
           <button type="button" aria-label="Previous month" onClick={()=>changeMonth(-1)}><ChevronLeft size={19}/></button>

@@ -12,6 +12,7 @@ import "./DocumentUploadDialog.css";
 import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
 import "./BloodDonations.css";
+import { useReopenDocument } from "./documentReturn.js";
 
 /*
  * Documents → Medical Records → Blood Donations. All Family: a family summary and a card per donor. A family member (or
@@ -315,6 +316,8 @@ export default function BloodDonations({ rows, profiles, member, bloodGroups, ow
   const nameOf = (profile) => profile?.name || profile?.label || "Family member";
   const history = bloodHistoryRows(rows, donations || [], ownIds);
   const rowsOf = (id) => history.filter(({ memberId }) => memberId === id);
+  // Back from View Profile reopens the certificate that was open.
+  useReopenDocument(member ? rowsOf(member).filter(hasCertificate).map(({ item }) => item.documentId) : [], setViewing);
   const detail = history.find(({ id, donation }) => donation && id === detailId);
   const changed = () => { setForm(null); setDetailId(null); reload(); };
   // A certificate photo attached while entering a donation goes through the usual review, then is linked to the donation.

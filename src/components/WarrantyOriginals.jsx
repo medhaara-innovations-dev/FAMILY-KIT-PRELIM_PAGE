@@ -14,6 +14,7 @@ import { originalShareFile } from "./originalShareFile.mjs";
 import "./WarrantyOriginals.css";
 import { openReplacement } from "./educationItems.mjs";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { RETURN_BACK } from "./documentReturn.js";
 
 export const warrantyProductName = householdCardTitle;
 
@@ -47,11 +48,13 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
   }
   useEffect(() => stopPress, []);
 
+  // The profile's Back returns to this list.
   function openProfile() {
     menu.current.close();
-    if (item.sharedSource) navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`);
-    else if (item.memberId === SELF_PROFILE_ID) navigate("/my-profile", { state: { readOnly: true } });
-    else navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`);
+    const from = { [RETURN_BACK]: true };
+    if (item.sharedSource) navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`, { state: from });
+    else if (item.memberId === SELF_PROFILE_ID) navigate("/my-profile", { state: { readOnly: true, ...from } });
+    else navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`, { state: from });
   }
 
   async function remove() {

@@ -1,4 +1,4 @@
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Headset, Info, MessageSquare, ShieldCheck, TriangleAlert } from "lucide-react";
 import "./MyProfile.css";
@@ -6,6 +6,7 @@ import FamilyKitWalkthrough from "./FamilyKitWalkthrough.jsx";
 import { Check, Star } from "lucide-react";
 import ReportProblemPage from "./ReportProblemPage.jsx";
 import SupportConfirmation from "./components/SupportConfirmation.jsx";
+import BackLink from "./components/BackLink.jsx";
 
 const groups = [
   [
@@ -95,9 +96,9 @@ export default function HelpSupportPage() {
   return <main className="fk-help-page">
     <div className="fk-help-shell">
       <header className="fk-help-header">
-        <Link to={topic ? "/help-support" : "/my-profile"} aria-label={topic ? "Back to Help & Support" : "Back to Profile & Settings"}>
+        <BackLink to={topic ? "/help-support" : "/my-profile"} aria-label={topic ? "Back to Help & Support" : "Back to Profile & Settings"}>
           <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
-        </Link>
+        </BackLink>
         <h1>{topic?.[1] || "Help & Support"}</h1>
       </header>
       {topic?.[0] === "feedback" ? <FeedbackForm />

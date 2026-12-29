@@ -160,7 +160,7 @@ export default function DiaryEditorPage() {
     <main className="diary-editor-page">
       <div className="diary-editor-container">
         <header className="diary-editor-topbar">
-          <button type="button" className="diary-editor-back" onClick={() => navigate("/diary", { state: { fromCategories } })} aria-label="Back to diary">
+          <button type="button" className="diary-editor-back" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/diary", { replace: true, state: { fromCategories } })} aria-label="Back to diary">
             <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <span>Dear Diary</span>

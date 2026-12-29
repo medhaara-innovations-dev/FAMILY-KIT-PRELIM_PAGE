@@ -87,6 +87,9 @@ test("property summary groups: residential, commercial, agricultural land, open 
   assert.equal(propertyGroup("Plot & Land", "Agricultural land, Sy. No. 221, 2.5 acres"), "agricultural");
   assert.equal(propertyGroup("Plot & Land", "Residential plot 240 sq yd"), "plots");
   assert.equal(propertyGroup("Other Property", "Pattadar Passbook"), "agricultural");
+  assert.equal(propertyGroup("Other Property", "Mango orchard"), "agricultural");
+  assert.equal(propertyGroup("Plot & Land", "Vacant plot"), "plots");
+  assert.equal(propertyGroup("Commercial", "Office space"), "commercial");
   assert.equal(propertyGroup("Other Property", "Encumbrance Certificate"), "other");
   const details = new Map([["deed", extracted("Sale Deed", { buyerName: "Sita Devi", propertyType: "Agricultural land", propertyArea: "2 acres", khataNumber: "KH-7" })]]);
   assert.equal(propertyRows([doc("deed", "Sale Deed", "m1")], details, profiles)[0].group, "agricultural");

@@ -7,9 +7,30 @@ import { namedMemberIds } from "./insuranceMembers.mjs";
  * Documents → Vehicle & Travel → Vehicle: one row per vehicle (its RC, insurance, PUC… grouped by registration number)
  * and one per driving licence, listed under the owner / holder named on the document.
  */
-export const VEHICLE_TYPES = ["Car", "Two-Wheeler", "Other Vehicle", "Driving Licence"];
-export const vehicleTypeLabel = (type) => ({ Car: "Cars", "Two-Wheeler": "Two-Wheelers", "Other Vehicle": "Other Vehicles",
-  "Driving Licence": "Driving Licences" })[type] || type;
+/*
+ * Vehicle categories in display order. `match` reads the RC's vehicle class, a motor policy's plan / coverage type or the
+ * document's names; categories are tried in `MATCH_ORDER`. `subtypes` name a vehicle inside its category (e.g. Truck).
+ * To add a category, add it here and give it an icon and accent in VehicleList.jsx. "Other Vehicle" holds vehicles whose
+ * class could not be read; like every category it is shown only when it has vehicles.
+ */
+export const VEHICLE_CATEGORIES = [
+  { type: "Bike", one: "Bike", many: "Bikes",
+    match: /\bm[\s./-]*cycle\b|motor\s*cycle|scooter|moped|two[\s-]*wheeler|\bmcw(?:o)?g\b|\b2wn?\b|\bbikes?\b/i },
+  { type: "Car", one: "Car", many: "Cars",
+    match: /motor\s*car|motor\s*cab|\blmv\b|\bcars?\b|four[\s-]*wheeler|\bjeep\b|\bsuv\b|sedan|hatchback/i },
+  { type: "Auto Rickshaw", one: "Auto Rickshaw", many: "Auto Rickshaws",
+    match: /three[\s-]*wheeler|\b3[\s-]*w(?:heeler|[ntgp])?\b|auto[\s-]*rickshaw|autorickshaw|\be[\s-]*rickshaw|\brickshaw/i },
+  { type: "Commercial Vehicle", one: "Commercial Vehicle", many: "Commercial Vehicles",
+    match: /goods|lorry|lorries|truck|tractor|trailer|tipper|tanker|dumper|pick[\s-]*up|\bbus(?:es)?\b|omni\s*bus|maxi\s*cab|\bh[gmpt]v\b|\bhpmv\b|\bmgv\b|\blgv\b|\blcv\b|\bgcv\b|commercial|ambulance|excavator|\bcrane\b/i,
+    subtypes: [["Tractor", "Tractors", /tractor/i], ["Bus", "Buses", /\bbus(?:es)?\b|omni\s*bus/i], ["Pickup", "Pickups", /pick[\s-]*up/i],
+      ["Lorry", "Lorries", /lorry|lorries/i], ["Truck", "Trucks", /truck/i]] },
+  { type: "Other Vehicle", one: "Vehicle", many: "Other Vehicles" },
+];
+// Autos first ("Three Wheeler (Goods)" is an auto), then commercial ("Goods Carrier (LMV)" is not a car).
+const MATCH_ORDER = ["Auto Rickshaw", "Bike", "Commercial Vehicle", "Car"];
+export const VEHICLE_TYPES = [...VEHICLE_CATEGORIES.map(({ type }) => type), "Driving Licence"];
+export const vehicleCategory = (type) => VEHICLE_CATEGORIES.find((item) => item.type === type);
+export const vehicleTypeLabel = (type) => type === "Driving Licence" ? "Driving Licences" : vehicleCategory(type)?.many || type;
 export const orderVehicleTypes = (types) => VEHICLE_TYPES.filter((type) => types.has(type));
 
 // "AP26BX1234" → "AP 26 XX 1234": state and RTO stay readable, the series is hidden. Anything else shows its last 4 only.
@@ -28,10 +49,14 @@ const title = (value) => value.toLowerCase().replace(/\b\p{L}/gu, (letter) => le
 const modelName = (value) => value === value.toUpperCase()
   ? value.replace(/\p{L}{4,}/gu, (word) => word.charAt(0) + word.slice(1).toLowerCase()) : value;
 
+// The vehicle category named in text ("Motor Car(LMV)" → "Car"), or "" when none is.
 export function vehicleKind(text) {
-  if (/\bm[\s.-]*cycle\b|motor\s*cycle|scooter|moped|two[\s-]*wheeler|\bmcw(?:o)?g\b|\b2wn?\b|\bbike\b/i.test(text)) return "Two-Wheeler";
-  if (/motor\s*car|\blmv\b|\bcar\b|four[\s-]*wheeler|\bjeep\b|\bsuv\b/i.test(text)) return "Car";
-  return "";
+  return MATCH_ORDER.find((type) => vehicleCategory(type).match.test(text || "")) || "";
+}
+
+// The subtype named in text within a category ("Tractor (Commercial)" → "Tractor"), or "".
+export function vehicleSubtype(type, text) {
+  return vehicleCategory(type)?.subtypes?.find(([, , pattern]) => pattern.test(text || ""))?.[0] || "";
 }
 
 // Extracted details of the owner's scanned documents (shared documents carry their own). pick(response) chooses what is
@@ -102,9 +127,12 @@ export function vehicleRows(records, details, profiles) {
     const { licence, fields, documents } = group;
     const person = licence ? fields.holderName || fields.name : fields.ownerName;
     const members = [...new Set(documents.flatMap((item) => namedMemberIds(item, person ? [person] : [], [], profiles)))];
+    const names = documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ");
     const kind = licence ? "Driving Licence" : vehicleKind(fields.vehicleClass || "") || vehicleKind(group.policyText) ||
-      vehicleKind(documents.map((item) => [item.documentType, item.title, item.fileName].join(" ")).join(" ")) || "Other Vehicle";
-    return { ...group, person, members, kind };
+      vehicleKind(names) || "Other Vehicle";
+    const subtype = licence ? "" : vehicleSubtype(kind, fields.vehicleClass || "") || vehicleSubtype(kind, group.policyText) ||
+      vehicleSubtype(kind, names);
+    return { ...group, person, members, kind, subtype };
   });
   // A motor policy without a vehicle number joins the policyholder's only vehicle of that type; otherwise it stays on its own.
   for (const row of rows.filter((item) => !item.number && !item.licence &&
@@ -115,7 +143,7 @@ export function vehicleRows(records, details, profiles) {
     matches[0].documents.push(...row.documents);
     row.merged = true;
   }
-  return rows.filter(({ merged }) => !merged).map(({ licence, number, documents, fields, person, members, kind }) => {
+  return rows.filter(({ merged }) => !merged).map(({ licence, number, documents, fields, person, members, kind, subtype }) => {
     documents.sort((a, b) => docRank(a.originalTitle) - docRank(b.originalTitle));
     if (licence) {
       return { id: documents[0].documentId, type: "Driving Licence", company: "Driving Licence", plan: person ? title(person) : "",
@@ -124,7 +152,7 @@ export function vehicleRows(records, details, profiles) {
     const { model = "", manufacturer = "" } = fields;
     const name = model ? [!model.toLowerCase().startsWith(manufacturer.toLowerCase()) && manufacturer, model].filter(Boolean).join(" ") : "";
     const papers = [...new Set(documents.map(({ originalTitle }) => shortName[originalTitle] || originalTitle))];
-    return { id: documents[0].documentId, type: kind, company: modelName(name) || documents[0].title || documents[0].originalTitle,
+    return { id: documents[0].documentId, type: kind, subtype, company: modelName(name) || documents[0].title || documents[0].originalTitle,
       plan: [fields.fuelType && title(fields.fuelType), papers.join(" · ")].filter(Boolean).join(" • "),
       owner: person ? title(person) : "", fuel: fields.fuelType ? title(fields.fuelType) : "", registrationDate: fields.registrationDate || "",
       number, members, documents };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, EllipsisVertical, Pencil, UserRound, X } from "lucide-react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { returnsBack } from "./components/documentReturn.js";
 import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
@@ -25,6 +26,7 @@ export default function SharedDependentProfile() {
   const { state } = useLocation();
   const fromHome = state?.fromHome === true;
   const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
+  const fromDocument = returnsBack(state); // View Profile from a document: Back returns to it
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
@@ -92,8 +94,8 @@ export default function SharedDependentProfile() {
   const member = data?.member;
   return <div className="fk-profile-page">
     <header className="fk-profile-header fk-glass-header">
-      <button type="button" onClick={() => navigate(backPath)}
-        aria-label={fromHome ? "Back to Home" : "Back to My Family"}>
+      <button type="button" onClick={() => fromDocument ? navigate(-1) : navigate(backPath, { replace: true })}
+        aria-label={fromDocument ? "Back" : fromHome ? "Back to Home" : "Back to My Family"}>
         <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
       </button>
       <h1>Family Member Profile</h1>

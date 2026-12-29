@@ -10,6 +10,7 @@ import CardFamilyList from "./CardFamilyList.jsx";
 import CardSummaryList from "./CardSummaryList.jsx";
 import "../MyProfile.css";
 import "./CardWalletPage.css";
+import { goBack } from "../components/documentReturn.js";
 
 const REVEAL_MS = 30 * 1000;
 const SIDES = [["front", "Front of card"], ["back", "Back of card"]];
@@ -288,7 +289,7 @@ export default function CardWalletPage() {
   const setEntries = update => setItems(list => update((list || []).map(item => ({ ...item, card: item.value })))
     .map(({ card, ...item }) => ({ ...item, value: card ?? item.value })));
 
-  const back = () => view.name === "list" ? navigate(-1) : setView({ name: "list" });
+  const back = () => view.name === "list" ? goBack(navigate) : setView({ name: "list" });
   const query = (search || "").trim().toLowerCase();
   const searched = !entries || !query ? entries || [] : entries.filter(entry => {
     const owner = owners.find(item => item.id === ownerOf(entry.card, owners));

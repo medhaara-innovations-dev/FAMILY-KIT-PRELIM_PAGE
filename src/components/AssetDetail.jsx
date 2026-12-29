@@ -10,6 +10,7 @@ import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { useReopenDocument } from "./documentReturn.js";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((value) =>
@@ -36,13 +37,15 @@ function DocumentRow({ item, name, originalUrl, onOpen }) {
 /**
  * title: card heading; Icon: the asset's icon; facts: [[Icon, label, value, fullValue?]] — a fact with fullValue shows
  * value (masked) until its eye button is pressed; heading: the documents list heading; documentName(item) names each
- * paper; viewerSubtitle(item) subtitles the full-screen viewer, which is titled by title.
+ * paper; viewerSubtitle(item) subtitles the full-screen viewer, which is titled by title. Without facts the details card is hidden.
  */
 export default function AssetDetail({ title, Icon, facts, heading, documents, documentName, viewerSubtitle, accent,
   originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage }) {
   const picker = useRef(null);
   const [shown, setShown] = useState([]);
   const [viewing, setViewing] = useState(null);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(documents.map(({ documentId }) => documentId), setViewing);
   const [picking, setPicking] = useState(null);
   const [picked, setPicked] = useState([]);
   const [shareFiles, setShareFiles] = useState(null);
@@ -98,7 +101,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
 
 
   return <section className="fk-vlist-detail" aria-label={title} style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <article className="fk-vlist-facts">
+    {facts?.length > 0 && <article className="fk-vlist-facts">
       <span className="fk-vlist-facts-image" aria-hidden="true"><Icon size={40} strokeWidth={1.5} /></span>
       <div>
         <h3>{title}</h3>
@@ -114,7 +117,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
           })}
         </dl>
       </div>
-    </article>
+    </article>}
 
     <div className="fk-vlist-docs-head">
       <h3>{heading}</h3>

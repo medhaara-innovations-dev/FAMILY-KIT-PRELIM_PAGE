@@ -28,6 +28,8 @@ sequenceDiagram
 
 [Profile & Settings](../src/MyProfile.jsx) opens the shared Reset PIN screen. The back arrow and the “Remember your PIN?” link return to Profile & Settings when entered from there. When entered from login, both controls lead to login.
 
+Forgot PIN opened from the PIN popup returns to the screen that asked for the PIN. View Profile in a document viewer opens the member's profile; its Back returns to the same document, still open. See [frontend architecture](06-FRONTEND-ARCHITECTURE.md#back-navigation) for the shared Back rules.
+
 Confirming **Sign Out** in Profile & Settings clears the browser session and returns to the public landing page.
 
 ## Family and photos

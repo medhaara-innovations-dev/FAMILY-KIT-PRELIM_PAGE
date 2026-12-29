@@ -73,7 +73,7 @@
   margin: 0;
 
   font-family: "Poppins", sans-serif;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -343,7 +343,7 @@
   padding: 9px 18px 10px 26px;
 
   font-family: "Poppins", sans-serif;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 600;
 
   color: #292334;
@@ -745,7 +745,7 @@
 
 .fk-cat-doc-total {
   float: inline-end;
-  font-size: .7em;
+  font-size: .9em;
   font-weight: 400;
 }
 
@@ -754,8 +754,12 @@
 }
 
 .fk-cat-page:has(.fk-cat-vehicle-travel-tiles) .fk-cat-grid-heading {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
+}
+
+.fk-cat-page:has(.fk-cat-vehicle-travel-tiles) .fk-cat-doc-total {
+  font-size: .65em;
 }
 
 .fk-cat-vehicle-travel-tiles {
@@ -1243,6 +1247,10 @@
   gap: 12px;
   padding: 4px 16px 0;
   font-size: 11px;
+}
+
+.fk-nominee-results > span:first-child {
+  font-size: 14px;
 }
 
 .fk-nominee-card {

@@ -6,6 +6,7 @@ import { billDate, findBillField, paidFieldId, todayInIndia } from "./BillRecord
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import "./BillDetails.css";
+import { RETURN_BACK } from "./documentReturn.js";
 
 const paymentMethods = [
   { name: "UPI", Icon: Smartphone, description: "Google Pay, PhonePe, or another UPI app" },
@@ -196,7 +197,7 @@ export default function BillDetails({ item, profileLabel, onOpenOriginal, onDele
     <div className="fk-bill-detail-footer">
       {paidDate && <p>This bill is marked as paid.</p>}
       <div className="fk-bill-actions">
-        <button type="button" onClick={() => navigate("/events", { state: { createEvent: true,
+        <button type="button" onClick={() => navigate("/events", { state: { createEvent: true, [RETURN_BACK]: true,
           billReminder: { title: `Pay ${title}`, startDate: due.length === 10 && due >= todayInIndia() ? due : todayInIndia() } } })}>
           Remind Later
         </button>

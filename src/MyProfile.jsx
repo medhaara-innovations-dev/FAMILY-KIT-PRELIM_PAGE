@@ -1,6 +1,7 @@
 import { stopPushOnLogout } from "./api/pushApi.js";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { returnsBack } from "./components/documentReturn.js";
 import { BadgeCheck, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Fingerprint, HeartHandshake, HeartPulse, KeyRound, Link2, LockKeyhole, Mail, MapPin, Pencil, Phone, Settings, Shield, Trash2 } from "lucide-react";
 import { CameraIcon } from "./components/ReferenceIcons.jsx";
 import { getFamilyKitProfile, loginWithFamilyKitPin, updateFamilyKitProfile } from "./auth/authService.js";
@@ -67,6 +68,7 @@ export default function MyProfile() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const fromFamily = state?.fromFamily === true;
+  const fromDocument = returnsBack(state); // View Profile from a document: Back returns to it
   const readOnly = fromFamily || state?.readOnly === true;
   const fileInputRef = useRef(null);
   const photoActions = useRef(null);
@@ -259,9 +261,11 @@ export default function MyProfile() {
   return (
     <div className={`fk-my-profile-page${readOnly ? "" : " fk-profile-settings-page"}`}>
       <header className="fk-my-profile-header fk-glass-header">
-        <button type="button" aria-label={profileForm && !readOnly ? "Back to Profile & Settings" : fromFamily ? "Back to My Family" : "Back to dashboard"}
+        <button type="button" aria-label={profileForm && !readOnly ? "Back to Profile & Settings" : fromDocument ? "Back"
+          : fromFamily ? "Back to My Family" : "Back to dashboard"}
           disabled={savingProfile || busy} onClick={() => {
             if (profileForm && !readOnly) setProfileForm(null);
+            else if (fromDocument) navigate(-1);
             else if (fromFamily) navigate(state?.familyView === "list" ? "/family?view=list" : "/family");
             else navigate("/my-family");
           }}>

@@ -7,6 +7,7 @@ import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan } from "../api/documentScannerApi.js";
 import "./DocumentScopeActions.css";
 import { actions as optionalActions, documentGrantActions } from "./documentAccess.js";
+import { RETURN_BACK } from "./documentReturn.js";
 
 const accessId = (item) => `${item.scanStatus ? "scan" : "upload"}:${item.documentId}`;
 const ACCOUNT_PROFILE = "PROFILE#SELF";
@@ -183,7 +184,7 @@ export default function DocumentScopeActions({ scope, profiles, canManage, onClo
       <p>Add family members to manage their profiles and stay connected on FamilyKit.</p>
       <button type="button" className="fk-document-access-connect" onClick={() => {
         dialog.current.close();
-        navigate("/family", { state: { openFamilyInvitation: true } });
+        navigate("/family", { state: { openFamilyInvitation: true, [RETURN_BACK]: true } });
       }}>Connect family member <ChevronRight size={21} aria-hidden="true" /></button>
     </div> : mode === "access" && member && (permissions ? <div className="fk-document-access">
       <p className="fk-document-access-count"><strong>{chosen.length}</strong> current {chosen.length === 1 ? "document" : "documents"} for <strong>{name}</strong></p>

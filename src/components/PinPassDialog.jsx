@@ -5,6 +5,7 @@ import { authenticatedFetch } from "../auth/sessionManager.js";
 import { PIN_REQUIRED_EVENT, setPinPass } from "../auth/pinPass.js";
 import UnlockPinBoxes, { emptyPin } from "../auth/UnlockPinBoxes.jsx";
 import "./DocumentUploadDialog.css";
+import { RETURN_BACK } from "./documentReturn.js";
 
 const STEP_UP_URL = "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/pin/step-up";
 const PAUSED_MESSAGE = "Too many wrong attempts. PIN entry is paused for 15 minutes.";
@@ -103,7 +104,7 @@ export default function PinPassDialog() {
       {error && <p role="alert">{error}</p>}
       <button className="fk-document-primary" disabled={busy || paused || pin.length !== 4}>{busy ? "Checking…" : "Open document"}</button>
       <button type="button" className="fk-pin-pass-forgot" disabled={busy}
-        onClick={() => { close(false); navigate("/forgot-pin"); }}>Forgot PIN?</button>
+        onClick={() => { close(false); navigate("/forgot-pin", { state: { fromProfileSettings: true, [RETURN_BACK]: true } }); }}>Forgot PIN?</button>
     </form>
   </dialog>;
 }

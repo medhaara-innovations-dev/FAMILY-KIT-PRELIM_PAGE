@@ -7,7 +7,7 @@
 }
 .bank-page .fk-cat-grid-heading:empty { display: none; }
 .bank-page .fk-cat-header { padding: clamp(24px, 5.6vh, 52px) 6% 23px 4%; }
-.bank-page .fk-cat-header h1 { font-size: clamp(16px, 5vw, 20px); }
+.bank-page .fk-cat-header h1 { font-size: 18px; }
 .bank-page .fk-cat-back { background: #ffffff32; border: 1px solid white; color: #211b2d; }
 .bank-page .fk-cat-search-btn { width: 32px; height: 32px; }
 /* The family strip uses the app-wide chip style (CategoriesPage.css). */

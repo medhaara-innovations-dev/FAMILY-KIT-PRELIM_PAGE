@@ -9,6 +9,7 @@ import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import { formatRevealed } from "./identityRows.mjs";
 import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
+import { useReopenDocument } from "./documentReturn.js";
 
 /*
  * Documents → Identity & Personal → one type (PAN Cards, Aadhaar Cards, Bank Accounts…), in the Education member layout:
@@ -85,6 +86,8 @@ export default function IdentityTypeDocuments({ type, rows, originalUrl, onProfi
   const [viewing, setViewing] = useState(null);
   const title = type === "Bank Accounts" ? "Bank Account" : type;
   const ready = rows.filter(({ pending }) => !pending);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(ready.map(({ item }) => item.documentId), setViewing);
   const rowOf = (item) => rows.find((row) => row.item === item);
 
   return <section className="fk-idt-page" aria-label={`${type} documents`}>

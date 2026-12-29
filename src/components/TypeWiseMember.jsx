@@ -8,6 +8,7 @@ import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
 import "./InsuranceSummary.css";
 import "./TypeWiseMember.css";
+import { useReopenDocument } from "./documentReturn.js";
 
 /*
  * A family member in a type-wise section (Medical Records, Legal, Other Documents): the section's summary card with that
@@ -110,6 +111,8 @@ export function TypeWiseMemberList({ rows, name, title, typeAccent, empty, onRes
   const list = newestFirst(rows);
   const ready = list.filter(({ pending }) => !pending).map((row) => ({ ...row, item: row.items[0], name: row.company }));
   const rowOf = (item) => ready.find((row) => row.item === item);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(ready.map(({ item }) => item.documentId), setViewing);
   const dateLine = (row) => row?.when ? formatEventDate(row.when) : row?.date || "";
   return <section className="fk-tw-list" aria-label={`${title} of ${name}`} style={{ "--fk-tw-accent": typeAccent }}>
     <h2 className="fk-tw-heading">{title} ({list.length})</h2>

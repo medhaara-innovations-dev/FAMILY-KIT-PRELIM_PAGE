@@ -71,10 +71,11 @@ import PropertyRecordCard from "./components/PropertyRecordCard.jsx";
 import PropertyList from "./components/PropertyList.jsx";
 import { propertyRows } from "./components/propertyRecords.mjs";
 import ProductList from "./components/ProductList.jsx";
+import { RETURN_BACK, rememberOpenDocument } from "./components/documentReturn.js";
 import TypeWiseDocuments, { TYPE_WISE_SECTIONS } from "./components/TypeWiseDocuments.jsx";
 import BloodDonations from "./components/BloodDonations.jsx";
 import { bloodDonationRows } from "./components/medicalRecords.mjs";
-import { productRows } from "./components/productRecords.mjs";
+import { PRODUCT_CATEGORIES, productRows } from "./components/productRecords.mjs";
 import VehicleOriginals, { isMotorPolicyCandidate, isPucDocument } from "./components/VehicleOriginals.jsx";
 import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components/vehicleTravelDocuments.mjs";
 import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
@@ -670,7 +671,7 @@ export default function CategoriesPage() {
   // Vehicles are listed under the owner named on them, so every family vehicle document is loaded. The Vehicle card on
   // the Vehicle & Travel screen and the Vehicles tile on Categories count vehicles the same way that screen lists them.
   const vehicleOverview = vehicleTravelOpen && !vehicleTravelTile;
-  const vehicleSource = vehicleDocumentsOpen ? matches || [] : (vehicleOverview || !documentsOpen) && documents
+  const vehicleSource = vehicleDocumentsOpen ? matches || [] : (vehicleOverview || !documentsOpen || !section) && documents
     ? [...documents, ...sharedDocuments] : null;
   const vehicleInputs = vehicleDocumentsOpen ? visibleVehicleTravelRecords || [] : vehicleSource ? vehicleSource.flatMap((document) => {
     const classification = classifyVehicleTravelDocument(document, documentSection(document));
@@ -814,6 +815,16 @@ export default function CategoriesPage() {
   const vehicleItemId = vehicleScreen ? params.get("vehicleItem") : null;
   const vehicleItem = vehicleItemId ? vehicleList.find(({ id }) => id === vehicleItemId) : null;
   const vehicleCount = vehicleShown.filter(({ type }) => type !== "Driving Licence").length;
+  // The Documents grid's Vehicle & Travel tile counts what its two folders list: every paper of the vehicles shown (motor
+  // policies filed under Insurance included, each vehicle under the owner named on it), scans still in review and travel
+  // documents. Until the vehicles' details load it counts the documents filed under Vehicle & Travel.
+  const vehicleTravelTotal = documentsOpen && !section && vehicleDetails && selectedDocuments ? new Set([
+    ...vehicleShown.filter(({ type }) => type !== "Driving Licence").flatMap(({ documents: papers }) => papers),
+    ...selectedDocuments.filter((document) => {
+      const group = classifyVehicleTravelDocument(document, documentSection(document))?.group;
+      return group === "travel" || (group === "vehicle" && document.reviewPending);
+    }),
+  ].map((document) => document.sharedSource?.documentId ?? document.documentId)).size : null;
   const stripProfiles = familyFilters.filter(({ id }) => id !== "all-family")
     .map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName || "" } : profile);
   // Property-wise: the family's (or the selected member's) properties; a property opens its details and documents.
@@ -832,6 +843,7 @@ export default function CategoriesPage() {
     : productList.filter(({ members }) => members.includes(selectedFamily));
   const productItemId = productScreen ? params.get("productItem") : null;
   const productItem = productItemId ? productList.find(({ id }) => id === productItemId) : null;
+  const productCategoryId = productScreen ? PRODUCT_CATEGORIES.find(({ id }) => id === params.get("productCategory"))?.id || null : null;
   const typeWiseList = typeWiseScreen && typeWiseDetails ? typeWise.rows(sectionDocuments, typeWiseDetails, insuranceMatchProfiles) : [];
   // Blood donations are added for Me and the family members this account manages (not a linked or shared profile).
   const bloodOwnIds = new Set([SELF_PROFILE_ID, ...managedMembers.map(({ memberId }) => memberId)
@@ -899,13 +911,16 @@ export default function CategoriesPage() {
       if (canManageDocument(item)) setDocumentScope({ title: "Manage Access", memberId: item.memberId, records: [item] });
       return;
     }
+    // The profile's Back returns here, and the viewer reopens on this document.
+    rememberOpenDocument(navigate, { pathname, search: locationSearch, hash: "", state }, item.documentId);
+    const from = { [RETURN_BACK]: true };
     if (item.memberId === SELF_PROFILE_ID) {
-      navigate("/my-profile", { state: { readOnly: true } });
+      navigate("/my-profile", { state: { readOnly: true, ...from } });
     } else if (item.sharedSource) {
-      navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`);
+      navigate(`/family/shared?memberId=${encodeURIComponent(item.sharedSource.memberId)}`, { state: from });
     } else {
       const id = item.memberId === connectedMember?.linkedMemberId ? CONNECTED_PROFILE_ID : item.memberId;
-      navigate(`/family/profile?memberId=${encodeURIComponent(id)}`);
+      navigate(`/family/profile?memberId=${encodeURIComponent(id)}`, { state: from });
     }
   }
 
@@ -945,6 +960,19 @@ export default function CategoriesPage() {
       else next.delete("productItem");
       return next;
     }, { replace: !row, state });
+  }
+
+  // A Product Categories card opens that category's products; a product opened from there returns to it.
+  function openProductCategory(id) {
+    setSearchOpen(false);
+    setSearchText("");
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set("productCategory", id);
+      else next.delete("productCategory");
+      next.delete("productItem");
+      return next;
+    }, { replace: !id, state });
   }
 
   function openPropertyItem(row) {
@@ -1008,6 +1036,7 @@ export default function CategoriesPage() {
     else if (vehicleItemId) openVehicleItem(null);
     else if (propertyItemId) openPropertyItem(null);
     else if (productItemId) openProductItem(null);
+    else if (productCategoryId) openProductCategory(null);
     else if (educationMemberId) selectEducationMember(null);
     else if (warrantyOriginalsId) openWarrantyOriginals(null);
     else if (insuranceOriginalId) openInsuranceOriginals(null);
@@ -1251,6 +1280,7 @@ export default function CategoriesPage() {
               : typeWiseKind ? <>{typeWise.kinds.find(([id]) => id === typeWiseKind)[1]}<small className="fk-ins-line-sub">
                 All Family • {typeWiseKindCount} {typeWiseKindCount === 1 ? "Document" : "Documents"}</small></> : propertyItemId ? <><small className="fk-cat-parent">Property Details</small>{propertyItem?.title || "Property"}</>
               : productItemId ? <><small className="fk-cat-parent">{section[0]}</small>{productItem?.title || "Product"}</>
+              : productCategoryId ? <><small className="fk-cat-parent">{section[0]}</small>{PRODUCT_CATEGORIES.find(({ id }) => id === productCategoryId)?.label}</>
               : billHistoryOpen ? "Payment History" : billPaymentPreview === "confirmed" ? "Payment Successful" : billPaymentOpen ? "Payment Method" : billsMain && recordId ? (/\b(?:electricity|power)\b/i.test([record?.subcategory, record?.title, record?.fileName].join(" ")) ? "Electricity Bill" : record?.subcategory || "Bill Details")
               : insuranceLineOpen ? <>{insuranceLineLabel(insuranceLineType)}<small className="fk-ins-line-sub">
                 All Family • {insuranceLineCount} {insuranceLineCount === 1 ? "Policy" : "Policies"}</small></>
@@ -1437,12 +1467,12 @@ export default function CategoriesPage() {
             </label>
           )}
 
-          {!vehicleTravelGroupId && !typeWiseScreen && !bloodOpen && !propertyItemId && !productItemId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {!vehicleTravelGroupId && !typeWiseScreen && !bloodOpen && !propertyItemId && !productItemId && !productCategoryId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${typeWise || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
               {matches && insuranceSummaryOpen ? <small className="fk-cat-doc-total">{insuranceMemberCount} {insuranceMemberCount === 1 ? "Member" : "Members"}</small>
                 : matches && vehicleScreen && vehicleDetails ? <small className="fk-cat-doc-total">{vehicleCount} {vehicleCount === 1 ? "Vehicle" : "Vehicles"}</small>
                 : matches && propertyScreen && propertyDetails && sectionDocuments.length > 0 ? <small className="fk-cat-doc-total">{propertyShown.length} {propertyShown.length === 1 ? "Property" : "Properties"}</small>
-                : matches && productScreen && productDetails && sectionDocuments.length > 0 ? <small className="fk-cat-doc-total">{productShown.length} {productShown.length === 1 ? "Product" : "Products"}</small>
+                : matches && productScreen && productDetails && sectionDocuments.length > 0 ? <small className="fk-cat-doc-total">{productShown.length} {productShown.length === 1 ? "Item" : "Items"}</small>
                 : matches && identityTypeMenu && sectionDocuments ? <small className="fk-cat-doc-total">{identityList.length} {identityList.length === 1 ? (selectedType === "Bank Accounts" ? "Document" : selectedType) : selectedType === "Bank Accounts" ? "Documents" : pluralType(selectedType)}</small>
                 : matches && <small className="fk-cat-doc-total">{healthMain ? healthCardCount : (section ? sectionDocuments : matches).length} {billsMain
                 ? sectionDocuments.length === 1 ? "Bill" : "Bills" : healthMain
@@ -1684,6 +1714,7 @@ export default function CategoriesPage() {
                   : <ProductList rows={productItemId ? productList : productShown} profiles={stripProfiles}
                     accent={categories.find(({ name }) => name === "Warranties")?.color}
                     member={selectedFamily === "all-family" ? null : selectedFamily} itemId={productItemId} onOpen={openProductItem}
+                    category={productCategoryId} onCategory={openProductCategory}
                     {...recordViewerActions} />
                 ) : propertyScreen && sectionDocuments.length > 0 ? (!propertyDetails ? <p role="status">Loading documents…</p>
                   : <PropertyList rows={propertyItemId ? propertyList : propertyShown} summaryRows={propertyShown} profiles={stripProfiles}
@@ -1906,7 +1937,7 @@ export default function CategoriesPage() {
                   {/* Bills are opened from the main Bills & Renewals category, so Documents shows no Bills & Renewals folder. */}
                   {documentSections.filter(([name]) => name !== "Bills & Renewals").map(([name, Icon, theme]) => {
                     const isInvoiceFolder = name === "Invoice & Warranties";
-                    const total = new Set(selectedDocuments
+                    const total = name === vehicleTravelFolder && vehicleTravelTotal !== null ? vehicleTravelTotal : new Set(selectedDocuments
                       .filter((document) => name === vehicleTravelFolder
                         ? classifyVehicleTravelDocument(document, documentSection(document)) : inDocumentSection(document, name))
                       .map((document) => document.sharedSource?.documentId ?? document.documentId)).size;

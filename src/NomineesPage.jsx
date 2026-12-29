@@ -18,6 +18,7 @@ import { getValidAccessToken } from "./auth/sessionManager.js";
 import emptyArt from "./assets/images/nominees-empty.png";
 import "./CategoriesPage.css";
 import { buildNomineeCards, nomineeNameKey, nomineeProfiles } from "./components/nomineeCards.mjs";
+import { RETURN_BACK } from "./components/documentReturn.js";
 
 function NomineeAvatar({ profile, name }) {
   return <ProfileAvatar className="fk-nominee-avatar" memberId={profile?.memberId}
@@ -350,7 +351,7 @@ export default function NomineesPage() {
         }
       }}
       onManage={(item) => item.memberId && item.memberId !== SELF_PROFILE_ID
-        ? () => navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`, { state: { manageDocumentAccess: true } })
+        ? () => navigate(`/family/profile?memberId=${encodeURIComponent(item.memberId)}`, { state: { manageDocumentAccess: true, [RETURN_BACK]: true } })
         : undefined} />}
     <FamilyBottomNav active="category" hideNavigation={populated || Boolean(nomineeId)} />
   </main>;

@@ -6,6 +6,7 @@ import { getStoredSessionSubject, getValidAccessToken, getVerifiedAccountContact
 import PinKeypad from "./PinKeypad.jsx";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 import "../InstalledAppLaunch.css";
+import { goBack } from "../components/documentReturn.js";
 
 const demoCode = "7721";
 const screens = {
@@ -121,7 +122,7 @@ export default function ResetPinPage() {
       </div>
     </section> : <section className="fk-pwa-access fk-reset-pin">
       <button type="button" className="fk-reset-pin-back" aria-label={step === "confirm" ? "Back to Create new PIN" : "Back to Profile & Settings"}
-        disabled={busy} onClick={() => step === "confirm" ? show("new") : navigate("/my-profile")}>
+        disabled={busy} onClick={() => step === "confirm" ? show("new") : goBack(navigate, "/my-profile")}>
         <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
       </button>
       <h1 id="fk-reset-pin-heading">{signedIn && screen ? screen[0] : "Reset PIN"}</h1>
@@ -143,7 +144,7 @@ export default function ResetPinPage() {
             <UnlockPinBoxes key={step} id="fk-reset-pin-entry-label" digits={digits} inputMode="none"
               visible={visible || step === "otp"} label={step === "otp" ? "Code" : "PIN"} onChange={changeDigits} disabled={busy} />
             {step === "current" && <button type="button" className="fk-reset-pin-text fk-reset-pin-forgot"
-              disabled={busy} onClick={() => navigate("/forgot-pin")}>Forgot PIN?</button>}
+              disabled={busy} onClick={() => navigate("/forgot-pin", { state: { fromProfileSettings: true } })}>Forgot PIN?</button>}
             {step === "new" && <p className="fk-reset-pin-hint">Choose a PIN that’s hard to guess.</p>}
             {error && <p role="alert">{error}</p>}
             <button type="submit" className="fk-pwa-primary" disabled={busy || !digits.every(Boolean)}>

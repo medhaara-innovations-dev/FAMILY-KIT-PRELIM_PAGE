@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlignLeft, ChevronLeft, ImagePlus, Info, Layers, LayoutGrid, Smartphone } from "lucide-react";
 import { reportCategoryOptions } from "./CategoriesPage.jsx";
 import SupportConfirmation from "./components/SupportConfirmation.jsx";
+import BackLink from "./components/BackLink.jsx";
 
 const catalog = reportCategoryOptions();
 const allowedImages = new Set(["image/jpeg", "image/png", "image/svg+xml"]);
@@ -67,7 +68,7 @@ export default function ReportProblemPage() {
       <header className="fk-help-header">
         {reviewing ? <button type="button" className="fk-report-back" aria-label="Back to edit report" onClick={() => setReviewing(false)}>
           <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
-        </button> : <Link to="/help-support" aria-label="Back to Help & Support"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></Link>}
+        </button> : <BackLink to="/help-support" aria-label="Back to Help & Support"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></BackLink>}
         <h1>{reviewing ? "Review Problem" : "Report a Problem"}</h1>
       </header>
       {reviewing ? <section key="review" className="fk-report-stage">

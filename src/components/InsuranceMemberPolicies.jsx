@@ -6,6 +6,7 @@ import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { useReopenDocument } from "./documentReturn.js";
 
 const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
 const ICONS = { "Life Insurance": HeartPulse, "Health Insurance": HeartPlus, "Vehicle Insurance": Car };
@@ -36,6 +37,7 @@ export const insuranceTerms = {
   one: "Policy", many: "Policies", numberLabel: "Policy No", empty: "No insurance policies added yet.", section: "insurance",
   lineLabel, chipLabel, rank, icon: (type) => ICONS[type] || ShieldCheck,
   mark: (policy) => initials(policy.company), stripLabel: null,
+  nameBar: false, // Insurance hides the "Name · N Policies" bar; other sections keep it.
 };
 
 /**
@@ -63,6 +65,8 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   // The viewer pages through every document on screen, in list order; each file knows its policy for the header.
   const visible = shown.flatMap((value) => policies.filter((policy) => policy.type === value));
   const viewerRecords = visible.flatMap(({ documents }) => documents);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(viewerRecords.map(({ documentId }) => documentId), setViewing);
   const policyOf = (item) => visible.find(({ documents }) => documents.includes(item));
   const stripLabel = (item) => {
     const policy = policyOf(item);
@@ -130,10 +134,10 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   }
 
   return <section className="fk-ins-member-page" aria-label={`${name} ${terms.section} ${lowerMany}`}>
-    <div className="fk-ins-member-name">
+    {terms.nameBar !== false && <div className="fk-ins-member-name">
       <strong>{name}</strong>
       <span>{terms.total ? terms.total(policies) : plural(policies.length, one, many)}</span>
-    </div>
+    </div>}
 
     {types.length > 0 && <div className="fk-ins-type-chips" role="group" aria-label="Policy type">
       <button type="button" aria-pressed={!type} onClick={() => setType("")}>All ({policies.length})</button>

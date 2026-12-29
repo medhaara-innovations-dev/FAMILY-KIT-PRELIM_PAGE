@@ -8,6 +8,7 @@ import { Field, Header, useBusy, useVaultItems } from "./vaultShared.jsx";
 import { generatePassword, matchesSearch, PASSWORD_GROUPS, passwordStrength, safeWebsiteUrl } from "./passwordTools.js";
 import "../MyProfile.css";
 import "./CardWalletPage.css";
+import { goBack } from "../components/documentReturn.js";
 
 const REVEAL_MS = 30 * 1000;
 const CLIPBOARD_MS = 30 * 1000;
@@ -176,7 +177,7 @@ export default function PasswordsPage() {
     .sort((a, b) => a.value.title.localeCompare(b.value.title));
   const groups = ["All", ...PASSWORD_GROUPS.filter(name => readable.some(entry => entry.value.group === name))];
   const current = view.itemId && readable.find(entry => entry.itemId === view.itemId);
-  const back = () => view.name === "list" ? navigate(-1) : setView(view.name === "edit" ? { name: "detail", itemId: view.itemId } : { name: "list" });
+  const back = () => view.name === "list" ? goBack(navigate) : setView(view.name === "edit" ? { name: "detail", itemId: view.itemId } : { name: "list" });
 
   let body;
   if (gate) body = gate;

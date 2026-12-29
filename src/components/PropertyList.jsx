@@ -13,6 +13,7 @@ import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
 import "./InsuranceSummary.css";
 import "./PropertyList.css";
+import { useReopenDocument } from "./documentReturn.js";
 
 const ICONS = { House, Apartment: Building2, "Plot & Land": LandPlot, Commercial: Store, "Other Property": Houses };
 // Card accents taken from existing FamilyKit colours (Property, Bank Accounts, Vehicles, Health & Reports, brand purple).
@@ -53,11 +54,11 @@ function PropertyDocument({ item, originalUrl, onOpen }) {
  * The Property Summary card, like the Insurance and Medical Records summaries: the number of properties for the selected
  * family filter and a tile per group that has properties (Residential, Commercial, Agricultural Land, Open Plots / Land).
  */
-function PropertySummary({ rows, subtitle }) {
+function PropertySummary({ rows, title, subtitle }) {
   const groups = PROPERTY_GROUPS.map(([id, label]) => [label, rows.filter(({ group }) => group === id).length]).filter(([, count]) => count);
   return <section className="fk-ins-overview fk-prop-summary" aria-labelledby="fk-plist-overview-title">
     <header className="fk-ins-overview-head">
-      <span><h3 id="fk-plist-overview-title">Property Summary</h3><small>{subtitle}</small></span>
+      <span><h3 id="fk-plist-overview-title">{title}</h3><small>{subtitle}</small></span>
       <b>{plural(rows.length, "Property", "Properties")}</b>
     </header>
     {groups.length > 0 && <div className="fk-ins-tiles">
@@ -71,6 +72,8 @@ function PropertySummary({ rows, subtitle }) {
 function PropertyDetail({ row, summary, accent, ...viewerActions }) {
   const [viewing, setViewing] = useState(null);
   const records = row.documents.map((item) => ({ id: item.documentId, item, name: documentName(item) }));
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(row.documents.map(({ documentId }) => documentId), setViewing);
   return <section className="fk-vlist-detail fk-prop-detail" aria-label={row.title}
     style={{ "--fk-section-accent": accent, "--fk-vehicle-accent": ACCENTS[row.type] }}>
     {summary}
@@ -100,8 +103,9 @@ export default function PropertyList({ rows, summaryRows = rows, profiles, accen
   const ownerOf = (row) => row.owner || row.members.map(nameOf).filter(Boolean).join(" & ");
 
   const owners = new Set(summaryRows.flatMap(({ members }) => members)).size;
-  const summary = <PropertySummary rows={summaryRows} subtitle={member ? summaryRows.length ? `Owned by ${nameOf(member)}` : "No property added yet"
-    : owners === 1 ? "1 Family Member owns property" : `${owners} Family Members own property`} />;
+  const summary = <PropertySummary rows={summaryRows} title={member ? "Properties Summary" : "Family Properties Summary"}
+    subtitle={member ? summaryRows.length ? `Owned by ${nameOf(member)}` : "No property added yet"
+      : owners === 1 ? "1 Family Member owns properties" : `${owners} Family Members own properties`} />;
 
   if (itemId) {
     const row = rows.find(({ id }) => id === itemId);

@@ -1,19 +1,21 @@
 /*
- * Documents → Invoice & Warranties: a product-wise screen (summary card + one card per product) for the family or one
- * member, and a product's own details card and document list that opens the full-screen viewer.
+ * Documents → Invoice & Warranties: a product-wise screen for the family or one member — the Invoices & Warranties
+ * Summary (invoice and warranty document totals), the collapsible Product Categories section and the Products List —
+ * a category's own product list, and a product's document list that opens the full-screen viewer.
  */
-import { Barcode, CalendarDays, ChevronRight, FileText, Hash, IndianRupee, Package, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX,
-  Store, Tag, UserRound } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, FileText, Laptop, Package, PlugZap, ReceiptText, ShieldCheck, Sofa, WashingMachine } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import AssetDetail from "./AssetDetail.jsx";
-import { maskedId } from "./propertyRecords.mjs";
-import { WARRANTY_STATES } from "./productRecords.mjs";
+import { paperKind, PRODUCT_CATEGORIES } from "./productRecords.mjs";
 import "./InsuranceSummary.css";
+import "./ProductList.css";
 
-const ICONS = { "Under Warranty": ShieldCheck, "Expiring Soon": ShieldAlert, Expired: ShieldX, "No Warranty Info": ShieldQuestion };
 // Accents taken from existing FamilyKit colours (Insurance, Bills & Renewals, Legal, Vehicles).
 const ACCENTS = { "Under Warranty": "#13A699", "Expiring Soon": "#B89C10", Expired: "#C62828", "No Warranty Info": "#526F8B" };
-const TILE_NAMES = { "Under Warranty": "Under Warranty", "Expiring Soon": "Expiring Soon", Expired: "Expired", "No Warranty Info": "No Info" };
+// Category icons and accents (existing FamilyKit colours: brand purple, Insurance, Shopping, Education, Health & Reports).
+const CATEGORY_ICONS = { appliances: WashingMachine, electronics: Laptop, furniture: Sofa, electrical: PlugZap, others: Package };
+const CATEGORY_ACCENTS = { appliances: "#2D0B84", electronics: "#13A699", furniture: "#C66728", electrical: "#283DC6", others: "#C62882" };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const day = (value) => value ? formatEventDate(value) : "";
 const documentName = (item) => item.originalTitle || item.title || item.fileName || "Document";
@@ -26,28 +28,87 @@ export const warrantyLine = (row) => ({
   Expired: `Warranty ended ${day(row.expiry)}`, "No Warranty Info": "No warranty date",
 })[row.state];
 
+/**
+ * Invoice and warranty documents across rows, each uploaded document counted once (an invoice listing two products, or
+ * a shared copy of the same paper, is one document).
+ */
+function paperCounts(rows) {
+  const ids = { invoice: new Set(), warranty: new Set() };
+  for (const item of rows.flatMap(({ documents }) => documents)) {
+    const kind = paperKind(documentName(item));
+    if (kind) ids[kind].add(item.sharedSource?.documentId ?? item.documentId);
+  }
+  return { invoices: ids.invoice.size, warranties: ids.warranty.size };
+}
+
+// One product: its name in the page header, then its documents and Download / Share (no details card).
 function ProductDetail({ row, ...props }) {
-  const facts = [
-    [Tag, "Brand", row.brand],
-    [Hash, "Model No.", row.model],
-    [Barcode, "Serial No.", row.serial && maskedId(row.serial), row.serial],
-    [CalendarDays, "Purchased", day(row.purchaseDate)],
-    [Store, "Seller", row.seller],
-    [IndianRupee, "Price", row.price],
-    [ICONS[row.state], "Warranty", ({ "Under Warranty": `Active till ${day(row.expiry)}`, "Expiring Soon": `Ends ${day(row.expiry)}`,
-      Expired: `Ended ${day(row.expiry)}`, "No Warranty Info": "" })[row.state]],
-    [FileText, "Plans", row.warranty.map((plan) => plan.replace(/\s*Warranty\b/i, "")).join(", ")],
-    [UserRound, "Buyer", row.buyer],
-  ];
-  return <AssetDetail title={row.title} Icon={Package} facts={facts} heading="Product Documents"
+  return <AssetDetail title={row.title} Icon={Package} facts={null} heading="Product Documents"
     documents={row.documents} documentName={documentName} viewerSubtitle={documentName} {...props} />;
+}
+
+function ProductCards({ rows, onOpen }) {
+  return rows.map((row) => {
+    const count = row.documents.length;
+    const line = productLine(row);
+    return <button key={row.id} type="button" className="fk-vlist-card" style={{ "--fk-vehicle-accent": ACCENTS[row.state] }}
+      onClick={() => onOpen(row)} aria-label={`${row.title}, ${warrantyLine(row)}, ${plural(count, "document", "documents")}`}>
+      <span className="fk-vlist-card-image" aria-hidden="true"><Package size={30} strokeWidth={1.6} /></span>
+      <span className="fk-vlist-card-text">
+        <strong>{row.title}</strong>
+        {line && <span>{line}</span>}
+        <small>{warrantyLine(row)}</small>
+        <span className="fk-vlist-card-papers">
+          <span className="fk-vlist-card-docs"><FileText size={13} aria-hidden="true" />{plural(count, "Document", "Documents")}</span>
+          <ul>{paperNames(row.documents).map((name) => <li key={name}>{name}</li>)}</ul>
+        </span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>;
+  });
+}
+
+// Product Categories: collapsed until the heading is tapped; one card per category that has products.
+function ProductCategories({ rows, onCategory }) {
+  const [open, setOpen] = useState(false);
+  const categories = PRODUCT_CATEGORIES.map((category) => {
+    const list = rows.filter((row) => row.category === category.id);
+    return { ...category, items: list.length, ...paperCounts(list) };
+  }).filter(({ items }) => items);
+  if (!categories.length) return null;
+  return <section className="fk-iw-categories" aria-labelledby="fk-iw-categories-title">
+    <button type="button" className="fk-iw-categories-toggle" aria-expanded={open} aria-controls="fk-iw-categories-list"
+      onClick={() => setOpen((value) => !value)}>
+      <h3 id="fk-iw-categories-title">Product Categories</h3>
+      <ChevronDown size={20} aria-hidden="true" />
+    </button>
+    <div id="fk-iw-categories-list" className="fk-iw-categories-body" data-open={open} inert={!open}>
+      <div className="fk-iw-categories-list">
+        {categories.map(({ id, label, items, invoices, warranties }) => {
+          const Icon = CATEGORY_ICONS[id] || Package;
+          return <button key={id} type="button" className="fk-iw-category" style={{ "--fk-iw-accent": CATEGORY_ACCENTS[id] }}
+            onClick={() => onCategory(id)}
+            aria-label={`${label}: ${plural(items, "item", "items")}, ${plural(invoices, "invoice", "invoices")}, ${plural(warranties, "warranty", "warranties")}`}>
+            <span className="fk-iw-category-icon" aria-hidden="true"><Icon size={22} /></span>
+            <span className="fk-iw-category-name"><strong>{label}</strong><small>{plural(items, "Item", "Items")}</small></span>
+            <span className="fk-iw-category-papers" aria-hidden="true">
+              <span><ReceiptText size={14} />{plural(invoices, "Invoice", "Invoices")}</span>
+              <span><ShieldCheck size={14} />{plural(warranties, "Warranty", "Warranties")}</span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>;
+        })}
+      </div>
+    </div>
+  </section>;
 }
 
 /**
  * rows: productRows() output already filtered to the selected profile; profiles: strip profiles without All Family;
- * member: selected profile id, or null for All Family; itemId: the open product, if any.
+ * member: selected profile id, or null for All Family; itemId: the open product, if any; category: the open product
+ * category's id, if any; onCategory(id) opens a category's products.
  */
-export default function ProductList({ rows, profiles, accent, member, itemId, onOpen, ...viewerActions }) {
+export default function ProductList({ rows, profiles, accent, member, itemId, category, onOpen, onCategory, ...viewerActions }) {
   const nameOf = (id) => { const profile = profiles.find((item) => item.id === id); return profile?.name || profile?.label || ""; };
 
   if (itemId) {
@@ -56,48 +117,41 @@ export default function ProductList({ rows, profiles, accent, member, itemId, on
     return <ProductDetail key={row.id} row={row} accent={accent} {...viewerActions} />;
   }
 
-  const states = WARRANTY_STATES.filter((state) => rows.some((row) => row.state === state));
-  const covered = rows.filter(({ state }) => state === "Under Warranty" || state === "Expiring Soon").length;
+  const style = accent ? { "--fk-section-accent": accent } : undefined;
+  if (category) {
+    const label = PRODUCT_CATEGORIES.find(({ id }) => id === category)?.label || "Products";
+    const shown = rows.filter((row) => row.category === category);
+    return <div className="fk-vlist-list" style={style}>
+      <div className="fk-vlist-docs-head"><h3>{label}</h3><span>{plural(shown.length, "Item", "Items")}</span></div>
+      {!shown.length && <p role="status">No {label.toLowerCase()} for the selected profile.</p>}
+      <ProductCards rows={shown} onOpen={onOpen} />
+    </div>;
+  }
 
-  return <div className="fk-vlist-list" style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <section className="fk-vlist-overview" aria-labelledby="fk-prodlist-overview-title">
-      <span className="fk-vlist-overview-icon" aria-hidden="true"><Package size={30} /></span>
-      <span className="fk-vlist-overview-text">
-        <h3 id="fk-prodlist-overview-title">Products Summary</h3>
-        <strong>{plural(rows.length, "Product", "Products")}</strong>
-        <small>{member && !rows.length ? `No products for ${nameOf(member)} yet`
-          : covered === 1 ? "1 Product under warranty" : `${covered} Products under warranty`}</small>
-      </span>
-      {states.length > 0 && <ul className="fk-vlist-overview-tiles">
-        {states.map((state) => {
-          const Icon = ICONS[state];
-          return <li key={state} style={{ "--fk-vehicle-accent": ACCENTS[state] }}>
-            <span><Icon size={16} aria-hidden="true" />{TILE_NAMES[state]}</span>
-            <strong>{rows.filter((row) => row.state === state).length}</strong>
-          </li>;
-        })}
-      </ul>}
+  const { invoices, warranties } = paperCounts(rows);
+  return <div className="fk-vlist-list" style={style}>
+    <section className="fk-ins-overview fk-iw-summary" aria-labelledby="fk-iw-summary-title">
+      <header className="fk-ins-overview-head">
+        <span><h3 id="fk-iw-summary-title">Invoices &amp; Warranties Summary</h3>
+          <small>{member && !rows.length ? `No products for ${nameOf(member)} yet` : "Product purchase and warranty documents"}</small></span>
+        <b>{plural(rows.length, "Item", "Items")}</b>
+      </header>
+      <div className="fk-iw-totals">
+        <div className="fk-iw-total">
+          <ReceiptText size={30} strokeWidth={1.7} aria-hidden="true" />
+          <span><small>Invoices</small><strong>{invoices}</strong><em>Total Invoices</em></span>
+        </div>
+        <div className="fk-iw-total">
+          <ShieldCheck size={30} strokeWidth={1.7} aria-hidden="true" />
+          <span><small>Warranties</small><strong>{warranties}</strong><em>Total Warranties</em></span>
+        </div>
+      </div>
     </section>
+
+    <ProductCategories rows={rows} onCategory={onCategory} />
 
     <h3 className="fk-vlist-list-title">Products List</h3>
     {!rows.length && <p role="status">No invoices or warranties added yet.</p>}
-    {rows.map((row) => {
-      const count = row.documents.length;
-      const line = productLine(row);
-      return <button key={row.id} type="button" className="fk-vlist-card" style={{ "--fk-vehicle-accent": ACCENTS[row.state] }}
-        onClick={() => onOpen(row)} aria-label={`${row.title}, ${warrantyLine(row)}, ${plural(count, "document", "documents")}`}>
-        <span className="fk-vlist-card-image" aria-hidden="true"><Package size={30} strokeWidth={1.6} /></span>
-        <span className="fk-vlist-card-text">
-          <strong>{row.title}</strong>
-          {line && <span>{line}</span>}
-          <small>{warrantyLine(row)}</small>
-          <span className="fk-vlist-card-papers">
-            <span className="fk-vlist-card-docs"><FileText size={13} aria-hidden="true" />{plural(count, "Document", "Documents")}</span>
-            <ul>{paperNames(row.documents).map((name) => <li key={name}>{name}</li>)}</ul>
-          </span>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </button>;
-    })}
+    <ProductCards rows={rows} onOpen={onOpen} />
   </div>;
 }

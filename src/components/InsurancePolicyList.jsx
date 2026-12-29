@@ -4,6 +4,7 @@ import { insuranceLineLabel } from "./insurancePolicyTypes.mjs";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
+import { useReopenDocument } from "./documentReturn.js";
 
 // Subtle line accents taken from existing FamilyKit category colours (brand purple, Health & Reports, Vehicles);
 // any other line uses the Insurance section colour.
@@ -39,6 +40,8 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
   const list = policies.filter((policy) => policy.type === type).map((policy) => ({ ...policy, people: insured(policy) }))
     .sort((a, b) => rankOf(a.people[0]?.id) - rankOf(b.people[0]?.id) || a.company.localeCompare(b.company));
   const records = list.flatMap(({ documents }) => documents);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(records.map(({ documentId }) => documentId), setViewing);
   const policyOf = (item) => list.find(({ documents }) => documents.includes(item));
   const who = (policy) => {
     const [first, ...rest] = policy?.people || [];

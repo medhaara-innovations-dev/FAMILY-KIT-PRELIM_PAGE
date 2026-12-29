@@ -14,6 +14,7 @@ import EducationMemberDocuments from "./EducationMemberDocuments.jsx";
 import { sameNameSpelling } from "./documentNameMatching.mjs";
 import "./EducationDocuments.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { useReopenDocument } from "./documentReturn.js";
 
 function certificateCaption(item, memberName) {
   const title = nameOf(item);
@@ -76,6 +77,8 @@ function EducationGallery({ profile, profiles, records, related, career, origina
   const viewer = useRef(null);
   const galleryActions = useRef(null);
   const [active, setActive] = useState(null);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(records.map(keyOf), setActive);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [selection, setSelection] = useState(initialSelection);
   const [choosingRemoval, setChoosingRemoval] = useState(false);

@@ -37,6 +37,8 @@ Preserve approved desktop and mobile layouts, typography, spacing, gradients and
 
 Shared app navigation switches from the bottom bar to the desktop sidebar at 1200 px. Bottom-bar labels use Poppins 12/16, with semibold for the active item. Home, Categories and Events apply the approved responsive heading scale. Categories uses the audit's verified color pairs where supplied. Education retains its existing treatment because the audit does not list a verified pair for it. The shared glass header applies `blur(12px)`. [Responsive styles](../src/responsive.css) [Shared header CSS](../src/components/GlassHeader.css#L24)
 
+Document section headings use one size below 1200 px in every section: the page title (for example "Identity & Personal") is 18px and the "Results for …" line is 14px. This covers Identity, Insurance, Medical, Legal, Property, Vehicles, Education, Household, Bank Accounts, Card Wallet and Nominees. Weights stay as before, and the count on the right keeps its size. Desktop (1200 px and wider) keeps 28px and 20px. Money's results line is unchanged. Dashboard and Events headings are separate rules and are unaffected. [Responsive styles](../src/responsive.css)
+
 ## Inconsistencies and open decisions
 
 Repeated font imports, page-specific breakpoints, later CSS overrides, and duplicated header and navigation markup make the cascade and rendered differences important. Use the source inventory below to locate authored values, then inspect the applicable selector, breakpoint, and cascade in context. Decide which responsive widths, type scale and component variants should be approved standards before consolidating.

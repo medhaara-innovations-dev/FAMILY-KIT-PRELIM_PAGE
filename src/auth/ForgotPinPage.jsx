@@ -10,6 +10,7 @@ import {
 } from "./authService";
 
 import "./ForgotPinPage.css";
+import { returnsBack } from "../components/documentReturn.js";
 
 const RESEND_SECONDS = 60;
 
@@ -18,8 +19,9 @@ export default function ForgotPinPage() {
   const { state } = useLocation();
   const fromProfileSettings = state?.fromProfileSettings === true;
 
+  // Opened while signed in (Reset PIN, the PIN popup on a document): Back returns there instead of to login.
   const handleBack = () => {
-    if (fromProfileSettings) {
+    if (fromProfileSettings || returnsBack(state)) {
       navigate(-1);
       return;
     }

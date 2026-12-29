@@ -13,6 +13,7 @@ import { listEvents } from "./api/eventsApi.js";
 import { formatEventDate } from "./eventDates.js";
 import { getDueEventReminders, getReadReminderIds, markRemindersRead, useReminderClock } from "./eventReminders.js";
 import "./NotificationsPage.css";
+import { goBack } from "./components/documentReturn.js";
 
 // =====================================================
 // BOTTOM NAVIGATION ITEM
@@ -111,7 +112,7 @@ export default function NotificationsPage() {
               type="button"
               className="fk-notif-round"
               aria-label="Go back"
-              onClick={() => navigate(-1)}
+              onClick={() => goBack(navigate)}
             >
               <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
             </button>

@@ -5,6 +5,7 @@ import { CONNECTED_PROFILE_ID, connectionsEnabled, familyConnection, disconnectF
 import { useEffect, useRef, useState } from "react";
 
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { returnsBack } from "./components/documentReturn.js";
 
 
 
@@ -109,7 +110,10 @@ export default function FamilyMemberProfile() {
   const fromHome = state?.fromHome === true;
   const manageDocumentAccess = state?.manageDocumentAccess === true;
   const backPath = fromHome ? "/my-family" : state?.familyView === "list" ? "/family?view=list" : "/family";
-  const backLabel = fromHome ? "Back to Home" : "Back to My Family";
+  // View Profile from a document: Back returns to the document (and its viewer) instead of My Family.
+  const fromDocument = returnsBack(state);
+  const backLabel = fromDocument ? "Back" : fromHome ? "Back to Home" : "Back to My Family";
+  const goBack = () => fromDocument ? navigate(-1) : navigate(backPath, { replace: true });
 
   const routeSearch = useLocation().search;
   const memberId = useParams().memberId || new URLSearchParams(routeSearch).get("memberId");
@@ -564,7 +568,7 @@ export default function FamilyMemberProfile() {
 
           type="button"
 
-          onClick={() => editing ? cancelEdit() : navigate(backPath, { replace: true })}
+          onClick={() => editing ? cancelEdit() : goBack()}
 
           aria-label={editing ? "Back to member profile" : backLabel}
           disabled={editing && (saving || photoBusy || removing)}
@@ -710,7 +714,7 @@ export default function FamilyMemberProfile() {
 
             type="button"
 
-            onClick={() => navigate(backPath, { replace: true })}
+            onClick={goBack}
 
           >
 

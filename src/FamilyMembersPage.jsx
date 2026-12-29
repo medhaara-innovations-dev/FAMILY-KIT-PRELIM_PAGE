@@ -34,6 +34,7 @@ import { getWhatsAppUrl } from "./components/whatsAppUrl.js";
 import { familyRelationshipLabel } from "./familyMemberOptions.js";
 
 import "./FamilyMembersPage.css";
+import { RETURN_BACK, returnsBack } from "./components/documentReturn.js";
 
 export default function FamilyMembersPage() {
   const navigate = useNavigate();
@@ -59,7 +60,7 @@ export default function FamilyMembersPage() {
     if (!state?.openFamilyInvitation) return;
     setShowInviteInfo(true);
     if (actionsDialog.current && !actionsDialog.current.open) actionsDialog.current.showModal();
-    navigate("/family", { replace: true, state: null });
+    navigate("/family", { replace: true, state: returnsBack(state) ? { [RETURN_BACK]: true } : null });
   }, [state, navigate]);
   const refreshConnection = useCallback(() => {
     if (!connectionsEnabled) return;
@@ -263,7 +264,7 @@ export default function FamilyMembersPage() {
       <header className="fk-family-header fk-glass-header">
         <div className="fk-family-header-left">
           <button type="button" className="fk-family-icon-button fk-family-back"
-            onClick={() => navigate("/my-family")} aria-label="Back to dashboard">
+            onClick={() => returnsBack(state) ? navigate(-1) : navigate("/my-family")} aria-label={returnsBack(state) ? "Back" : "Back to dashboard"}>
             <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
           </button>
           <h1>My Family</h1>

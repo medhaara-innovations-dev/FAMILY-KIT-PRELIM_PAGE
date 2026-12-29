@@ -12,6 +12,7 @@ import { lockSession, sessionKey } from "./vaultSession.js";
 import { Field, Header, useBusy, useVaultItems } from "./vaultShared.jsx";
 import "../MyProfile.css";
 import "./CardWalletPage.css";
+import { goBack } from "../components/documentReturn.js";
 
 const WAIT_OPTIONS = [1, 3, 7, 14];
 const REVEAL_MS = 30 * 1000;
@@ -296,7 +297,7 @@ export default function EmergencyAccessPage() {
   return <div className="fk-my-profile-page fk-push fk-wallet">
     <Header title={viewing ? `${name}’s vault` : "Emergency access"}
       subtitle={viewing ? "Read-only" : "Choose who can open your vault if something happens to you"}
-      onBack={() => viewing ? setViewing(false) : navigate(-1)} onLock={unlocked ? () => lockSession() : undefined} />
+      onBack={() => viewing ? setViewing(false) : goBack(navigate)} onLock={unlocked ? () => lockSession() : undefined} />
     <main className="fk-my-profile-main">{body}</main>
   </div>;
 }

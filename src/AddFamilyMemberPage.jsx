@@ -414,7 +414,8 @@ export default function AddFamilyMemberPage() {
 
   const discard = () => {
 
-    if (returnToLauncher) navigate(-1);
+    // Opened from the launcher or from a scan (to add the person it names): Back returns there.
+    if (returnToLauncher || documentDraft) navigate(-1);
     else navigate("/family", { replace: true });
 
   };

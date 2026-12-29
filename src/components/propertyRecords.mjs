@@ -17,10 +17,11 @@ export function propertyKind(text) {
   return "";
 }
 
-// The Property Summary groups, in tile order; a group shows only when a property belongs to it.
+// The Family Properties Summary categories, in tile order; a category shows only when a property belongs to it. To add a
+// category, add it here and return its id from propertyGroup(). "Other" holds properties whose papers name no category.
 export const PROPERTY_GROUPS = [["residential", "Residential"], ["commercial", "Commercial"], ["agricultural", "Agricultural Land"],
   ["plots", "Open Plots / Land"], ["other", "Other"]];
-const agricultural = /\b(?:agricultur\w*|farm\w*|acres?|cents|cultivat\w*|wet\s*land|dry\s*land|patta\w*|adangal|pahani|khasra|khatauni|ror[\s-]*1b)\b/i;
+const agricultural = /\b(?:agricultur\w*|farm\w*|orchards?|plantations?|acres?|cents|cultivat\w*|wet\s*land|dry\s*land|patta\w*|adangal|pahani|khasra|khatauni|ror[\s-]*1b)\b/i;
 /** A property's summary group: houses and apartments are Residential; land is Agricultural when its papers say so. */
 export function propertyGroup(type, text) {
   if (type === "House" || type === "Apartment") return "residential";

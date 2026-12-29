@@ -16,6 +16,27 @@ const isoDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(clean(value)) ? clean(value
 const capitalised = (value) => value === value.toUpperCase() && /[A-Z]{4}/.test(value)
   ? value.toLowerCase().replace(/\b\p{L}/gu, (letter) => letter.toUpperCase()) : value;
 const rank = (name) => /invoice|receipt|bill/i.test(name) && !/service/i.test(name) ? 0 : /warrant/i.test(name) ? 1 : 2;
+/** A paper's kind for the summary counts: "invoice" (invoices, bills, purchase receipts), "warranty" or "" (e.g. service receipts). */
+export const paperKind = (name) => ["invoice", "warranty", ""][rank(String(name || ""))];
+
+/*
+ * Product categories in display order. A product goes to the first category whose pattern its name, brand or model
+ * matches (an "Inverter AC" is a Home Appliance before "inverter" makes it Electrical); everything else is Others.
+ * To add a category, add it here and give it an icon and accent in ProductList.jsx.
+ */
+export const PRODUCT_CATEGORIES = [
+  { id: "appliances", label: "Home Appliances",
+    match: /\b(?:a\/?c|air[\s-]*condition\w*|split|window\s*ac|tv|television|led\s*tv|smart\s*tv|refrigerator|fridge|washing\s*machine|washer|dryer|microwave|oven|otg|dish\s*washer|dishwasher|water\s*purifier|purifier|ro\b|chimney|air\s*cooler|cooler|vacuum|mixer|grinder|juicer|blender|induction|cooktop|hob|gas\s*stove|stove|air\s*fryer|toaster|kettle|coffee|iron|fan|ceiling\s*fan|sewing\s*machine|deep\s*freezer|freezer)\b/i },
+  { id: "electronics", label: "Electronics & Gadgets",
+    match: /\b(?:mobile|phone|smartphone|iphone|galaxy|pixel|oneplus|redmi|laptop|notebook|macbook|chromebook|tablet|ipad|tab|camera|dslr|gopro|printer|scanner|monitor|desktop|computer|headphones?|earphones?|earbuds|airpods|headset|speaker|soundbar|home\s*theat(?:re|er)|smart\s*watch|smartwatch|watch|router|modem|hard\s*disk|hdd|ssd|pen\s*drive|keyboard|mouse|console|playstation|ps[45]|xbox|kindle|projector|drone|charger|power\s*bank)\b/i },
+  { id: "furniture", label: "Furniture & Home",
+    match: /\b(?:sofa|couch|recliner|bed|cot|mattress|dining|table|chairs?|wardrobe|almirah|cupboard|cabinet|shelf|shelves|bookshelf|bookcase|desk|dresser|furniture|modular\s*kitchen|kitchen\s*furniture|tv\s*unit|shoe\s*rack|rack|curtains?|carpet|rug|diwan|divan|stool|bench)\b/i },
+  { id: "electrical", label: "Electrical & Equipment",
+    match: /\b(?:inverter|batter(?:y|ies)|ups|stabili[sz]er|water\s*pump|pump|motor|geyser|water\s*heater|heater|solar|generator|genset|wiring|wires?|cables?|switch(?:es|board)?|mcb|lights?|led|bulbs?|tube\s*light|chandelier)\b/i },
+  { id: "others", label: "Others" },
+];
+/** The category id for a product's name / brand / model text. */
+export const productCategory = (text) => PRODUCT_CATEGORIES.find(({ match }) => match?.test(String(text || "")))?.id || "others";
 
 export function warrantyState(expiryDate, today) {
   const expiry = isoDay(expiryDate);
@@ -72,7 +93,8 @@ function sameProduct(a, b) {
 /**
  * records: the Invoice & Warranties section's documents; details: Map(documentId → extracted, with householdLinks);
  * profiles: name-matching profiles; today: "YYYY-MM-DD".
- * Returns [{ id, title, brand, model, serial, purchaseDate, seller, price, expiry, warranty, state, owner, members, documents }].
+ * Returns [{ id, title, brand, model, serial, purchaseDate, seller, price, expiry, warranty, state, owner, members, documents,
+ * category }].
  */
 export function productRows(records, details, profiles, today) {
   const groups = [];
@@ -97,12 +119,14 @@ export function productRows(records, details, profiles, today) {
     const expiry = products.map((product) => product.expiry).filter(Boolean).sort().pop() || "";
     const documents = [...new Map(entries.map(({ item, paper }) => [item.documentId, { ...item, originalTitle: paper }])).values()];
     const name = invoiceFirst("name") || [first("brand"), first("model")].filter(Boolean).join(" ") || documents[0].originalTitle;
+    // The category reads every name the product's papers give it, then its brand and model.
+    const category = productCategory([name, ...products.flatMap((product) => [product.name, product.fullName]), first("brand"), first("model")].join(" "));
     return {
       id: `${documents[0].documentId}:${products[0].serial || products[0].model || products[0].name || 0}`,
       title: capitalised(name), brand: capitalised(first("brand")), model: first("model"), serial: first("serial"),
       purchaseDate: invoiceFirst("purchaseDate"), seller: capitalised(invoiceFirst("seller")), price: invoiceFirst("price"),
       buyer: capitalised(invoiceFirst("buyer")), expiry, warranty: [...new Set(products.flatMap((product) => product.warranty))],
-      state: warrantyState(expiry, today), members: [...new Set(entries.flatMap(({ members }) => members))], documents,
+      state: warrantyState(expiry, today), members: [...new Set(entries.flatMap(({ members }) => members))], documents, category,
     };
   });
 }

@@ -6,6 +6,7 @@ import ProfileAvatar from "./ProfileAvatar.jsx";
 import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, formatOf, keyOf, openReplacement, shortName } from "./educationItems.mjs";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { useReopenDocument } from "./documentReturn.js";
 
 /**
  * Education & Work — one family member's documents (screen 1 of the redesign).
@@ -44,6 +45,8 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
   const actionsDialog = useRef(null);
   const picker = useRef(null);
   const [active, setActive] = useState(null);
+  // Back from View Profile reopens the document that was open.
+  useReopenDocument(records.map(keyOf), setActive);
   const [picking, setPicking] = useState(null); // download | share | manage | replace | remove
   const [picked, setPicked] = useState([]);
   const [confirming, setConfirming] = useState(false);

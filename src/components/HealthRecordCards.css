@@ -41,8 +41,12 @@
 }
 
 .fk-cat-page:has(.fk-member-document-cards) .fk-cat-grid-heading {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
+}
+
+.fk-cat-page:has(.fk-member-document-cards) .fk-cat-doc-total {
+  font-size: .65em;
 }
 
 .fk-member-document-cards {

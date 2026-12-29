@@ -56,16 +56,31 @@ body:has(:is(.fk-dash-page, .fk-family-page, .fk-add-page, .fk-profile-page, .fk
   opacity: .55;
 }
 
-:is(.fk-cat-header, .fk-events-heading) h1 {
+.fk-events-heading h1 {
   font-size: 1.375rem;
   line-height: 1.75rem;
   font-weight: 500;
 }
 
-:is(.fk-dash-section-title h2, .fk-cat-grid-heading, .fk-events-upcoming h2, .fk-events-reminders h2) {
+/* Document section titles share one size on phones and tablets. */
+.fk-cat-header h1 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+
+:is(.fk-dash-section-title h2, .fk-events-upcoming h2, .fk-events-reminders h2) {
   font-family: "Poppins", sans-serif;
   font-size: 1.125rem;
   line-height: 1.5rem;
+  font-weight: 500;
+}
+
+/* "Results for ..." lines share one size across document sections. */
+h2.fk-cat-grid-heading {
+  font-family: "Poppins", sans-serif;
+  font-size: .875rem;
+  line-height: 1.25rem;
   font-weight: 500;
 }
 
@@ -224,6 +239,8 @@ body:has(:is(.fk-dash-page, .fk-family-page, .fk-add-page, .fk-profile-page, .fk
     font-size: 1.25rem;
     line-height: 1.75rem;
   }
+
+  .fk-cat-grid-heading .fk-cat-doc-total { font-size: .7em; }
 
   .fk-desktop-nav-header {
     display: grid;
