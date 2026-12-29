@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Car, Check, ChevronRight, Download, HeartPlus, HeartPulse, Share2, ShieldCheck, X } from "lucide-react";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { unknownPolicyType } from "./insurancePolicyTypes.mjs";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
 const ICONS = { "Life Insurance": HeartPulse, "Health Insurance": HeartPlus, "Vehicle Insurance": Car };
@@ -95,9 +96,11 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
   }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const files = shareFiles?.key === pickedKey && pickedKey ? shareFiles.files : null;
 
+  // Download / Share: when only one policy can be used it starts ticked; with several, nothing is ticked.
   function start(kind) {
+    const usable = policies.filter((policy) => policy.documents.length > 0 && policy.documents.every((item) => canUseDocumentAction(item, kind)));
     setError("");
-    setPicked([]);
+    setPicked(usable.length === 1 ? [usable[0].id] : []);
     setPicking(kind);
   }
 
@@ -113,13 +116,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
     setError("");
     try {
       if (picking === "download") {
-        for (const item of chosen.flatMap(({ documents }) => documents)) {
-          if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); continue; }
-          const link = document.createElement("a");
-          link.href = await originalUrl(item);
-          link.download = item.fileName;
-          link.click();
-        }
+        await downloadOriginals(chosen.flatMap(({ documents }) => documents).map((item) => originalEntry(item, stripLabel(item), originalUrl)));
       } else {
         if (!files) return;
         if (!navigator.canShare?.({ files })) throw new Error("This device cannot share these files. You can download them instead.");
@@ -176,7 +173,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
       memberName={name} originalUrl={originalUrl} onClose={() => setViewing(null)}
       titleOf={(item) => policyOf(item)?.company || "Document"}
       subtitle={(item) => numberName(policyOf(item)) ? `${name} • ${numberName(policyOf(item))}: ${masked(policyOf(item)?.number)}` : name}
-      labelOf={stripLabel}
+      labelOf={stripLabel} replaceNameOf={stripLabel}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage}
       extraAction={viewerAction} />}
 

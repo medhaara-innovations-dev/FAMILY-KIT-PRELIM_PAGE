@@ -4,6 +4,7 @@ import { deleteScan, downloadScan } from "../api/documentScannerApi.js";
 import { deleteDocument, DOCUMENT_SAVED, downloadDocument } from "../api/documentsApi.js";
 import { originalShareFile } from "./originalShareFile.mjs";
 import "./VehicleRecordCard.css";
+import { downloadOriginals } from "./downloadOriginals.mjs";
 
 export default function VehicleRecordActions({ item: initialItem, records, onClose, onRemoved, onManage, onProfile,
   documentLabel = records ? "Health record" : "Vehicle registration" }) {
@@ -64,7 +65,8 @@ export default function VehicleRecordActions({ item: initialItem, records, onClo
     setMessage("");
     try {
       if (action === "download") {
-        window.location.assign(await originalUrl(item.documentId));
+        await downloadOriginals([original?.documentId === item.documentId ? { key: `vehicle:${item.documentId}`, name: documentLabel, file: original.file }
+          : { key: `vehicle:${item.documentId}`, name: documentLabel, fileName: item.fileName, mime: item.mime || item.contentType, url: () => originalUrl(item.documentId) }]);
         dialog.current?.close();
       } else {
         await (item.scanStatus ? deleteScan : deleteDocument)(item.documentId);

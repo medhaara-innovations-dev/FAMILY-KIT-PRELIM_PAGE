@@ -6,13 +6,14 @@ import ScanDetails from "./ScanDetails.jsx";
 import SharedByRow from "./SharedByRow.jsx";
 import { DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
 import { scannerRequest } from "../api/documentScannerApi.js";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import educationImage from "../assets/images/Education.png";
 import { canReplace, formatOf, isCareer, keyOf, nameOf, openReplacement } from "./educationItems.mjs";
 import EducationMemberDocuments from "./EducationMemberDocuments.jsx";
 import { sameNameSpelling } from "./documentNameMatching.mjs";
 import "./EducationDocuments.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 function certificateCaption(item, memberName) {
   const title = nameOf(item);
@@ -133,12 +134,8 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     setBusy(true);
     setError("");
     try {
-      for (const item of records.filter((record) => selection.includes(keyOf(record)))) {
-        const link = document.createElement("a");
-        link.href = await originalUrl(item);
-        link.download = item.fileName;
-        link.click();
-      }
+      await downloadOriginals(records.filter((record) => selection.includes(keyOf(record)))
+        .map((item) => originalEntry(item, nameOf(item), originalUrl)));
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
@@ -153,14 +150,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     setBusy(true);
     try {
       if (!sharing) {
-        if (item.sharedSource) {
-          await downloadSharedDocument(item.sharedSource, item.fileName);
-          return;
-        }
-        const link = document.createElement("a");
-        link.href = await actionUrl();
-        link.download = item.fileName;
-        link.click();
+        await downloadOriginals([originalEntry(item, nameOf(item), originalUrl)]);
         return;
       }
       if (preparedShare.current?.item !== item || preparedShare.current.expires <= Date.now()) {
@@ -183,7 +173,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     if (!canReplace(item)) return;
     galleryActions.current?.close();
     viewer.current?.close();
-    openReplacement(item);
+    openReplacement(item, nameOf(item));
   }
   async function removeOriginal(item) {
     if (busy || !item || item.sharedSource ||
@@ -558,7 +548,7 @@ function EducationJourney({ profiles, records, originalUrl, onProfile, onDelete,
       ? actionCard.records[0] : null;
     function startReplacement(item) {
       qualificationActions.current?.close();
-      openReplacement(item);
+      openReplacement(item, nameOf(item));
     }
     return <section className="fk-education-journey">
       <header className="fk-education-header fk-education-qualification-heading" id="all-categories-heading">

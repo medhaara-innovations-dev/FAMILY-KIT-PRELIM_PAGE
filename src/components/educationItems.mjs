@@ -12,10 +12,21 @@ export const formatOf = (item) => /pdf/i.test(item.mime || item.contentType || i
   : /image|\.(jpe?g|png)$/i.test(item.mime || item.contentType || item.fileName) ? "IMG" : "";
 export const canReplace = (item) => item?.scanStatus === "READY" && !item.sharedSource;
 
-export function openReplacement(item) {
-  window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: {
-    replacement: { documentId: item.documentId, memberId: item.memberId, fileName: item.fileName },
-  } }));
+/**
+ * The name the upload dialog shows as "Replacing …": the name the screen shows for the document,
+ * else its saved type or title; the uploaded file name only when nothing was saved.
+ */
+export function replacementName(item, name) {
+  return [name, item.subcategory, item.documentType, item.title, item.fileName]
+    .map((value) => typeof value === "string" ? value.trim() : "").find(Boolean) || "this document";
+}
+
+/** The replacement detail for OPEN_DOCUMENT_UPLOAD: which document, whose, and its FamilyKit name. */
+export const replacementOf = (item, name) =>
+  ({ documentId: item.documentId, memberId: item.memberId, fileName: item.fileName, name: replacementName(item, name) });
+
+export function openReplacement(item, name) {
+  window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: replacementOf(item, name) } }));
 }
 
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";

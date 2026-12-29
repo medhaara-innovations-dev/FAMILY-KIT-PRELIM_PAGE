@@ -185,7 +185,7 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
         <span><X size={14} aria-hidden="true" /></span>
       </button>
       <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
-      {replacement && <p>Replacing {replacement.fileName}</p>}
+      {replacement && <p>Replacing {replacement.name || replacement.fileName}</p>}
       {donationLink && <p>Certificate for the blood donation on {formatEventDate(donationLink.donationDate)}</p>}
       {!donationLink && bloodCertificate && <p>Blood donation certificate</p>}
       {scan ? <ScanReview key={scan.documentId} scan={scan} initialMemberId={replacement?.memberId || initialMemberId || suggestedAsset?.memberId || donationLink?.memberId || bloodCertificate?.memberId || undefined}

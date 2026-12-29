@@ -4,11 +4,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Download, Eye, EyeOff, Share2, X } from "lucide-react";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((value) =>
@@ -70,7 +71,11 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
   }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const files = shareFiles?.key === pickedKey && pickedKey ? shareFiles.files : null;
 
-  function start(kind) { setError(""); setPicked([]); setPicking(kind); }
+  // Download / Share: when only one document can be used it starts ticked; with several, nothing is ticked.
+  function start(kind) {
+    const usable = documents.filter((item) => canUseDocumentAction(item, kind));
+    setError(""); setPicked(usable.length === 1 ? [usable[0].documentId] : []); setPicking(kind);
+  }
   function stop() { picker.current?.close(); setPicking(null); setPicked([]); }
   async function confirm() {
     if (!chosen.length) return;
@@ -78,13 +83,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
     setError("");
     try {
       if (picking === "download") {
-        for (const item of chosen) {
-          if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); continue; }
-          const link = document.createElement("a");
-          link.href = await originalUrl(item);
-          link.download = item.fileName;
-          link.click();
-        }
+        await downloadOriginals(chosen.map((item) => originalEntry(item, documentName(item), originalUrl)));
       } else {
         if (!files) return;
         if (!navigator.canShare?.({ files })) throw new Error("This device cannot share these files. You can download them instead.");
@@ -131,6 +130,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
 
     {viewing && <EducationDocumentViewer records={documents} startId={viewing} originalUrl={originalUrl}
       onClose={() => setViewing(null)} titleOf={() => title} labelOf={documentName} subtitle={viewerSubtitle}
+      replaceNameOf={documentName}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
 
     <dialog ref={picker} className="fk-document-dialog fk-edu-picker" aria-labelledby="fk-vlist-picker-title"

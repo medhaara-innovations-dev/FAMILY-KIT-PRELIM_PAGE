@@ -3,7 +3,7 @@ import { compactEducationTitle } from "./compactEducationTitle.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, ChevronDown, ChevronLeft, EllipsisVertical, Eye, EyeOff, FileText, IdCard, Landmark, ShieldCheck } from "lucide-react";
-import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { deleteDocument, downloadDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { connectionsEnabled, dependentProfileAction, listDependentProfiles } from "../api/familyConnectionsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
@@ -14,6 +14,8 @@ import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocuments from "./useDocuments.js";
 import { documentGrantActions } from "./documentAccess.js";
 import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
+import { openReplacement } from "./educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
   "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents", "Vehicle & Travel"];
@@ -298,12 +300,7 @@ export default function ProfileConnectedDocuments({ memberId = SELF_PROFILE_ID, 
     setDownloading(true);
     setSelectionError("");
     try {
-      for (const item of selectedRecords.current) {
-        const link = document.createElement("a");
-        link.href = await originalUrl(item);
-        link.download = item.fileName;
-        link.click();
-      }
+      await downloadOriginals(selectedRecords.current.map((item) => originalEntry(item, documentTitle(item), originalUrl)));
     } catch (failure) {
       setSelectionError(failure.message);
     } finally {
@@ -480,9 +477,7 @@ function ProfileRecordViewer({ item, memberId, memberName, readOnly, linked, can
 
   function replace() {
     onClose();
-    window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: {
-      documentId: item.documentId, memberId: item.memberId, fileName: item.fileName,
-    } } }));
+    openReplacement(item, documentTitle(item));
   }
 
   function showVersion(entry) {

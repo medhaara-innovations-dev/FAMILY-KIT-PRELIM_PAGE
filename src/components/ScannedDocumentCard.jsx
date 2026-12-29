@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { ScanDetails, statusLabels } from "../DocumentScannerPage.jsx";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 export default function ScannedDocumentCard({ item, profileName, inlineDetails = false, onViewRecords, onManage }) {
   const [details, setDetails] = useState(null);
@@ -18,7 +19,7 @@ export default function ScannedDocumentCard({ item, profileName, inlineDetails =
         await deleteScan(documentId);
         setDetails(null);
         window.dispatchEvent(new Event(DOCUMENT_SAVED));
-      } else if (action === "download") window.location.assign(await downloadScan(documentId));
+      } else if (action === "download") await downloadOriginals([originalEntry(item, item.title || item.subcategory, (doc) => downloadScan(doc.documentId))]);
       else setDetails(await scannerRequest(`/${encodeURIComponent(documentId)}`));
     } catch (error) {
       setViewError(error.message);

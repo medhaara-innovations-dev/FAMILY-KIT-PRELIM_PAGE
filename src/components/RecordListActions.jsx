@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, FileText, Share2, X } from "lucide-react";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import "./EducationDocuments.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 /*
  * The actions under a list of document rows (Identity & Personal types, Blood Donations): Download / Share above the bottom
@@ -48,7 +49,11 @@ export default function RecordListActions({ rows, pickLabel, viewing, onCloseVie
   }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const files = shareFiles?.key === pickedKey && pickedKey ? shareFiles.files : null;
 
-  function start(kind) { setError(""); setPicked([]); setPicking(kind); }
+  // Download / Share: when only one document can be used it starts ticked; with several, nothing is ticked.
+  function start(kind) {
+    const usable = rows.filter(({ item }) => canUseDocumentAction(item, kind));
+    setError(""); setPicked(usable.length === 1 ? [usable[0].id] : []); setPicking(kind);
+  }
   function stop() { picker.current?.close(); setPicking(null); setPicked([]); }
 
   async function confirm() {
@@ -57,13 +62,8 @@ export default function RecordListActions({ rows, pickLabel, viewing, onCloseVie
     setError("");
     try {
       if (picking === "download") {
-        for (const { item } of chosen) {
-          if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); continue; }
-          const link = document.createElement("a");
-          link.href = await originalUrl(item);
-          link.download = item.fileName;
-          link.click();
-        }
+        const nameOf = (item) => viewer.replaceNameOf?.(item) || viewer.titleOf?.(item);
+        await downloadOriginals(chosen.map(({ item }) => originalEntry(item, nameOf(item), originalUrl)));
       } else {
         if (!files) return;
         if (!navigator.canShare?.({ files })) throw new Error("This device cannot share these files. You can download them instead.");
@@ -84,6 +84,7 @@ export default function RecordListActions({ rows, pickLabel, viewing, onCloseVie
 
     {viewing && records.length > 0 && <EducationDocumentViewer records={records} startId={viewing} memberName={rowOf(records[0])?.name || ""}
       originalUrl={originalUrl} onClose={onCloseViewer} titleOf={viewer.titleOf} subtitle={viewer.subtitle} labelOf={viewer.labelOf}
+      replaceNameOf={viewer.replaceNameOf}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage}
       extraAction={viewer.extraAction} />}
 

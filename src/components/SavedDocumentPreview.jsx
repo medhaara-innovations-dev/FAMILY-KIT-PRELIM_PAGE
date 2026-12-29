@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, EllipsisVertical, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { DOCUMENT_SAVED, saveDocumentFile } from "../api/documentsApi.js";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { DOCUMENT_SAVED } from "../api/documentsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import ScanDetails from "./ScanDetails.jsx";
 import { SavedCustomDocumentFields } from "./CustomDocumentFields.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import SharedByRow from "./SharedByRow.jsx";
 import SharedDocumentMutations from "./SharedDocumentMutations.jsx";
 import "./IdentityDocumentPreview.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const identityNumberActions = {
   "PAN Card": "revealPan",
@@ -172,9 +173,8 @@ export default function SavedDocumentPreview({ item, title, profileLabel, onDele
     try {
       const authorize = sharedActionUrl || (item.sharedSource
         ? (action) => sharedDocumentActionUrl(item.sharedSource, action) : null);
-      if (kind === "download" && item.sharedSource) await downloadSharedDocument(item.sharedSource, item.fileName);
-      else if (kind === "download" && original) saveDocumentFile(original, original.name);
-      else if (kind === "download") window.location.assign(originalUrl ? await originalUrl(item) : await downloadScan(item.documentId));
+      if (kind === "download" && original && !item.sharedSource) await downloadOriginals([{ key: `preview:${item.documentId}`, name: title, file: original }]);
+      else if (kind === "download") await downloadOriginals([originalEntry(item, title, (doc) => originalUrl ? originalUrl(doc) : downloadScan(doc.documentId))]);
       else if (kind === "share") {
         if (authorize && (checkedShare.current?.file !== original || checkedShare.current.expires <= Date.now())) {
           await authorize("share");

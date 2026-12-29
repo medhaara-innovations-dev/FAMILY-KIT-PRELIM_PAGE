@@ -100,6 +100,8 @@ export default function IdentityTypeDocuments({ type, rows, originalUrl, onProfi
         titleOf: (item) => type === "Bank Accounts" ? rowOf(item)?.bank?.paper || title : title,
         subtitle: (item) => { const row = rowOf(item); return row ? [row.name, row.masked && `${row.numberLabel}: ${row.masked}`].filter(Boolean).join(" • ") : ""; },
         labelOf: (item) => rowOf(item)?.name || title,
+        // "Replacing Aadhaar Card · ABHIRAM": the type alone does not say which family member's card.
+        replaceNameOf: (item) => [type === "Bank Accounts" ? rowOf(item)?.bank?.paper || title : title, rowOf(item)?.name].filter(Boolean).join(" · "),
       }} />
   </section>;
 }

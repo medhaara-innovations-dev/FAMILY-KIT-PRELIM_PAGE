@@ -20,6 +20,8 @@ import ScanProgress from "./ScanProgress.jsx";
 import AadhaarReviewFields from "./AadhaarReviewFields.jsx";
 import "./ScanReview.css";
 import { canonicalCategory, documentCategoryLabel } from "./documentCategoryLabels.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
+import { replacementName } from "./educationItems.mjs";
 
 const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
   "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents"];
@@ -328,7 +330,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
 
   async function original() {
     try {
-      window.location.assign(await downloadScan(scan.documentId));
+      await downloadOriginals([originalEntry(scan, replacementName(scan), (doc) => downloadScan(doc.documentId))]);
     } catch (failure) {
       setError(failure.message);
     }
@@ -512,7 +514,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
           <h2 className="fk-aadhaar-review-title">Review Document</h2>
         </header>
         <div className="fk-review-screen-scroll">
-          {replacementTarget && <p>Replacing {replacementTarget.fileName}</p>}
+          {replacementTarget && <p>Replacing {replacementTarget.name || replacementTarget.fileName}</p>}
           <div className="fk-review-document-content">
           <div className="fk-review-original fk-aadhaar-review-identification">
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>

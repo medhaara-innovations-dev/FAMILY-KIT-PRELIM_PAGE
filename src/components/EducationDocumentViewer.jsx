@@ -3,8 +3,9 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download, EllipsisVertical, FileT
   RefreshCw, Share2, Trash2, UserRound, Users, X, ZoomIn } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, keyOf, openReplacement, shortName } from "./educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const MAX_ZOOM = 4;
 const HINTS_KEY = "fk-education-viewer-hints"; // device preference only: whether the gesture hints were dismissed
@@ -27,7 +28,7 @@ function StripThumb({ record, originalUrl }) {
  */
 export default function EducationDocumentViewer({ records, startId, previews, memberName, originalUrl, onClose,
   onProfile, onDelete, onManage, onManageRecords, canManage, titleOf = shortName, labelOf = shortName, subtitle,
-  extraAction }) { // extraAction: optional first ⋮ item { label, icon, onSelect(item) }, e.g. Bank Accounts' Account Details
+  extraAction, replaceNameOf }) { // replaceNameOf: the "Replacing …" name; defaults to the viewer title // extraAction: optional first ⋮ item { label, icon, onSelect(item) }, e.g. Bank Accounts' Account Details
   const dialog = useRef(null);
   const stage = useRef(null);
   const inner = useRef(null);
@@ -230,13 +231,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
     await navigator.share({ files });
   });
 
-  const download = () => run(async () => {
-    if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); return; }
-    const link = document.createElement("a");
-    link.href = await originalUrl(item);
-    link.download = item.fileName;
-    link.click();
-  });
+  const download = () => run(() => downloadOriginals([originalEntry(item, replaceNameOf ? replaceNameOf(item) : titleOf(item), originalUrl)]));
 
   function fromMenu(task) {
     menu.current?.close();
@@ -316,7 +311,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
           <UserRound size={20} aria-hidden="true" /><span>View Profile</span><ChevronRight size={18} aria-hidden="true" /></button>
         <button type="button" disabled={!canManage?.(item)} onClick={() => fromMenu(() => onManageRecords ? onManageRecords([item]) : onManage?.(item))}>
           <Users size={20} aria-hidden="true" /><span>Manage Access</span><ChevronRight size={18} aria-hidden="true" /></button>
-        <button type="button" disabled={!canReplace(item)} onClick={() => fromMenu(() => { dialog.current?.close(); openReplacement(item); })}>
+        <button type="button" disabled={!canReplace(item)} onClick={() => fromMenu(() => { dialog.current?.close(); openReplacement(item, replaceNameOf ? replaceNameOf(item) : titleOf(item)); })}>
           <RefreshCw size={20} aria-hidden="true" /><span>Replace Document</span><ChevronRight size={18} aria-hidden="true" /></button>
         <button type="button" className="is-danger" disabled={!own} onClick={() => fromMenu(() => setConfirming(true))}>
           <Trash2 size={20} aria-hidden="true" /><span>Remove Document</span><ChevronRight size={18} aria-hidden="true" /></button>

@@ -6,6 +6,7 @@ import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { originalShareFile } from "./originalShareFile.mjs";
 import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "./BillRecordCard.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 export const paidFieldId = "familykit-bill-paid-date";
 export const billDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -88,7 +89,7 @@ export default function BillRecordCard({ item, profileName, onView }) {
         return;
       }
       if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") {
-        window.location.assign(await (item.scanStatus ? downloadScan : downloadDocument)(item.documentId));
+        await downloadOriginals([originalEntry(item, title, (doc) => (doc.scanStatus ? downloadScan : downloadDocument)(doc.documentId))]);
         return;
       }
       setBusy(true);

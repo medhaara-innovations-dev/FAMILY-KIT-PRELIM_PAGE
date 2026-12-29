@@ -2,8 +2,8 @@
 import { Check, ChevronRight, Circle, Download, EllipsisVertical, FileText, Lock, RefreshCw, Share2, ShieldCheck, Trash2, UserRound, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
-import { deleteDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { deleteDocument, DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { householdCardTitle, isInvoiceOrReceipt } from "./HouseholdWarrantyCards.jsx";
 import { FullDocumentViewer } from "./SavedDocumentPreview.jsx";
@@ -12,6 +12,8 @@ import SharedByRow from "./SharedByRow.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import { originalShareFile } from "./originalShareFile.mjs";
 import "./WarrantyOriginals.css";
+import { openReplacement } from "./educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 export const warrantyProductName = householdCardTitle;
 
@@ -75,14 +77,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
     setActionError("");
     try {
       if (!sharing) {
-        if (item.sharedSource) {
-          await downloadSharedDocument(item.sharedSource, item.fileName || name);
-          return;
-        }
-        const link = document.createElement("a");
-        link.href = await getOriginalUrl(item);
-        link.download = item.fileName || name;
-        link.click();
+        await downloadOriginals([originalEntry(item, name, getOriginalUrl)]);
         return;
       }
       if (shareFile.current?.item !== item || shareFile.current.expires <= Date.now()) {
@@ -159,8 +154,7 @@ function OriginalCard({ item, name, selected, toggle, onOpen, onCount, getOrigin
         }}><FileText size={18} /> Extracted details</button>}
         <button type="button" disabled={actionBusy || !selectable || item.scanStatus !== "READY"} onClick={() => {
           menu.current.close();
-          const { documentId, memberId, fileName } = item;
-          window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
+          openReplacement(item, name);
         }}><RefreshCw size={18} /> Replace Document</button>
         <button type="button" disabled={!manage || actionBusy} onClick={() => { menu.current.close(); manage(); }}>
           <Lock size={18} /> Manage access
@@ -229,15 +223,14 @@ export default function WarrantyOriginals({ group, others, onOpenGroup, profileL
       if (cause.name !== "AbortError") setError("Could not share the files. You can download them instead.");
     }
   }
-  function download() {
-    files.forEach((file) => {
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+  async function download() {
+    setError("");
+    try {
+      await downloadOriginals(files.map((file, index) => {
+        const item = selectedRef.current[index];
+        return { key: `warranty:${item?.documentId || file.name}`, name: item ? documentName(item) : "", file };
+      }));
+    } catch (cause) { setError(cause.message || "Could not download the files."); }
   }
 
   return <section className={`fk-warranty-originals ${variant}`} aria-label={groupName(group.card)}>

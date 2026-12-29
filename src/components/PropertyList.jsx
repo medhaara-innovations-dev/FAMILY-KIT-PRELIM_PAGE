@@ -86,7 +86,7 @@ function PropertyDetail({ row, summary, accent, ...viewerActions }) {
 
     <RecordListActions rows={records} viewing={viewing} onCloseViewer={() => setViewing(null)}
       pickLabel={({ item }) => dateLine(item) || fileType(item)} {...viewerActions}
-      viewer={{ titleOf: () => row.title, subtitle: documentName, labelOf: documentName }} />
+      viewer={{ titleOf: () => row.title, subtitle: documentName, labelOf: documentName, replaceNameOf: documentName }} />
   </section>;
 }
 

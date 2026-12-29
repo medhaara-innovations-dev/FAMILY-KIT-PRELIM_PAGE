@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Download, EllipsisVertical, Eye, FileText, Lock, Pencil, RefreshCw, Share2, Trash2, UserRound, X } from "lucide-react";
 import { deleteScan, downloadScan, scannerRequest } from "../api/documentScannerApi.js";
-import { deleteDocument, DOCUMENT_SAVED, downloadDocument, OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
+import { deleteDocument, DOCUMENT_SAVED, downloadDocument } from "../api/documentsApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import ScanDetails from "./ScanDetails.jsx";
 import SharedByRow from "./SharedByRow.jsx";
+import { openReplacement } from "./educationItems.mjs";
+import { downloadOriginals } from "./downloadOriginals.mjs";
 
 async function originalUrl(item) {
   if (item.sharedSource) return (await dependentProfileAction("document", item.sharedSource)).url;
@@ -115,14 +117,10 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
         }
         return;
       }
-      for (const file of files) {
-        const url = URL.createObjectURL(file);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = file.name;
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      await downloadOriginals(items.map((item, index) => ({
+        key: `identity:${item.documentId}`, file: files[index],
+        name: [documentType, profiles.find(({ id }) => id === item.memberId)?.name].filter(Boolean).join(" · "),
+      })));
       dialog.current.close();
     } catch (failure) {
       if (failure.name !== "AbortError") setError(failure.message);
@@ -228,10 +226,8 @@ export default function IdentityDocumentList({ records, profiles, documentType, 
           onClick={() => {
             dialog.current.close();
             if (!cardPreview) { onReplace(); return; }
-            const { documentId, memberId, fileName } = actionItem;
-            window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, {
-              detail: { replacement: { documentId, memberId, fileName } },
-            }));
+            const holder = profiles.find(({ id }) => id === actionItem.memberId)?.name;
+            openReplacement(actionItem, [documentType, holder].filter(Boolean).join(" · "));
           }}><RefreshCw size={18} /> Replace Document</button>}
         {cardPreview && actionItem.scanStatus === "READY" && !actionItem.sharedSource &&
           <button type="button" disabled={busy} onClick={() => openDetails(actionItem, documentType === "Birth Certificate")}>

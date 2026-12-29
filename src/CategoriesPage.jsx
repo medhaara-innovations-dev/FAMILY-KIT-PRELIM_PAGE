@@ -105,6 +105,8 @@ import emptyHealthArt from "./assets/images/medical-records-empty.png";
 import emptyPropertyArt from "./assets/images/property-empty.png";
 import emptyBillsArt from "./assets/images/bills-renewals-empty.png";
 import invoiceIcon from "./assets/images/4db75485-c10a-4574-b017-11775affeb6e.png";
+import { openReplacement } from "./components/educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./components/downloadOriginals.mjs";
 
 // ==========================================
 // CATEGORY DATA
@@ -1088,11 +1090,14 @@ export default function CategoriesPage() {
     return profile?.label || "Profile unavailable";
   }
 
+  // Old record screens: the original is downloaded with its FamilyKit name and real type.
+  const savedName = (item) => item?.title || item?.subcategory || item?.documentType;
   async function openSharedDocument(source) {
     setDownloadError("");
     try {
-      const { url } = await dependentProfileAction("document", source);
-      window.location.assign(url);
+      const item = sharedDocuments.find(({ sharedSource }) => sharedSource === source);
+      await downloadOriginals([{ key: `shared:${source.documentId || item?.documentId}`, name: savedName(item), fileName: item?.fileName,
+        mime: item?.mime || item?.contentType, url: async () => (await dependentProfileAction("document", source)).url }]);
     } catch (error) {
       setDownloadError(error.message);
     }
@@ -1101,7 +1106,8 @@ export default function CategoriesPage() {
   async function openDocument(documentId) {
     setDownloadError("");
     try {
-      window.location.assign(await downloadDocument(documentId));
+      const item = (documents || []).find((document) => document.documentId === documentId) || { documentId };
+      await downloadOriginals([originalEntry(item, savedName(item), () => downloadDocument(documentId))]);
     } catch (error) {
       setDownloadError(error.message);
     }
@@ -1569,8 +1575,7 @@ export default function CategoriesPage() {
                     profileLabel={profileLabel(record.memberId)}
                     actionsOpen={previewActionsId === record.documentId} onActionsClose={() => setPreviewActionsId(null)}
                     onProfile={() => openDocumentProfile(record)} onReplace={vehiclesMain ? () => {
-                      const { documentId, memberId, fileName } = record;
-                      window.dispatchEvent(new CustomEvent(OPEN_DOCUMENT_UPLOAD, { detail: { replacement: { documentId, memberId, fileName } } }));
+                      openReplacement(record, record.subcategory || "Vehicle registration");
                     } : openUpload}
                     onManage={canManageDocument(record) ? () => openDocumentProfile(record, true) : undefined}
                     onDeleted={() => openSection(section?.[0], null, selectedType)} />

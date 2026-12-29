@@ -3,8 +3,9 @@ import { Check, ChevronLeft, ChevronRight, Download, EllipsisVertical, FileText,
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
 import EducationDocumentViewer from "./EducationDocumentViewer.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
-import { canUseDocumentAction, downloadSharedDocument, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
+import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, formatOf, keyOf, openReplacement, shortName } from "./educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 /**
  * Education & Work — one family member's documents (screen 1 of the redesign).
@@ -93,11 +94,14 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
   }, [pickedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const files = shareFiles?.key === pickedKey && pickedKey ? shareFiles.files : null;
 
+  // Download / Share: when only one document can be used it starts ticked; with several, nothing is ticked.
+  // Manage access, Replace and Remove always start with nothing ticked.
   function start(kind) {
     actionsDialog.current?.close();
     setError("");
     setConfirming(false);
-    setPicked([]);
+    const usable = kind === "download" || kind === "share" ? records.filter(actions[kind].eligible) : [];
+    setPicked(usable.length === 1 ? [keyOf(usable[0])] : []);
     setPicking(kind);
   }
 
@@ -129,13 +133,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
   function confirm() {
     if (!chosen.length) return;
     if (picking === "download") run(async () => {
-      for (const item of chosen) {
-        if (item.sharedSource) { await downloadSharedDocument(item.sharedSource, item.fileName); continue; }
-        const link = document.createElement("a");
-        link.href = await originalUrl(item);
-        link.download = item.fileName;
-        link.click();
-      }
+      await downloadOriginals(chosen.map((item) => originalEntry(item, shortName(item), originalUrl)));
       stop();
     });
     if (picking === "share") run(async () => {
@@ -153,7 +151,7 @@ export default function EducationMemberDocuments({ profile, familyProfiles, reco
     if (picking === "replace") {
       const item = chosen[0];
       stop();
-      openReplacement(item);
+      openReplacement(item, shortName(item));
     }
     if (picking === "remove") {
       if (!confirming) { setConfirming(true); return; }

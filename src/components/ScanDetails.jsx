@@ -7,6 +7,7 @@ import { downloadScan, scannerRequest } from "../api/documentScannerApi.js";
 import { displayExtractedField, extractedFieldRank } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate, reviewDocumentRows } from "./reviewDocumentFields.mjs";
 import "../DocumentScannerPage.css";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 export const statusLabels = { QUEUED: "Waiting to scan", SCANNING: "Scanning", READY: "Ready",
   FAILED: "Scan failed", STALLED: "Scan did not finish" };
@@ -150,7 +151,7 @@ export default function ScanDetails({ document, onClose, initialEditing = false 
             <button type="button" className="fk-review-secondary" onClick={async () => {
               setLinkedOriginalError("");
               try {
-                window.location.assign(await downloadScan(item.documentId));
+                await downloadOriginals([originalEntry(item, item.documentType || item.title || name, (doc) => downloadScan(doc.documentId))]);
               } catch (error) {
                 setLinkedOriginalError(error.message);
               }

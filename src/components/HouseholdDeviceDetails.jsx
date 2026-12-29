@@ -6,6 +6,8 @@ import { warrantyStatus } from "./householdWarrantyStatus.mjs";
 import { deviceWarrantyCards, householdCardTitle, isInvoiceOrReceipt, isWarranty, standaloneHouseholdCards, WarrantyCard } from "./HouseholdWarrantyCards.jsx";
 import WarrantyOriginals from "./WarrantyOriginals.jsx";
 import "./HouseholdDeviceDetails.css";
+import { replacementName, replacementOf } from "./educationItems.mjs";
+import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 
 const INVOICE = "Purchase Invoice";
 const WARRANTY_TYPES = new Set(["Manufacturer Warranty", "Extended Warranty"]);
@@ -97,7 +99,7 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
   async function viewOriginal(item) {
     setActionError("");
     try {
-      window.location.assign(await downloadScan(item.documentId));
+      await downloadOriginals([originalEntry(item, replacementName(item), (doc) => downloadScan(doc.documentId))]);
     } catch (cause) {
       setActionError(cause.message);
     }
@@ -315,9 +317,8 @@ export default function HouseholdDeviceDetails({ assetId, memberId, selectedLabe
             {deletingWarranty === item.documentId ? "Deleting…" : "Delete Warranty"}
           </button>}
           {manage && <>
-            <button type="button" className="fk-review-secondary" onClick={() => upload(device, {
-              documentId: item.documentId, memberId: device.memberId, fileName: item.fileName,
-            })}>Replace Document</button>
+            <button type="button" className="fk-review-secondary"
+              onClick={() => upload(device, { ...replacementOf(item), memberId: device.memberId })}>Replace Document</button>
             <button type="button" className="fk-review-secondary" disabled={unlinking || Boolean(deletingWarranty)}
               onClick={() => removeLink(device, item)}>Remove Link</button>
           </>}
