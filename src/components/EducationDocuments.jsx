@@ -194,7 +194,7 @@ function EducationGallery({ profile, profiles, records, related, career, origina
     }
   }
   return <section ref={gallery} className="fk-education-gallery fk-education-gallery-page" aria-labelledby="fk-education-title">
-    <header className="fk-education-header">
+    <header className="fk-education-header fk-glass-header fk-glass-sticky">
       <button type="button" aria-label="Back to Education and Work" onClick={onClose}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
       <h2 id="fk-education-title">{career ? "Career Documents" : "Education Documents"}</h2>
       {!identityStyle && <button type="button" aria-label="More actions" aria-haspopup="dialog"

@@ -84,7 +84,7 @@ export default function BankAccounts({ records, profiles, record, query, open, s
   // A selected member opens their accounts, grouped by type; an account opens its documents in the full-screen viewer,
   // with the account card (number, IFSC, branch, edit) under the viewer's ⋮ → Account Details.
   if (!current && member && accounts.length && !query) return <div className="bank-records bank-family">
-    <InsuranceMemberPolicies key={member} terms={bankTerms} {...viewerActions}
+    <InsuranceMemberPolicies key={member} terms={bankTerms} thumbnailCards thumbnailPage="bank" {...viewerActions}
       viewerAction={{ label: "Account Details", icon: Landmark, onSelect: (item) => open(item) }}
       name={profiles.find(({ id }) => id === member)?.name || profiles.find(({ id }) => id === member)?.label || "Family member"}
       policies={accounts.map((account) => ({

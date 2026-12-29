@@ -127,6 +127,7 @@ export default function SearchPage() {
             SEARCH BAR
            ========================================= */}
 
+        <div className="fk-search-top fk-glass-header fk-glass-sticky fk-glass-sticky--lift">
         <div className="fk-search-bar">
           <Search
             size={22}
@@ -164,6 +165,7 @@ export default function SearchPage() {
           >
             <AudioLines size={19} />
           </button>
+        </div>
         </div>
 
         {/* =========================================

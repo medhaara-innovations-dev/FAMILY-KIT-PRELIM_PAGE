@@ -334,7 +334,7 @@ export function AccessPermissionsPage() {
 
   return <main className="fk-access-page">
     <div className={member ? "fk-access-panel fk-access-detail" : owner ? "fk-access-panel fk-connected-selection" : "fk-access-panel fk-access-first"}>
-      <header>
+      <header className="fk-glass-header fk-glass-sticky fk-glass-sticky--lift">
         <button aria-label="Back" onClick={() => member || window.history.state?.idx
           ? navigate(-1) : navigate("/my-profile", { replace: true })}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
         <h1>{member ? member.name + "’s Access" : owner ? "Select Connected Account" : "Access & Permissions"}</h1>

@@ -249,7 +249,7 @@ export default function NotesEditorPage() {
     <main className="fk-note-editor-page">
       <div className="fk-note-editor-container">
 
-        <header className="fk-note-editor-header">
+        <header className="fk-note-editor-header fk-glass-header fk-glass-sticky">
           <button
             type="button"
             className="fk-note-editor-back"

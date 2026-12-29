@@ -270,7 +270,7 @@ export default function NotesDetailsPage() {
       <div className="fk-note-details-container">
 
         {/* HEADER */}
-        <header className="fk-note-details-header">
+        <header className="fk-note-details-header fk-glass-header fk-glass-sticky">
           <button
             type="button"
             className="fk-note-details-back"

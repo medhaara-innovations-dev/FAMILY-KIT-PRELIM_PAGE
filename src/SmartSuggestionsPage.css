@@ -497,3 +497,13 @@
   outline: 2px solid var(--ss-purple);
   outline-offset: 3px;
 }
+
+/* Glass header: the page column scrolls and the header stays at the top (sticky), so insights move up under it,
+   frosted, as on Home. The column's top space and the gap below the header move into the header. */
+.fk-ss-page .fk-ss-shell { overflow-y: auto; padding-top: 0; scrollbar-width: none; }
+.fk-ss-page .fk-ss-shell::-webkit-scrollbar { display: none; }
+.fk-ss-page .fk-ss-header { padding: 14px 0; margin-bottom: 0; }
+.fk-ss-page .fk-ss-list { flex: 0 0 auto; min-height: auto; overflow: visible; }
+@media (max-width: 1199px) {
+  .fk-ss-page .fk-ss-header { padding-top: var(--fk-header-top); }
+}

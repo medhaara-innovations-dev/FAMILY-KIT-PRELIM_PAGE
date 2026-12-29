@@ -233,3 +233,9 @@
     height: 100dvh;
   }
 }
+
+/* Glass header: the editor column scrolls and the Dear Diary header stays at the top (sticky); its band lets the entry
+   show through, frosted, as it moves under. */
+.diary-editor-container { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.diary-editor-topbar.fk-glass-sticky { background: linear-gradient(110deg, rgb(238 230 255 / 80%) 0%, rgb(232 224 249 / 80%) 100%); }
+.diary-editor-container .diary-editor-form { flex: 1 0 auto; min-height: auto; overflow: visible; }

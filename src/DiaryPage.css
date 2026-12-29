@@ -463,3 +463,15 @@
 .diary-bottom-add:active { transform: scale(0.96); }
 @media (min-width: 768px) { .diary-bottom-nav { max-width: 560px; left: 50%; right: auto; transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .diary-nav-icon, .diary-nav-item, .diary-bottom-add { transition: none; } }
+
+/* Glass header: the diary column scrolls and its fixed header, intro and All Entries title stay at the top (sticky),
+   so entries move up under them, frosted, as on Home. The fixed block looks and sits exactly as before. */
+.diary-container {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c7b3ed transparent;
+}
+.diary-list-section { flex: 0 0 auto; min-height: auto; overflow: visible; }

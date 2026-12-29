@@ -60,7 +60,7 @@ export default function DiaryPage() {
     <main className="diary-page">
       <div className="diary-container">
         {/* This area stays visible while the diary cards scroll. */}
-        <div className="diary-fixed-content">
+        <div className="diary-fixed-content fk-glass-header fk-glass-sticky">
           <header className="diary-topbar">
             <button type="button" className="diary-back" onClick={() => navigate(fromCategories ? "/categories" : "/my-family", { replace: true })} aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}>
               <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />

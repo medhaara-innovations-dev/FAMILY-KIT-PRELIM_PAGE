@@ -70,7 +70,7 @@ export default function SavingSchemes({ records, profiles, member, onSelectMembe
     <BankSummary accounts={rows} profiles={profiles} onSelectMember={onSelectMember} terms={summaryTerms} />
   </div>;
   return <div className="bank-records bank-family">
-    <InsuranceMemberPolicies key={member} terms={memberTerms} {...viewerActions}
+    <InsuranceMemberPolicies key={member} terms={memberTerms} thumbnailCards thumbnailPage="blank" {...viewerActions}
       name={profiles.find(({ id }) => id === member)?.name || profiles.find(({ id }) => id === member)?.label || "Family member"}
       policies={rows}
       viewerAction={{ label: "Scheme Details", icon: PiggyBank, onSelect: onOpenRecord }}

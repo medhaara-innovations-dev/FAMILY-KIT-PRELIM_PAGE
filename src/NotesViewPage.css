@@ -24,6 +24,11 @@
   );
 }
 
+/* The header stays in place (glass header); its band lets the note show through, frosted, as it scrolls under. */
+.fk-note-view-header.fk-glass-sticky {
+  background: linear-gradient(120deg, rgb(241 237 255 / 80%) 0%, rgb(232 223 255 / 80%) 100%);
+}
+
 .fk-note-view-header h1 {
   flex: 1;
   margin: 0;

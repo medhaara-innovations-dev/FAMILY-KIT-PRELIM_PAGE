@@ -103,7 +103,7 @@ export default function NotificationsPage() {
             FIXED TOP SECTION
             ========================================== */}
 
-        <div className="fk-notif-fixed-top">
+        <div className="fk-notif-fixed-top fk-glass-header fk-glass-sticky">
 
           {/* HEADER */}
 

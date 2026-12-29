@@ -228,6 +228,7 @@ export default function NotesPage() {
     <main className="fk-notes-page">
       <div className="fk-notes-container">
 
+        <div className="fk-notes-top fk-glass-header fk-glass-sticky">
         <header className="fk-notes-header">
           <button
             type="button"
@@ -299,7 +300,6 @@ export default function NotesPage() {
           </div>
         </section>
 
-        <section className="fk-notes-entries">
           <div className="fk-notes-section-heading">
             <h2>All Entries</h2>
 
@@ -310,6 +310,9 @@ export default function NotesPage() {
                 : "Entries"}
             </span>
           </div>
+        </div>
+
+        <section className="fk-notes-entries" aria-label="All Entries">
 
           <div className="fk-notes-scroll">
           {error && (

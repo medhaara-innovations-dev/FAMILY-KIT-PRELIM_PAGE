@@ -183,7 +183,7 @@ export default function ImportantContactsPage() {
   return (
     <main className="fk-ic-page">
       <div className="fk-ic-container">
-        <header className="fk-ic-header">
+        <header className="fk-ic-header fk-glass-header fk-glass-sticky fk-glass-sticky--lift">
           <button type="button" className="fk-ic-round fk-ic-back"
             onClick={() => fromCategories ? navigate(-1) : navigate("/my-family")}
             aria-label={fromCategories ? "Back to Categories" : "Back to dashboard"}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>

@@ -134,7 +134,7 @@ export default function MoneyGroupSummary({ group, records, profiles, member, on
       kinds: order, always: new Set(config.always), label: short, accent: config.accent }} />
   </div>;
   return <div className="bank-records bank-family" style={{ "--fk-section-accent": config.accent }}>
-    <InsuranceMemberPolicies key={member} {...viewerActions}
+    <InsuranceMemberPolicies key={member} thumbnailCards thumbnailPage={config.id === "tax" ? "tax" : "blank"} {...viewerActions}
       name={profiles.find(({ id }) => id === member)?.name || profiles.find(({ id }) => id === member)?.label || "Family member"}
       policies={rows}
       terms={{

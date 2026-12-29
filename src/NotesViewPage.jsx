@@ -92,7 +92,7 @@ export default function NotesViewPage() {
       <div className="fk-note-view-container">
 
         {/* HEADER */}
-        <header className="fk-note-view-header">
+        <header className="fk-note-view-header fk-glass-header fk-glass-sticky">
           <button
             type="button"
             className="fk-note-view-icon-button"

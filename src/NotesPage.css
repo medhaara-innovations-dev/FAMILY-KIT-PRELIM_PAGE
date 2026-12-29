@@ -736,3 +736,18 @@
     transform: translateX(-50%);
   }
 }
+
+/* Glass header: the notes column scrolls and its header, search, intro and All Entries title stay at the top together
+   (.fk-notes-top, sticky), so entries move up under them, frosted, as on Home. Spacing matches the earlier layout. */
+.fk-notes-container {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.fk-notes-container::-webkit-scrollbar { display: none; }
+.fk-notes-top { flex: 0 0 auto; }
+.fk-notes-top .fk-notes-section-heading { margin-top: 25px; }
+.fk-notes-container .fk-notes-entries { flex: 0 0 auto; min-height: auto; margin-top: 0; overflow: visible; }
+.fk-notes-container .fk-notes-scroll { flex: 0 0 auto; min-height: auto; overflow: visible; }

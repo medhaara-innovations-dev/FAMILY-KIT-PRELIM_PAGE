@@ -12,6 +12,14 @@
   text-align: center;
 }
 .fk-walk-header { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.fk-walk-header.fk-glass-sticky {
+  /* Glass header: it stays at the top as the walkthrough scrolls under it. It takes over the shell's top space (pulled
+     up by it and padded by it, its minimum height grown to match), so at rest nothing moves. */
+  --fk-walk-top: max(20px, env(safe-area-inset-top));
+  margin-top: calc(-1 * var(--fk-walk-top));
+  padding-top: var(--fk-walk-top);
+  min-height: calc(38px + var(--fk-walk-top));
+}
 .fk-walk-header h1 { margin: 0; font: 600 17px/1.25 Poppins, sans-serif; }
 .fk-walk-back {
   display: grid;

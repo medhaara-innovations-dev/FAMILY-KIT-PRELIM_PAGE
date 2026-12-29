@@ -20,10 +20,11 @@ const masked = (number) => {
   return value.length > 4 ? `•••• ${value.slice(-4)}` : value;
 };
 
-// A record's first page for terms.thumbnails lists, or its mark until the page loads (or when it has none).
-function RecordThumb({ item, originalUrl, children }) {
+// A record's first page for thumbnail-card lists, or its mark until the page loads (or when it has none).
+// pagePick: which page to show (useDocumentThumbnail); page 1 when not given.
+export function RecordThumb({ item, originalUrl, children, pagePick = null }) {
   const box = useRef(null);
-  const preview = useDocumentThumbnail(item, originalUrl, box, true);
+  const preview = useDocumentThumbnail(item, originalUrl, box, true, pagePick);
   const [broken, setBroken] = useState(false);
   const url = preview?.urls?.[0];
   return <span ref={box} className="fk-edu-thumb fk-ins-line-thumb" aria-hidden="true">

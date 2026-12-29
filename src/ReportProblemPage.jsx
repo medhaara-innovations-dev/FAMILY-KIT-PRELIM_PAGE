@@ -65,7 +65,7 @@ export default function ReportProblemPage() {
 
   return <main className="fk-help-page">
     <div className="fk-help-shell fk-report-shell">
-      <header className="fk-help-header">
+      <header className="fk-help-header fk-glass-header fk-glass-sticky fk-glass-sticky--lift">
         {reviewing ? <button type="button" className="fk-report-back" aria-label="Back to edit report" onClick={() => setReviewing(false)}>
           <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </button> : <BackLink to="/help-support" aria-label="Back to Help & Support"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></BackLink>}

@@ -1444,6 +1444,9 @@ button:not(.fk-end-cta-button) {
     width:100% !important;
     max-width:100% !important;
     overflow-x:hidden !important;
+    /* clip still hides sideways overflow but, unlike hidden, does not turn these into scroll containers, so sticky
+       page headers (the glass headers) stay in place; browsers without clip keep hidden. */
+    overflow-x:clip !important;
   }
 
   body {
@@ -2094,6 +2097,9 @@ button:not(.fk-end-cta-button) {
     width:100% !important;
     max-width:100% !important;
     overflow-x:hidden !important;
+    /* clip still hides sideways overflow but, unlike hidden, does not turn these into scroll containers, so sticky
+       page headers (the glass headers) stay in place; browsers without clip keep hidden. */
+    overflow-x:clip !important;
   }
 
   /* ================= HERO ================= */

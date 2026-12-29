@@ -434,6 +434,8 @@
 }
 
 .fk-cat-container:has(.fk-education-gallery-page) > .fk-cat-top { display: none; }
+/* Glass header: the gallery's header stays at the top as its documents scroll under it, keeping the 12px gap above it. */
+.fk-education-gallery-page > .fk-education-header.fk-glass-sticky { margin-top: -12px; padding-top: 12px; }
 .fk-education-gallery.fk-education-gallery-page {
   width: 100%;
   max-width: 42rem;
@@ -608,34 +610,43 @@
 .fk-edu-row-arrow { color: var(--fk-primary); }
 /* Thumbnail card (approved design), the screen before the full document view in Documents: Identity & Personal,
    Education, Medical Records, Legal and Other Documents (a member's and the family's type lists, and Blood Donation
-   history), Property, and the Invoice & Warranties and Vehicle documents (AssetDetail with thumbnailCards). A lavender
+   history), Insurance (a member's policies), Money (a member's accounts, schemes and records; not the Card Wallet), Property, and the Invoice & Warranties, Vehicle and Travel & Trips
+   documents (AssetDetail with thumbnailCards). A lavender
    card with a white hairline, 14px corners, a soft shadow and a glass sheen (a faint top highlight and a light top-to-bottom tint, no blur); a landscape 84x64 thumbnail with the
    card's 1px white edge, 10px corners and a soft shadow, centred with equal space on all four sides (the card is at least
    86px tall, so short cards keep 11px above and below too); a divider; 8px between cards; no arrow, because tapping
    anywhere opens the document. */
 :is(.fk-idt-page, .fk-edu-member-page, .fk-tw-list) .fk-edu-list, .fk-edu-list:has(> :is(.fk-prop-doc, .fk-blood-row)),
   .fk-ins-line-list:has(> .fk-ins-line-card--thumb) { gap: 8px; }
+/* Insurance: each type's policies sit under a plain heading (no panel), as separate cards. */
+.fk-ins-member-page--cards .fk-ins-group {
+  display: grid; gap: 8px; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+.fk-ins-member-page--cards .fk-ins-group > header { padding: 4px 2px 0; background: none; }
 .fk-vlist-detail--cards > .fk-vlist-doc + .fk-vlist-doc { margin-top: -2px; } /* the detail's 10px gap less 2px */
 :is(:is(.fk-idt-page, .fk-edu-member-page, .fk-tw-list) .fk-edu-list > .fk-edu-row, .fk-edu-list > .fk-edu-row:is(.fk-prop-doc, .fk-blood-row),
-  .fk-vlist-detail--cards > .fk-vlist-doc, .fk-ins-line-list > .fk-ins-line-card--thumb) {
+  .fk-vlist-detail--cards > .fk-vlist-doc, .fk-ins-line-list > .fk-ins-line-card--thumb, .fk-ins-group > .fk-ins-policy--thumb) {
   grid-template-columns: 84px minmax(0, 1fr); gap: 11px; min-height: 86px; padding: 4px 4px 4px 10px;
   border: 1px solid #fff; border-radius: 14px; background: linear-gradient(180deg, #f6f3fc, #f2effa);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), -1px 4px 12px rgb(45 11 132 / 5%);
 }
 :is(:is(.fk-idt-page, .fk-edu-member-page, .fk-tw-list) .fk-edu-list > .fk-edu-row > .fk-edu-thumb,
   .fk-edu-list > .fk-edu-row:is(.fk-prop-doc, .fk-blood-row) > .fk-edu-thumb, .fk-vlist-detail--cards > .fk-vlist-doc > .fk-vlist-doc-thumb,
-  .fk-ins-line-card--thumb > .fk-ins-line-thumb) {
+  .fk-ins-line-card--thumb > .fk-ins-line-thumb, .fk-ins-policy--thumb > .fk-ins-line-thumb) {
   align-self: center; width: 84px; height: 64px;
   border: 1px solid #fff; border-radius: 10px; background: #fff; box-shadow: 0 2px 6px rgb(45 11 132 / 8%);
 }
 :is(:is(.fk-idt-page, .fk-edu-member-page, .fk-tw-list) .fk-edu-list > .fk-edu-row > .fk-edu-row-text,
   .fk-edu-list > .fk-edu-row:is(.fk-prop-doc, .fk-blood-row) > .fk-edu-row-text, .fk-vlist-detail--cards > .fk-vlist-doc > .fk-vlist-doc-text,
-  .fk-ins-line-card--thumb > .fk-ins-line-text) {
+  .fk-ins-line-card--thumb > .fk-ins-line-text, .fk-ins-policy--thumb > .fk-ins-policy-text) {
   align-self: stretch; align-content: center; padding: 6px 0 6px 10px;
   border-left: 1px solid color-mix(in srgb, #4d485a 22%, transparent);
 }
-/* The family's type lists show the type icon in its colour until the page loads. */
+/* The family's type lists show the type icon in its colour, and Insurance the company's initials, until the page loads. */
 .fk-ins-line-card--thumb > .fk-ins-line-thumb { color: var(--fk-line-accent, var(--fk-primary)); }
+.fk-ins-policy--thumb > .fk-ins-line-thumb {
+  color: var(--fk-primary); font: 700 14px/1 Poppins, sans-serif; letter-spacing: .5px;
+}
 .fk-edu-check {
   display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #b9a0e7; border-radius: 50%; background: #fff; color: #fff;
 }

@@ -26,6 +26,16 @@ const companyBrands = new Map([
   ["care health insurance ltd", "Care Health"],
   ["care health insurance", "Care Health"],
   ["care health", "Care Health"],
+  // Max Life was renamed Axis Max Life Insurance Limited in December 2024; older policies carry the old name.
+  ["max life insurance company limited", "Max Life"],
+  ["max life insurance company ltd", "Max Life"],
+  ["max life insurance co ltd", "Max Life"],
+  ["max life insurance", "Max Life"],
+  ["max life", "Max Life"],
+  ["axis max life insurance limited", "Axis Max Life"],
+  ["axis max life insurance ltd", "Axis Max Life"],
+  ["axis max life insurance", "Axis Max Life"],
+  ["axis max life", "Axis Max Life"],
 ]);
 
 export function insuranceCompanyDisplay(value) {

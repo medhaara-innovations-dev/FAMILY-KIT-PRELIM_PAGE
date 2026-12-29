@@ -58,7 +58,7 @@ export default function FamilyKitWalkthrough({ stepParam }) {
   useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
   return <main className="fk-walk-page">
     <div className={`fk-walk-shell${step ? " fk-walk-shell--step" : ""}`}>
-      <header className="fk-walk-header">
+      <header className="fk-walk-header fk-glass-header fk-glass-sticky">
         <Link className="fk-walk-back" to={step ? stepPath(step - 1) : "/help-support"} aria-label={step ? "Previous screen" : "Back to Help & Support"}>
           <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </Link>

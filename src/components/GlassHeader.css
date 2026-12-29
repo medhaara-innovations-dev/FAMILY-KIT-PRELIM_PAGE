@@ -15,6 +15,34 @@
   height: var(--fk-fixed-header-height);
 }
 
+/* Pages whose whole screen scrolls keep their header in place (sticky) with the same blur behind it, so content moving
+   up passes under a frosted header as on Home and Categories. The header keeps its own size and spacing. */
+.fk-glass-header.fk-glass-sticky { position: sticky; top: 0; left: auto; z-index: 40; }
+/* Sticky headers keep the width they had (the fixed header's 100% would widen headers that have side margins). Zero
+   specificity, so a page's own width still applies. */
+:where(.fk-glass-header.fk-glass-sticky) { width: auto; }
+/* Where the page's top space sits on the header's container, the header takes it over (pulled up by it and padded by
+   it), so at rest nothing moves and when it sticks the space above it stays and is frosted too. */
+@media (max-width: 1199px) {
+  .fk-glass-header.fk-glass-sticky--lift { margin-top: calc(-1 * var(--fk-header-top)); padding-top: var(--fk-header-top); }
+  /* The frost spans the screen, not just the header inside the page's side margins (pages are centred). */
+  .fk-glass-header.fk-glass-sticky::before { left: 50%; right: auto; width: 100vw; transform: translateX(-50%); }
+}
+/* On desktop these pages keep their own top space (not --fk-header-top), so each lift uses that page's value: keep in
+   step with ImportantContactsPage.css, AccessPermissionsPanel.css, MyProfile.css (.fk-help-shell),
+   EventsCalendarPage.css (24px padding plus the heading's 8px margin) and SearchPage.css. */
+@media (min-width: 1200px) {
+  .fk-glass-header.fk-glass-sticky--lift {
+    margin-top: calc(var(--fk-lift-own, 0px) - var(--fk-lift, 0px));
+    padding-top: var(--fk-lift, 0px);
+  }
+  .fk-ic-container .fk-glass-sticky--lift { --fk-lift: 24px; }
+  .fk-access-panel .fk-glass-sticky--lift { --fk-lift: calc(35px + env(safe-area-inset-top)); }
+  .fk-help-shell .fk-glass-sticky--lift { --fk-lift: max(18px, env(safe-area-inset-top)); }
+  .fk-events-content .fk-glass-sticky--lift { --fk-lift: 32px; --fk-lift-own: 8px; }
+  .fk-search-page .fk-glass-sticky--lift { --fk-lift: 46px; }
+}
+
 .fk-glass-header::before {
   content: "";
   position: absolute;

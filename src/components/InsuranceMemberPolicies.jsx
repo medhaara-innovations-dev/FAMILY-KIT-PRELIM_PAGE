@@ -7,6 +7,7 @@ import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 import { useReopenDocument } from "./documentReturn.js";
+import { RecordThumb } from "./InsurancePolicyList.jsx";
 
 const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
 const ICONS = { "Life Insurance": HeartPulse, "Health Insurance": HeartPlus, "Vehicle Insurance": Car };
@@ -45,8 +46,12 @@ export const insuranceTerms = {
  * policies: [{ id, type, company, plan, number, documents }] — one entry per policy; documents are its uploaded originals.
  */
 // onOpen: optional — called first when a row is tapped; returning true means it was handled and the viewer stays closed.
+// thumbnailCards: show each policy as the approved thumbnail card (its first page, initials until it loads; no arrow)
+// under plain type headings. Documents → Insurance and the Money lists (Bank Accounts, Saving Schemes, Money groups) turn
+// it on; the Card Wallet keeps the grouped rows. thumbnailPage: which page the thumbnails show ("blank", "tax" or "bank",
+// see thumbnailPagePick.mjs; Money only, as a trial); page 1 when not given.
 export default function InsuranceMemberPolicies({ name, policies, originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage,
-  terms = insuranceTerms, onOpen, viewerAction, footer = true }) { // footer: false hides Download / Share (e.g. encrypted cards)
+  terms = insuranceTerms, onOpen, viewerAction, footer = true, thumbnailCards = false, thumbnailPage = null }) { // footer: false hides Download / Share (e.g. encrypted cards)
   const { one, many, numberLabel, lineLabel: typeLabel, chipLabel: typeChip, rank: typeRank } = terms;
   const lowerOne = one.toLowerCase();
   const lowerMany = many.toLowerCase();
@@ -133,7 +138,7 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
     } finally { setBusy(false); }
   }
 
-  return <section className="fk-ins-member-page" aria-label={`${name} ${terms.section} ${lowerMany}`}>
+  return <section className={`fk-ins-member-page${thumbnailCards ? " fk-ins-member-page--cards" : ""}`} aria-label={`${name} ${terms.section} ${lowerMany}`}>
     {terms.nameBar !== false && <div className="fk-ins-member-name">
       <strong>{name}</strong>
       <span>{terms.total ? terms.total(policies) : plural(policies.length, one, many)}</span>
@@ -155,15 +160,16 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
           <h3>{typeLabel(value)}</h3>
           <span>{terms.groupTotal ? terms.groupTotal(list, value) : plural(list.length, one, many)}</span>
         </header>
-        {list.map((policy) => <button key={policy.id} type="button" className="fk-ins-policy"
+        {list.map((policy) => <button key={policy.id} type="button" className={`fk-ins-policy${thumbnailCards ? " fk-ins-policy--thumb" : ""}`}
           onClick={() => { if (!onOpen?.(policy)) setViewing(policy.documents[0].documentId); }}>
-          <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>
+          {thumbnailCards ? <RecordThumb item={policy.documents[0]} originalUrl={originalUrl} pagePick={thumbnailPage}>{terms.mark(policy)}</RecordThumb>
+            : <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>}
           <span className="fk-ins-policy-text">
             <strong>{policy.company}</strong>
             {policy.plan && <small>{policy.plan}</small>}
             {numberName(policy) && <small>{numberName(policy)}: <b>{masked(policy.number)}</b></small>}
           </span>
-          <ChevronRight size={18} aria-hidden="true" />
+          {!thumbnailCards && <ChevronRight size={18} aria-hidden="true" />}
         </button>)}
       </section>;
     })}

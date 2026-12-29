@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
+import { inkRatio, INK_PAGES, MIN_INK, PAGE_TEXT, TEXT_PAGES } from "./thumbnailPagePick.mjs";
 
-export default function useDocumentThumbnail(item, originalUrl, tile, firstPageOnly = false) {
+// The page each document's thumbnail settled on, kept only while the app is open.
+const chosenPages = new Map();
+
+/**
+ * pagePick (with firstPageOnly): "blank", "tax" or "bank" shows a PDF's first page with content, or its key page
+ * (thumbnailPagePick.mjs), instead of page 1.
+ */
+export default function useDocumentThumbnail(item, originalUrl, tile, firstPageOnly = false, pagePick = null) {
   const [preview, setPreview] = useState(null);
   const id = item.documentId;
   const { mime, contentType, fileName } = item;
@@ -44,8 +52,7 @@ export default function useDocumentThumbnail(item, originalUrl, tile, firstPageO
         const { info } = await pdf.getMetadata().catch(() => ({}));
         const imageBundle = info?.Subject === "FamilyKit captured images" ||
           (fileName === "Scanned document.pdf" && /pdf-lib/i.test(info?.Producer || ""));
-        for (let index = 1; index <= (imageBundle && !firstPageOnly ? count : 1); index += 1) {
-          if (controller.signal.aborted) return;
+        const renderPage = async (index) => {
           const page = await pdf.getPage(index);
           const dimensions = page.getViewport({ scale: 1 });
           const viewport = page.getViewport({ scale: Math.min(1, 600 / Math.max(dimensions.width, dimensions.height)) });
@@ -53,10 +60,47 @@ export default function useDocumentThumbnail(item, originalUrl, tile, firstPageO
           canvas.width = Math.ceil(viewport.width);
           canvas.height = Math.ceil(viewport.height);
           await page.render({ canvas, viewport }).promise;
-          const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
           page.cleanup();
-          if (!image || controller.signal.aborted) return;
+          return canvas;
+        };
+        const keep = async (canvas) => {
+          const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+          if (!image || controller.signal.aborted) return false;
           urls.push(URL.createObjectURL(image));
+          return true;
+        };
+        if (firstPageOnly && pagePick && count > 1) {
+          // The key page by its text (PDFs that have text), else the first page with content.
+          const key = `${id}:${item.updatedAt || ""}:${pagePick}`;
+          let index = chosenPages.get(key) || 0;
+          for (let number = 1; !index && PAGE_TEXT[pagePick] && number <= Math.min(count, TEXT_PAGES); number += 1) {
+            if (controller.signal.aborted) return;
+            const page = await pdf.getPage(number);
+            const content = await page.getTextContent().catch(() => ({ items: [] }));
+            page.cleanup();
+            if (PAGE_TEXT[pagePick].test(content.items.map(({ str }) => str).join(" "))) index = number;
+          }
+          let canvas = null;
+          if (index) canvas = await renderPage(index);
+          else {
+            let best = null;
+            for (let number = 1; number <= Math.min(count, INK_PAGES); number += 1) {
+              if (controller.signal.aborted) return;
+              const page = await renderPage(number);
+              const ink = inkRatio(page.getContext("2d").getImageData(0, 0, page.width, page.height).data, page.width, page.height);
+              if (!best || ink > best.ink) best = { number, canvas: page, ink };
+              if (ink >= MIN_INK) break;
+            }
+            index = best.number;
+            canvas = best.canvas;
+          }
+          chosenPages.set(key, index);
+          if (controller.signal.aborted || !(await keep(canvas))) return;
+        } else {
+          for (let index = 1; index <= (imageBundle && !firstPageOnly ? count : 1); index += 1) {
+            if (controller.signal.aborted) return;
+            if (!(await keep(await renderPage(index)))) return;
+          }
         }
         if (!controller.signal.aborted) setPreview({ urls: [...urls], count });
         return;
@@ -84,6 +128,6 @@ export default function useDocumentThumbnail(item, originalUrl, tile, firstPageO
       controller.abort();
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [id, firstPageOnly, mime, contentType, fileName, item.updatedAt]);
+  }, [id, firstPageOnly, pagePick, mime, contentType, fileName, item.updatedAt]);
   return preview;
 }

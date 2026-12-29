@@ -11,7 +11,7 @@ import { changePassphrase, createVault, decryptItem, unlockWithPassphrase } from
 import { onSessionChange, sessionKey, unlockSession } from "./vaultSession.js";
 
 export function Header({ title, subtitle, onBack, onLock, actions }) {
-  return <header className="fk-push-header fk-wallet-header">
+  return <header className="fk-push-header fk-wallet-header fk-glass-header fk-glass-sticky">
     <button type="button" aria-label="Back" onClick={onBack}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
     <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
     {actions}

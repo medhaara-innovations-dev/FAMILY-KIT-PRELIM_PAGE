@@ -1848,7 +1848,7 @@ export default function CategoriesPage() {
                   {sectionDocuments.filter((item) => item.reviewPending).map((item) =>
                     <ScannedDocumentCard key={item.documentId} item={item} profileName={profileLabel(item.memberId)} />)}
                 </>) : insuranceMemberOpen ? (<>
-                  <InsuranceMemberPolicies key={selectedFamily} policies={insuranceMemberPolicies} originalUrl={healthOriginalUrl}
+                  <InsuranceMemberPolicies key={selectedFamily} policies={insuranceMemberPolicies} originalUrl={healthOriginalUrl} thumbnailCards
                     name={selectedFamily === SELF_PROFILE_ID ? selfProfile?.yourName || "Me"
                       : familyFilters.find(({ id }) => id === selectedFamily)?.name || selectedLabel}
                     onProfile={openDocumentProfile} canManage={canManageDocument}

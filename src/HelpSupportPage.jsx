@@ -95,7 +95,7 @@ export default function HelpSupportPage() {
 
   return <main className="fk-help-page">
     <div className="fk-help-shell">
-      <header className="fk-help-header">
+      <header className="fk-help-header fk-glass-header fk-glass-sticky fk-glass-sticky--lift">
         <BackLink to={topic ? "/help-support" : "/my-profile"} aria-label={topic ? "Back to Help & Support" : "Back to Profile & Settings"}>
           <ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" />
         </BackLink>

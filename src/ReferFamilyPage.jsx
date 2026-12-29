@@ -33,7 +33,7 @@ export default function ReferFamilyPage() {
     catch (error) { if (error.name !== "AbortError") setMessage("Unable to open sharing."); }
   };
   return <main className="fk-referral-page">
-    <header className="fk-referral-header">
+    <header className="fk-referral-header fk-glass-header fk-glass-sticky">
       <BackLink to="/my-profile" aria-label="Back to Profile & Settings"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></BackLink>
       <h1>Refer a Family</h1><Link className="fk-referral-history-link" to="/refer-family/history" aria-label="Referral history"><History size={20} /></Link>
     </header>
@@ -50,5 +50,5 @@ export default function ReferFamilyPage() {
 }
 
 export function ReferFamilyHistoryPage() {
-  return <main className="fk-referral-page"><header className="fk-referral-header"><BackLink to="/refer-family" aria-label="Back to Refer a Family"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></BackLink><h1>Refer History</h1><span /></header><section className="fk-referral-history"><h2>Sent invitations</h2><p className="fk-referral-empty">Universal invitation links can be shared with anyone. Individual referrals and sign-ups are not currently tracked.</p></section></main>;
+  return <main className="fk-referral-page"><header className="fk-referral-header fk-glass-header fk-glass-sticky"><BackLink to="/refer-family" aria-label="Back to Refer a Family"><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></BackLink><h1>Refer History</h1><span /></header><section className="fk-referral-history"><h2>Sent invitations</h2><p className="fk-referral-empty">Universal invitation links can be shared with anyone. Individual referrals and sign-ups are not currently tracked.</p></section></main>;
 }

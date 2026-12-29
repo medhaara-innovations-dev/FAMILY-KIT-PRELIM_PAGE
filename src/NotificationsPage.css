@@ -38,3 +38,13 @@
 .fk-notif-nav-active .fk-notif-nav-icon { background:var(--notif-purple); color:white; }
 .fk-notif-center-add { display:grid; place-items:center; justify-self:center; width:48px; height:48px; padding:0; border:0; border-radius:50%; background:var(--notif-purple); color:white; box-shadow:0 3px 9px rgba(45,11,132,.25); cursor:pointer; }
 @media(max-width:390px) { .fk-notif-shell { padding-left:14px; padding-right:14px; } }
+
+/* Glass header: the page column scrolls and the header, tabs and Today row stay at the top (sticky), so cards move up
+   under them, frosted, as on Home. The column's top space moves into the sticky block so it sticks at the very top. */
+.fk-notif-page .fk-notif-shell { overflow-y: auto; padding-top: 0; scrollbar-width: none; }
+.fk-notif-page .fk-notif-shell::-webkit-scrollbar { display: none; }
+.fk-notif-page .fk-notif-fixed-top { padding-top: 45px; }
+.fk-notif-page .fk-notif-scroll { flex: 0 0 auto; min-height: auto; overflow: visible; }
+@media (max-width: 1199px) {
+  .fk-notif-page .fk-notif-fixed-top { padding-top: var(--fk-header-top); }
+}
