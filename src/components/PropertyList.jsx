@@ -46,7 +46,6 @@ function PropertyDocument({ item, originalUrl, onOpen }) {
       {item.documentDate && <small className="fk-prop-doc-date">{item.dateLabel}: <span>{formatEventDate(item.documentDate)}</span></small>}
       <small className="fk-prop-doc-file">{[fileType(item), pages && plural(pages, "Page", "Pages")].filter(Boolean).join(" · ")}</small>
     </span>
-    <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
   </article>;
 }
 

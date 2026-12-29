@@ -16,7 +16,7 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const formatOf = (item) => [item.mime, item.contentType, item.fileName].some((value) =>
   /(?:application\/pdf\b|\.pdf$)/i.test(value || "")) ? "PDF" : "IMG";
 
-function DocumentRow({ item, name, originalUrl, onOpen }) {
+function DocumentRow({ item, name, originalUrl, onOpen, arrow }) {
   const tile = useRef(null);
   const preview = useDocumentThumbnail(item, originalUrl, tile, true);
   const [broken, setBroken] = useState(false);
@@ -30,7 +30,7 @@ function DocumentRow({ item, name, originalUrl, onOpen }) {
       <strong>{name}</strong>
       <small>{[pages && plural(pages, "page", "pages"), formatOf(item)].filter(Boolean).join("  |  ")}</small>
     </span>
-    <ChevronRight size={18} aria-hidden="true" />
+    {arrow && <ChevronRight size={18} aria-hidden="true" />}
   </button>;
 }
 
@@ -38,8 +38,9 @@ function DocumentRow({ item, name, originalUrl, onOpen }) {
  * title: card heading; Icon: the asset's icon; facts: [[Icon, label, value, fullValue?]] — a fact with fullValue shows
  * value (masked) until its eye button is pressed; heading: the documents list heading; documentName(item) names each
  * paper; viewerSubtitle(item) subtitles the full-screen viewer, which is titled by title. Without facts the details card is hidden.
+ * thumbnailCards shows the documents as the approved thumbnail cards (no arrow; the whole card opens the document).
  */
-export default function AssetDetail({ title, Icon, facts, heading, documents, documentName, viewerSubtitle, accent,
+export default function AssetDetail({ title, Icon, facts, heading, documents, documentName, viewerSubtitle, accent, thumbnailCards,
   originalUrl, onProfile, onDelete, onManage, onManageRecords, canManage }) {
   const picker = useRef(null);
   const [shown, setShown] = useState([]);
@@ -100,7 +101,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
   }
 
 
-  return <section className="fk-vlist-detail" aria-label={title} style={accent ? { "--fk-section-accent": accent } : undefined}>
+  return <section className={`fk-vlist-detail${thumbnailCards ? " fk-vlist-detail--cards" : ""}`} aria-label={title} style={accent ? { "--fk-section-accent": accent } : undefined}>
     {facts?.length > 0 && <article className="fk-vlist-facts">
       <span className="fk-vlist-facts-image" aria-hidden="true"><Icon size={40} strokeWidth={1.5} /></span>
       <div>
@@ -124,7 +125,7 @@ export default function AssetDetail({ title, Icon, facts, heading, documents, do
       <span>{plural(documents.length, "Document", "Documents")}</span>
     </div>
     {documents.map((item) => <DocumentRow key={item.documentId} item={item} name={documentName(item)} originalUrl={originalUrl}
-      onOpen={() => setViewing(item.documentId)} />)}
+      arrow={!thumbnailCards} onOpen={() => setViewing(item.documentId)} />)}
 
     {documents.length > 0 && <div className="fk-edu-footer">
       <button type="button" className="fk-edu-secondary" onClick={() => start("download")}><Download size={17} aria-hidden="true" /> Download</button>

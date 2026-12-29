@@ -35,7 +35,6 @@ function DocumentRow({ item, originalUrl, onOpen, onPreview }) {
       <strong>{shortName(item)}</strong>
       <Meta item={item} count={count} />
     </span>
-    <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
   </button>;
 }
 

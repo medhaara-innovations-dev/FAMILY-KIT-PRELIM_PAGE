@@ -43,7 +43,7 @@ function paperCounts(rows) {
 
 // One product: its name in the page header, then its documents and Download / Share (no details card).
 function ProductDetail({ row, ...props }) {
-  return <AssetDetail title={row.title} Icon={Package} facts={null} heading="Product Documents"
+  return <AssetDetail title={row.title} Icon={Package} facts={null} heading="Product Documents" thumbnailCards
     documents={row.documents} documentName={documentName} viewerSubtitle={documentName} {...props} />;
 }
 

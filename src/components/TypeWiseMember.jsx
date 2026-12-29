@@ -126,7 +126,6 @@ export function TypeWiseMemberList({ rows, name, title, typeAccent, empty, onRes
           {row.pending ? <small className="fk-idt-extra">Review pending</small> : row.place && <small className="fk-tw-place">{row.place}</small>}
           {!row.pending && dateLine(row) && <small className="fk-idt-extra"><CalendarClock size={14} aria-hidden="true" />{dateLine(row)}</small>}
         </span>
-        <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
       </article>)}
     </div>}
     <RecordListActions rows={ready} viewing={viewing} onCloseViewer={() => setViewing(null)}

@@ -23,7 +23,7 @@ export default function VehicleDetail({ row, owner, documentName, ...props }) {
     [UserRound, licence ? "Holder" : "Owner", owner],
     [CalendarDays, "Reg. Date", date.length === 10 ? formatEventDate(date) : row.registrationDate],
   ];
-  return <AssetDetail title={row.company} Icon={Icon} facts={licence ? facts : null} heading={licence ? "Licence Documents" : "Vehicle Documents"}
+  return <AssetDetail title={row.company} Icon={Icon} facts={licence ? facts : null} heading={licence ? "Licence Documents" : "Vehicle Documents"} thumbnailCards
     documents={row.documents} documentName={documentName}
     viewerSubtitle={(item) => [documentName(item), maskedPlate(row.number)].filter(Boolean).join(" • ")} {...props} />;
 }
