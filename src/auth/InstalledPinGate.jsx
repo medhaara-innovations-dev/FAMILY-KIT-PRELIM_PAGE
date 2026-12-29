@@ -10,7 +10,7 @@ import { invitationReturnPath } from "../api/familyConnectionsApi.js";
 import "../InstalledAppLaunch.css";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 import pinIntroUrl from "../assets/images/familykit-pin-intro.mp4";
-import familyKitLogo from "../assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+import familyKitLogo from "../assets/images/familykit-logo.svg";
 
 export default function InstalledPinGate({ children }) {
   const location = useLocation();

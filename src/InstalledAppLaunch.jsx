@@ -48,10 +48,11 @@ function rememberTour() {
 function SplashLogo() {
   return (
     <svg className="fk-pwa-splash-logo" width="76" height="76" viewBox="0 0 192 192" aria-hidden="true">
-      <circle className="fk-pwa-logo-backdrop" cx="96" cy="96" r="89" fill="#fff" />
+      <rect className="fk-pwa-logo-backdrop" x="4" y="4" width="184" height="184" rx="42" fill="#EBE6F7" />
       <g className="fk-pwa-logo-case" fill="#160879">
-        <path d="M65 50v-4a16 16 0 0 1 16-16h30a16 16 0 0 1 16 16v4h-8v-4a8 8 0 0 0-8-8H81a8 8 0 0 0-8 8v4z" />
-        <path d="M40 68c3-10 10-16 20-16h72c10 0 17 6 20 16zM42 72h108a11 11 0 0 1 11 11v45a31 31 0 0 1-31 31H62a31 31 0 0 1-31-31V83a11 11 0 0 1 11-11z" />
+        <path d="M62 56V46a14 14 0 0 1 14-14h40a14 14 0 0 1 14 14v10h-12v-8a4 4 0 0 0-4-4H78a4 4 0 0 0-4 4v8z" />
+        <path d="M31 75v-2a21 21 0 0 1 21-21h88a21 21 0 0 1 21 21v2h-46c-3.5 0-5 5-9 5h-20c-4 0-5.5-5-9-5z" />
+        <path d="M34 78h42.6c3.6 0 5.4 5 9.4 5h20c4 0 5.8-5 9.4-5H158v60a22 22 0 0 1-22 22H56a22 22 0 0 1-22-22z" />
       </g>
       <g className="fk-pwa-logo-person fk-pwa-logo-left" fill="#fff">
         <circle cx="72" cy="96" r="10" />

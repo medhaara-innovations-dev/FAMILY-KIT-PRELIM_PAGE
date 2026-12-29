@@ -33,3 +33,28 @@
 .fk-idt-extra svg { flex: none; color: var(--fk-primary); }
 .fk-idt-extra.is-expired, .fk-idt-extra.is-expired svg, .fk-idt-error { color: #b42318; }
 .fk-idt-error { font: 600 11px/1.3 Mulish, sans-serif; }
+
+/* Identity & Personal list card (approved design): lavender card with a white hairline, a soft shadow and a glass
+   sheen (a faint top highlight and a light top-to-bottom tint, no blur), a framed thumbnail that fills the card's
+   height with 5px on every side, a divider, and the eye button in the bottom-right corner. Tapping anywhere opens the document,
+   so there is no arrow. Scoped to this list; other sections reuse .fk-idt-row with their own look. */
+.fk-idt-page .fk-edu-list { gap: 8px; }
+.fk-idt-page .fk-edu-row.fk-idt-row {
+  grid-template-columns: 60px minmax(0, 1fr); gap: 5px; min-height: 62px; padding: 4px;
+  border: 1px solid #fff; border-radius: 8px; background: linear-gradient(180deg, #f6f3fc, #f2effa);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), -1px 4px 12px rgb(45 11 132 / 5%);
+}
+.fk-idt-page .fk-idt-row .fk-edu-thumb {
+  align-self: stretch; width: 60px; height: auto; min-height: 52px;
+  border: 1.5px solid #c4adff; border-radius: 6px; background: #fff;
+}
+.fk-idt-page .fk-idt-row .fk-idt-text {
+  align-self: stretch; align-content: center; padding: 6px 0 6px 10px;
+  border-left: 1px solid color-mix(in srgb, #4d485a 22%, transparent);
+}
+.fk-idt-page .fk-idt-row .fk-idt-eye {
+  position: absolute; right: 7px; bottom: 7px; z-index: 2; width: 28px; height: 28px;
+  background: #fff; box-shadow: 0 1px 4px rgb(45 11 132 / 8%);
+}
+/* The last line keeps clear of the eye button. */
+.fk-idt-page .fk-idt-text:has(.fk-idt-eye) :is(.fk-idt-number, .fk-idt-extra, .fk-idt-error) { padding-right: 36px; }

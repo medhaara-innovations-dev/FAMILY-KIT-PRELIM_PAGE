@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CalendarClock, ChevronRight, Eye, EyeOff, FileText } from "lucide-react";
+import { CalendarClock, Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { formatEventDate } from "../eventDates.js";
@@ -73,7 +73,6 @@ function IdentityRow({ row, type, title, originalUrl, onOpen }) {
       {row.expiry && <small className={`fk-idt-extra${row.expiry.expired ? " is-expired" : ""}`}>
         <CalendarClock size={14} aria-hidden="true" />{row.expiry.expired ? "Expired on" : "Valid till"} {formatEventDate(row.expiry.date)}</small>}
     </span>
-    <ChevronRight size={20} aria-hidden="true" className="fk-edu-row-arrow" />
   </article>;
 }
 

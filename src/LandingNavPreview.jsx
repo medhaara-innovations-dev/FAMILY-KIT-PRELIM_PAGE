@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Menu, Sparkles, X } from "lucide-react";
-import familyKitLogo from "./assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+import familyKitLogo from "./assets/images/familykit-logo.svg";
 import LandingHeroPreview from "./LandingHeroPreview.jsx";
 import LandingWhyPreview from "./LandingWhyPreview.jsx";
 import LandingHowPreview from "./LandingHowPreview.jsx";

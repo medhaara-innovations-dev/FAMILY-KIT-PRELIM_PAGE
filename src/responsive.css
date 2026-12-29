@@ -216,6 +216,7 @@ h2.fk-cat-grid-heading {
     flex-direction: row;
     justify-content: flex-start;
     gap: .5rem;
+    padding-block: 3px;
     padding-inline: .75rem;
     border-radius: 12px;
     color: #4d485a;
@@ -499,4 +500,68 @@ h2.fk-cat-grid-heading {
   from { scale: .88; }
   65% { scale: 1.07; }
   to { scale: 1; }
+}
+
+/* Page header top space: one value for every signed-in screen on phones (12px) and tablets (20px), measured from
+   the top of the screen (below the status bar) to the header's first row. Desktop keeps its left-panel layout.
+   --fk-header-gap is used where the page or fixed header already sits below the safe area; --fk-header-top adds
+   the safe area for pages that do not. Fixed-height headers shrink by twice the saved space so the row stays centred. */
+@media (max-width: 1199px) {
+  :root {
+    --fk-header-gap: 12px;
+    --fk-header-top: calc(var(--fk-header-gap) + var(--fk-safe-top));
+  }
+
+  /* Home: the fixed header and the content under it move up together. */
+  .fk-dash-sticky-top,
+  .fk-dash-container { padding-top: var(--fk-header-gap); }
+
+  /* My Family: fixed header; the list keeps its gap below it. */
+  .fk-family-page .fk-family-header {
+    padding-top: calc(var(--fk-header-gap) - 2px);
+    min-height: calc(var(--fk-header-gap) + 56px);
+  }
+  .fk-family-page .fk-family-main { padding-top: calc(var(--fk-header-gap) + 71px); }
+
+  /* Fixed-height headers: Add Member, member profiles, Profile & Settings, Diary editor, Refer Family. */
+  .fk-add-page { --fk-fixed-header-height: calc(2 * var(--fk-header-gap) + 37px); }
+  .fk-profile-page,
+  .fk-my-profile-page { --fk-fixed-header-height: calc(2 * var(--fk-header-gap) + 36px); }
+  .diary-editor-topbar,
+  .fk-referral-header { height: calc(2 * var(--fk-header-gap) + 36px); }
+  .diary-editor-topbar { flex-basis: calc(2 * var(--fk-header-gap) + 36px); }
+
+  /* Padded headers. */
+  .fk-cat-header,
+  .bank-page .fk-cat-header,
+  .fk-access-panel,
+  .fk-push-header,
+  .fk-help-shell,
+  .fk-events-content,
+  .diary-topbar,
+  .fk-notes-header,
+  .fk-note-editor-header,
+  .fk-note-details-header,
+  .fk-ss-shell,
+  .fk-notif-shell,
+  .fk-ic-container,
+  .fk-search-page,
+  .fk-voice-page { padding-top: var(--fk-header-top); }
+  .fk-events-heading { margin-top: 0; }
+}
+
+/* From 601px My Family uses its larger title, which sits 1px lower in the row. */
+@media (min-width: 601px) and (max-width: 1199px) {
+  .fk-family-page .fk-family-header {
+    padding-top: calc(var(--fk-header-gap) - 3px);
+    min-height: calc(var(--fk-header-gap) + 45px);
+  }
+  .fk-family-page .fk-family-main { padding-top: calc(var(--fk-header-gap) + 63px); }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root { --fk-header-gap: 20px; }
+
+  .fk-dash-sticky-top,
+  .fk-cat-top { padding-top: 0; }
 }

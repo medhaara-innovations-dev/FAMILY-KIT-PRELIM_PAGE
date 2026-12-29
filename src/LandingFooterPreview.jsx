@@ -1,5 +1,5 @@
 import { FaXTwitter } from "react-icons/fa6";
-import familyKitLogo from "./assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+import familyKitLogo from "./assets/images/familykit-logo.svg";
 import { FacebookLogo, InstagramLogo, LinkedInLogo } from "./components/ReferenceIcons.jsx";
 import "./LandingFooterPreview.css";
 

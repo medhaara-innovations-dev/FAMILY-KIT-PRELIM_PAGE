@@ -73,7 +73,7 @@ import {
 import { CameraIcon, FacebookLogo, InstagramLogo, LinkedInLogo } from "./components/ReferenceIcons.jsx";
 import earlyAccessPhone from "./assets/images/iPhone 16 Pro.png";
 
-import familyKitLogo from "./assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+import familyKitLogo from "./assets/images/familykit-logo.svg";
 import familyImage from "./assets/images/Smiling Family with Purple Tablet.png";
 import problemImage from "./assets/images/Problem.png";
 

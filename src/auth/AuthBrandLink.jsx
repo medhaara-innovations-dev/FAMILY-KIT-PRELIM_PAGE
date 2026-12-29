@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import familyKitLogo from "../assets/images/6be23a39-2441-4cce-a9c9-073707f549ff.png";
+import familyKitLogo from "../assets/images/familykit-logo.svg";
 
 export default function AuthBrandLink({ className = "" }) {
   return (

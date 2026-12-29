@@ -98,8 +98,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
         onClick={() => navigate("/categories")} aria-current={active === "category" ? "page" : undefined}>
         <span className="fk-family-nav-icon"><CategoriesIcon size={20} /></span><span>Category</span>
       </button>
-      <button type="button" className="fk-family-nav-item" disabled aria-label="Pay and Renew unavailable">
-        <span className="fk-family-nav-icon"><CreditCard size={20} strokeWidth={1.8} /></span><span>Pay & Renew</span>
+      <button type="button" className="fk-family-nav-item" disabled aria-label="Pay Bills unavailable">
+        <span className="fk-family-nav-icon"><CreditCard size={20} strokeWidth={1.8} /></span><span>Pay Bills</span>
       </button>
     </nav>}
     {resumeError && draftId && <div role="alert">
