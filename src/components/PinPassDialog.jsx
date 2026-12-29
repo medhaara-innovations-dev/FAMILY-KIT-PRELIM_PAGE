@@ -1,28 +1,54 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ShieldCheck, X } from "lucide-react";
 import { authenticatedFetch } from "../auth/sessionManager.js";
 import { PIN_REQUIRED_EVENT, setPinPass } from "../auth/pinPass.js";
+import UnlockPinBoxes, { emptyPin } from "../auth/UnlockPinBoxes.jsx";
 import "./DocumentUploadDialog.css";
 
 const STEP_UP_URL = "https://ephbw57m20.execute-api.ap-south-1.amazonaws.com/pin/step-up";
+const PAUSED_MESSAGE = "Too many wrong attempts. PIN entry is paused for 15 minutes.";
+// When PIN entry is paused (milliseconds), in memory only; the PIN service enforces it.
+let pausedUntil = 0;
+const pausedNow = () => pausedUntil > Date.now();
+const pausedText = (until) => `${PAUSED_MESSAGE} Try again after ${new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
 
 /**
  * Asks for the FamilyKit PIN before a Protected original (bank, saving scheme
- * or identity document) opens. Mounted once at the app root.
+ * or identity document) opens. Mounted once at the app root. The PIN is typed into
+ * four digit boxes, the same as the lock screen; a wrong PIN clears them. The PIN service
+ * pauses PIN entry for 15 minutes after 5 wrong PINs (PIN_LOCKED with lockedUntil); the
+ * boxes stay disabled until then, also when the dialog is opened again. Forgot PIN?
+ * cancels the document and opens the Forgot PIN page, like Change PIN does.
  */
 export default function PinPassDialog() {
+  const navigate = useNavigate();
   const dialog = useRef(null);
   const finish = useRef(null);
-  const [pin, setPin] = useState("");
+  const [digits, setDigits] = useState(emptyPin);
+  // A new key remounts the boxes, which focuses the first one (on opening and after a wrong PIN).
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pin = digits.join("");
+
+  // Enable the boxes again when the pause ends.
+  useEffect(() => {
+    if (!paused) return undefined;
+    const timer = window.setTimeout(() => { setPaused(false); setError(""); setAttempt(value => value + 1); },
+      Math.max(0, pausedUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [paused]);
 
   useEffect(() => {
     window.__familykitPinDialogMounted = true;
     const open = event => {
       finish.current = event.detail.finish;
-      setPin(""); setError("");
+      setDigits(emptyPin());
+      setPaused(pausedNow()); setError(pausedNow() ? pausedText(pausedUntil) : "");
       if (!dialog.current.open) dialog.current.showModal();
+      setAttempt(value => value + 1);
     };
     window.addEventListener(PIN_REQUIRED_EVENT, open);
     return () => { window.removeEventListener(PIN_REQUIRED_EVENT, open); window.__familykitPinDialogMounted = false; };
@@ -30,7 +56,7 @@ export default function PinPassDialog() {
 
   function close(ok) {
     if (dialog.current?.open) dialog.current.close();
-    setPin("");
+    setDigits(emptyPin());
     const done = finish.current;
     finish.current = null;
     done?.(ok);
@@ -45,7 +71,17 @@ export default function PinPassDialog() {
         method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { setPin(""); setError(data.message || "Incorrect FamilyKit PIN."); return; }
+      if (!response.ok) {
+        setDigits(emptyPin()); setAttempt(value => value + 1);
+        if (data.code === "PIN_LOCKED" && Number(data.lockedUntil) * 1000 > Date.now()) {
+          pausedUntil = Number(data.lockedUntil) * 1000;
+          setPaused(true);
+          setError(pausedText(pausedUntil));
+        } else if (response.status === 403) setError("Incorrect PIN.");
+        else setError("Could not check your PIN. Please try again.");
+        return;
+      }
+      pausedUntil = 0;
       setPinPass(data);
       close(true);
     } catch {
@@ -59,13 +95,15 @@ export default function PinPassDialog() {
     onCancel={event => { event.preventDefault(); close(false); }}>
     <button type="button" className="fk-document-close" aria-label="Close" onClick={() => close(false)}><X size={20} aria-hidden="true" /></button>
     <h2 id="fk-pin-pass-title"><ShieldCheck size={20} aria-hidden="true" /> Enter your FamilyKit PIN</h2>
-    <p>This is a protected document. Enter your PIN to open it. You won’t be asked again for 5 minutes.</p>
     <form onSubmit={submit}>
-      <input type="password" inputMode="numeric" autoComplete="off" maxLength={4} aria-label="FamilyKit PIN" autoFocus
-        value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
-        style={{ padding: 10, border: "1px solid #e0d3fa", borderRadius: 10, font: "600 20px/1.2 Poppins, sans-serif", letterSpacing: ".5em", textAlign: "center" }} />
+      <div className="fk-pin-pass-boxes">
+        <UnlockPinBoxes key={attempt} id="fk-pin-pass-title" digits={digits} disabled={busy || paused} label="FamilyKit PIN"
+          onChange={next => { setDigits(next); setError(""); }} />
+      </div>
       {error && <p role="alert">{error}</p>}
-      <button className="fk-document-primary" disabled={busy || pin.length !== 4}>{busy ? "Checking…" : "Open document"}</button>
+      <button className="fk-document-primary" disabled={busy || paused || pin.length !== 4}>{busy ? "Checking…" : "Open document"}</button>
+      <button type="button" className="fk-pin-pass-forgot" disabled={busy}
+        onClick={() => { close(false); navigate("/forgot-pin"); }}>Forgot PIN?</button>
     </form>
   </dialog>;
 }

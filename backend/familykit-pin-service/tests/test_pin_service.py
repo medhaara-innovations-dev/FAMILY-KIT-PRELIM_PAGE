@@ -64,7 +64,8 @@ class AccountLockoutTests(unittest.TestCase):
         self.assertTrue(fn.verify_pin_with_lockout("user-1", "1234", now=1000))
         self.assertNotIn("failedPinAttempts", self.table.items["user-1"])
 
-    def test_ten_wrong_pins_lock_account_across_sessions(self):
+    def test_five_wrong_pins_lock_account_across_sessions(self):
+        self.assertEqual(fn.ACCOUNT_MAX_FAILED_PINS, 5)
         for _ in range(fn.ACCOUNT_MAX_FAILED_PINS):
             self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=1000))
         self.assertEqual(self.table.items["user-1"]["pinLockedUntil"], 1000 + fn.ACCOUNT_LOCK_SECONDS)
@@ -81,6 +82,38 @@ class AccountLockoutTests(unittest.TestCase):
         self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=2000))
         self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 1)
         self.assertNotIn("pinLockedUntil", self.table.items["user-1"])
+
+    def test_one_to_four_wrong_pins_reset_after_fifteen_quiet_minutes(self):
+        window = fn.FAILED_PIN_WINDOW_SECONDS
+        for misses in range(1, fn.ACCOUNT_MAX_FAILED_PINS):
+            self.table.items["user-1"] = make_pin_record("1234")
+            for _ in range(misses):
+                self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=1000))
+            self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], misses)
+            self.assertEqual(self.table.items["user-1"]["lastFailedPinAt"], 1000)
+            # 15 minutes and a second later the next wrong PIN is counted as the first.
+            self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=1000 + window + 1))
+            self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 1)
+            self.assertNotIn("pinLockedUntil", self.table.items["user-1"])
+
+    def test_wrong_pins_within_fifteen_minutes_keep_counting(self):
+        window = fn.FAILED_PIN_WINDOW_SECONDS
+        for step in range(4):
+            self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=1000 + step * (window - 60)))
+        self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 4)
+        self.assertEqual(fn.check_pin_with_lockout("user-1", "0000", now=1000 + 4 * (window - 60))[0], "locked")
+        self.assertNotIn("lastFailedPinAt", self.table.items["user-1"])
+
+    def test_correct_pin_after_quiet_period_succeeds_and_clears(self):
+        self.table.items["user-1"].update(failedPinAttempts=4, lastFailedPinAt=1000)
+        self.assertTrue(fn.verify_pin_with_lockout("user-1", "1234", now=1000 + fn.FAILED_PIN_WINDOW_SECONDS + 1))
+        self.assertNotIn("failedPinAttempts", self.table.items["user-1"])
+        self.assertNotIn("lastFailedPinAt", self.table.items["user-1"])
+
+    def test_count_saved_without_time_starts_again(self):
+        self.table.items["user-1"]["failedPinAttempts"] = 4
+        self.assertFalse(fn.verify_pin_with_lockout("user-1", "0000", now=5000))
+        self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 1)
 
     def test_malformed_pin_counts_as_failure(self):
         self.assertFalse(fn.verify_pin_with_lockout("user-1", "12ab", now=1000))
@@ -178,8 +211,28 @@ class StepUpTests(unittest.TestCase):
     def test_wrong_pin_counts_toward_lockout(self):
         result = self.call({"pin": "9999"})
         self.assertEqual(result["statusCode"], 403)
+        self.assertEqual(json.loads(result["body"])["code"], "PIN_INCORRECT")
         self.assertEqual(self.table.items["user-1"]["failedPinAttempts"], 1)
         self.issue.assert_not_called()
+
+    def test_fifth_wrong_pin_pauses_entry_for_fifteen_minutes(self):
+        for _ in range(4):
+            self.assertEqual(self.call({"pin": "9999"})["statusCode"], 403)
+        result = self.call({"pin": "9999"})
+        body = json.loads(result["body"])
+        self.assertEqual(result["statusCode"], 429)
+        self.assertEqual(body["code"], "PIN_LOCKED")
+        self.assertEqual(body["lockedUntil"], self.table.items["user-1"]["pinLockedUntil"])
+        # While paused, even the correct PIN is refused with the same answer and no pass.
+        again = self.call({"pin": "1234"})
+        self.assertEqual(again["statusCode"], 429)
+        self.assertEqual(json.loads(again["body"])["lockedUntil"], body["lockedUntil"])
+        self.issue.assert_not_called()
+
+    def test_check_pin_reports_reason(self):
+        self.assertEqual(fn.check_pin_with_lockout("user-1", "1234", now=1000), ("ok", 0))
+        self.assertEqual(fn.check_pin_with_lockout("user-1", "0000", now=1000), ("wrong", 0))
+        self.assertEqual(fn.check_pin_with_lockout("missing", "1234", now=1000), ("wrong", 0))
 
     def test_unauthenticated_and_malformed(self):
         self.assertEqual(self.call({"pin": "1234"}, sub=None)["statusCode"], 401)

@@ -38,9 +38,12 @@ cognito = boto3.client("cognito-idp")
 PBKDF2_ITERATIONS = 600_000
 MAX_PIN_ATTEMPTS = 5
 
-# Account-level lockout across all login sessions (FK-SEC-003).
-ACCOUNT_MAX_FAILED_PINS = 10
+# Account-level lockout across all login sessions and the document PIN check (FK-SEC-003).
+ACCOUNT_MAX_FAILED_PINS = 5
 ACCOUNT_LOCK_SECONDS = 15 * 60
+# Wrong PINs count toward the limit only while each is within 15 minutes of the
+# previous one (lastFailedPinAt); after a quiet 15 minutes the count starts again.
+FAILED_PIN_WINDOW_SECONDS = 15 * 60
 
 
 # =========================================================
@@ -452,17 +455,29 @@ def verify_pin_with_lockout(user_id, pin, now=None):
     Verify a login PIN while enforcing an account-wide limit.
 
     After ACCOUNT_MAX_FAILED_PINS consecutive wrong PINs (in any number of
-    sessions) the account rejects every PIN, including the correct one,
-    for ACCOUNT_LOCK_SECONDS. A correct PIN resets the counter.
+    sessions), each within FAILED_PIN_WINDOW_SECONDS of the previous one, the
+    account rejects every PIN, including the correct one, for
+    ACCOUNT_LOCK_SECONDS. A correct PIN, or 15 minutes without a wrong PIN,
+    resets the counter.
+    """
+    return check_pin_with_lockout(user_id, pin, now)[0] == "ok"
+
+
+def check_pin_with_lockout(user_id, pin, now=None):
+    """
+    verify_pin_with_lockout with the reason: ("ok", 0), ("wrong", 0), or
+    ("locked", locked_until) when PIN entry is paused, including the wrong
+    PIN that starts the pause. Sign-in only uses the yes/no answer.
     """
     if not user_id:
-        return False
+        return "wrong", 0
     now = int(time() if now is None else now)
     item = table.get_item(Key={"userId": user_id}, ConsistentRead=True).get("Item")
     if not item:
-        return False
-    if int(item.get("pinLockedUntil", 0)) > now:
-        return False
+        return "wrong", 0
+    locked_until = int(item.get("pinLockedUntil", 0))
+    if locked_until > now:
+        return "locked", locked_until
 
     try:
         validate_pin(pin)
@@ -471,33 +486,37 @@ def verify_pin_with_lockout(user_id, pin, now=None):
         correct = False
 
     if correct:
-        if item.get("failedPinAttempts") or item.get("pinLockedUntil"):
+        if item.get("failedPinAttempts") or item.get("pinLockedUntil") or item.get("lastFailedPinAt"):
             table.update_item(
                 Key={"userId": user_id},
-                UpdateExpression="REMOVE failedPinAttempts, pinLockedUntil",
+                UpdateExpression="REMOVE failedPinAttempts, pinLockedUntil, lastFailedPinAt",
                 ConditionExpression="attribute_exists(userId)",
             )
-        return True
+        return "ok", 0
 
-    # Restart the count after an expired lock.
+    # Restart the count after an expired lock, or when the previous wrong PIN is more than
+    # 15 minutes old (a count saved before lastFailedPinAt existed also starts again).
     lock_expired = 0 < int(item.get("pinLockedUntil", 0)) <= now
-    previous = 0 if lock_expired else int(item.get("failedPinAttempts", 0))
+    last_failed = int(item.get("lastFailedPinAt", 0))
+    stale = now - last_failed > FAILED_PIN_WINDOW_SECONDS
+    previous = 0 if lock_expired or stale else int(item.get("failedPinAttempts", 0))
     failures = previous + 1
     if failures >= ACCOUNT_MAX_FAILED_PINS:
         table.update_item(
             Key={"userId": user_id},
-            UpdateExpression="SET failedPinAttempts = :zero, pinLockedUntil = :until",
+            UpdateExpression="SET failedPinAttempts = :zero, pinLockedUntil = :until REMOVE lastFailedPinAt",
             ConditionExpression="attribute_exists(userId)",
             ExpressionAttributeValues={":zero": 0, ":until": now + ACCOUNT_LOCK_SECONDS},
         )
+        return "locked", now + ACCOUNT_LOCK_SECONDS
     else:
         table.update_item(
             Key={"userId": user_id},
-            UpdateExpression="SET failedPinAttempts = :count REMOVE pinLockedUntil",
+            UpdateExpression="SET failedPinAttempts = :count, lastFailedPinAt = :now REMOVE pinLockedUntil",
             ConditionExpression="attribute_exists(userId)",
-            ExpressionAttributeValues={":count": failures},
+            ExpressionAttributeValues={":count": failures, ":now": now},
         )
-    return False
+    return "wrong", 0
 
 
 # =========================================================
@@ -561,9 +580,13 @@ def handle_step_up_api(event):
         pin = json.loads(event.get("body") or "{}").get("pin")
     except (TypeError, ValueError):
         pin = None
-    if not isinstance(pin, str) or not verify_pin_with_lockout(user_id, pin):
-        # Same answer for a wrong PIN and a locked account, like sign-in.
-        return api_response(403, {"success": False, "message": "Incorrect FamilyKit PIN. After 10 wrong attempts, PIN entry is paused for 15 minutes."})
+    result, locked_until = check_pin_with_lockout(user_id, pin) if isinstance(pin, str) else ("wrong", 0)
+    if result == "locked":
+        # The signed-in user is told PIN entry is paused (sign-in keeps one answer for both).
+        return api_response(429, {"success": False, "code": "PIN_LOCKED", "lockedUntil": locked_until,
+                                  "message": "Too many wrong attempts. PIN entry is paused for 15 minutes."})
+    if result != "ok":
+        return api_response(403, {"success": False, "code": "PIN_INCORRECT", "message": "Incorrect PIN."})
     return api_response(200, {"success": True, **protected_access.issue_token(user_id)})
 
 
@@ -1382,7 +1405,7 @@ def handle_reset_pin(event):
             {"Update": {
                 "TableName": TABLE_NAME,
                 "Key": {"userId": {"S": record["userId"]}},
-                "UpdateExpression": "SET pinHash = :pin, salt = :salt, iterations = :iterations, updatedAt = :updated REMOVE failedPinAttempts, pinLockedUntil",
+                "UpdateExpression": "SET pinHash = :pin, salt = :salt, iterations = :iterations, updatedAt = :updated REMOVE failedPinAttempts, pinLockedUntil, lastFailedPinAt",
                 "ConditionExpression": "attribute_exists(userId)",
                 "ExpressionAttributeValues": {
                     ":pin": {"S": pin_hash}, ":salt": {"S": salt.hex()},

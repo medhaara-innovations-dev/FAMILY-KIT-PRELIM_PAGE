@@ -485,3 +485,22 @@
   border-color: var(--fk-primary);
   background: var(--lavender);
 }
+
+/* PIN pass dialog: the FamilyKit PIN in four digit boxes, like the lock screen. */
+.fk-document-dialog .fk-pin-pass-boxes .login-pin-boxes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 4px 0 0;
+}
+.fk-document-dialog .fk-pin-pass-boxes .login-pin-box {
+  width: 100%; height: 56px; min-width: 0; padding: 0; box-sizing: border-box;
+  border: 1px solid #e0d3fa; border-radius: 12px; background: #fff; color: #2d0b84;
+  font: 600 22px/1 Poppins, sans-serif; text-align: center; aspect-ratio: auto;
+}
+.fk-document-dialog .fk-pin-pass-boxes .login-pin-box:focus {
+  outline: none; border-color: #7d59c6; box-shadow: 0 0 0 2px rgba(125, 89, 198, .12);
+}
+.fk-document-dialog .fk-pin-pass-boxes .login-pin-box:disabled { opacity: .6; }
+.fk-document-dialog .fk-pin-pass-forgot {
+  justify-self: center; padding: 6px 10px; border: 0; background: none; color: #2d0b84;
+  font: 500 14px/1.4 Poppins, sans-serif; text-decoration: underline; cursor: pointer;
+}
+.fk-document-dialog .fk-pin-pass-forgot:disabled { opacity: .55; cursor: not-allowed; }
