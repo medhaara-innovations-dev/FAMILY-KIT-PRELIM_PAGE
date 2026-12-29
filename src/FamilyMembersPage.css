@@ -631,8 +631,16 @@
 @media (min-width: 768px) {
   .fk-family-bottom-nav { max-width: 560px; left: 50%; right: auto; transform: translateX(-50%); }
 }
+/* Thumbnail lists: the navigation slides away while the list scrolls down (FamilyBottomNav). */
+@media (max-width: 1199px) {
+  .fk-family-bottom-nav { transition: transform 200ms ease; }
+  .fk-family-bottom-nav.is-scrolled-away { transform: translateY(calc(100% + 16px)); }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .fk-family-bottom-nav.is-scrolled-away { transform: translate(-50%, calc(100% + 16px)); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .fk-family-nav-icon, .fk-family-nav-item, .fk-family-bottom-add { transition: none; }
+  .fk-family-nav-icon, .fk-family-nav-item, .fk-family-bottom-add, .fk-family-bottom-nav { transition: none; }
 }
 
 .fk-family-invitation-page { padding: 24px; }

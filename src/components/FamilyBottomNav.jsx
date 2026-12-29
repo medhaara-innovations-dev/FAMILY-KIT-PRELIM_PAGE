@@ -22,6 +22,7 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
   const [bloodCertificate, setBloodCertificate] = useState(null);
   const [initialImages, setInitialImages] = useState(null);
   const navRef = useRef(null);
+  const [scrolledAway, setScrolledAway] = useState(false);
   // Screens that pin actions above the navigation read its real height (labels can wrap; safe areas vary).
   useLayoutEffect(() => {
     const root = document.documentElement.style;
@@ -33,6 +34,32 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
     observer.observe(nav);
     return () => { observer.disconnect(); root.removeProperty("--fk-bottom-nav-height"); };
   }, [hideNavigation]);
+  // On screens with the Download / Share bar (thumbnail lists), the navigation slides away while the list scrolls
+  // down and returns on a scroll up, at the top, and near the end of the list. Desktop keeps its left panel.
+  useEffect(() => {
+    if (hideNavigation) return undefined;
+    const last = new WeakMap();
+    let travel = 0;
+    const onScroll = (event) => {
+      const list = event.target;
+      if (!(list instanceof Element) || !list.querySelector(".fk-edu-footer") || window.matchMedia("(min-width: 1200px)").matches) return;
+      const y = list.scrollTop;
+      const dy = y - (last.get(list) ?? y);
+      last.set(list, y);
+      const nearEnd = y + list.clientHeight >= list.scrollHeight - (navRef.current?.offsetHeight || 0) - 2;
+      if (y <= 0 || nearEnd) { travel = 0; setScrolledAway(false); return; }
+      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
+      if (travel > 12) setScrolledAway(true);
+      else if (travel < -12) setScrolledAway(false);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, [hideNavigation]);
+  useEffect(() => { setScrolledAway(false); }, [location.pathname, location.search]);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-fk-nav-away", scrolledAway);
+    return () => document.documentElement.removeAttribute("data-fk-nav-away");
+  }, [scrolledAway]);
   const openUpload = (event) => {
     setReplacement(event?.detail?.replacement || null);
     setSuggestedAsset(event?.detail?.suggestedAsset || null);
@@ -75,7 +102,8 @@ export default function FamilyBottomNav({ active = "family", hideNavigation = fa
 
   return (
     <>
-    {!hideNavigation && <nav ref={navRef} className="fk-family-bottom-nav" aria-label="Main navigation">
+    {!hideNavigation && <nav ref={navRef} className={`fk-family-bottom-nav${scrolledAway ? " is-scrolled-away" : ""}`}
+      aria-label="Main navigation" onFocus={() => setScrolledAway(false)}>
       <div className="fk-desktop-nav-header">
         <strong>FamilyKit</strong>
         <button type="button" onClick={openUpload} aria-label="Add document">

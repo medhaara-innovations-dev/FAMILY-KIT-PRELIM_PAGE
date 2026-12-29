@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
-import { CalendarClock, Eye, EyeOff, FileText } from "lucide-react";
+import { Eye, EyeOff, FileText } from "lucide-react";
 import { scannerRequest } from "../api/documentScannerApi.js";
 import { dependentProfileAction } from "../api/familyConnectionsApi.js";
-import { formatEventDate } from "../eventDates.js";
 import RecordListActions from "./RecordListActions.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
@@ -70,8 +69,6 @@ function IdentityRow({ row, type, title, originalUrl, onOpen }) {
         </span>
       </span>
       {row.pending ? <small className="fk-idt-extra">Review pending</small> : <NumberLine row={row} type={type} />}
-      {row.expiry && <small className={`fk-idt-extra${row.expiry.expired ? " is-expired" : ""}`}>
-        <CalendarClock size={14} aria-hidden="true" />{row.expiry.expired ? "Expired on" : "Valid till"} {formatEventDate(row.expiry.date)}</small>}
     </span>
   </article>;
 }
