@@ -33,6 +33,8 @@ export default function BankSummary({ accounts, profiles, onSelectMember, onSele
   const unassigned = accounts.filter((account) => !people.some(({ id }) => owns(account, id)));
   const cards = unassigned.length ? [...members, { profile: null, accounts: unassigned }] : members;
   const membersText = plural(members.length, "Member", "Members");
+  // A part of a medical bundle (medicalRecords.mjs) counts under its own type but not again in totals.
+  const whole = (list) => list.filter(({ part }) => !part).length;
 
   return <div className={`fk-ins-summary fk-bank-summary fk-summary--${terms.id}`} style={{ "--fk-section-accent": terms.accent }}>
     <h2 className="fk-cat-grid-heading">Results for All Family<small className="fk-cat-doc-total">{membersText}</small></h2>
@@ -43,7 +45,7 @@ export default function BankSummary({ accounts, profiles, onSelectMember, onSele
           <h3 id={`fk-${terms.id}-overview-title`}>{terms.title}</h3>
           <small>{members.length === 1 ? `1 Member has ${terms.has}` : `${members.length} Members have ${terms.has}`}</small>
         </span>
-        <b>{plural(accounts.length, one, many)}</b>
+        <b>{plural(whole(accounts), one, many)}</b>
       </header>
       <div className="fk-ins-tiles">
         {kinds.map((kind) => {
@@ -73,7 +75,7 @@ export default function BankSummary({ accounts, profiles, onSelectMember, onSele
             <strong>{name}</strong>
             <span className="fk-ins-member-meta">
               {profile?.name && <small className="fk-education-relationship">{profile.label}</small>}
-              <b>{plural(own.length, one, many)}</b>
+              <b>{plural(whole(own), one, many)}</b>
             </span>
           </span>
         </>;

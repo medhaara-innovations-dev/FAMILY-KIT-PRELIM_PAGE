@@ -15,10 +15,11 @@ const hintsSeen = () => { try { return localStorage.getItem(HINTS_KEY) === "seen
  * Education & Work — full-screen certificate viewer (screen 2 of the redesign).
  * Pinch or double-tap to zoom, drag to pan or scroll pages, swipe left/right for the next certificate.
  */
-// Strip thumbnail for viewers opened without previews from a list (Insurance): render the first page itself.
-function StripThumb({ record, originalUrl }) {
+// Strip thumbnail for viewers opened without previews from a list (Insurance): render the first page itself, or the
+// page the document opens at.
+function StripThumb({ record, originalUrl, page = null }) {
   const box = useRef(null);
-  const preview = useDocumentThumbnail(record, originalUrl, box, true);
+  const preview = useDocumentThumbnail(record, originalUrl, box, true, page);
   return <span ref={box} className="fk-edu-viewer2-thumb">
     {preview?.urls?.[0] ? <img src={preview.urls[0]} alt="" /> : <FileText size={20} aria-hidden="true" />}</span>;
 }
@@ -28,7 +29,7 @@ function StripThumb({ record, originalUrl }) {
  */
 export default function EducationDocumentViewer({ records, startId, previews, memberName, originalUrl, onClose,
   onProfile, onDelete, onManage, onManageRecords, canManage, titleOf = shortName, labelOf = shortName, subtitle,
-  extraAction, replaceNameOf }) { // replaceNameOf: the "Replacing …" name; defaults to the viewer title // extraAction: optional first ⋮ item { label, icon, onSelect(item) }, e.g. Bank Accounts' Account Details
+  extraAction, replaceNameOf, startPageOf }) { // startPageOf(item): the page a document opens at, e.g. a medical bundle's part // replaceNameOf: the "Replacing …" name; defaults to the viewer title // extraAction: optional first ⋮ item { label, icon, onSelect(item) }, e.g. Bank Accounts' Account Details
   const dialog = useRef(null);
   const stage = useRef(null);
   const inner = useRef(null);
@@ -48,6 +49,8 @@ export default function EducationDocumentViewer({ records, startId, previews, me
   const [error, setError] = useState("");
   const viewRef = useRef(view);
   viewRef.current = view;
+  // The page the open document should scroll to once its earlier pages have loaded.
+  const jumpTo = useRef(null);
 
   const index = Math.max(0, records.findIndex((item) => keyOf(item) === currentId));
   const item = records[index];
@@ -59,10 +62,12 @@ export default function EducationDocumentViewer({ records, startId, previews, me
   useEffect(() => { if (!records.length) dialog.current?.close(); }, [records.length]);
   useEffect(() => {
     setView({ s: 1, x: 0, y: 0 });
+    const page = startPageOf?.(records.find((record) => keyOf(record) === currentId));
+    jumpTo.current = page > 1 ? page : null;
     setScrolled(false);
     setError("");
     strip.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  }, [currentId]);
+  }, [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function dismissHints() {
     if (!hints) return;
@@ -95,6 +100,13 @@ export default function EducationDocumentViewer({ records, startId, previews, me
     const content = inner.current, box = stage.current;
     if (!content || !box) return;
     const images = [...content.querySelectorAll("img")];
+    const target = jumpTo.current;
+    if (target && images.length >= target && images.slice(0, target).every((image) => image.complete && image.naturalHeight)) {
+      jumpTo.current = null;
+      setScrolled(true);
+      apply({ s: 1, x: 0, y: -images[target - 1].offsetTop });
+      return;
+    }
     const middle = (box.clientHeight / 2 - view.y) / view.s;
     const current = Math.max(1, images.filter((image) => image.offsetTop <= middle).length);
     setPages((before) => before.current === current && before.total === images.length ? before : { current, total: images.length });
@@ -286,7 +298,7 @@ export default function EducationDocumentViewer({ records, startId, previews, me
         const id = keyOf(record);
         const url = previews?.[id]?.url;
         const thumb = previews ? <span className="fk-edu-viewer2-thumb">{url ? <img src={url} alt="" /> : <FileText size={20} aria-hidden="true" />}</span>
-          : <StripThumb record={record} originalUrl={originalUrl} />;
+          : <StripThumb record={record} originalUrl={originalUrl} page={startPageOf?.(record) > 1 ? startPageOf(record) : null} />;
         return <button key={id} type="button" aria-current={id === keyOf(item)} onClick={() => setCurrentId(id)}>
           {thumb}
           <span>{labelOf(record)}</span>

@@ -12,6 +12,7 @@ import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
 import { hideMissingPanFather } from "./ScanDetails.jsx";
+import { bundleContents, bundleParts, pagesText } from "./medicalRecords.mjs";
 import { savedDocumentListRoute, isRecurringBill } from "./savedDocumentRoute.mjs";
 import { moneyGroupOf } from "./MoneyGrid.jsx";
 import { openDocumentOnArrival } from "./documentReturn.js";
@@ -454,6 +455,12 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const rcNeedsVerification = fields?.documentType === "RC Book" && detail?.extractionOutcome === "partial";
   const unverifiedPolicyPages = detail?.validation?.unverifiedPageRanges || [];
   const policyConflicts = detail?.validation?.policyConflicts || [];
+  // One patient's hospital papers uploaded together (medicalRecords.mjs): what is on which pages.
+  const parts = bundleParts(detail);
+  // The part the details were read from: the discharge summary, else the part with most pages (as the scanner reads it).
+  const pagesOf = (part) => part.ranges.reduce((total, [from, to]) => total + to - from + 1, 0);
+  const bundle = parts && { ...parts, lead: parts.parts.find(({ type }) => type === "discharge")
+    || parts.parts.reduce((best, part) => pagesOf(part) > pagesOf(best) ? part : best) };
   const needsAttention = !hasDetails || missing > 0 || rcNeedsVerification || unverifiedPolicyPages.length > 0 || policyConflicts.length > 0;
   const edited = JSON.stringify(fields) !== JSON.stringify(reviewDefaults(detail?.extracted));
   const rawTitle = fields?.title?.trim() || fields?.documentType || detail?.fileName || scan.fileName;
@@ -563,6 +570,8 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
               {detail?.candidateDiagnostics?.safetyRejectedCount > 0 && <p role="status">Some extracted fields were withheld for safety.</p>}
               {unverifiedPolicyPages.length > 0 && <p role="status">These pages still need review: {unverifiedPolicyPages.map(([first, last]) =>
                 first === last ? first : `${first}–${last}`).join(", ")}. Open the original to check them before saving.</p>}
+              {bundle && <p role="status">These {bundle.pageCount} pages are saved as one record for this patient: {bundleContents(detail).map((part) =>
+                `${part.name} (${pagesText(part.ranges).toLowerCase()})`).join(", ")}. The details below are from the {bundle.lead.name.toLowerCase()} pages.</p>}
               {policyConflicts.length > 0 && <p role="status">Some policy values differ across pages. Check the original before saving.
                 {policyConflicts.some(({ page }) => page) && ` Conflicts were found on pages ${[...new Set(policyConflicts.map(({ page }) => page).filter(Boolean))].join(", ")}.`}</p>}
             </>} />

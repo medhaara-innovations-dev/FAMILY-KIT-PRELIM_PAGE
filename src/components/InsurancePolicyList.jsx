@@ -90,7 +90,7 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
           : [policy.plan || policy.company, policy.plan && policy.plan !== policy.company ? policy.company : ""];
         return <button key={policy.id} type="button" className={`fk-ins-line-card${terms.thumbnails ? " fk-ins-line-card--thumb" : ""}`}
           onClick={() => setViewing(policy.documents[0].documentId)}>
-          {terms.thumbnails ? <RecordThumb item={policy.documents[0]} originalUrl={originalUrl}>{terms.mark(policy)}</RecordThumb>
+          {terms.thumbnails ? <RecordThumb item={policy.documents[0]} originalUrl={originalUrl} pagePick={policy.page || null}>{terms.mark(policy)}</RecordThumb>
             : <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>}
           <span className="fk-ins-line-text">
             <strong>{main}</strong>
@@ -114,6 +114,7 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
       subtitle={(item) => { const policy = policyOf(item);
         return numberName(policy) ? `${who(policy)} • ${numberName(policy)}: ${masked(policy?.number)}` : who(policy); }}
       labelOf={(item) => terms.stripLabel?.(item, policyOf(item)) || policyOf(item)?.company || "Document"}
+      startPageOf={(item) => policyOf(item)?.page}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
 
     <RecordListActions rows={pickRows} pickLabel={pickLabel} viewing={null} onCloseViewer={() => {}} originalUrl={originalUrl}

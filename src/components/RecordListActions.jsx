@@ -84,7 +84,7 @@ export default function RecordListActions({ rows, pickLabel, viewing, onCloseVie
 
     {viewing && records.length > 0 && <EducationDocumentViewer records={records} startId={viewing} memberName={rowOf(records[0])?.name || ""}
       originalUrl={originalUrl} onClose={onCloseViewer} titleOf={viewer.titleOf} subtitle={viewer.subtitle} labelOf={viewer.labelOf}
-      replaceNameOf={viewer.replaceNameOf}
+      replaceNameOf={viewer.replaceNameOf} startPageOf={viewer.startPageOf}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage}
       extraAction={viewer.extraAction} />}
 

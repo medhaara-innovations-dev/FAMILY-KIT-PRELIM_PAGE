@@ -103,3 +103,42 @@ test("printed donation dates", () => {
   for (const unread of ["", "2026", "31/02/2026", "14 Junk 2026", "14/6/26", "Voluntary"]) assert.equal(donationDate(unread), "", unread);
   assert.equal(medicalKindOf({ subcategory: "Blood Donation Certificate" }), "blood");
 });
+
+test("one patient's hospital papers saved together list as a hospital stay and under each part's type", async () => {
+  const { bundleParts, pagesText } = await import("./medicalRecords.mjs");
+  const validation = { verdict: "single_document", pageCount: 9, medicalBundle: true, medicalSections: [
+    { kind: "Discharge Summary", from: 1, to: 2, date: "15/03/2025" }, { kind: "Lab Report", from: 3, to: 6, date: "12/03/2025" },
+    { kind: "Prescription", from: 7, to: 7 }, { kind: "Hospital Bill", from: 8, to: 8 }, { kind: "Lab Report", from: 9, to: 9 }] };
+  const stay = doc("stay", "Discharge Summary", "m1", { validation });
+  const extracted = new Map([["stay", details({ patientName: "Sita Devi", facility: "City Hospital", dischargeDate: "15/03/2025" },
+    "Discharge Summary")]]);
+  const rows = medicalRows([stay], extracted, profiles);
+  assert.deepEqual(rows.map(({ id, type, company, plan, page, part }) => [id, type, company, plan, page, part]), [
+    ["stay", "discharge", "Hospital stay", "Discharge · Prescriptions · Lab Reports • City Hospital", undefined, undefined],
+    ["stay#prescriptions", "prescriptions", "Prescription", "Page 7 of hospital stay • City Hospital", 7, true],
+    ["stay#labs", "labs", "Lab Report", "Pages 3–6, 9 of hospital stay • City Hospital", 3, true],
+  ]);
+  assert.deepEqual(rows[0].bundle, { pageCount: 9, types: ["discharge", "prescriptions", "labs"] });
+  assert.equal(rows[2].date, "12/03/2025");
+  assert.ok(rows.every(({ members, items }) => members[0] === "m1" && items[0] === stay));
+  assert.equal(pagesText([[7, 7]]), "Page 7");
+
+  // Without a discharge summary the largest part leads; parts say which pages of how many.
+  const visit = doc("visit", "Lab Report", "m1", { validation: { pageCount: 3, medicalBundle: true, medicalSections: [
+    { kind: "Prescription", from: 1, to: 1 }, { kind: "Lab Report", from: 2, to: 3 }] } });
+  const [main, rx] = medicalRows([visit], new Map(), profiles);
+  assert.deepEqual([main.type, main.company, rx.type, rx.plan], ["labs", "Lab Report", "prescriptions", "Page 1 of 3"]);
+
+  // Ordinary records, records in review and unknown kinds are unchanged.
+  assert.equal(bundleParts(doc("x", "Lab Report")), null);
+  assert.equal(bundleParts({ validation: { medicalBundle: true, medicalSections: [{ kind: "Hospital Bill", from: 1, to: 2 }] } }), null);
+  assert.equal(medicalRows([{ ...stay, reviewPending: true }], extracted, profiles).length, 1);
+});
+
+test("a bundle's contents read in page order, hospital bills included", async () => {
+  const { bundleContents } = await import("./medicalRecords.mjs");
+  assert.deepEqual(bundleContents({ validation: { medicalBundle: true, medicalSections: [{ kind: "Discharge Summary", from: 1, to: 2 },
+    { kind: "Lab Report", from: 3, to: 6 }, { kind: "Hospital Bill", from: 7, to: 7 }, { kind: "Lab Report", from: 8, to: 8 }] } }), [
+    { name: "Discharge Summary", ranges: [[1, 2]] }, { name: "Lab Report", ranges: [[3, 6], [8, 8]] }, { name: "Hospital Bill", ranges: [[7, 7]] }]);
+  assert.deepEqual(bundleContents({ validation: { verdict: "single_document" } }), []);
+});

@@ -30,6 +30,8 @@ export function TypeWiseMemberSummary({ section, rows, member, name, accent, onO
   const shortName = (kind) => KINDS.find(([id]) => id === kind)?.[2] || "Other";
   const mine = rows.filter(({ members }) => members.includes(member));
   const of = (kind) => mine.filter(({ type }) => type === kind);
+  // A part of a medical bundle (medicalRecords.mjs) counts under its own type but not again in the total.
+  const total = mine.filter(({ part }) => !part).length;
   // The same tiles as the family summary, counted for this member.
   const tiles = KINDS.map(([id]) => id).filter((kind) => section.always.includes(kind) || rows.some(({ type }) => type === kind));
   const opens = (kind) => of(kind).length > 0 || (kind === "blood" && blood?.canAdd);
@@ -48,12 +50,12 @@ export function TypeWiseMemberSummary({ section, rows, member, name, accent, onO
   }
 
   return <div className={`fk-ins-summary fk-bank-summary fk-summary--${section.id} fk-tw-member`} style={{ "--fk-section-accent": accent }}>
-    <h2 className="fk-cat-grid-heading">Results for {name}<small className="fk-cat-doc-total">{plural(mine.length, "Document", "Documents")}</small></h2>
+    <h2 className="fk-cat-grid-heading">Results for {name}<small className="fk-cat-doc-total">{plural(total, "Document", "Documents")}</small></h2>
 
     <section className="fk-ins-overview" aria-labelledby={`fk-${section.id}-member-overview`}>
       <header className="fk-ins-overview-head">
         <span><h3 id={`fk-${section.id}-member-overview`}>{section.title}</h3><small>{name}</small></span>
-        <b>{plural(mine.length, "Document", "Documents")}</b>
+        <b>{plural(total, "Document", "Documents")}</b>
       </header>
       <div className="fk-ins-tiles">
         {tiles.map((kind) => {
@@ -94,9 +96,10 @@ export function TypeWiseMemberSummary({ section, rows, member, name, accent, onO
   </div>;
 }
 
-function Thumb({ item, originalUrl }) {
+// page: show that page (a medical bundle's part) instead of the first.
+function Thumb({ item, originalUrl, page = null }) {
   const box = useRef(null);
-  const preview = useDocumentThumbnail(item, originalUrl, box, true);
+  const preview = useDocumentThumbnail(item, originalUrl, box, true, page);
   return <span ref={box} className="fk-edu-thumb">
     {preview?.urls?.[0] ? <img src={preview.urls[0]} alt="" /> : <FileText size={22} aria-hidden="true" />}
   </span>;
@@ -120,10 +123,11 @@ export function TypeWiseMemberList({ rows, name, title, typeAccent, empty, onRes
       {list.map((row) => <article key={row.id} className="fk-edu-row fk-idt-row fk-tw-row">
         <button type="button" className="fk-idt-open" aria-label={`Open ${row.company}`}
           onClick={() => row.pending ? onResume(row.items[0]) : setViewing(row.items[0].documentId)} />
-        <Thumb item={row.items[0]} originalUrl={viewerActions.originalUrl} />
+        <Thumb item={row.items[0]} originalUrl={viewerActions.originalUrl} page={row.page || null} />
         <span className="fk-edu-row-text fk-tw-row-text">
           <strong>{row.company}</strong>
-          {row.pending ? <small className="fk-idt-extra">Review pending</small> : row.place && <small className="fk-tw-place">{row.place}</small>}
+          {row.pending ? <small className="fk-idt-extra">Review pending</small>
+            : (row.bundle || row.part ? row.plan : row.place) && <small className="fk-tw-place">{row.bundle || row.part ? row.plan : row.place}</small>}
           {!row.pending && dateLine(row) && <small className="fk-idt-extra"><CalendarClock size={14} aria-hidden="true" />{dateLine(row)}</small>}
         </span>
       </article>)}
@@ -134,6 +138,7 @@ export function TypeWiseMemberList({ rows, name, title, typeAccent, empty, onRes
         titleOf: (item) => rowOf(item)?.company || title,
         subtitle: (item) => [name, dateLine(rowOf(item))].filter(Boolean).join(" • "),
         labelOf: (item) => dateLine(rowOf(item)) || rowOf(item)?.company || title,
+        startPageOf: (item) => rowOf(item)?.page,
       }} />
   </section>;
 }

@@ -6,7 +6,7 @@ const chosenPages = new Map();
 
 /**
  * pagePick (with firstPageOnly): "blank", "tax" or "bank" shows a PDF's first page with content, or its key page
- * (thumbnailPagePick.mjs), instead of page 1.
+ * (thumbnailPagePick.mjs), instead of page 1; a number shows that page (e.g. a medical bundle's part).
  */
 export default function useDocumentThumbnail(item, originalUrl, tile, firstPageOnly = false, pagePick = null) {
   const [preview, setPreview] = useState(null);
@@ -72,7 +72,7 @@ export default function useDocumentThumbnail(item, originalUrl, tile, firstPageO
         if (firstPageOnly && pagePick && count > 1) {
           // The key page by its text (PDFs that have text), else the first page with content.
           const key = `${id}:${item.updatedAt || ""}:${pagePick}`;
-          let index = chosenPages.get(key) || 0;
+          let index = typeof pagePick === "number" ? Math.min(Math.max(1, Math.round(pagePick)), count) : chosenPages.get(key) || 0;
           for (let number = 1; !index && PAGE_TEXT[pagePick] && number <= Math.min(count, TEXT_PAGES); number += 1) {
             if (controller.signal.aborted) return;
             const page = await pdf.getPage(number);

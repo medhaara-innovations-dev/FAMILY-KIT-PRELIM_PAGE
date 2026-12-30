@@ -19,13 +19,81 @@ export const MEDICAL_KINDS = [
 export const MEDICAL_ALWAYS = ["prescriptions", "labs", "imaging", "blood"];
 export const medicalKindOf = (item) => kindOf(item, MEDICAL_KINDS);
 
+// Page kinds of a medical bundle (the scanner's medical_bundles.py) → Medical Records types. Hospital bill pages stay
+// inside the bundle without an entry of their own.
+const SECTION_TYPES = { "Discharge Summary": "discharge", Prescription: "prescriptions", "Lab Report": "labs", "Scan Report": "imaging",
+  "Medical Report": "other" };
+const typeOrder = MEDICAL_KINDS.map(([id]) => id);
+const shortName = (type) => MEDICAL_KINDS.find(([id]) => id === type)?.[2] || "Other";
+
+// [[3, 6], [9, 9]] → "Pages 3–6, 9"; [[7, 7]] → "Page 7".
+export const pagesText = (ranges) => `${ranges.length === 1 && ranges[0][0] === ranges[0][1] ? "Page" : "Pages"} ${
+  ranges.map(([from, to]) => from === to ? `${from}` : `${from}–${to}`).join(", ")}`;
+
+/**
+ * One patient's hospital papers saved together (validation.medicalBundle): its parts by Medical Records type, in
+ * type order — [{ type, name (the printed kind), ranges: [[from, to]], date }] — and its page count; null otherwise.
+ */
+export function bundleParts(item) {
+  const validation = item?.validation;
+  if (!validation?.medicalBundle || !Array.isArray(validation.medicalSections)) return null;
+  const parts = new Map();
+  for (const { kind, from, to, date } of validation.medicalSections) {
+    const type = SECTION_TYPES[kind];
+    if (!type || !(from >= 1) || !(to >= from)) continue;
+    const part = parts.get(type) || { type, name: kind, ranges: [], date: "" };
+    part.ranges.push([from, to]);
+    if (!part.date && date) part.date = date;
+    parts.set(type, part);
+  }
+  if (!parts.size) return null;
+  return { parts: [...parts.values()].sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type)), pageCount: validation.pageCount };
+}
+
+// Everything in a bundle by printed kind, in page order (hospital bills included): [{ name, ranges }].
+export function bundleContents(item) {
+  const contents = new Map();
+  for (const { kind, from, to } of item?.validation?.medicalBundle && Array.isArray(item.validation.medicalSections)
+    ? item.validation.medicalSections : []) {
+    if (!kind || !(from >= 1) || !(to >= from)) continue;
+    if (!contents.has(kind)) contents.set(kind, { name: kind, ranges: [] });
+    contents.get(kind).ranges.push([from, to]);
+  }
+  return [...contents.values()];
+}
+
+/*
+ * A bundle is one row under its main type: "Hospital stay" when it has a discharge summary (else its largest part, as
+ * the scanner reads it), listing its parts. Each other part also lists under its own type ("Pages 3–6 of hospital
+ * stay", or "Page 2 of 3" without a discharge summary), opening the same document at that page; part rows are marked part so totals count the document once.
+ */
+function withBundleParts(row) {
+  const bundle = !row.pending && bundleParts(row.items[0]);
+  if (!bundle) return [row];
+  const pages = (part) => part.ranges.reduce((total, [from, to]) => total + to - from + 1, 0);
+  const stay = bundle.parts.some(({ type }) => type === "discharge");
+  const main = stay ? bundle.parts.find(({ type }) => type === "discharge")
+    : bundle.parts.reduce((best, part) => pages(part) > pages(best) ? part : best);
+  const of = stay ? "hospital stay" : bundle.pageCount;
+  return [
+    { ...row, type: main.type, company: stay ? "Hospital stay" : row.company,
+      plan: [bundle.parts.map(({ type }) => shortName(type)).join(" · "), row.place].filter(Boolean).join(" • "),
+      bundle: { pageCount: bundle.pageCount, types: bundle.parts.map(({ type }) => type) } },
+    ...bundle.parts.filter((part) => part !== main).map((part) => ({
+      ...row, id: `${row.id}#${part.type}`, type: part.type, company: part.name,
+      plan: [`${pagesText(part.ranges)} of ${of}`, row.place].filter(Boolean).join(" • "),
+      date: part.date || row.date, page: part.ranges[0][0], part: true,
+    })),
+  ];
+}
+
 export const medicalRows = (records, details, profiles) => typeWiseRows(records, details, profiles, {
   kinds: MEDICAL_KINDS, fallback: "Medical record",
   names: (valueOf) => [valueOf("patientName"), valueOf("donorName")],
   date: (valueOf) => valueOf("donationDate") || valueOf("prescriptionDate") || valueOf("reportDate") || valueOf("dischargeDate")
     || valueOf("sampleDate"),
   place: (valueOf) => valueOf("bloodBank") || valueOf("facility") || valueOf("laboratory") || valueOf("prescriber"),
-});
+}).flatMap(withBundleParts);
 
 // Printed donation dates are read like every other printed date in these sections.
 export const donationDate = printedDate;

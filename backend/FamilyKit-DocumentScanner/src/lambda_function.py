@@ -43,6 +43,7 @@ import extraction_trace
 from extraction_fields import observation_status
 import policy_details
 import policy_batches
+import medical_bundles
 from extraction_provider import ExtractionError, ExtractionRequest, extract_document
 
 logger = logging.getLogger(__name__)
@@ -269,6 +270,9 @@ def public(item, details=False):
             validation["policyFieldPages"] = {field: int(page) for field, page in validation["policyFieldPages"].items()}
             validation["policyConflicts"] = [{**conflict, "page": int(conflict["page"]) if conflict["page"] is not None else None}
                                              for conflict in validation["policyConflicts"]]
+        if "medicalSections" in validation:
+            validation["medicalSections"] = [{**section, "from": int(section["from"]), "to": int(section["to"])}
+                                             for section in validation["medicalSections"]]
         result["validation"] = validation
     if result["scanStatus"] in ("QUEUED", "SCANNING"):
         elapsed = datetime.now(timezone.utc) - datetime.fromisoformat(item.get("startedAt", item["createdAt"]))
@@ -1442,6 +1446,35 @@ def validate_upload(content, media_format):
         return {"verdict": "uncertain"}
 
 
+def medical_bundle(content, total):
+    """(validation, extracted, filing) for a medical bundle (medical_bundles.py); (validation, None, None) when its pages
+    name different patients; None when it is not a bundle."""
+    def read_batch(data, prompt):
+        media = {"document": {"format": "pdf", "name": "Medical pages", "source": {"bytes": data}}}
+        return read_extraction(bedrock_field_retry, media, prompt, 4096, "medical_bundle_pages")
+
+    try:
+        pages = medical_bundles.read_pages(content, total, read_batch)
+        result = medical_bundles.bundle(pages) if pages else None
+    except Exception as exc:
+        logger.warning("Medical bundle check could not finish (%s)", type(exc).__name__)
+        return None
+    if not result:
+        return None
+    validation, plan = result
+    if not plan:
+        return validation, None, None
+    media = {"document": {"format": "pdf", "name": "Uploaded document",
+                          "source": {"bytes": medical_bundles.pdf_pages(content, plan["pages"])}}}
+    try:
+        extracted, _, filing = extract_category_document(media, plan["kind"])
+    except (UploadValidationBlocked, ExtractionError):
+        extracted, filing = medical_bundles.fallback(plan)
+    if not filing["subject"].get("name"):
+        filing["subject"] = {"name": plan["patient"], "dateOfBirth": None}
+    return validation, extracted, filing
+
+
 def scan(item):
     key = key_for(item["userId"], item["documentId"])
     try:
@@ -1471,6 +1504,7 @@ def scan(item):
             body.close()
         media_format = FORMATS[item["mime"]][0]
         batch_scan = None
+        total = 1
         if media_format == "pdf":
             content = document_validation.drop_trailing_blank_pages(sanitize_pdf_bytes(content))
             total = document_validation.page_count(content, media_format)
@@ -1481,13 +1515,23 @@ def scan(item):
 
                 batch_scan = policy_batches.long_policy(content, total, read_batch, project_policy)
         validation = batch_scan[0] if batch_scan else validate_upload(content, media_format)
+        medical = None
+        # One patient's hospital papers (discharge summary, lab reports, prescriptions…) are kept as one record.
+        if (not batch_scan and media_format == "pdf" and 2 <= total <= medical_bundles.MAX_PAGES
+                and validation["verdict"] in ("different_types", "separate_documents")):
+            medical = medical_bundle(content, total)
+            if medical:
+                validation = medical[0]
         values[":validation"] = validation
         update += ", validation = :validation"
         if validation["verdict"] != "single_document":
             values.update({":status": "VALIDATION_BLOCKED", ":pending": True})
             update += ", reviewPending = :pending"
             raise UploadValidationBlocked()
-        if batch_scan:
+        if medical:
+            _, extracted, filing = medical
+            aadhaar_number = None
+        elif batch_scan:
             extracted, terms = batch_scan[1]
             aadhaar_number = None
             kind = extracted["documentType"]
