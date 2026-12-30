@@ -15,10 +15,10 @@ export const moneyGroups = [
   ["Bank Accounts", "Savings · Current · FD · RD", Bank, "#273fb7", /(?:bank|savings?|current) accounts?|bank statement|passbook|fixed deposit|recurring deposit|\b(?:fd|rd)\b/i],
   // Cards are counted from the Card Wallet, not from scanned documents.
   ["Cards", "Credit & Debit cards", Cards, "#cb560e"],
-  ["Investments", "Mutual Funds · Stocks · Bonds · ETF", Investments, "#16934c", /invest|fund|stock|bond|etf|demat|equity/i],
+  ["Investments", "Mutual Funds · Stocks · Bonds", Investments, "#16934c", /invest|fund|stock|bond|etf|demat|equity/i],
   ["Saving Schemes", "PPF · NPS · CPS · EPF · SSY", Savings, "#d6166d", /saving|ppf|nps|cps|epf|ssy/i],
   ["Gold & Assets", "Gold · Silver · Digital Gold", Gold, "#dc8b13", /gold|silver|asset|jewel/i],
-  ["Loans", "Home · Vehicle · Personal · Loans", Loans, "#095bc0", /loan|emi\b|mortgage/i],
+  ["Loans", "Home · Vehicle · Personal", Loans, "#095bc0", /loan|emi\b|mortgage/i],
   ["Income Tax", "Income · GST · TDS · Returns", Tax, "#086b81", /tax|gst|tds|itr|form 16|returns/i],
   ["Other Finance", "Other money documents", Other, "#562399"],
 ];
