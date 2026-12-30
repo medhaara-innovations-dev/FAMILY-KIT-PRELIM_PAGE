@@ -290,3 +290,17 @@ Replaces:
 - **Decision** — The Money category icon (main Categories grid and Documents grid) is a rupee coin: a circle with the rupee sign, in the existing Money blue and tint. It uses the same line weight as its neighbours (1.8 in Categories, the icon library's 2 in Documents).
 - **Why** — The earlier wallet, coin stack and rupee drawing was too detailed for a 26 px tile: its rupee sign and coin stripes blurred together and it looked heavier than the other category icons. Owner-approved from four options.
 - **Replaces** — The wallet and coin stack Money icon.
+
+## Travel & Trips is a main category in sky blue
+
+- **Date** — 2026-12-30
+- **Decision** — Categories has a Travel & Trips tile (plane icon) that opens the Travel & Trips screen of Documents → Vehicle & Travel. Documents keeps one Vehicle & Travel folder, which stays one scanner category and one sharing category. Travel & Trips uses a new sky blue (icon `#0A8AD0` on `#EAF5FC`) on its Categories tile and on its tile inside Vehicle & Travel; Vehicles, the Vehicle tile and the Vehicle & Travel folder keep the Vehicles slate.
+- **Why** — Travel documents could not be reached from Categories. Splitting the Documents folder would change scanner filing, existing records and sharing permissions, so only the entry point and the colour are separate. Owner-approved colour, chosen over coral.
+- **Replaces** — Nothing.
+
+## Search and header Add follow the screen's purpose
+
+- **Date** — 2026-12-30
+- **Decision** — Search shows on category, summary and family-wide list screens, and not on a family member's thumbnail screens, single record, property, product or vehicle screens, or original-document screens. The header Add (+) shows only where the bottom navigation (desktop: left panel) is hidden; elsewhere the navigation's global Add is used. Header Add buttons for non-document records (contacts, cards, passwords) stay, because the global Add only uploads documents.
+- **Why** — Owner request to standardise Search and Plus visibility. Search helps find a member or record on lists; on one member's thumbnails it adds nothing, and two Add buttons on one screen were duplicates.
+- **Replaces** — The per-screen Search and header Add choices.

@@ -13,6 +13,7 @@ import {
 } from "./sessionManager";
 import { getInstalledAccount, isInstalledFamilyKit } from "./installedAccount.js";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
+import familyKitLogo from "../assets/images/familykit-logo.svg";
 import "./InactivityLock.css";
 
 const IDLE_LIMIT_MS = 10 * 60 * 1000;
@@ -161,6 +162,8 @@ function SessionLock({ storageKey }) {
       onCancel={(event) => event.preventDefault()}
     >
       <form onSubmit={unlock}>
+        {/* The FamilyKit brand, as on the app's PIN unlock screen. */}
+        <div className="fk-inactivity-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
         <h1 id="fk-lock-title">FamilyKit is locked</h1>
         <p id="fk-lock-description">
           {canVerify ? "Enter your 4-digit PIN to continue."

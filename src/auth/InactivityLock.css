@@ -1,14 +1,24 @@
 .fk-inactivity-lock {
+  /* Full screen, in the look of the app's PIN unlock screen (InstalledAppLaunch.css .fk-pwa-lock). */
   box-sizing: border-box;
-  width: min(26rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
-  margin: auto;
-  padding: 1.5rem;
-  border: 1px solid #ebe6f7;
-  border-radius: 1rem;
-  background: #fff;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) max(clamp(18px, 6vw, 40px), env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(clamp(18px, 6vw, 40px), env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #ebe6f7, #f6f4fa 42%);
   color: #050011;
   font-family: Mulish, sans-serif;
+}
+
+.fk-inactivity-lock[open] {
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
 }
 
 .fk-inactivity-lock::backdrop {
@@ -18,6 +28,7 @@
 .fk-inactivity-lock form {
   display: grid;
   gap: 0.75rem;
+  width: min(100%, 24rem);
 }
 
 .fk-inactivity-lock h1,
@@ -26,7 +37,37 @@
 }
 
 .fk-inactivity-lock h1 {
-  font: 600 1.25rem / 1.4 Poppins, sans-serif;
+  font: 600 clamp(1.3rem, 6vw, 1.8rem) / 1.25 Poppins, sans-serif;
+}
+
+.fk-inactivity-lock #fk-lock-description {
+  color: #4d485a;
+  font-size: clamp(0.95rem, 4vw, 1.15rem);
+}
+
+.fk-inactivity-lock #fk-unlock-pin-label {
+  margin-top: clamp(18px, 6vw, 32px);
+  color: #4d485a;
+  text-align: center;
+}
+
+/* Brand row as on the app's PIN unlock screen (InstalledAppLaunch.css .fk-pwa-lock-brand); the title and message
+   are centred under it. */
+.fk-inactivity-lock-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: clamp(28px, 9vw, 52px);
+  color: #2d0b84;
+  font: 700 clamp(1.35rem, 6vw, 1.85rem) / 1 Poppins, sans-serif;
+}
+
+.fk-inactivity-lock-brand img { width: clamp(46px, 13vw, 64px); margin-right: 8px; }
+.fk-inactivity-lock-brand span { color: #6c4cff; }
+
+.fk-inactivity-lock h1,
+.fk-inactivity-lock #fk-lock-description {
+  text-align: center;
 }
 
 .fk-inactivity-lock input,
@@ -41,6 +82,7 @@
 }
 
 .fk-inactivity-lock button {
+  margin-top: 0.75rem;
   background: #2d0b84;
   color: #fff;
 }
@@ -62,4 +104,23 @@
   padding: 0;
   text-align: center;
   font-family: Poppins, sans-serif;
+}
+
+/* PIN boxes as on the app's PIN unlock screen. */
+.fk-inactivity-lock .fk-unlock-pin-boxes.login-pin-boxes { gap: clamp(10px, 4vw, 19px); }
+.fk-inactivity-lock .fk-unlock-pin-boxes input.login-pin-box {
+  height: clamp(58px, 18vw, 80px);
+  aspect-ratio: auto;
+  border: 1px solid #e0d3fa;
+  border-radius: clamp(16px, 5vw, 22px);
+  background: #fff;
+  box-shadow: 0 9px 20px #2d0b8410;
+  color: #2d0b84;
+  font: 600 clamp(1.55rem, 8vw, 2.1rem) / 1 Poppins, sans-serif;
+}
+.fk-inactivity-lock .fk-unlock-pin-boxes input.login-pin-box:focus {
+  border-color: #2d0b84;
+  outline: 3px solid #b294ff;
+  outline-offset: 4px;
+  box-shadow: 0 6px 22px #2d0b8433;
 }

@@ -251,7 +251,7 @@ export default function NomineesPage() {
           <div className="fk-cat-header-actions">
             {!record && <button type="button" className="fk-cat-search-btn" aria-label={selected ? "Search nominee records" : "Search nominees"} aria-expanded={searchOpen}
               onClick={() => { setSearchOpen(!searchOpen); setSearch(""); }}><Search size={17} /></button>}
-            {!populated && !nomineeId && <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20} /></button>}
+            {/* Add is the bottom navigation's global +, shown on this screen. */}
           </div>
         </header>
         {searchOpen && !record && <div className="fk-cat-search-panel"><Search size={17} aria-hidden="true" />

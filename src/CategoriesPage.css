@@ -798,6 +798,8 @@
   color: #526f8b;
 }
 
+/* Travel & Trips: sky blue, as its tile on Categories. */
+.fk-cat-vehicle-travel-icon--travel { background: #EAF5FC; color: #0A8AD0; }
 .fk-cat-vehicle-travel-icon svg { width: 20px; height: 20px; }
 
 .fk-cat-vehicle-travel-tiles strong { font: 500 11px/1.2 Poppins, sans-serif; }

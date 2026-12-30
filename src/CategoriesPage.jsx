@@ -223,6 +223,14 @@ export const categories = [
     color: "#9E28C6",
   },
   {
+    // Opens the Travel & Trips screen of the Vehicle & Travel folder (the same records). Sky blue, as its tile there.
+    name: "Travel & Trips",
+    Icon: Plane,
+    background: "#EAF5FC",
+    color: "#0A8AD0",
+    travel: true,
+  },
+  {
     name: "Vehicles",
     Icon: VehiclesIcon,
     background: "#eaf0f5",
@@ -638,6 +646,10 @@ export default function CategoriesPage() {
     if (category.route === "/documents") return documentCount;
     // The Vehicles tile shows how many vehicles the family (or the selected member) has.
     if (category.name === "Vehicles") return documentsError ? null : vehicleDetails ? vehicleCount : undefined;
+    // Travel & Trips counts travel documents, as its tile in Documents → Vehicle & Travel does.
+    if (category.travel) return documentsError ? null : selectedDocuments && new Set(selectedDocuments
+      .filter((item) => classifyVehicleTravelDocument(item, documentSection(item))?.group === "travel")
+      .map((item) => item.sharedSource?.documentId ?? item.documentId)).size;
     const categorySection = category.name === "Warranties" ? "Invoice & Warranties"
       : documentSections.find(([, , theme]) => theme === category.name)?.[0];
     if (categorySection) {
@@ -803,7 +815,10 @@ export default function CategoriesPage() {
   // A member's policies: the ones that insure them.
   const insuranceMemberPolicies = insuranceMemberOpen
     ? insuranceCards.filter(({ members }) => members.includes(selectedFamily)).map(insurancePolicyRow) : [];
-  const insuranceLinePolicies = insuranceLineOpen ? insuranceCards.map(insurancePolicyRow) : [];
+  // Search on the family summary and policy-line lists: policies with a document whose name matches, as elsewhere.
+  const insuranceSearchCards = query ? insuranceCards.filter(({ documents: originals }) => originals.some(({ fileName, title }) =>
+    [fileName, title].some((value) => value?.toLowerCase().includes(query)))) : insuranceCards;
+  const insuranceLinePolicies = insuranceLineOpen ? insuranceSearchCards.map(insurancePolicyRow) : [];
   const insuranceLineCount = insuranceLinePolicies.filter(({ type }) => type === insuranceLineType).length;
   const motorPolicies = vehicleDetails ? motorPolicyCandidates.filter((item) =>
     insurancePolicyType(item, item.sharedDetails?.extracted || vehicleDetails.get(item.documentId)) === "Vehicle Insurance")
@@ -851,7 +866,7 @@ export default function CategoriesPage() {
     .filter((memberId) => memberId !== connectedMember?.linkedMemberId)]);
   // Family strip profiles with All Family, as the Money summaries use them.
   const stripAllProfiles = familyFilters.map((profile) => profile.id === SELF_PROFILE_ID ? { ...profile, name: selfProfile?.yourName } : profile);
-  const insurancePolicies = insuranceSummaryOpen ? insuranceCards.map((group) => {
+  const insurancePolicies = insuranceSummaryOpen ? insuranceSearchCards.map((group) => {
     const { card, type, documents: originals } = group;
     const item = originals[0];
     const details = item.sharedDetails?.extracted || storedTypes?.get(item.documentId);
@@ -896,7 +911,16 @@ export default function CategoriesPage() {
   // Thumbnail card screens (with the Download / Share bar) hide the bottom navigation, so their header carries Add (+)
   // after its own action, unless that action already is Add.
   const downloadBar = useDownloadBar();
-  const withCardAdd = (action) => <>{action}{downloadBar && action?.props?.className !== "fk-cat-add-btn" &&
+  // The bottom navigation (desktop: left panel) has the global Add (+). The header keeps its own Add only where the
+  // navigation is hidden: thumbnail card screens on phones and tablets, and the screens below that hide it.
+  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 1200px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1200px)");
+    const update = () => setDesktop(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const withCardAdd = (action) => <>{action}{downloadBar && !desktop && action?.props?.className !== "fk-cat-add-btn" &&
     <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20} /></button>}</>;
 
   function selectEducationMember(id) {
@@ -1049,6 +1073,9 @@ export default function CategoriesPage() {
     else if (memberOriginalsOpen) openMemberOriginals(null, memberOriginalGroup?.card.title);
     else if (vehicleTravelGroupId) openVehicleTravelGroup(vehicleTravelOriginalId
       ? { id: vehicleTravelGroupId, title: state?.vehicleTravelTitle } : null);
+    // Travel & Trips opened from the main Categories page returns there.
+    else if (vehicleTravelTile && !recordId && params.get("fromCategories") === "1")
+      navigate("/categories", { state: { selectedFamily: "all-family" } });
     else if (vehicleTravelTile && !recordId) setParams({ section: vehicleTravelFolder });
     else if (vehicleId) openVehicleOriginals(recordId && { id: vehicleId, title: state?.vehicleTitle });
     else if (householdAssetId) openSection(section?.[0]);
@@ -1191,6 +1218,13 @@ export default function CategoriesPage() {
       navigate(category.route, { state });
       return;
     }
+    if (category.travel) {
+      setSearchOpen(false);
+      setSearchText("");
+      navigate({ pathname: "/documents", search: new URLSearchParams({ section: vehicleTravelFolder, vehicleTravel: "travel",
+        fromCategories: "1" }).toString() }, { state: { selectedFamily } });
+      return;
+    }
     const destination = documentSections.find(([, , theme]) => theme === category.name);
     if (destination) {
       setSearchOpen(false);
@@ -1249,6 +1283,15 @@ export default function CategoriesPage() {
   // Viewer actions shared by the record screens (document profile, access, removal).
   // Documents → Money → Investments, Gold & Assets, Loans, Income Tax, Other Finance: Bank Accounts-style summary screens.
   const moneyGroupSummaryOpen = Boolean(moneyGroup && MONEY_GROUPS[moneyGroup] && !mainCategory && !query && sectionDocuments?.length);
+  const navigationHidden = Boolean(bankPage || (vehicleTravelGroupId
+    && (vehicleTravelTile?.[0] !== "travel" || vehicleTravelOriginalId)) || (billsMain && recordId));
+  const headerAdd = navigationHidden || (downloadBar && !desktop);
+  // Search is for category, summary and family-wide list screens. A family member's thumbnail screens, a single
+  // record, property, product or vehicle, and original-document screens have none.
+  const familyList = typeWiseKind || insuranceLineOpen || (identityTypeMenu && selectedFamily === "all-family");
+  const searchShown = !recordId && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId &&
+    !householdAssetId && !vehicleTravelGroupId && !vehicleItemId && !propertyItemId && !productItemId &&
+    !(bloodOpen && selectedFamily !== "all-family") && !(downloadBar && !familyList);
   const recordViewerActions = {
     originalUrl: healthOriginalUrl, onProfile: openDocumentProfile, canManage: canManageDocument,
     onManage: (item) => canManageDocument(item) && openDocumentProfile(item, true),
@@ -1304,7 +1347,7 @@ export default function CategoriesPage() {
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>}
-              {!identityTypeMenu && !moneyScopeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !typeWise && !propertyDocumentsOpen && !invoiceDocumentsOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
+              {searchShown && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1316,7 +1359,7 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {withCardAdd(moneyDetail ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button>
+              {withCardAdd(moneyDetail ? headerAdd ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button> : null
                 : moneyScopeMenu ? <button type="button" className="fk-cat-search-btn" aria-label={moneyGroup + " document actions"}
                 aria-haspopup="dialog" onClick={openMoneyActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : moneyGroup && !["Cards","Bank Accounts","Saving Schemes"].includes(moneyGroup) && !moneyGroupSummaryOpen ? <MoneySort group={moneyGroup} value={moneyFilter} select={selectMoneyFilter}/>
@@ -1352,7 +1395,7 @@ export default function CategoriesPage() {
                 : !(billsMain && recordId) && !warrantyOriginalsId && !householdAssetId && (record?.scanStatus && !identityOpen ? <button type="button" className="fk-cat-search-btn"
                 aria-label="More document actions" aria-haspopup="dialog"
                 onClick={() => vehiclesMain && !record.sharedSource ? setVehicleActionItem(record) : setPreviewActionsId(record.documentId)}>
-                <EllipsisVertical size={20} aria-hidden="true" /></button> : <button
+                <EllipsisVertical size={20} aria-hidden="true" /></button> : headerAdd && <button
                 type="button"
                 className="fk-cat-add-btn"
                 onClick={() => documentsOpen
@@ -1796,7 +1839,7 @@ export default function CategoriesPage() {
                         : `${count} ${count === 1 ? "document" : "documents"}`;
                       return <button key={id} type="button" onClick={() => setParams({ section: vehicleTravelFolder, vehicleTravel: id })}
                         aria-label={`${title}, ${counted}`}>
-                        <span className="fk-cat-vehicle-travel-icon"><Icon size={20} aria-hidden="true" /></span>
+                        <span className={`fk-cat-vehicle-travel-icon${vehicle ? "" : " fk-cat-vehicle-travel-icon--travel"}`}><Icon size={20} aria-hidden="true" /></span>
                         <strong>{title}</strong>
                         <span aria-hidden="true">{count ?? "–"}</span>
                       </button>;
@@ -2024,8 +2067,7 @@ export default function CategoriesPage() {
           ========================================== */}
 
       {/* An open Travel & Trips group is a thumbnail-card list like the other sections, so it keeps the navigation. */}
-      <FamilyBottomNav active="category" hideNavigation={Boolean(bankPage || (vehicleTravelGroupId
-        && (vehicleTravelTile?.[0] !== "travel" || vehicleTravelOriginalId)) || (billsMain && recordId))} />
+      <FamilyBottomNav active="category" hideNavigation={navigationHidden} />
       {documentScope && <DocumentScopeActions scope={documentScope} profiles={familyFilters}
         canManage={canManageDocument} onClose={() => setDocumentScope(null)} />}
       {memberActionRecords && <VehicleRecordActions
