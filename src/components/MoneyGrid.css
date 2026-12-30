@@ -1,6 +1,3 @@
-.fk-cat-page:has(.money-grid) {
-  background: linear-gradient(#eeeaf9, #e4daf9 10%, #efedf4 20%);
-}
 .fk-cat-page:has(.money-grid) .fk-cat-content {
   padding-inline: 3.15%;
 }

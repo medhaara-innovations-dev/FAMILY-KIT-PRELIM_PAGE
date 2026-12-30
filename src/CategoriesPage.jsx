@@ -1229,6 +1229,12 @@ export default function CategoriesPage() {
     !billHistoryOpen && !householdAssetId && !warrantyOriginalsId && !insuranceOriginalId && !memberOriginalsOpen &&
     !vehicleTravelGroupId && !vehicleId;
 
+  // Money thumbnail card screens (a member's records, with the Download / Share bar) carry the same ⋮ document
+  // actions as the other sections, for the open Money group.
+  const moneyScopeMenu = Boolean(moneyGroup && !recordId && downloadBar);
+  const openMoneyActions = () => setDocumentScope({ title: moneyGroup, records: (documents || []).filter((item) =>
+    !item.reviewPending && inDocumentSection(item, "Money") && moneyGroupOf(item) === moneyGroup) });
+
   function openSubcategoryActions() {
     const records = (documents || []).filter((item) => {
       if (item.reviewPending) return false;
@@ -1298,7 +1304,7 @@ export default function CategoriesPage() {
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>}
-              {!identityTypeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !typeWise && !propertyDocumentsOpen && !invoiceDocumentsOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
+              {!identityTypeMenu && !moneyScopeMenu && !(subcategoryMenu && educationRecordsOpen) && !insuranceDocumentsOpen && !vehicleDocumentsOpen && !vehicleTravelGroupId && !typeWise && !propertyDocumentsOpen && !invoiceDocumentsOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !warrantyOriginalsId && (!recordId || bankPage) && !householdAssetId && <button
                 type="button"
                 className="fk-cat-search-btn"
                 onClick={() => {
@@ -1311,6 +1317,8 @@ export default function CategoriesPage() {
               </button>}
 
               {withCardAdd(moneyDetail ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button>
+                : moneyScopeMenu ? <button type="button" className="fk-cat-search-btn" aria-label={moneyGroup + " document actions"}
+                aria-haspopup="dialog" onClick={openMoneyActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
                 : moneyGroup && !["Cards","Bank Accounts","Saving Schemes"].includes(moneyGroup) && !moneyGroupSummaryOpen ? <MoneySort group={moneyGroup} value={moneyFilter} select={selectMoneyFilter}/>
                 : subcategoryMenu ? <button type="button" className="fk-cat-search-btn" aria-label="Subcategory actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>

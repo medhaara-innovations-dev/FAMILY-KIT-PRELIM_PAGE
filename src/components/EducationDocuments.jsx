@@ -12,6 +12,8 @@ import educationImage from "../assets/images/Education.png";
 import { canReplace, formatOf, isCareer, keyOf, nameOf, openReplacement } from "./educationItems.mjs";
 import EducationMemberDocuments from "./EducationMemberDocuments.jsx";
 import { sameNameSpelling } from "./documentNameMatching.mjs";
+import "./InsuranceSummary.css";
+import "./ProductList.css";
 import "./EducationDocuments.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 import { useReopenDocument } from "./documentReturn.js";
@@ -666,6 +668,7 @@ function EducationRecords({ profiles, records, familyProfiles = profiles, family
   onManage, onManageRecords, canManage, onAllFamily }) {
   const [expanded, setExpanded] = useState({});
   const [gallery, setGallery] = useState(null);
+  const lists = useRef({});
   const group = (id, career) => records.filter((item) => item.memberId === id && isCareer(item) === career);
   // The member screen can switch to any family member, so it groups every member's records.
   const memberGroup = (id, career) => familyRecords.filter((item) => item.memberId === id && isCareer(item) === career);
@@ -677,11 +680,34 @@ function EducationRecords({ profiles, records, familyProfiles = profiles, family
       onAllFamily={() => { setGallery(null); onAllFamily(); }}
       onChangeMember={(member) => setGallery({ ...gallery, member })}
       onRelated={() => setGallery({ ...gallery, career: !gallery.career })} />;
+  // Education & Work Summary, as the Invoices & Warranties Summary: totals of the two record lists below.
+  const counted = (career) => profiles.reduce((total, person) => total + group(person.id, career).length, 0);
+  const totals = [[false, counted(false), GraduationCap, "Education", "Total Certificates"],
+    [true, counted(true), BriefcaseBusiness, "Career", "Total Documents"]];
+  const total = totals[0][1] + totals[1][1];
+  const plural = (count) => `${count} ${count === 1 ? "Document" : "Documents"}`;
   return <>
+    <section className="fk-ins-overview fk-iw-summary fk-education-summary" aria-labelledby="fk-education-summary-title">
+      <header className="fk-ins-overview-head">
+        <span><h3 id="fk-education-summary-title">Education &amp; Work Summary</h3>
+          <small>{total ? "Certificates and career documents" : "No education or career documents yet"}</small></span>
+        <b>{plural(total)}</b>
+      </header>
+      <div className="fk-iw-totals">
+        {totals.map(([career, count, Icon, label, caption]) => {
+          const content = <><Icon size={30} strokeWidth={1.7} aria-hidden="true" />
+            <span><small>{label}</small><strong>{count}</strong><em>{caption}</em></span></>;
+          // A tile with documents scrolls to its list below.
+          return count ? <button key={label} type="button" className="fk-iw-total" aria-label={`${label}: ${plural(count).toLowerCase()}`}
+            onClick={() => lists.current[career]?.scrollIntoView({ behavior: "smooth", block: "start" })}>{content}</button>
+            : <div key={label} className="fk-iw-total">{content}</div>;
+        })}
+      </div>
+    </section>
     {[false, true].map((career) => {
       const members = profiles.filter((person) => group(person.id, career).length);
       if (!members.length && career) return null;
-      return <section className="fk-education-records" key={String(career)}>
+      return <section className="fk-education-records" key={String(career)} ref={(node) => { lists.current[career] = node; }}>
         <h3>{career ? "Career Records" : "Education Records"}</h3>
         {!members.length && <p role="status">No education documents added yet.</p>}
         {members.map((person) => {

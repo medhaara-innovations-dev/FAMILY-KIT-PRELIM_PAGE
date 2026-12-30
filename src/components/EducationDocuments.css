@@ -368,6 +368,11 @@
   background: var(--lavender);
 }
 .fk-education-records, .fk-education-related { display: grid; gap: 8px; }
+/* Education & Work Summary: the Invoices & Warranties Summary card (ProductList.css); a tile with documents is a button
+   that scrolls to its list, which stops below the sticky header. */
+button.fk-iw-total { width: 100%; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.fk-iw-total:focus-visible { outline: 2px solid var(--fk-primary); outline-offset: 2px; }
+.fk-education-records { scroll-margin-top: 12px; }
 .fk-education-records h3, .fk-education-related h3 { margin: 0; font: 500 15px/1.4 Poppins, sans-serif; }
 /* The accent follows the section's icon colour (--fk-section-accent); Education keeps its green. */
 .fk-education-member { border-inline-start: 4px solid var(--fk-section-accent, var(--fk-scan-edge)); }
@@ -794,6 +799,19 @@
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere;
 }
 .fk-edu-viewer2-body { position: relative; flex: 1; min-height: 0; }
+/* Medical bundle: a label per part (Discharge 1–2, Lab Reports 3–6…) that scrolls to it; the part on screen is filled. */
+.fk-edu-viewer2-sections {
+  display: flex; flex: none; gap: 7px; padding: 10px 14px 0; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.fk-edu-viewer2-sections::-webkit-scrollbar { display: none; }
+.fk-edu-viewer2-sections button {
+  flex: 0 0 auto; min-height: 34px; padding: 5px 12px; border: 1px solid var(--fk-primary); border-radius: 20px;
+  background: #fff; color: var(--fk-primary); font: 600 12px "Mulish", sans-serif; white-space: nowrap; cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.fk-edu-viewer2-sections button[aria-current="true"] { background: var(--fk-primary); color: #fff; }
+.fk-edu-viewer2-sections button:focus-visible { outline: 2px solid var(--fk-primary); outline-offset: 2px; }
 .fk-edu-viewer2-stage { position: absolute; inset: 14px 14px 10px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .fk-edu-viewer2-stage[data-zoomed="true"] { cursor: move; }
 .fk-edu-viewer2-pages { position: absolute; top: 0; left: 0; width: 100%; transform-origin: 0 0; will-change: transform; }

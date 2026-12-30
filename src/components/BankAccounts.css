@@ -1,6 +1,3 @@
-.fk-cat-page:has(.bank-page) {
-  background: linear-gradient(#eeeaf9, #e4daf9 105px, #efedf4 185px);
-}
 .fk-cat-page .bank-page .fk-cat-content {
   margin-bottom: 0;
   padding: 0 4.4% calc(20px + var(--fk-safe-bottom, 0px));

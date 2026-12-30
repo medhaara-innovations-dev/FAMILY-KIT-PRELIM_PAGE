@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Download, EllipsisVertical, FileT
   RefreshCw, Share2, Trash2, UserRound, Users, X, ZoomIn } from "lucide-react";
 import SavedDocumentPreview from "./SavedDocumentPreview.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
+import { bundleContents } from "./medicalRecords.mjs";
 import { canUseDocumentAction, sharedDocumentActionUrl } from "../api/familyConnectionsApi.js";
 import { canReplace, keyOf, openReplacement, shortName } from "./educationItems.mjs";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
@@ -15,6 +16,11 @@ const hintsSeen = () => { try { return localStorage.getItem(HINTS_KEY) === "seen
  * Education & Work — full-screen certificate viewer (screen 2 of the redesign).
  * Pinch or double-tap to zoom, drag to pan or scroll pages, swipe left/right for the next certificate.
  */
+// Jump-to-section labels for a medical bundle (one patient's hospital papers in one file), by printed page kind.
+const SECTION_LABELS = { "Discharge Summary": "Discharge", "Lab Report": "Lab Reports", Prescription: "Prescription", "Scan Report": "Scans",
+  "Medical Report": "Report", "Hospital Bill": "Bill" };
+const rangeText = (ranges) => ranges.map(([from, to]) => from === to ? `${from}` : `${from}–${to}`).join(", ");
+
 // Strip thumbnail for viewers opened without previews from a list (Insurance): render the first page itself, or the
 // page the document opens at.
 function StripThumb({ record, originalUrl, page = null }) {
@@ -54,6 +60,21 @@ export default function EducationDocumentViewer({ records, startId, previews, me
 
   const index = Math.max(0, records.findIndex((item) => keyOf(item) === currentId));
   const item = records[index];
+  // A bundle with two or more parts gets a label per part; the part on screen is marked, and a tap scrolls to it.
+  const sections = bundleContents(item);
+  const showSections = sections.length > 1;
+  const onSection = (ranges) => ranges.some(([from, to]) => pages.current >= from && pages.current <= to);
+  const sectionBar = useRef(null);
+  const currentSection = showSections ? sections.findIndex(({ ranges }) => onSection(ranges)) : -1;
+  // Keep the marked label in sight when the row is wider than the screen.
+  useEffect(() => {
+    if (currentSection >= 0) sectionBar.current?.children[currentSection]?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [currentSection, currentId]);
+  function jumpToPage(page) {
+    jumpTo.current = page;
+    setScrolled(true);
+    setView((current) => ({ ...current }));
+  }
 
   useEffect(() => {
     const node = dialog.current;
@@ -276,6 +297,12 @@ export default function EducationDocumentViewer({ records, startId, previews, me
       <button type="button" aria-label="Share" disabled={busy || !canUseDocumentAction(item, "share")} onClick={share}><Share2 size={21} /></button>
       <button type="button" aria-label="Document actions" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><EllipsisVertical size={21} /></button>
     </header>
+
+    {showSections && <nav ref={sectionBar} className="fk-edu-viewer2-sections" aria-label="Sections of this document">
+      {sections.map(({ name, ranges }) => <button key={name} type="button" aria-current={onSection(ranges) ? "true" : undefined}
+        aria-label={`${SECTION_LABELS[name] || name}, ${ranges.length === 1 && ranges[0][0] === ranges[0][1] ? "page" : "pages"} ${rangeText(ranges)}`}
+        onClick={() => jumpToPage(ranges[0][0])}>{SECTION_LABELS[name] || name} {rangeText(ranges)}</button>)}
+    </nav>}
 
     <div className="fk-edu-viewer2-body">
       <div ref={stage} className="fk-edu-viewer2-stage" data-zoomed={view.s > 1}

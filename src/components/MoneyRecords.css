@@ -1,6 +1,3 @@
-.fk-cat-page:has(.money-results,.money-detail) {
-  background: linear-gradient(#eeeaf9,#e4daf9 10%,#efedf4 20%);
-}
 .fk-cat-page:has(.money-results,.money-detail) .fk-cat-grid-heading:empty { display:none }
 .money-results,.money-detail {
   display:grid;
