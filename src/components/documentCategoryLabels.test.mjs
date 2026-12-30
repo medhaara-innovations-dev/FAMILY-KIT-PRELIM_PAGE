@@ -18,7 +18,9 @@ test("documents saved under an earlier folder name open in the renamed folder", 
   }
   assert.equal(documentSection({ category: "Finance & Tax" }), "Money");
   assert.equal(documentSection({ category: "Vehicles" }), "Vehicle & Travel");
-  assert.equal(documentSection({ category: "Family", subcategory: "Ration Card" }), "Legal");
+  assert.equal(documentSection({ category: "Family", subcategory: "Ration Card" }), "Identity & Personal");
+  assert.equal(new URL(savedDocumentRoute({ documentId: "d", category: "Family", subcategory: "Birth Certificate" }), "https://x")
+    .searchParams.get("type"), "Birth Certificate");
   assert.equal(documentSection({ category: "Something else" }), "Other Documents");
 });
 
@@ -39,4 +41,17 @@ test("earlier folder names appear only in the lookup", () => {
       }
     }
   }
+});
+
+test("View record after a scan opens the section's own screen, not the single-record page", async () => {
+  const { savedDocumentListRoute } = await import("./savedDocumentRoute.mjs");
+  const query = (route) => Object.fromEntries(new URL(route, "https://x").searchParams);
+  assert.deepEqual(query(savedDocumentListRoute({ documentId: "b", category: "Family", subcategory: "Birth Certificate" })),
+    { section: "Identity & Personal", type: "Birth Certificate" });
+  assert.deepEqual(query(savedDocumentListRoute({ documentId: "m", category: "Medical Records", subcategory: "Lab Report" })),
+    { section: "Medical Records" });
+  assert.deepEqual(query(savedDocumentListRoute({ documentId: "f", category: "Money", subcategory: "Mutual Fund Statement" }, "Investments")),
+    { section: "Money", group: "Investments" });
+  assert.deepEqual(query(savedDocumentListRoute({ documentId: "w", category: "Bills & Renewals", subcategory: "Water Bill" })),
+    { section: "Bills & Renewals", category: "1", record: "w" });
 });

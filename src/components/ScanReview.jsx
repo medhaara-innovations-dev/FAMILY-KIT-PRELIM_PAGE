@@ -12,7 +12,9 @@ import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
 import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
 import { hideMissingPanFather } from "./ScanDetails.jsx";
-import { savedDocumentRoute, isRecurringBill } from "./savedDocumentRoute.mjs";
+import { savedDocumentListRoute, isRecurringBill } from "./savedDocumentRoute.mjs";
+import { moneyGroupOf } from "./MoneyGrid.jsx";
+import { openDocumentOnArrival } from "./documentReturn.js";
 import { insuredProfileLinks, profileNameCandidates, sameNameSpelling } from "./documentNameMatching.mjs";
 import { displayExtractedField } from "./extractedFieldDisplay.mjs";
 import { isIncomeOrEwsCertificate } from "./reviewDocumentFields.mjs";
@@ -29,7 +31,8 @@ const categories = ["Identity & Personal", "Education & Work", "Money", "Insuran
 function suggestedCategory(type = "") {
   if (isIncomeOrEwsCertificate(type)) return "Identity & Personal";
   if (type === "RC Book") return "Vehicles";
-  if (["Ration Card", "Birth Certificate"].includes(type)) return "Family";
+  // The scanner files these under "Family"; they belong with their Identity & Personal type tiles.
+  if (["Ration Card", "Birth Certificate"].includes(type)) return "Identity & Personal";
   if (/insurance|policy|insur/i.test(type)) return "Insurance";
   if (/aadhaar|aadhar|passport|birth certificate|pan card|licen[cs]e/i.test(type)) return "Identity & Personal";
   if (/education|certificate|mark sheet|transcript|diploma/i.test(type)) return "Education & Work";
@@ -655,7 +658,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         <div className="fk-aadhaar-review-columns">
         <label>Category<select disabled={Boolean(detail?.education) || isIncomeOrEwsCertificate(fields?.documentType)} value={category} onChange={(event) => setCategory(event.target.value)}>
           {(fields?.documentType === "RC Book" ? [...categories, "Vehicles"]
-            : birth || fields?.documentType === "Ration Card" ? [...categories, "Family"] : categories)
+            : categories)
             .map((value) => <option key={value} value={value}>{documentCategoryLabel(value)}</option>)}
         </select></label>
         <label>Subcategory{aadhaarReview ? <select value={subcategory === fields.documentType ? fields.documentType : ""}
@@ -820,9 +823,13 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </fieldset>}
         <button type="button" className="fk-review-secondary fk-saved-review-action"
           onClick={() => {
-            const destination = savedDocumentRoute({ category, subcategory, ...saved });
+            // The section's own screen for the document's family member, with the document's viewer opened on it where
+            // that screen lists it (Identity types, Insurance, Money).
+            const filed = { category, subcategory, ...saved };
+            const destination = savedDocumentListRoute(filed, moneyGroupOf(filed));
             onDone();
-            navigate(destination, { state: { selectedFamily: "all-family" } });
+            navigate(destination, { state: { selectedFamily: saved.memberId || memberId || "all-family",
+              ...openDocumentOnArrival(destination, saved.documentId) } });
           }}>
           <FileText size={18} aria-hidden="true" /> View record
         </button>

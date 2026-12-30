@@ -36,13 +36,32 @@ export function isRecurringBill(document) {
 
 export function documentSection(document) {
   if (document.category === "Vehicles") return "Vehicle & Travel";
-  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return "Legal";
+  // Birth Certificates and Ration Cards filed under "Family" (the scanner's suggestion) show with their Identity type.
+  if (document.category === "Family" && ["Ration Card", "Birth Certificate"].includes(identityType(document))) return identitySection;
   if ((!document.category || document.category === "Other Documents") &&
       document.subcategory?.trim().toLowerCase() === "vehicle registration") return "Vehicle & Travel";
   if (document.category === identitySection && identityType(document) === "Other identity documents") return "Other Documents";
   const category = canonicalCategory(document.category);
   if (isRecurringBill(document)) return "Bills & Renewals";
   return sections.has(category) ? category : "Other Documents";
+}
+
+/**
+ * Where "View record" after a scan goes: the section's own screen (the thumbnail card lists), not the single-record
+ * page. Identity types open their type list, Money its group (moneyGroup: MoneyGrid's moneyGroupOf), and bills their
+ * Bill details screen (which is the record page of the Bills & Renewals category).
+ */
+export function savedDocumentListRoute(document, moneyGroup) {
+  const section = documentSection(document);
+  if (section === "Bills & Renewals") {
+    return `/documents?${new URLSearchParams({ section, category: "1", record: document.documentId })}`;
+  }
+  const params = new URLSearchParams({ section });
+  const type = identityType(document);
+  if (section === identitySection) params.set("type", type);
+  else if (section === "Money" && type === "Bank Accounts") params.set("type", type);
+  else if (section === "Money" && moneyGroup && moneyGroup !== "Cards") params.set("group", moneyGroup);
+  return `/documents?${params}`;
 }
 
 export function savedDocumentRoute(document) {

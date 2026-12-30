@@ -30,7 +30,7 @@ const documentTitle = (item) => {
 const accessFor = (grants, item) => grants.filter(grant => documentGrantActions(grant, item) !== null);
 const displayCategory = ({ category, subcategory }) => isRecurringBill({ category, subcategory }) ? "Bills & Renewals"
   : category === "Vehicles" ? "Vehicle & Travel"
-  : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Legal"
+  : category === "Family" && ["Ration Card", "Birth Certificate"].includes(subcategory) ? "Identity & Personal"
   : categories.includes(canonicalCategory(category)) ? canonicalCategory(category) : "Other Documents";
 
 function UploadDate({ value }) {

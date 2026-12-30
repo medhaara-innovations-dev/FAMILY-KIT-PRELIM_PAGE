@@ -1,50 +1,25 @@
 import { useRef, useState } from "react";
-import { Eye, EyeOff, FileText } from "lucide-react";
-import { scannerRequest } from "../api/documentScannerApi.js";
-import { dependentProfileAction } from "../api/familyConnectionsApi.js";
+import { FileText } from "lucide-react";
+import { EyeButton, useNumberReveal } from "./NumberReveal.jsx";
 import RecordListActions from "./RecordListActions.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
-import { formatRevealed } from "./identityRows.mjs";
 import "./EducationDocuments.css";
 import "./IdentityTypeDocuments.css";
 import { useReopenDocument } from "./documentReturn.js";
 
 /*
  * Documents → Identity & Personal → one type (PAN Cards, Aadhaar Cards, Bank Accounts…), in the Education member layout:
- * one row per document (thumbnail, family member, masked number), Download / Share above the bottom navigation, and the
+ * one row per document (thumbnail, family member, masked number), Download / Share at the bottom, and the
  * full-screen viewer with the usual ⋮ actions.
  */
 function NumberLine({ row, type }) {
-  const [number, setNumber] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function toggle() {
-    if (number) { setNumber(""); return; }
-    if (row.reveal === "saved") { setNumber(row.fullNumber); return; }
-    setBusy(true);
-    setError("");
-    try {
-      const path = `/${encodeURIComponent(row.id)}`;
-      // Aadhaar asks for the PIN first; the other numbers come from the owner's saved review. A shared document asks
-      // the sharing service (Aadhaar there asks for the viewer's own PIN).
-      const result = row.reveal === "shared"
-        ? await dependentProfileAction("document", { ...row.item.sharedSource, action: "revealNumber" })
-        : row.reveal === "aadhaar" ? await scannerRequest(`${path}/aadhaar/reveal`, { method: "POST" })
-        : await scannerRequest(`${path}/review`, { data: { action: row.reveal } });
-      if (typeof result?.number !== "string" || !result.number || /[*•]/.test(result.number)) throw new Error("The full number is unavailable.");
-      setNumber(formatRevealed(type, result.number));
-    } catch (failure) {
-      if (failure.name !== "AbortError") setError(failure.message || "The full number is unavailable.");
-    } finally { setBusy(false); }
-  }
+  const { number, busy, error, toggle } = useNumberReveal(row, type);
   if (!row.masked) return null;
   return <>
     <span className="fk-idt-number">
       <span className="fk-idt-value"><span>{row.shortLabel}:</span><b>{number || row.masked}</b></span>
-      {row.reveal && <button type="button" className="fk-idt-eye" disabled={busy}
-        aria-label={number ? `Hide ${row.numberLabel}` : `Show ${row.numberLabel}`} onClick={toggle}>
-        {number ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button>}
+      {row.reveal && <EyeButton shown={Boolean(number)} busy={busy} label={row.numberLabel} onClick={toggle} />}
     </span>
     {error && <small className="fk-idt-error" role="alert">{error}</small>}
   </>;

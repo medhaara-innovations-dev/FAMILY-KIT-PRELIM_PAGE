@@ -673,24 +673,11 @@
 .fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) { padding-bottom: 0; }
 .fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) :has(.fk-edu-footer) { display: flex; flex-direction: column; flex: 1 0 auto; }
 .fk-cat-page--documents .fk-cat-content .fk-edu-footer { margin-top: auto; }
-/* Phones and tablets: the list scrolls under the navigation, keeping room for it at the end, so it can slide away
-   without resizing the list. The bar sits right above the navigation and drops to the screen's bottom edge while the
-   navigation is away; a fill below the bar keeps the list from showing around the navigation's rounded corners. */
+/* Phones and tablets: screens with this bar have no bottom navigation (FamilyBottomNav hides it and publishes
+   --fk-bottom-nav-height: 0), so the bar sits at the screen's bottom edge, above the home indicator. */
 @media (max-width: 1199px) {
-  .fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) {
-    margin-bottom: 0; padding-bottom: var(--fk-bottom-nav-height, calc(86px + var(--fk-safe-bottom, 0px)));
-  }
-  .fk-cat-page--documents .fk-cat-content .fk-edu-footer {
-    bottom: 0; transition: bottom 200ms ease, padding-bottom 200ms ease;
-    box-shadow: 0 -4px 12px #2d0b840d, 0 var(--fk-bottom-nav-height, 0px) 0 #f6f5f9;
-  }
-  /* A sticky bar stops at the inner edge of the list's end room, so it drops by that room's height. */
-  :root[data-fk-nav-away] .fk-cat-page--documents .fk-cat-content .fk-edu-footer {
-    bottom: calc(-1 * var(--fk-bottom-nav-height, 0px)); padding-bottom: calc(12px + var(--fk-safe-bottom, 0px));
-  }
-}
-@media (max-width: 1199px) and (prefers-reduced-motion: reduce) {
-  .fk-cat-page--documents .fk-cat-content .fk-edu-footer { transition: none; }
+  .fk-cat-page--documents .fk-cat-content:has(.fk-edu-footer) { margin-bottom: 0; padding-bottom: var(--fk-bottom-nav-height, 0px); }
+  .fk-cat-page--documents .fk-cat-content .fk-edu-footer { bottom: 0; padding-bottom: calc(12px + var(--fk-safe-bottom, 0px)); }
 }
 .fk-edu-footer > :is(.fk-edu-primary, .fk-edu-secondary, .fk-edu-danger) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: 999px;
@@ -876,3 +863,17 @@
   .fk-edu-viewer2-nav.is-prev { left: 14px; }
   .fk-edu-viewer2-nav.is-next { right: 14px; }
 }
+/* Cards with a revealable number (bank accounts): the whole card opens the viewer through a layer under the eye button,
+   which sits in the bottom-right corner, as on the Identity & Personal cards. */
+.fk-ins-policy--reveal { position: relative; }
+.fk-ins-policy--reveal > .fk-idt-open {
+  position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer;
+}
+.fk-ins-policy--reveal > .fk-idt-open:focus-visible { outline: 2px solid var(--fk-focus); outline-offset: 2px; }
+.fk-ins-policy--reveal > .fk-idt-eye {
+  position: absolute; right: 7px; bottom: 7px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 50%; background: #fff; color: var(--fk-primary); box-shadow: 0 1px 4px rgb(45 11 132 / 8%); cursor: pointer;
+}
+.fk-ins-policy--reveal > .fk-idt-eye:disabled { opacity: .55; cursor: wait; }
+.fk-ins-policy--reveal > .fk-ins-policy-text { padding-right: 36px; }
+.fk-ins-policy--reveal .fk-idt-error { color: #b42318; font: 600 11px/1.3 Mulish, sans-serif; }

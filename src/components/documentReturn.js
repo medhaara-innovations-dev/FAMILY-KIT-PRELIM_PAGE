@@ -22,6 +22,9 @@ export function rememberOpenDocument(navigate, location, documentId) {
   navigate(sameEntry(location), { replace: true, state: { ...(location.state || {}), [REOPEN]: { id: documentId, page: pageOf(location) } } });
 }
 
+/** Router state for opening page `to` (pathname + search) with documentId's viewer open, e.g. "View record" after a scan. */
+export const openDocumentOnArrival = (to, documentId) => ({ [REOPEN]: { id: documentId, page: to } });
+
 /**
  * ids: the documentIds this screen can show; onReopen(id) opens its viewer on that document. Only the page the mark was
  * made on reopens it (the mark travels no further), and only once.

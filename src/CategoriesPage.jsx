@@ -73,6 +73,7 @@ import { propertyRows } from "./components/propertyRecords.mjs";
 import ProductList from "./components/ProductList.jsx";
 import { RETURN_BACK, rememberOpenDocument } from "./components/documentReturn.js";
 import TypeWiseDocuments, { TYPE_WISE_SECTIONS } from "./components/TypeWiseDocuments.jsx";
+import useDownloadBar from "./components/useDownloadBar.js";
 import BloodDonations from "./components/BloodDonations.jsx";
 import { bloodDonationRows } from "./components/medicalRecords.mjs";
 import { PRODUCT_CATEGORIES, productRows } from "./components/productRecords.mjs";
@@ -892,6 +893,11 @@ export default function CategoriesPage() {
   const selectedLabel = familyFilters.find(({ id }) => id === selectedFamily)?.label || "All Family";
   const educationMember = educationMemberId && visibleFamilyFilters.find(({ id }) => id === educationMemberId);
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
+  // Thumbnail card screens (with the Download / Share bar) hide the bottom navigation, so their header carries Add (+)
+  // after its own action, unless that action already is Add.
+  const downloadBar = useDownloadBar();
+  const withCardAdd = (action) => <>{action}{downloadBar && action?.props?.className !== "fk-cat-add-btn" &&
+    <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20} /></button>}</>;
 
   function selectEducationMember(id) {
     setParams((current) => {
@@ -1286,7 +1292,8 @@ export default function CategoriesPage() {
                 All Family • {insuranceLineCount} {insuranceLineCount === 1 ? "Policy" : "Policies"}</small></>
               : insuranceOriginalId ? insuranceGroup?.card.title || "Insurance Records" : vehicleId && !recordId ? state?.vehicleTitle || "Vehicle Records" : warrantyOriginalsId ? state?.warrantyTitle || "Warranty Originals" : emptyWarranties || warrantyList ? "Invoice & Warranties" : documentsOpen ? (householdAssetId ? "Device Details" : educationMember?.name || educationMember?.label || selectedType || record?.fileName ||
               (memberOriginalsOpen ? memberOriginalGroup?.card.title || state?.healthTitle || "Medical Records" : medicalDocumentsOpen ? "Medical Records" : healthMain ? "Health" : mainCategory?.displayLabel ?? mainCategory?.name ??
-                (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : moneyGroup || section?.[0]))) || "Documents" : "Categories"}</h1>
+                (educationJourney ? "Education" : householdJourney ? documentCategoryLabel(section[0]) : moneyGroup
+                  || (section?.[0] === "Bills & Renewals" ? "Bills" : section?.[0])))) || "Documents" : "Categories"}</h1>
 
             <div className="fk-cat-header-actions">
               {categoryScopeMenu && <button type="button" className="fk-cat-search-btn" aria-label="Category document actions"
@@ -1303,7 +1310,7 @@ export default function CategoriesPage() {
                 <Search size={17} />
               </button>}
 
-              {moneyDetail ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button>
+              {withCardAdd(moneyDetail ? <button type="button" className="fk-cat-add-btn" aria-label="Add document" onClick={openUpload}><Plus size={20}/></button>
                 : moneyGroup && !["Cards","Bank Accounts","Saving Schemes"].includes(moneyGroup) && !moneyGroupSummaryOpen ? <MoneySort group={moneyGroup} value={moneyFilter} select={selectMoneyFilter}/>
                 : subcategoryMenu ? <button type="button" className="fk-cat-search-btn" aria-label="Subcategory actions"
                 aria-haspopup="dialog" onClick={openSubcategoryActions}><EllipsisVertical size={20} aria-hidden="true" /></button>
@@ -1345,7 +1352,7 @@ export default function CategoriesPage() {
                 aria-label={documentsOpen ? "Add document" : "Add category"}
               >
                 <Plus size={20} />
-              </button>)}
+              </button>))}
             </div>
           </header>
 
@@ -1935,8 +1942,8 @@ export default function CategoriesPage() {
                     <ChevronRight size={17} aria-hidden="true" />
                   </button>;
                 })}</> : <div className="fk-cat-doc-icon-grid">
-                  {/* Bills are opened from the main Bills & Renewals category, so Documents shows no Bills & Renewals folder. */}
-                  {documentSections.filter(([name]) => name !== "Bills & Renewals").map(([name, Icon, theme]) => {
+                  {/* Bills & Renewals is both a live main category and this storage folder ("Bills"), as Money and Insurance are. */}
+                  {documentSections.map(([name, Icon, theme]) => {
                     const isInvoiceFolder = name === "Invoice & Warranties";
                     const total = name === vehicleTravelFolder && vehicleTravelTotal !== null ? vehicleTravelTotal : new Set(selectedDocuments
                       .filter((document) => name === vehicleTravelFolder
@@ -1949,7 +1956,7 @@ export default function CategoriesPage() {
                         <span className="fk-cat-doc-icon-circle">
                           {isInvoiceFolder ? <img src={invoiceIcon} alt="" /> : <Icon size={26} aria-hidden="true" />}
                         </span>
-                        <strong>{documentCategoryLabel(name)}</strong>
+                        <strong>{name === "Bills & Renewals" ? "Bills" : documentCategoryLabel(name)}</strong>
                         <small>{total} {total === 1 ? "document" : "documents"}</small>
                       </span>
                     </button>;

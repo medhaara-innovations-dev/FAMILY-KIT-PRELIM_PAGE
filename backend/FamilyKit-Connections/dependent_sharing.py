@@ -81,8 +81,9 @@ def category_scope(doc):
     subtype = doc.get("subcategory", "").strip().lower()
     if category == "Vehicles" or (category in (None, "Other Documents") and subtype == "vehicle registration"):
         return "Vehicle & Travel"
+    # Saved under "Family" (the scanner's suggestion), these show with their Identity & Personal type in the app.
     if category == "Family" and subtype in {"ration card", "rice card", "birth certificate"}:
-        return "Legal"
+        return "Identity & Personal"
     if is_recurring_bill(category, doc.get("subcategory")):
         return "Bills & Renewals"
     if category == "Invoice & Warranties" and re.search(r"\b(?:warrant(?:y|ies)|invoice|receipt)\b", subtype):

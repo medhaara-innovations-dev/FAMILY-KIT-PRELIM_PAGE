@@ -555,7 +555,7 @@
   width: 100%;
   padding: 8px 9px max(8px, env(safe-area-inset-bottom));
   background: #f2effa;
-  border: 1.5px solid #7953d2;
+  border: 1px solid #fff;
   border-bottom: none;
   border-radius: 20px 20px 0 0;
 
@@ -630,14 +630,6 @@
 .fk-family-bottom-add:active { transform: scale(0.96); }
 @media (min-width: 768px) {
   .fk-family-bottom-nav { max-width: 560px; left: 50%; right: auto; transform: translateX(-50%); }
-}
-/* Thumbnail lists: the navigation slides away while the list scrolls down (FamilyBottomNav). */
-@media (max-width: 1199px) {
-  .fk-family-bottom-nav { transition: transform 200ms ease; }
-  .fk-family-bottom-nav.is-scrolled-away { transform: translateY(calc(100% + 16px)); }
-}
-@media (min-width: 768px) and (max-width: 1199px) {
-  .fk-family-bottom-nav.is-scrolled-away { transform: translate(-50%, calc(100% + 16px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fk-family-nav-icon, .fk-family-nav-item, .fk-family-bottom-add, .fk-family-bottom-nav { transition: none; }

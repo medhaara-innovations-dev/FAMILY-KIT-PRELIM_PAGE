@@ -8,6 +8,7 @@ import "./InsuranceSummary.css";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 import { useReopenDocument } from "./documentReturn.js";
 import { RecordThumb } from "./InsurancePolicyList.jsx";
+import { EyeButton, useNumberReveal } from "./NumberReveal.jsx";
 
 const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
 const ICONS = { "Life Insurance": HeartPulse, "Health Insurance": HeartPlus, "Vehicle Insurance": Car };
@@ -24,6 +25,25 @@ const masked = (number) => {
 };
 
 // Label for a policy's uploaded file in the viewer strip; the first unlabelled file is taken as the policy itself.
+/*
+ * A card whose number can be revealed (policy.reveal: { id, item, reveal, type, label }, e.g. a bank account): the whole
+ * card opens the viewer through a layer under the eye button, as on the Identity & Personal cards.
+ */
+function RevealCard({ policy, label, thumb, onOpen }) {
+  const { number, busy, error, toggle } = useNumberReveal(policy.reveal, policy.reveal.type);
+  return <article className="fk-ins-policy fk-ins-policy--thumb fk-ins-policy--reveal">
+    <button type="button" className="fk-idt-open" aria-label={`Open ${policy.company}`} onClick={onOpen} />
+    {thumb}
+    <span className="fk-ins-policy-text">
+      <strong>{policy.company}</strong>
+      {policy.plan && <small>{policy.plan}</small>}
+      <small>{label}: <b>{number || masked(policy.number)}</b></small>
+      {error && <small className="fk-idt-error" role="alert">{error}</small>}
+    </span>
+    <EyeButton shown={Boolean(number)} busy={busy} label={policy.reveal.label} onClick={toggle} />
+  </article>;
+}
+
 function documentLabel(item, index) {
   const text = [item.documentType, item.subcategory, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " ");
   if (/\bproposal\b/i.test(text)) return "Proposal Form";
@@ -160,7 +180,11 @@ export default function InsuranceMemberPolicies({ name, policies, originalUrl, o
           <h3>{typeLabel(value)}</h3>
           <span>{terms.groupTotal ? terms.groupTotal(list, value) : plural(list.length, one, many)}</span>
         </header>
-        {list.map((policy) => <button key={policy.id} type="button" className={`fk-ins-policy${thumbnailCards ? " fk-ins-policy--thumb" : ""}`}
+        {list.map((policy) => thumbnailCards && policy.reveal && numberName(policy) && policy.number
+          ? <RevealCard key={policy.id} policy={policy} label={numberName(policy)}
+            thumb={<RecordThumb item={policy.documents[0]} originalUrl={originalUrl} pagePick={thumbnailPage}>{terms.mark(policy)}</RecordThumb>}
+            onOpen={() => { if (!onOpen?.(policy)) setViewing(policy.documents[0].documentId); }} />
+          : <button key={policy.id} type="button" className={`fk-ins-policy${thumbnailCards ? " fk-ins-policy--thumb" : ""}`}
           onClick={() => { if (!onOpen?.(policy)) setViewing(policy.documents[0].documentId); }}>
           {thumbnailCards ? <RecordThumb item={policy.documents[0]} originalUrl={originalUrl} pagePick={thumbnailPage}>{terms.mark(policy)}</RecordThumb>
             : <span className="fk-ins-policy-mark" aria-hidden="true">{terms.mark(policy)}</span>}

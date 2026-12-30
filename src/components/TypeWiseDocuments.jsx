@@ -4,8 +4,8 @@
  * same summary with their counts and a card per type; a type opens their thumbnails, with Download / Share; a thumbnail opens
  * the full-screen viewer. Medical Records → Blood Donations has its own screen (BloodDonations.jsx).
  */
-import { Award, ClipboardList, Droplet, FileText, FlaskConical, Gavel, Handshake, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText, Stamp, Syringe,
-  UsersRound } from "lucide-react";
+import { Award, ClipboardList, Droplet, FileText, Flame, FlaskConical, Gavel, Handshake, Home, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText,
+  Smartphone, Stamp, Syringe, Tv, UsersRound, Wifi, Zap } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import BankSummary from "./BankSummary.jsx";
 import { useBloodDonations } from "./BloodDonations.jsx";
@@ -13,6 +13,7 @@ import InsurancePolicyList from "./InsurancePolicyList.jsx";
 import { LEGAL_ALWAYS, LEGAL_KINDS, legalKindOf, legalRows } from "./legalRecords.mjs";
 import { bloodHistoryRows, MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medicalRows } from "./medicalRecords.mjs";
 import { OTHER_ALWAYS, OTHER_KINDS, otherKindOf, otherRows } from "./otherRecords.mjs";
+import { BILL_ALWAYS, BILL_KINDS, billKindOf, billRows } from "./billRecords.mjs";
 import { printedDate } from "./typeWiseRecords.mjs";
 import { TypeWiseMemberList, TypeWiseMemberSummary } from "./TypeWiseMember.jsx";
 
@@ -42,6 +43,15 @@ export const TYPE_WISE_SECTIONS = {
     empty: "No other documents added yet.", tabsLabel: "Document type", accentOf: "Documents",
     icons: { ids: IdCard, certificates: Award, letters: Mail, receipts: Receipt, forms: ClipboardList, other: FileText },
     accents: { ids: "#273FB7", certificates: "#844B06", letters: "#283DC6", receipts: "#13A699", forms: "#C62882", other: "#526F8B" },
+  },
+  // Documents → Bills stores the bill papers; the main Bills & Renewals category (category=1) is the live view.
+  "Bills & Renewals": {
+    id: "bills", param: "billKind", kinds: BILL_KINDS, always: BILL_ALWAYS, kindOf: billKindOf, rows: billRows,
+    title: "Bills Summary", has: "bills", membersTitle: "Members with Bills", typesTitle: "Bill Types",
+    empty: "No bills added yet.", tabsLabel: "Bill type", accentOf: "Bills & Renewals",
+    icons: { power: Zap, water: Droplet, gas: Flame, internet: Wifi, tv: Tv, mobile: Smartphone, home: Home, other: Receipt },
+    accents: { power: "#844B06", water: "#283DC6", gas: "#C62828", internet: "#13A699", tv: "#C62882", mobile: "#2D0B84", home: "#273FB7",
+      other: "#526F8B" },
   },
 };
 

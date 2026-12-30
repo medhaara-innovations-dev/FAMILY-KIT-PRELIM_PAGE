@@ -214,5 +214,14 @@ class CategoryPermissionTests(unittest.TestCase):
         self.assertEqual(self.call("POST /dependent-profiles/document", body, self.peer)[0], 404)
 
 
+class FamilyFiledIdentityTests(unittest.TestCase):
+    def test_family_filed_birth_certificates_and_ration_cards_use_identity_permission(self):
+        from dependent_sharing import category_scope
+        for subtype in ("Birth Certificate", "Ration Card", "Rice Card"):
+            self.assertEqual(category_scope({"category": "Family", "subcategory": subtype}), "Identity & Personal")
+        self.assertEqual(category_scope({"category": "Identity & Personal", "subcategory": "Birth Certificate"}), "Identity & Personal")
+        self.assertEqual(category_scope({"category": "Legal", "subcategory": "Affidavit"}), "Legal")
+
+
 if __name__ == "__main__":
     unittest.main()

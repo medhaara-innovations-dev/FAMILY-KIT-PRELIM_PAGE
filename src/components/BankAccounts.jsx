@@ -53,6 +53,15 @@ const bankTerms = {
   stripLabel: (item, row) => row.documents.length === 1 ? row.company : `${row.company} • ${bankDocumentLabel(item)}`,
 };
 
+// The eye on an account card reads the full number from the account's first filed document: the owner's saved review,
+// or the sharing service for a shared profile's account (as Identity & Personal → Bank Accounts does).
+function accountReveal(account) {
+  const item = account.items.find((entry) => !entry.reviewPending
+    && (entry.scanStatus === "READY" || entry.sharedDetails?.scanStatus === "READY"));
+  if (!item || !account.suffix) return null;
+  return { id: item.documentId, item, reveal: item.sharedSource ? "shared" : "revealBankAccount", type: "Bank Accounts", label: "account number" };
+}
+
 function BankOriginal({ item, onProfile, manage, upload, remove, onDeleted }) {
   const [actions, setActions] = useState(false);
   const label = bankDocumentLabel(item);
@@ -94,6 +103,7 @@ export default function BankAccounts({ records, profiles, record, query, open, s
           .filter(Boolean).join(" • "),
         // Only the last four digits are stored; the screen masks everything before them.
         number: account.suffix ? `•••• ${account.suffix}` : "", documents: account.items.filter((item) => !item.reviewPending),
+        reveal: accountReveal(account),
       }))}
       onOpen={({ account }) => {
         // An account still waiting for review resumes the review instead.
