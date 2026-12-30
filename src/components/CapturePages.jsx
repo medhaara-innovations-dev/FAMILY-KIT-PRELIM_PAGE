@@ -2,6 +2,7 @@
 import { Camera, Check, ChevronLeft, ChevronRight, CircleCheck, Crop, Images, Plus, RotateCcw, RotateCw, ScanLine, Sparkles, Trash2, TriangleAlert, Zap, ZapOff } from "lucide-react";
 import DocumentPreview from "./DocumentPreview.jsx";
 import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
+import { compressPhoto, MAX_DOCUMENT_PAGES, PHOTO_PICK_LIMIT, photosToPdf, sizeText } from "./photoCompression.mjs";
 import { CropViewport, cropDocumentImage } from "./SmartDocumentScanner.jsx";
 
 function ImageCrop({ file, onCancel, onApply, disabled }) {
@@ -70,8 +71,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   const index = Math.min(active, pages.length - 1);
   const page = pages[index];
   const imageBytes = camera ? 0 : pages.reduce((total, file) => total + file.size, 0);
-  const imageSize = imageBytes >= 1024 ** 2
-    ? `${(imageBytes / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(imageBytes / 1024))} KB`;
+  const imageSize = sizeText(imageBytes);
 
   useEffect(() => {
     if (!live) return;
@@ -100,19 +100,27 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
 
   async function add(files, fromPicker = false) {
     if (!files.length) return;
-    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
-      setError("Choose JPEG or PNG images up to 10 MB each.");
+    if (files.some((file) => !/\.(jpe?g|png)$/i.test(file.name))) {
+      setError("Choose JPEG or PNG images.");
+      return;
+    }
+    const tooBig = files.find((file) => file.size > PHOTO_PICK_LIMIT);
+    if (tooBig) {
+      setError(`"${tooBig.name}" is ${sizeText(tooBig.size)}. Choose photos up to ${sizeText(PHOTO_PICK_LIMIT)} each.`);
       return;
     }
     const replace = replacing.current && index >= 0;
-    if (!replace && pages.length + files.length > 8) {
-      setError("Choose up to eight images for one document.");
+    if (!replace && pages.length + files.length > MAX_DOCUMENT_PAGES) {
+      setError(`Choose up to ${MAX_DOCUMENT_PAGES} images for one document.`);
       return;
     }
     setError("");
     if (fromPicker) setWorking(true);
     try {
-      const originals = fromPicker ? await snapshotSelectedFiles(files) : files;
+      // Picked photos are made smaller on the device, so several pages fit one upload.
+      // One at a time, so a phone never holds many full-size photos at once.
+      const originals = fromPicker ? [] : files;
+      if (fromPicker) for (const file of await snapshotSelectedFiles(files)) originals.push(await compressPhoto(file));
       setPages(replace ? pages.map((item, i) => i === index ? originals[0] : item) : [...pages, ...originals]);
       setActive(replace ? index : pages.length);
       setLive(false);
@@ -140,7 +148,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
   }
 
   async function capture() {
-    if (working || disabled || !video.current?.videoWidth || pages.length >= 8 && !replacing.current) return;
+    if (working || disabled || !video.current?.videoWidth || pages.length >= MAX_DOCUMENT_PAGES && !replacing.current) return;
     setWorking(true);
     try {
       const canvas = document.createElement("canvas");
@@ -196,19 +204,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     setError("");
     try {
       if (pages.length === 1) await onExtract(page);
-      else {
-        const { PDFDocument } = await import("pdf-lib");
-        const pdf = await PDFDocument.create();
-        pdf.setSubject("FamilyKit captured images");
-        for (const file of pages) {
-          const bytes = await file.arrayBuffer();
-          const image = /\.png$/i.test(file.name) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
-          const size = image.scale(Math.min(1, 842 / Math.max(image.width, image.height)));
-          const sheet = pdf.addPage([size.width, size.height]);
-          sheet.drawImage(image, size);
-        }
-        await onExtract(new File([await pdf.save()], "Scanned document.pdf", { type: "application/pdf" }));
-      }
+      else await onExtract(await photosToPdf(pages));
     } catch (failure) { setError(failure.message || "Could not prepare these pages."); }
     finally { setWorking(false); }
   }
@@ -260,14 +256,14 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
                 {i + 1}<Check size={12} aria-hidden="true" />
               </button>
             : <span key={i}>{i + 1}</span>)}
-          {pages.length < 8 && <span aria-hidden="true"><Plus size={15} /></span>}
+          {pages.length < MAX_DOCUMENT_PAGES && <span aria-hidden="true"><Plus size={15} /></span>}
         </div>
         <div className="fk-camera-actions">
           <button type="button" disabled={!torchSupported || locked} aria-label="Camera light" aria-pressed={torch} onClick={toggleTorch}>
             {torch ? <Zap size={20} /> : <ZapOff size={20} />}
           </button>
           <button type="button" className="fk-camera-shutter" aria-label="Capture page"
-            disabled={!ready || locked || (pages.length >= 8 && !replacing.current)} onClick={capture}><Camera size={26} /></button>
+            disabled={!ready || locked || (pages.length >= MAX_DOCUMENT_PAGES && !replacing.current)} onClick={capture}><Camera size={26} /></button>
           <button type="button" disabled={locked} aria-label={pages.length ? "Review captured pages" : "Choose an image"}
             onClick={() => pages.length ? setLive(false) : choose(false, false)}>
             {pages.length ? <Check size={22} /> : <Images size={20} />}
@@ -313,17 +309,17 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         <div className="fk-capture-pages" aria-label="Captured pages">
           {pages.map((file, i) => <button type="button" key={i} aria-pressed={index === i} disabled={locked}
             onClick={() => setActive(i)}><DocumentPreview file={file} contentType={file.type || "image/jpeg"} />Page {i + 1}</button>)}
-          {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false)}>
+          {camera && <button type="button" disabled={locked || pages.length >= MAX_DOCUMENT_PAGES} onClick={() => choose(false)}>
             <Plus size={20} aria-hidden="true" />Add page
           </button>}
         </div>
       </>}
       {(!camera || !page) && <button type="button" className={!camera && !page ? "fk-document-primary" : undefined}
-        disabled={locked || pages.length >= 8} onClick={() => choose(false)}>
+        disabled={locked || pages.length >= MAX_DOCUMENT_PAGES} onClick={() => choose(false)}>
         {!camera && <Plus size={17} aria-hidden="true" />}
         {camera && !pages.length ? "Open camera" : page ? "Add pages" : "Choose images"}
       </button>}
-      {camera && <button type="button" disabled={locked || pages.length >= 8} onClick={() => choose(false, false)}>Use device camera or choose image</button>}
+      {camera && <button type="button" disabled={locked || pages.length >= MAX_DOCUMENT_PAGES} onClick={() => choose(false, false)}>Use device camera or choose image</button>}
       {page && <button type="button" className="fk-document-primary" disabled={locked} onClick={extract}><Sparkles size={17} aria-hidden="true" />{locked ? "Preparing document…" : "Extract Details"}</button>}
     </>}
     {error && <p role="alert">{error}</p>}

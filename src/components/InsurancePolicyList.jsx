@@ -6,6 +6,7 @@ import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 import { useReopenDocument } from "./documentReturn.js";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
+import RecordListActions from "./RecordListActions.jsx";
 
 // Subtle line accents taken from existing FamilyKit category colours (brand purple, Health & Reports, Vehicles);
 // any other line uses the Insurance section colour.
@@ -63,6 +64,11 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
     return `${first.name || first.label}${rest.length ? ` +${rest.length}` : ""}`;
   };
   const color = terms.accents?.[type] || accent;
+  // Download / Share for the whole family's list, as on each member's screen: the picker names each document with
+  // whose it is, and downloaded files carry the member's name too.
+  const pickRows = list.flatMap((policy) => policy.documents.map((item) => ({ id: item.documentId, item, name: policy.company, policy })));
+  const pickLabel = ({ policy }) => [who(policy), numberName(policy) && policy.number ? `${numberName(policy)}: ${masked(policy.number)}` : policy.plan]
+    .filter(Boolean).join(" • ");
 
   return <section className="fk-ins-line-page" aria-label={`${lineLabel(type)} ${many.toLowerCase()}`} style={color ? { "--fk-line-accent": color } : undefined}>
     <div className="fk-ins-line-tabs" role="tablist" aria-label={terms.tabsLabel}>
@@ -109,5 +115,9 @@ export default function InsurancePolicyList({ type, types, policies, profiles, o
         return numberName(policy) ? `${who(policy)} • ${numberName(policy)}: ${masked(policy?.number)}` : who(policy); }}
       labelOf={(item) => terms.stripLabel?.(item, policyOf(item)) || policyOf(item)?.company || "Document"}
       onProfile={onProfile} onDelete={onDelete} onManage={onManage} onManageRecords={onManageRecords} canManage={canManage} />}
+
+    <RecordListActions rows={pickRows} pickLabel={pickLabel} viewing={null} onCloseViewer={() => {}} originalUrl={originalUrl}
+      viewer={{ titleOf: (item) => policyOf(item)?.company || "Document",
+        replaceNameOf: (item) => [policyOf(item)?.company || "Document", who(policyOf(item))].filter(Boolean).join(" · ") }} />
   </section>;
 }

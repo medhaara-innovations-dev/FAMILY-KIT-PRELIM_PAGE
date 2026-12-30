@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, FileText, X } from "lucide-react";
 import { damagedDocumentAlert, damagedDocumentMessage } from "./damagedDocumentMessage.mjs";
 import { prepareUnlockedPdf, UnlockedPdfTooLarge } from "./prepareUnlockedPdf.mjs";
+import { PDF_UPLOAD_LIMIT, sizeText } from "./photoCompression.mjs";
 import "./UploadPdfPreview.css";
 
 function PdfPage({ pdf, number, thumbnail = false, lazy = thumbnail }) {
@@ -43,6 +44,8 @@ export default function UploadPdfPreview({ file, onUploadState }) {
   const [page, setPage] = useState(1);
   const [fullOpen, setFullOpen] = useState(false);
   const [passwordState, setPasswordState] = useState("");
+  // A PDF over the upload limit: "working" while a smaller copy is made, then the copy's size.
+  const [smaller, setSmaller] = useState(null);
   const passwordInput = useRef(null);
   const submitPassword = useRef(null);
   const full = useRef(null);
@@ -55,6 +58,8 @@ export default function UploadPdfPreview({ file, onUploadState }) {
     setError("");
     setPage(1);
     setPasswordState("");
+    setSmaller(null);
+    const oversized = file.size > PDF_UPLOAD_LIMIT;
     async function load() {
       const [pdfjs, worker, data] = await Promise.all([
         import("pdfjs-dist/legacy/build/pdf.mjs"),
@@ -82,13 +87,25 @@ export default function UploadPdfPreview({ file, onUploadState }) {
         if (stopped || !unlocked) return;
         onUploadState({ source: file, status: "ready", file: unlocked });
         setPasswordState("ready");
+      } else if (oversized) {
+        // Each page is redrawn as a picture, step by step smaller, until the copy fits (as for an unlocked copy).
+        setSmaller("working");
+        const copy = await prepareUnlockedPdf(document, file, () => stopped);
+        if (stopped || !copy) return;
+        onUploadState({ source: file, status: "ready", file: copy });
+        setSmaller(copy.size);
       } else {
         onUploadState({ source: file, status: "ready", file });
       }
     }
     load().catch((failure) => {
       if (stopped) return;
-      if (opened && protectedPdf) {
+      if (opened && oversized && !protectedPdf) {
+        setSmaller(null);
+        setError(failure instanceof UnlockedPdfTooLarge
+          ? `This PDF is ${sizeText(file.size)}. Even a smaller copy is over the 10 MB upload limit. Upload it as two or more parts.`
+          : "This PDF is over the 10 MB upload limit and FamilyKit couldn’t make a smaller copy. Upload a smaller PDF.");
+      } else if (opened && protectedPdf) {
         setError(failure instanceof UnlockedPdfTooLarge
           ? "The password worked, but the unlocked copy is still over the 10 MiB upload limit. Upload a smaller unlocked copy."
           : "The password worked, but FamilyKit couldn’t prepare the pages for upload. Please upload an unlocked copy.");
@@ -113,8 +130,7 @@ export default function UploadPdfPreview({ file, onUploadState }) {
     setPasswordState("preparing");
     submitPassword.current(password);
   }
-  const size = file.size >= 1024 ** 2
-    ? `${(file.size / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+  const size = sizeText(file.size);
 
   return <section className="fk-document-preview--pdf fk-upload-pdf" aria-label="PDF preview">
     <div className="fk-upload-pdf-info">
@@ -146,6 +162,8 @@ export default function UploadPdfPreview({ file, onUploadState }) {
     {pdf && error && <p role="alert">{error}</p>}
     {pdf && passwordState === "preparing" && <p role="status">Password accepted. Preparing an unlocked copy for upload…</p>}
     {passwordState === "ready" && <p role="status">Unlocked. Extracting will upload an unlocked copy of the pages.</p>}
+    {pdf && smaller === "working" && <p role="status">This PDF is {size}, over the 10 MB upload limit. Making a smaller copy for upload…</p>}
+    {typeof smaller === "number" && <p role="status">This PDF was {size}, so FamilyKit made a smaller copy ({sizeText(smaller)}) for upload.</p>}
     <button className="fk-document-file fk-pdf-preview-action" type="button" disabled={!pdf}
       onClick={() => { full.current.showModal(); setFullOpen(true); }}><FileText size={18} aria-hidden="true" /> Open PDF preview</button>
     <dialog className="fk-document-dialog fk-upload-pdf-full" ref={full} aria-label="Full PDF preview"

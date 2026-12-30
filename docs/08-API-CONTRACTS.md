@@ -107,7 +107,7 @@ The Sydney HTTP API `qdks44cu0f` uses the existing Cognito JWT issuer and app cl
 | GET /documents/{documentId}/download | Return a 60-second signed download URL for the caller's record |
 | DELETE /documents/{documentId} | Delete the caller's file and remove it from the document inventory |
 
-The upload flow accepts files up to 10 MiB. The private `fk-documents-storage` bucket expires staging files under `uploads/` after one day. Saved records use the existing `Fkdocuments` keys `userId` and `documentid`. The API returns the sort key as `documentId`. Profile assignment accepts `PROFILE#SELF` or a member record belonging to the caller. Gemini extraction is pending.
+The upload flow accepts files up to 10 MiB. The app makes larger photos and PDFs smaller on the device before upload; the limits themselves are unchanged. The private `fk-documents-storage` bucket expires staging files under `uploads/` after one day. Saved records use the existing `Fkdocuments` keys `userId` and `documentid`. The API returns the sort key as `documentId`. Profile assignment accepts `PROFILE#SELF` or a member record belonging to the caller. Gemini extraction is pending.
 
 Deletion leaves only the owner and document keys and a deleted flag in DynamoDB to prevent replaying an old upload completion. The uploader role has `s3:DeleteObject` on the existing staging and saved document prefixes and `dynamodb:UpdateItem` on `Fkdocuments`.
 

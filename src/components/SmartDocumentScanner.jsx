@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Check, Crop, Plus, RotateCw, ScanLine, Trash2, AlertTriangle, Zap, ZapOff } from "lucide-react";
 import { analyzeFrame, flatten, stableCorners, STABILITY_MS } from "./smartScanImage.js";
+import { compressPhoto, MAX_DOCUMENT_PAGES, photosToPdf } from "./photoCompression.mjs";
 import "./SmartDocumentScanner.css";
 
 const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0, trim: null };
 const fullCrop = [0, 0, 1, 1];
-const maxPages = 8;
+const maxPages = MAX_DOCUMENT_PAGES;
 const maxPDF = 10 * 1024 * 1024;
 const maxImage = 3750000;
 const toBlob = (canvas, quality) => new Promise((resolve, reject) => {
@@ -414,17 +415,16 @@ export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disa
         if (pages.length === 1) {
           const blob = await toBlob(renderPage(pages[0], flatten(pages[0].original, pages[0].corners)), 0.94);
           file = new File([blob], "Scanned document.jpeg", { type: "image/jpeg" });
+          // Too big for one image: made smaller on the device (photoCompression.mjs).
+          if (scannerAvailable && file.size > maxImage) file = await compressPhoto(file, maxImage);
         } else {
-          const { PDFDocument } = await import("pdf-lib");
-          const pdf = await PDFDocument.create();
-          pdf.setSubject("FamilyKit captured images");
-          for (const item of pages) {
+          // Pages go in at full quality; when the PDF is too big, they are made smaller step by step.
+          const scanned = [];
+          for (const [index, item] of pages.entries()) {
             const blob = await toBlob(renderPage(item, flatten(item.original, item.corners)), 0.94);
-            const image = await pdf.embedJpg(await blob.arrayBuffer());
-            const size = image.scale(Math.min(1, 842 / Math.max(image.width, image.height)));
-            pdf.addPage([size.width, size.height]).drawImage(image, size);
+            scanned.push(new File([blob], `Scanned page ${index + 1}.jpg`, { type: "image/jpeg" }));
           }
-          file = new File([await pdf.save()], "Scanned document.pdf", { type: "application/pdf" });
+          file = await photosToPdf(scanned);
         }
         const maximum = pages.length === 1 && scannerAvailable ? maxImage : maxPDF;
         if (file.size > maximum) throw new Error(pages.length === 1 && scannerAvailable

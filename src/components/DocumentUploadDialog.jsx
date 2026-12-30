@@ -15,9 +15,12 @@ import DocumentPreview from "./DocumentPreview.jsx";
 import UploadPdfPreview from "./UploadPdfPreview.jsx";
 import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
 import { damagedDocumentAlert } from "./damagedDocumentMessage.mjs";
+import { compressPhoto, IMAGE_UPLOAD_LIMIT, isPhotoName, PHOTO_PICK_LIMIT, sizeText } from "./photoCompression.mjs";
 import "./DocumentUploadDialog.css";
 
 const types = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+// A PDF as picked; one over the 10 MB upload limit gets a smaller copy before upload.
+const PDF_PICK_LIMIT = 60 * 1024 ** 2;
 const contentErrorMessages = new Set([
   "This PDF is incomplete or contains more than one PDF. Choose a fresh copy of a single PDF.",
   "The PDF could not be opened after removing its download wrapper.",
@@ -106,14 +109,21 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     try {
       const contentTypes = files.map((file) => {
         if (!file.size && /\.(pdf|jpe?g|png)$/i.test(file.name)) throw new Error(damagedDocumentAlert(file));
-        const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
-        if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
-          throw new Error("Choose PDF, JPEG, JPG or PNG files up to 10 MB each.");
-        }
+        const contentType = types[file.name.split(".").pop()?.toLowerCase()];
+        if (!contentType) throw new Error("Choose PDF, JPEG, JPG or PNG files.");
+        // Photos are made smaller below; a PDF over the limit gets a smaller copy in its preview (UploadPdfPreview).
+        const limit = contentType === "application/pdf" ? PDF_PICK_LIMIT : PHOTO_PICK_LIMIT;
+        if (file.size > limit) throw new Error(`"${file.name}" is ${sizeText(file.size)}. Choose files up to ${sizeText(limit)} each.`);
         return contentType;
       });
       const copies = await snapshotSelectedFiles(files);
-      const originals = copies.map((file, index) => ({ file, contentType: contentTypes[index] }));
+      const originals = [];
+      // One photo at a time, so a phone never holds many full-size photos at once.
+      for (const [index, file] of copies.entries()) {
+        const photo = contentTypes[index] !== "application/pdf";
+        const ready = photo ? await compressPhoto(file) : file;
+        originals.push({ file: ready, contentType: photo ? (ready.type || contentTypes[index]) : contentTypes[index] });
+      }
       setPdfUpload(null);
       setPending(originals[0]);
       if (originals.length > 1 || !pending) setQueuedOriginals(originals.slice(1));
@@ -143,17 +153,20 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
     setQueuedOriginals(remaining);
   }
 
-  async function save(file) {
-    if (!file || (!scannerAvailable && !member) || busy) return;
+  async function save(picked) {
+    if (!picked || (!scannerAvailable && !member) || busy) return;
     setError("");
     setBusy(true);
+    let file = picked;
     try {
+      // A photo that reaches here full size (e.g. a Blood Donations certificate photo) is made smaller first.
+      if (isPhotoName(file.name) && file.size > IMAGE_UPLOAD_LIMIT) file = await compressPhoto(file);
       const contentType = scannerAvailable ? scanFileMime(file) : types[file.name.split(".").pop()?.toLowerCase()];
       if (!contentType || !file.size || file.size > 10 * 1024 * 1024) {
         throw new Error("Choose a PDF, JPEG, JPG or PNG up to 10 MB.");
       }
-      const id = (staged.current?.file === file ? staged.current.id : null) ?? await (scannerAvailable ? stageScan(file, contentType, true) : uploadDocument(file, contentType));
-      staged.current = { file, id };
+      const id = (staged.current?.file === picked ? staged.current.id : null) ?? await (scannerAvailable ? stageScan(file, contentType, true) : uploadDocument(file, contentType));
+      staged.current = { file: picked, id };
       if (scannerAvailable) {
         const draft = await completeScan(id, file.name, contentType, member, true);
         if (!draft.reviewPending) throw new Error("The document review service needs an update before this flow can be used.");
