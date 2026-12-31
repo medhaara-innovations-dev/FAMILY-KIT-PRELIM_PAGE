@@ -486,34 +486,34 @@
   background: var(--lavender);
 }
 
-/* PIN pass dialog: the FamilyKit PIN in four digit boxes, like the lock screen. */
-.fk-document-dialog .fk-pin-pass-boxes .login-pin-boxes {
+/* PIN pass dialog and Profile & Settings PIN confirm: the FamilyKit PIN in four digit boxes, like the lock screen. */
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-boxes .login-pin-boxes {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 4px 0 0;
 }
-.fk-document-dialog .fk-pin-pass-boxes .login-pin-box {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-boxes .login-pin-box {
   width: 100%; height: 56px; min-width: 0; padding: 0; box-sizing: border-box;
   border: 1px solid #e0d3fa; border-radius: 12px; background: #fff; color: #2d0b84;
   font: 600 22px/1 Poppins, sans-serif; text-align: center; aspect-ratio: auto;
 }
-.fk-document-dialog .fk-pin-pass-boxes .login-pin-box:focus {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-boxes .login-pin-box:focus {
   outline: none; border-color: #7d59c6; box-shadow: 0 0 0 2px rgba(125, 89, 198, .12);
 }
-.fk-document-dialog .fk-pin-pass-boxes .login-pin-box:disabled { opacity: .6; }
-.fk-document-dialog .fk-pin-pass-forgot {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-boxes .login-pin-box:disabled { opacity: .6; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-forgot {
   justify-self: center; padding: 6px 10px; border: 0; background: none; color: #2d0b84;
   font: 500 14px/1.4 Poppins, sans-serif; text-decoration: underline; cursor: pointer;
 }
-.fk-document-dialog .fk-pin-pass-forgot:disabled { opacity: .55; cursor: not-allowed; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-forgot:disabled { opacity: .55; cursor: not-allowed; }
 
 /* PIN dialog, fingerprint first (fingerprint login on for this account on this device).
    Same card look as the installed unlock screen; existing FamilyKit colours only. */
-.fk-document-dialog .fk-pin-pass-choice { display: grid; gap: 12px; margin-top: 16px; }
-.fk-document-dialog .fk-pin-pass-fingerprint {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-choice { display: grid; gap: 12px; margin-top: 16px; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint {
   display: grid; justify-items: center; gap: 14px; width: min(100%, 15rem); justify-self: center;
   padding: 10px 16px 4px; border: 0; background: transparent;
   color: #2d0b84; font: 600 16px/1.2 Poppins, sans-serif; cursor: pointer;
 }
-.fk-document-dialog .fk-pin-pass-fingerprint svg {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint svg {
   width: 44px;
   height: 44px;
   padding: 22px;
@@ -524,21 +524,21 @@
   box-shadow: 0 0 0 5px #ffffffcc, 0 0 0 8px #efff94, 0 14px 28px #2d0b8438;
   transition: transform .15s ease, box-shadow .2s ease;
 }
-.fk-document-dialog .fk-pin-pass-fingerprint:active:not(:disabled) svg { transform: scale(.95); }
-.fk-document-dialog .fk-pin-pass-fingerprint:focus-visible { outline: none; }
-.fk-document-dialog .fk-pin-pass-fingerprint:focus-visible svg { outline: 3px solid #b294ff; outline-offset: 12px; }
-.fk-document-dialog .fk-pin-pass-fingerprint:disabled { cursor: wait; }
-.fk-document-dialog .fk-pin-pass-choice p[role="alert"] { margin: 0; color: #b42318; text-align: center; }
-.fk-document-dialog .fk-pin-pass-or {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint:active:not(:disabled) svg { transform: scale(.95); }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint:focus-visible { outline: none; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint:focus-visible svg { outline: 3px solid #b294ff; outline-offset: 12px; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-fingerprint:disabled { cursor: wait; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-choice p[role="alert"] { margin: 0; color: #b42318; text-align: center; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-or {
   display: flex; align-items: center; gap: 12px; color: #8e8798; font: 500 13px Poppins, sans-serif;
 }
-.fk-document-dialog .fk-pin-pass-or::before, .fk-document-dialog .fk-pin-pass-or::after {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-or::before, :is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-or::after {
   content: ""; flex: 1; height: 1px; background: #e0d3fa;
 }
-.fk-document-dialog .fk-pin-pass-use-pin {
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-use-pin {
   width: min(100%, 15rem); min-height: 46px; justify-self: center; border: 1px solid #7d59c6; border-radius: 999px;
   background: #fff; color: #2d0b84; font: 500 15px Poppins, sans-serif; cursor: pointer;
 }
-.fk-document-dialog .fk-pin-pass-use-pin:disabled { opacity: .55; cursor: not-allowed; }
-.fk-document-dialog .fk-pin-pass-links { display: flex; justify-content: center; gap: 18px; }
-.fk-document-dialog .fk-pin-pass-links .fk-pin-pass-forgot { display: inline-flex; align-items: center; gap: 5px; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-use-pin:disabled { opacity: .55; cursor: not-allowed; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-links { display: flex; justify-content: center; gap: 18px; }
+:is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-links .fk-pin-pass-forgot { display: inline-flex; align-items: center; gap: 5px; }

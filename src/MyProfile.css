@@ -575,6 +575,10 @@
 .fk-profile-settings-page .fk-self-profile-edit > .fk-profile-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fk-profile-settings-page .fk-self-profile-edit > .fk-profile-actions button { border-radius: 999px; }
 .fk-settings-pin { display: grid; gap: 12px; margin-top: 12px; }
+.fk-settings-pin-dialog .fk-settings-pin > p:first-child { margin: 0; }
+.fk-settings-pin-dialog .fk-settings-pin .fk-profile-actions { margin-top: 4px; }
+.fk-settings-pin-dialog .fk-settings-pin-cancel button { flex: 1; }
+.fk-settings-pin-dialog p[role="alert"] { margin: 0; color: #b42318; }
 .fk-settings-pin input {
   width: 100%;
   min-height: 44px;

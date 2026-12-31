@@ -382,3 +382,10 @@ Replaces:
 - **Decision** — The in-app Feedback form has an optional, unticked box "FamilyKit can show my rating and comment on its website" and, when ticked, a required name to show (2–40 characters, e.g. "Priya S., Hyderabad"). The choice is stored with the feedback; consented feedback starts as `testimonialStatus: pending` and needs team approval before any public use. Email and account details are never shown. The Privacy Policy lists feedback and reviews.
 - **Why** — Owner plan to show real reviews on the landing page later. Under the DPDP Act, feedback given for support cannot be reused publicly without separate, specific consent, and India's consumer rules treat misleading reviews as unfair. Collecting consent now means feedback from today can be used later. Google Play and Google Business Profile reviews must be written by users on those platforms and cannot be copied from the app.
 - **Replaces** — Feedback with no public-use option.
+
+## Profile & Settings PIN confirm: boxes and fingerprint
+
+- **Date** — 2026-12-31
+- **Decision** — The Profile & Settings confirm dialog (Edit Profile, fingerprint login on, fingerprint login off) uses the four PIN boxes from the lock screen and document PIN dialog, with Forgot PIN?. When fingerprint login is on for the signed-in account on this device, Edit Profile and switching fingerprint off open fingerprint first ("Confirm it’s you", round purple button, OR, Use PIN instead), with a Use fingerprint link back from the PIN boxes. Switching fingerprint on stays PIN only. Fingerprint confirms with a fresh passkey sign-in that must belong to the signed-in account, the same proof the PIN gives. The document dialog's PIN-box and fingerprint styles now also apply to this dialog, unchanged.
+- **Why** — Owner request: match the other PIN places.
+- **Replaces** — A single password box with no fingerprint option.

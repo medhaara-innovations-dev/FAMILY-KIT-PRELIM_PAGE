@@ -1,7 +1,7 @@
 import { stopPushOnLogout } from "./api/pushApi.js";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { returnsBack } from "./components/documentReturn.js";
+import { RETURN_BACK, returnsBack } from "./components/documentReturn.js";
 import { BadgeCheck, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Fingerprint, HeartHandshake, HeartPulse, KeyRound, Link2, LockKeyhole, Mail, MapPin, Pencil, Phone, Settings, Shield, Trash2 } from "lucide-react";
 import { CameraIcon } from "./components/ReferenceIcons.jsx";
 import { getFamilyKitProfile, loginWithFamilyKitPin, updateFamilyKitProfile } from "./auth/authService.js";
@@ -20,6 +20,9 @@ import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.js
 import ProfileFields, { ownerProfileFields } from "./components/ProfileFields.jsx";
 import { getChangedSocialLinks, normalizeSocialProfileUrl, socialProfileFields, verifySavedSocialLinks } from "./socialProfileLinks.js";
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
+import useBiometricLogin from "./auth/useBiometricLogin.js";
+import UnlockPinBoxes, { emptyPin } from "./auth/UnlockPinBoxes.jsx";
+import "./components/DocumentUploadDialog.css";
 import "./MyProfile.css";
 
 function SettingsRow({ icon: Icon, label, value, verified, onClick, toggle = false, checked = false }) {
@@ -88,7 +91,10 @@ export default function MyProfile() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [confirmingPin, setConfirmingPin] = useState(false);
-  const [pin, setPin] = useState("");
+  const [pinDigits, setPinDigits] = useState(emptyPin);
+  // A new key remounts the PIN boxes, which focuses the first one (on opening and after a wrong PIN).
+  const [pinAttempt, setPinAttempt] = useState(0);
+  const pin = pinDigits.join("");
   const [checkingPin, setCheckingPin] = useState(false);
   const pinDialog = useRef(null);
   // What the PIN confirms: editing the profile, or switching fingerprint login on / off.
@@ -100,6 +106,12 @@ export default function MyProfile() {
   });
   // Passkey options from Cognito once the PIN was confirmed; the next tap opens the fingerprint prompt.
   const [biometricSetup, setBiometricSetup] = useState(null);
+  // Fingerprint first when it is on for this account on this device (not when switching it on).
+  const [fingerprintEmail, setFingerprintEmail] = useState("");
+  const [pinInstead, setPinInstead] = useState(false);
+  const biometric = useBiometricLogin(fingerprintEmail, { prefetch: false });
+  const fingerprintView = confirmingPin && !biometricSetup && pinPurpose !== "biometric-on" && Boolean(fingerprintEmail)
+    && !pinInstead && (!biometric.checked || biometric.available);
   const name = profile.yourName || "Me";
   const contacts = getVerifiedAccountContacts();
 
@@ -192,11 +204,25 @@ export default function MyProfile() {
     setEditSocialLinks(socialOnly === true);
     setProfileError("");
     setSuccess("");
-    setPin("");
-    setPinPurpose("profile");
+    openPinDialog("profile");
+  }
+
+  function openPinDialog(purpose) {
+    const device = getBiometricDevice();
+    setFingerprintEmail(purpose !== "biometric-on" && device && device.subject === getStoredSessionSubject() ? device.email : "");
+    setPinInstead(false);
+    setPinDigits(emptyPin());
+    setPinPurpose(purpose);
     setConfirmingPin(true);
     pinDialog.current?.showModal();
+    setPinAttempt((value) => value + 1);
   }
+
+  // Fetch the Cognito challenge when the dialog opens, so the tap opens the fingerprint prompt at once.
+  const { available: fingerprintAvailable, prepare: prepareFingerprint } = biometric;
+  useEffect(() => {
+    if (confirmingPin && fingerprintAvailable) prepareFingerprint();
+  }, [confirmingPin, fingerprintAvailable, prepareFingerprint]);
 
   useEffect(() => {
     let active = true;
@@ -208,11 +234,8 @@ export default function MyProfile() {
     if (readOnly || !contacts.email) return;
     setProfileError("");
     setSuccess("");
-    setPin("");
     setBiometricSetup(null);
-    setPinPurpose(biometricOn ? "biometric-off" : "biometric-on");
-    setConfirmingPin(true);
-    pinDialog.current?.showModal();
+    openPinDialog(biometricOn ? "biometric-off" : "biometric-on");
   }
 
   async function completeBiometricSetup() {
@@ -237,23 +260,47 @@ export default function MyProfile() {
 
   function closePinDialog() {
     if (checkingPin) return;
-    setPin("");
+    setPinDigits(emptyPin());
     setBiometricSetup(null);
     setConfirmingPin(false);
     setProfileError("");
     pinDialog.current?.close();
   }
 
+  function showPinEntry() {
+    setPinInstead(true);
+    setProfileError("");
+    setPinAttempt((value) => value + 1);
+  }
+
+  function showFingerprint() {
+    setPinInstead(false);
+    setPinDigits(emptyPin());
+    setProfileError("");
+  }
+
+  function forgotPin() {
+    if (checkingPin) return;
+    closePinDialog();
+    navigate("/forgot-pin", { state: { fromProfileSettings: true, [RETURN_BACK]: true } });
+  }
+
   async function verifyProfilePin(event) {
     event.preventDefault();
-    if (readOnly || checkingPin || !confirmingPin || !/^\d{4}$/.test(pin) || !contacts.email) return;
+    if (/^\d{4}$/.test(pin)) await confirmIdentity("pin");
+  }
+
+  // method "pin": a fresh FamilyKit sign-in with the PIN; "fingerprint": a fresh sign-in with this
+  // device's passkey. Either proof must belong to the signed-in account before anything continues.
+  async function confirmIdentity(method) {
+    if (readOnly || checkingPin || !confirmingPin || !contacts.email) return;
     const subject = getStoredSessionSubject();
     setCheckingPin(true);
     setProfileError("");
     try {
       await getValidAccessToken();
       if (!subject || subject !== getStoredSessionSubject()) throw new Error("Authentication session changed.");
-      const proof = await loginWithFamilyKitPin(contacts.email, pin);
+      const proof = method === "fingerprint" ? await biometric.login() : await loginWithFamilyKitPin(contacts.email, pin);
       if (subject !== getStoredSessionSubject() || getAccessTokenSubject(proof.accessToken) !== subject) {
         throw new Error("Authentication session changed.");
       }
@@ -283,11 +330,14 @@ export default function MyProfile() {
       setProfileForm({ ...details, mobileDigits, name: yourName || "", ...readProfileAddress(details.address) });
       setConfirmingPin(false);
       pinDialog.current?.close();
-    } catch {
-      setProfileError("Couldn’t confirm your PIN. Check it and try again.");
+    } catch (failure) {
+      if (method !== "fingerprint") setProfileError("Couldn’t confirm your PIN. Check it and try again.");
+      else if (failure?.message === "Authentication session changed.") setProfileError("Sign in again to confirm it’s you.");
+      else setProfileError(biometricErrorMessage(failure));
     } finally {
       setCheckingPin(false);
-      setPin("");
+      setPinDigits(emptyPin());
+      setPinAttempt((value) => value + 1);
     }
   }
 
@@ -506,9 +556,9 @@ export default function MyProfile() {
           </button>
         </dialog>
       )}
-      {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
+      {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog fk-settings-pin-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>
-        <h2 id="fk-settings-pin-title">{biometricSetup ? "Set up fingerprint" : "Confirm your PIN"}</h2>
+        <h2 id="fk-settings-pin-title">{biometricSetup ? "Set up fingerprint" : fingerprintView ? "Confirm it’s you" : "Confirm your PIN"}</h2>
         {biometricSetup ? <div className="fk-settings-pin">
           <p>Tap the button, then touch your fingerprint sensor or look at your phone to finish.</p>
           {profileError && <p role="alert">{profileError}</p>}
@@ -518,16 +568,37 @@ export default function MyProfile() {
               {checkingPin ? "Setting up…" : "Set up fingerprint"}
             </button>
           </div>
+        </div> : fingerprintView ? <div className="fk-settings-pin fk-pin-pass-choice">
+          <button type="button" className="fk-pin-pass-fingerprint" onClick={() => confirmIdentity("fingerprint")}
+            disabled={checkingPin || !biometric.available}>
+            <Fingerprint size={40} strokeWidth={1.6} aria-hidden="true" />
+            <span>{checkingPin ? "Checking…" : "Use fingerprint"}</span>
+          </button>
+          {profileError && <p role="alert">{profileError}</p>}
+          <div className="fk-pin-pass-or" aria-hidden="true"><span>OR</span></div>
+          <button type="button" className="fk-pin-pass-use-pin" disabled={checkingPin} onClick={showPinEntry}>Use PIN instead</button>
+          <button type="button" className="fk-pin-pass-forgot" disabled={checkingPin} onClick={forgotPin}>Forgot PIN?</button>
+          <div className="fk-profile-actions fk-settings-pin-cancel">
+            <button type="button" className="fk-profile-cancel" disabled={checkingPin} onClick={closePinDialog}>Cancel</button>
+          </div>
         </div> :
         <form className="fk-settings-pin" onSubmit={verifyProfilePin}>
-          <label htmlFor="fk-settings-pin">4-digit FamilyKit PIN</label>
-          <input id="fk-settings-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4}
-            value={pin} disabled={checkingPin} onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))} required />
+          <p id="fk-settings-pin-label">4-digit FamilyKit PIN</p>
+          <div className="fk-pin-pass-boxes">
+            <UnlockPinBoxes key={pinAttempt} id="fk-settings-pin-label" digits={pinDigits} disabled={checkingPin} label="FamilyKit PIN"
+              onChange={(next) => { setPinDigits(next); setProfileError(""); }} />
+          </div>
           {profileError && <p role="alert">{profileError}</p>}
           <div className="fk-profile-actions">
             <button type="button" className="fk-profile-cancel" disabled={checkingPin} onClick={closePinDialog}>Cancel</button>
             <button type="submit" className="fk-profile-save" disabled={checkingPin || pin.length !== 4}>{checkingPin ? "Checking…" : "Confirm"}</button>
           </div>
+          {fingerprintEmail && biometric.available && pinPurpose !== "biometric-on" ? <div className="fk-pin-pass-links">
+            <button type="button" className="fk-pin-pass-forgot" disabled={checkingPin} onClick={showFingerprint}>
+              <Fingerprint size={16} aria-hidden="true" /> Use fingerprint
+            </button>
+            <button type="button" className="fk-pin-pass-forgot" disabled={checkingPin} onClick={forgotPin}>Forgot PIN?</button>
+          </div> : <button type="button" className="fk-pin-pass-forgot" disabled={checkingPin} onClick={forgotPin}>Forgot PIN?</button>}
         </form>}
       </dialog>}
       {readOnly && <FamilyBottomNav active={fromFamily ? "family" : "home"} />}
