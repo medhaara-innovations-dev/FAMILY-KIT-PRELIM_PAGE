@@ -182,7 +182,7 @@
 }
 .fk-aadhaar-review .fk-review-footer-actions > button {
   min-height: 48px;
-  border-radius: 12px;
+  border-radius: 999px;
   font-size: clamp(12px, 3.8vw, 16px);
 }
 .fk-aadhaar-review .fk-review-footer-actions svg { vertical-align: middle; }
@@ -321,7 +321,7 @@
 .fk-aadhaar-reference-review .fk-review-footer-actions { margin: 0; }
 .fk-aadhaar-reference-review .fk-review-footer-actions > button {
   border-color: var(--fk-primary);
-  border-radius: 8px;
+  border-radius: 999px;
 }
 .fk-aadhaar-reference-review .fk-review-footer-actions > .fk-document-primary { background: var(--fk-primary); color: var(--bg); }
 .fk-aadhaar-reference-review .fk-review-footer-actions svg { flex: none; }
