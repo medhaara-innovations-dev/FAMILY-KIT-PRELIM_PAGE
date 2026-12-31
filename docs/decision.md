@@ -312,3 +312,10 @@ Replaces:
 - **Why** — Owner request for fingerprint login. Cognito Essentials verifies passkeys natively, so no custom cryptography or new AWS service is needed, and the fingerprint never leaves the device. The owner chose not to wait for the familykit.in domain; testers switch fingerprint on again after the move.
 - **Replaces** — The non-working Biometric Password toggle.
 
+## Fingerprint-first unlock screen
+
+- **Date** — 2026-12-31
+- **Decision** — When fingerprint login is on for the remembered account on this device, the installed app's unlock screen shows "Welcome back", "Unlock FamilyKit using", a large white **Use fingerprint** card (PIN-box white, lavender border and shadow, purple icon), an "OR" divider and an outline **Use PIN instead** pill, then Forgot PIN? and Use another account. Use PIN instead shows the existing PIN boxes and keypad, with **Use fingerprint** beside Forgot PIN? on one row. The keypad no longer carries a fingerprint key. No automatic prompt and no name in the greeting. Accounts without fingerprint keep the existing PIN screen.
+- **Why** — Owner request, inspired by banking-app logins: fingerprint was easy to miss as a keypad key. Both views fit a 360×640 phone.
+- **Replaces** — The fingerprint key in the empty keypad cell left of 0.
+

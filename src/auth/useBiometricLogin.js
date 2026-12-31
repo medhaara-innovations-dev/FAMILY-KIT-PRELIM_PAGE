@@ -12,6 +12,8 @@ import {
 // The Cognito challenge is fetched before the tap so the tap opens the fingerprint prompt at once.
 export default function useBiometricLogin(email) {
   const [available, setAvailable] = useState(false);
+  // True once this device's fingerprint/face support was checked (screens can wait for it).
+  const [checked, setChecked] = useState(false);
   const prepared = useRef(null);
   const pending = useRef(null);
 
@@ -36,9 +38,12 @@ export default function useBiometricLogin(email) {
     let active = true;
     prepared.current = null;
     setAvailable(false);
+    setChecked(!email);
     if (!email) return undefined;
     isBiometricAvailable().then((ok) => {
-      if (!active || !ok) return;
+      if (!active) return;
+      setChecked(true);
+      if (!ok) return;
       setAvailable(true);
       prepare().catch(() => {});
     });
@@ -59,5 +64,5 @@ export default function useBiometricLogin(email) {
     }
   }, [prepare]);
 
-  return { available, login };
+  return { available, checked, login };
 }

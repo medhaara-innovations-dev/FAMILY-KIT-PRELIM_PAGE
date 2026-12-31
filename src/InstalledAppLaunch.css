@@ -417,5 +417,62 @@
   from { opacity: 0; transform: translateY(5px); }
 }
 
-/* Fingerprint unlock key: the empty keypad cell left of 0. */
-.fk-pwa-lock-keypad .fk-pwa-lock-keypad-fingerprint { grid-column: 1; grid-row: 4; }
+/* Fingerprint-first unlock (fingerprint login switched on for this account on this device).
+   Card uses the PIN boxes' white, lavender border and shadow; existing FamilyKit purples only. */
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 16rem);
+  margin: clamp(28px, 9vw, 48px) auto 0;
+  padding: 22px 16px 20px;
+  border: 1px solid #e0d3fa;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 9px 20px #2d0b8410;
+  color: #2d0b84;
+  font: 600 1.05rem/1.2 Poppins, sans-serif;
+}
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:active:not(:disabled) { background: #ebe6f7; }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:focus-visible { outline: 3px solid #b294ff; outline-offset: 4px; }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint[data-unlocked="true"] {
+  border-color: #4312a5;
+  background: #4312a5;
+  color: #fff;
+  box-shadow: 0 9px 20px #2d0b8433;
+}
+.fk-pwa-lock-or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 20rem;
+  margin: 0 auto 16px;
+  color: #8e8798;
+  font: 500 .85rem Poppins, sans-serif;
+}
+.fk-pwa-lock-or::before, .fk-pwa-lock-or::after { content: ""; flex: 1; height: 1px; background: #e0d3fa; }
+.fk-pwa-lock-content > .fk-pwa-lock-use-pin {
+  width: min(100%, 16rem);
+  min-height: 48px;
+  margin-bottom: 10px;
+  border: 1px solid #7d59c6;
+  border-radius: 999px;
+  background: #fff;
+  color: #2d0b84;
+  font: 500 1rem Poppins, sans-serif;
+}
+.fk-pwa-lock-content > .fk-pwa-lock-use-pin:active:not(:disabled) { background: #ebe6f7; }
+/* PIN view: "Use fingerprint" and "Forgot PIN?" share one row so the keypad still fits small phones. */
+.fk-pwa-lock-links { display: flex; justify-content: center; gap: clamp(18px, 7vw, 36px); }
+.fk-pwa-lock-links > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #2d0b84;
+  font: 500 1.13rem Poppins, sans-serif;
+  cursor: pointer;
+}
+.fk-pwa-lock-links > button:disabled { cursor: default; }

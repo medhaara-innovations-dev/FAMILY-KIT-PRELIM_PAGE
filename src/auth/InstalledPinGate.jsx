@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Fingerprint } from "lucide-react";
 import PinKeypad from "./PinKeypad.jsx";
 import { loginWithFamilyKitPin } from "./authService.js";
 import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, getStoredAccessToken, getStoredRefreshToken, isAccessTokenExpired,
@@ -39,7 +39,12 @@ export default function InstalledPinGate({ children }) {
   const unlockPending = useRef(false);
   // Fingerprint unlock, when this account switched it on on this device.
   const [biometricDevice] = useState(getBiometricDevice);
-  const biometric = useBiometricLogin(account && biometricDevice?.subject === account.subject ? biometricDevice.email : "");
+  const fingerprintAccount = Boolean(account && biometricDevice?.subject === account.subject);
+  const biometric = useBiometricLogin(fingerprintAccount ? biometricDevice.email : "");
+  // Fingerprint first: the PIN boxes and keypad show after "Use PIN instead", or straight away
+  // when this account has no fingerprint login on this device.
+  const [usePin, setUsePin] = useState(false);
+  const fingerprintView = fingerprintAccount && !usePin && (!biometric.checked || biometric.available);
 
   useEffect(() => {
     if (!account || !unlocked) return;
@@ -129,35 +134,62 @@ export default function InstalledPinGate({ children }) {
     void unlock(next.join(""));
   }
 
+  const status = <div className="fk-pwa-lock-status">
+    {error && <p role="alert">{error}</p>}
+    {busy && <p role="status">{unlocked
+      ? <><CircleCheck aria-hidden="true" size={20} /> Unlocked. Welcome back</>
+      : usingFingerprint ? "Checking your fingerprint…" : "Checking your PIN…"}</p>}
+  </div>;
+
+  const forgotPin = <button type="button" onClick={() => {
+    setAccount(null);
+    navigate("/forgot-pin", { replace: true });
+  }} disabled={busy}>Forgot PIN?</button>;
+
+  const anotherAccount = <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
+    Use another account
+  </button>;
+
+  if (fingerprintView) return <main className="fk-pwa-launch fk-pwa-lock">
+    <section className="fk-pwa-lock-content">
+      <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
+      <h1>Welcome back</h1>
+      <p className="fk-pwa-lock-description">Unlock FamilyKit using</p>
+      <button type="button" className="fk-pwa-lock-fingerprint" data-unlocked={unlocked}
+        onClick={unlockWithFingerprint} disabled={busy || !biometric.available}>
+        <Fingerprint aria-hidden="true" size={44} strokeWidth={1.6} />
+        <span>Use fingerprint</span>
+      </button>
+      {status}
+      <div className="fk-pwa-lock-or" aria-hidden="true"><span>OR</span></div>
+      <button type="button" className="fk-pwa-lock-use-pin" disabled={busy}
+        onClick={() => { setError(""); setUsePin(true); }}>Use PIN instead</button>
+      {forgotPin}
+      {anotherAccount}
+    </section>
+  </main>;
+
   return <main className="fk-pwa-launch fk-pwa-lock">
     <section className="fk-pwa-lock-content">
       <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
       <h1 id="fk-pwa-pin-label">Enter your PIN to unlock</h1>
-      <p className="fk-pwa-lock-description">{biometric.available
-        ? "Welcome back. Enter your 4-digit app PIN or tap the fingerprint key."
-        : "Welcome back. Enter your 4-digit app PIN."}</p>
+      <p className="fk-pwa-lock-description">Welcome back. Enter your 4-digit app PIN.</p>
       <form className="fk-pwa-lock-form" data-unlocked={unlocked} onSubmit={(event) => {
         event.preventDefault();
         unlock(pin);
       }}>
         <UnlockPinBoxes key={failedAttempts} id="fk-pwa-pin-label" digits={digits} disabled={busy}
           inputMode="none" onChange={changePin} />
-        <div className="fk-pwa-lock-status">
-          {error && <p role="alert">{error}</p>}
-          {busy && <p role="status">{unlocked
-            ? <><CircleCheck aria-hidden="true" size={20} /> Unlocked. Welcome back</>
-            : usingFingerprint ? "Checking your fingerprint…" : "Checking your PIN…"}</p>}
-        </div>
+        {status}
       </form>
-      <button type="button" onClick={() => {
-        setAccount(null);
-        navigate("/forgot-pin", { replace: true });
-      }} disabled={busy}>Forgot PIN?</button>
-      <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
-        Use another account
-      </button>
-      <PinKeypad digits={digits} onChange={changePin} disabled={busy}
-        onFingerprint={biometric.available ? unlockWithFingerprint : undefined} />
+      {fingerprintAccount && biometric.available ? <div className="fk-pwa-lock-links">
+        <button type="button" onClick={() => { setError(""); setDigits(emptyPin()); setUsePin(false); }} disabled={busy}>
+          <Fingerprint aria-hidden="true" size={18} /> Use fingerprint
+        </button>
+        {forgotPin}
+      </div> : forgotPin}
+      {anotherAccount}
+      <PinKeypad digits={digits} onChange={changePin} disabled={busy} />
     </section>
   </main>;
 }
