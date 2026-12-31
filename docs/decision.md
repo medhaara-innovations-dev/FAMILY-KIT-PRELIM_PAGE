@@ -326,3 +326,10 @@ Replaces:
 - **Why** — Owner request to use fingerprint where documents ask for the PIN. Checking freshness on the server keeps the pass impossible to obtain without a real fingerprint (or PIN) sign-in moments earlier; Google browser sessions cannot qualify.
 - **Replaces** — PIN-only step-up for protected originals.
 
+## Fingerprint on the inactivity lock
+
+- **Date** — 2026-12-31
+- **Decision** — The 10-minute inactivity lock opens fingerprint first for the device's fingerprint account ("FamilyKit is locked", Use fingerprint card, OR, Use PIN instead), in the unlock screen's style. Use PIN instead shows the existing PIN boxes and Unlock, with Use fingerprint below. Accounts without fingerprint keep the PIN lock.
+- **Why** — Owner request, completing fingerprint on every place the app asks for the PIN.
+- **Replaces** — PIN-only inactivity lock.
+

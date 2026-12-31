@@ -13,6 +13,9 @@ import {
 } from "./sessionManager";
 import { getInstalledAccount, isInstalledFamilyKit } from "./installedAccount.js";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
+import { Fingerprint } from "lucide-react";
+import { biometricErrorMessage, getBiometricDevice } from "./biometricLogin.js";
+import useBiometricLogin from "./useBiometricLogin.js";
 import familyKitLogo from "../assets/images/familykit-logo.svg";
 import "./InactivityLock.css";
 
@@ -49,6 +52,21 @@ function SessionLock({ storageKey }) {
   const email = getVerifiedAccountContacts().email ||
     (remembered?.subject === getStoredSessionSubject() ? remembered?.email : undefined);
   const canVerify = Boolean(email) && failures.current < MAX_ATTEMPTS;
+  // Fingerprint first when this device's fingerprint account is the signed-in one.
+  // Read each render so switching fingerprint on during the session is picked up.
+  const biometricDevice = getBiometricDevice();
+  const fingerprintEmail = biometricDevice && biometricDevice.subject === getStoredSessionSubject()
+    ? biometricDevice.email : "";
+  const biometric = useBiometricLogin(fingerprintEmail, { prefetch: false });
+  const [usePin, setUsePin] = useState(false);
+  const fingerprintView = canVerify && Boolean(fingerprintEmail) && !usePin &&
+    (!biometric.checked || biometric.available);
+  const { available: fingerprintAvailable, prepare: prepareFingerprint } = biometric;
+
+  // Fetch the Cognito challenge when the lock appears, so the tap opens the prompt at once.
+  useEffect(() => {
+    if (locked && fingerprintAvailable) prepareFingerprint();
+  }, [locked, fingerprintAvailable, prepareFingerprint]);
 
   useLayoutEffect(() => {
     if (locked && !dialog.current.open) dialog.current.showModal();
@@ -98,10 +116,8 @@ function SessionLock({ storageKey }) {
     navigate("/login", { replace: true });
   }
 
-  async function unlock(event) {
-    event.preventDefault();
-    if (checking || !canVerify || !/^\d{4}$/.test(pin)) return;
-
+  // Shared by PIN and fingerprint: check the session, get Cognito proof, then unlock.
+  async function verifyAndUnlock(getProof, onFailure) {
     const identity = getStoredSessionIdentity();
     const subject = getStoredSessionSubject();
     const sessionMatches = () => dialog.current && identity && identity === getStoredSessionIdentity();
@@ -119,7 +135,7 @@ function SessionLock({ storageKey }) {
       }
       if (!sessionMatches()) return;
 
-      const proof = await loginWithFamilyKitPin(email, pin);
+      const proof = await getProof();
       if (!sessionMatches()) return;
       if (getAccessTokenSubject(proof.accessToken) !== subject) {
         throw new Error("Authentication session changed.");
@@ -135,9 +151,21 @@ function SessionLock({ storageKey }) {
         if (newIdentity) sessionStorage.setItem(`familykit_idle:${newIdentity}`, String(lastActivity.current));
       }
       dialog.current?.close();
+      setUsePin(false);
       setLocked(false);
     } catch (failure) {
       if (!sessionMatches()) return;
+      onFailure(failure);
+    } finally {
+      setDigits(emptyPin());
+      setChecking(false);
+    }
+  }
+
+  async function unlock(event) {
+    event.preventDefault();
+    if (checking || !canVerify || !/^\d{4}$/.test(pin)) return;
+    await verifyAndUnlock(() => loginWithFamilyKitPin(email, pin), (failure) => {
       if (failure.message === "Incorrect email address or FamilyKit PIN.") {
         failures.current += 1;
         sessionStorage.setItem(`${storageKey}:failures`, String(failures.current));
@@ -145,10 +173,15 @@ function SessionLock({ storageKey }) {
       } else {
         setError("FamilyKit couldn’t verify your PIN. Please try again.");
       }
-    } finally {
-      setDigits(emptyPin());
-      setChecking(false);
-    }
+    });
+  }
+
+  async function unlockWithFingerprint() {
+    if (checking || !fingerprintAvailable) return;
+    await verifyAndUnlock(() => biometric.login(), (failure) => setError(
+      failure.message === "Authentication session changed."
+        ? "FamilyKit couldn’t verify your fingerprint. Please try again."
+        : biometricErrorMessage(failure)));
   }
 
   if (!locked) return null;
@@ -166,11 +199,25 @@ function SessionLock({ storageKey }) {
         <div className="fk-inactivity-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
         <h1 id="fk-lock-title">FamilyKit is locked</h1>
         <p id="fk-lock-description">
-          {canVerify ? "Enter your 4-digit PIN to continue."
+          {fingerprintView ? "Unlock FamilyKit using"
+            : canVerify ? "Enter your 4-digit PIN to continue."
             : failures.current >= MAX_ATTEMPTS ? "Too many attempts. Sign in again to continue."
             : "Sign in again to continue."}
         </p>
-        {canVerify && (
+        {fingerprintView && (
+          <>
+            <button type="button" className="fk-inactivity-lock-fingerprint" onClick={unlockWithFingerprint}
+              disabled={checking || !fingerprintAvailable}>
+              <Fingerprint size={44} strokeWidth={1.6} aria-hidden="true" />
+              <span>{checking ? "Checking fingerprint…" : "Use fingerprint"}</span>
+            </button>
+            {error && <p role="alert">{error}</p>}
+            <div className="fk-inactivity-lock-or" aria-hidden="true"><span>OR</span></div>
+            <button type="button" className="fk-inactivity-lock-use-pin" disabled={checking}
+              onClick={() => { setError(""); setUsePin(true); }}>Use PIN instead</button>
+          </>
+        )}
+        {canVerify && !fingerprintView && (
           <>
             <span id="fk-unlock-pin-label">FamilyKit PIN</span>
             <UnlockPinBoxes id="fk-unlock-pin-label" digits={digits} onChange={setDigits} disabled={checking} />
@@ -178,6 +225,12 @@ function SessionLock({ storageKey }) {
             <button type="submit" disabled={checking || pin.length !== 4}>
               {checking ? "Checking PIN…" : "Unlock"}
             </button>
+            {fingerprintEmail && fingerprintAvailable && (
+              <button type="button" className="fk-inactivity-lock-link" disabled={checking}
+                onClick={() => { setError(""); setDigits(emptyPin()); setUsePin(false); }}>
+                <Fingerprint size={18} aria-hidden="true" /> Use fingerprint
+              </button>
+            )}
           </>
         )}
         {!canVerify && <button type="button" onClick={signInAgain}>Sign in again</button>}
