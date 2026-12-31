@@ -240,5 +240,60 @@ class ProblemReportTests(unittest.TestCase):
         self.assertNotIn("user-1", json.dumps([row for row in self.table.rows.values() if "window" in row]))
 
 
+class FeedbackTests(unittest.TestCase):
+    def setUp(self):
+        self.table = FakeTable()
+        self.ses = Mock()
+        contact_messages._ses = self.ses
+        self.addCleanup(setattr, contact_messages, "_ses", None)
+        env = patch.dict(os.environ, {"CONTACT_FROM_EMAIL": "sender@example.invalid", "CONTACT_ROUTES": ROUTES})
+        env.start()
+        self.addCleanup(env.stop)
+        self.body = {"rating": 4, "thoughts": "Reminders are great!", "tags": ["Needs improvement", "Easy to use"]}
+
+    def submit(self, body=None, user="user-1", now=7200, account=None):
+        result = contact_messages.submit_feedback(self.body if body is None else body, user, table=self.table, now=now,
+                                                  reply=reply, account=lambda: account or {"name": "Asha", "email": "asha@example.invalid"})
+        return result["statusCode"], json.loads(result["body"])
+
+    def saved(self):
+        return [row for pk, row in self.table.rows.items() if pk.startswith("FEEDBACK#")]
+
+    def test_stores_feedback_and_emails_support(self):
+        code, body = self.submit()
+        self.assertEqual(code, 200)
+        [row] = self.saved()
+        self.assertEqual((row["rating"], row["tags"], row["emailStatus"]), (4, ["Easy to use", "Needs improvement"], "sent"))
+        mail = self.ses.send_email.call_args.kwargs
+        self.assertEqual(mail["Destination"]["ToAddresses"], ["support@example.invalid"])
+        self.assertEqual(mail["ReplyToAddresses"], ["asha@example.invalid"])
+        self.assertEqual(mail["Content"]["Simple"]["Subject"]["Data"], f"[Feedback] ★★★★☆ Asha · REF {body['reference']}")
+        text = mail["Content"]["Simple"]["Body"]["Text"]["Data"]
+        self.assertIn("Rating: ★★★★☆ 4/5 (Very Good)", text)
+        self.assertIn("Reminders are great!", text)
+
+    def test_rating_only_is_enough(self):
+        self.assertEqual(self.submit({"rating": 1})[0], 200)
+        self.assertNotIn("thoughts", self.saved()[0])
+        self.assertIn("(No comments)", self.ses.send_email.call_args.kwargs["Content"]["Simple"]["Body"]["Text"]["Data"])
+
+    def test_rejects_invalid_feedback(self):
+        cases = [({"rating": 0}, "rating"), ({"rating": 6}, "rating"), ({"rating": "5"}, "rating"),
+                 ({"rating": True}, "rating"), ({"tags": ["Other"]}, "tags"), ({"tags": "Easy to use"}, "tags"),
+                 ({"thoughts": "x" * 501}, "under 500"), ({"extra": 1}, "Invalid request")]
+        for change, expected in cases:
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError) as caught:
+                    self.submit({**self.body, **change})
+                self.assertIn(expected, str(caught.exception))
+        self.assertEqual(self.saved(), [])
+
+    def test_limits_each_account_per_hour(self):
+        for _ in range(contact_messages.HOURLY_LIMIT):
+            self.assertEqual(self.submit()[0], 200)
+        self.assertEqual(self.submit()[0], 429)
+        self.assertEqual(self.submit(user="user-2")[0], 200)
+
+
 if __name__ == "__main__":
     unittest.main()

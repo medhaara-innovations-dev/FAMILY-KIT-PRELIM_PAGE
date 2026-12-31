@@ -39,6 +39,7 @@ async function request(path, { data, publicRoute, token, signal } = {}) {
 export const foundingStatus = () => request("/founding", { publicRoute: true });
 export const sendContactMessage = (data) => request("/contact", { data, publicRoute: true });
 export const sendProblemReport = (data) => request("/support/report", { data });
+export const sendFeedback = (data) => request("/support/feedback", { data });
 export const listConnectedEvents = (signal) => request("/family-connection/events", { signal });
 export const listConnectedContacts = (signal) => request("/family-connection/contacts", { signal });
 export const familyConnection = (signal) => request("/family-connection", { signal });

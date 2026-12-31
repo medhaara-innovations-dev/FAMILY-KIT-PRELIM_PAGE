@@ -368,3 +368,10 @@ Replaces:
 - **Decision** — Help & Support → Report a problem submits to a signed-in `POST /support/report` route on the Mumbai Connections API. The report is stored with a reference and emailed to the support inbox (familykit2026@gmail.com) with the screenshot attached and the account's name and verified email as Reply-To. Screenshots are redrawn on the device as JPEG (at most 1600px), which also turns SVG files into plain images. Each account can send 5 reports an hour.
 - **Why** — Owner request: the report was prepared on screen but sent nowhere. Reusing the contact form's storage, limits and SES routing avoids new infrastructure, and a signed-in route means users don't retype their name or contact details.
 - **Replaces** — "Your report has been prepared / Sending to support is currently unavailable."
+
+## Feedback sends to support
+
+- **Date** — 2026-12-31
+- **Decision** — Help & Support → Feedback submits to a signed-in `POST /support/feedback` route on the Mumbai Connections API. Feedback is stored with a reference and emailed to the support inbox with the star rating in the subject and the account's verified email as Reply-To. Each account can send 5 an hour.
+- **Why** — Owner request: the form showed a thank-you but sent nothing. Reuses the Report a problem storage, limits and SES routing.
+- **Replaces** — "Thank you for your feedback / Feedback delivery is currently unavailable."

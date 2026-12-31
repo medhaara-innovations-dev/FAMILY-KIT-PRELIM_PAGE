@@ -468,6 +468,9 @@ def lambda_handler(event, _context):
         if route == "POST /support/report":
             return contact_messages.submit_report(body, user, table=table, now=now, reply=reply,
                                                   account=lambda: report_account(user, claims))
+        if route == "POST /support/feedback":
+            return contact_messages.submit_feedback(body, user, table=table, now=now, reply=reply,
+                                                    account=lambda: report_account(user, claims))
         if route in {"GET /family-connection/events", "GET /family-connection/contacts"}:
             return reply(200, family_records(route, user))
         if route == "GET /family-connection":

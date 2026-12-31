@@ -7,6 +7,7 @@ import { Check, Star } from "lucide-react";
 import ReportProblemPage from "./ReportProblemPage.jsx";
 import SupportConfirmation from "./components/SupportConfirmation.jsx";
 import BackLink from "./components/BackLink.jsx";
+import { sendFeedback } from "./api/familyConnectionsApi.js";
 
 const groups = [
   [
@@ -31,15 +32,29 @@ function FeedbackForm() {
   const [thoughts, setThoughts] = useState("");
   const [tags, setTags] = useState([]);
   const [confirmation, setConfirmation] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [reference, setReference] = useState("");
   const firstStar = useRef(null);
 
-  return <form className="fk-feedback-form" onSubmit={(event) => {
+  return <form className="fk-feedback-form" onSubmit={async (event) => {
     event.preventDefault();
-    if (!rating) return;
-    setConfirmation(true);
-    setRating(0);
-    setThoughts("");
-    setTags([]);
+    if (!rating || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const result = await sendFeedback({ rating, tags, ...(thoughts.trim() && { thoughts }) });
+      setReference(result.reference || "");
+      setConfirmation(true);
+      setRating(0);
+      setThoughts("");
+      setTags([]);
+    } catch (failure) {
+      setError(failure.status && failure.status < 500 && failure.status !== 404 && failure.status !== 401
+        ? failure.message : "We couldn’t send your feedback. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
   }}>
     <p>We’d love to hear what you think about FamilyKit.</p>
     <fieldset>
@@ -78,10 +93,12 @@ function FeedbackForm() {
         })}
       </div>
     </fieldset>
-    <button type="submit" className="fk-feedback-send" disabled={!rating}>Send Feedback</button>
+    {error && <p className="fk-report-error" role="alert">{error}</p>}
+    <button type="submit" className="fk-feedback-send" disabled={!rating || sending}>{sending ? "Sending…" : "Send Feedback"}</button>
     <SupportConfirmation open={confirmation} title="Thank you for your feedback"
-      message="Feedback delivery is currently unavailable." onClose={() => {
+      message={`Our team reads every message.${reference ? ` Your reference: ${reference}` : ""}`} onClose={() => {
         setConfirmation(false);
+        setReference("");
         firstStar.current?.focus({ preventScroll: true });
       }} />
   </form>;

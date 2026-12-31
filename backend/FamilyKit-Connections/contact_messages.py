@@ -1,4 +1,4 @@
-"""Website contact form and in-app problem reports: validate, limit each sender, store, email the right team."""
+"""Website contact form, in-app problem reports and feedback: validate, limit each sender, store, email the right team."""
 import base64
 import binascii
 import hashlib
@@ -278,4 +278,84 @@ def submit_report(body, user, *, table, now, reply, account):
                           ExpressionAttributeValues={":status": email_status})
     except ClientError as error:
         print("Problem report email status not saved:", error.response["Error"]["Code"])
+    return reply(200, {"received": True, "reference": reference})
+
+
+# ---- In-app feedback (signed-in users) ----
+
+FEEDBACK_FIELDS = {"rating", "thoughts", "tags"}
+FEEDBACK_RATINGS = ["Bad", "Okay", "Good", "Very Good", "Excellent"]
+FEEDBACK_TAGS = ["Easy to use", "Helpful reminders", "Needs improvement", "Organised Documents"]
+FEEDBACK_MAX = 500
+
+
+def clean_feedback(body):
+    if set(body) - FEEDBACK_FIELDS:
+        raise ValueError("Invalid request.")
+    rating = body.get("rating")
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
+        raise ValueError("Choose a rating from 1 to 5 stars.")
+    thoughts = clean_text(body.get("thoughts"), "thoughts", FEEDBACK_MAX, required=False, multiline=True)
+    tags = body.get("tags") or []
+    if not isinstance(tags, list) or any(tag not in FEEDBACK_TAGS for tag in tags):
+        raise ValueError("Choose tags from the list.")
+    values = {"rating": rating, "tags": [tag for tag in FEEDBACK_TAGS if tag in tags]}
+    if thoughts:
+        values["thoughts"] = thoughts
+    return values
+
+
+def feedback_content(values, account, reference, now):
+    name = account.get("name") or "FamilyKit user"
+    stars = "★" * values["rating"] + "☆" * (5 - values["rating"])
+    received = datetime.fromtimestamp(now, IST).strftime("%d %b %Y, %I:%M %p IST")
+    subject = f"[Feedback] {stars} {name} · REF {reference}"
+    lines = ["New feedback from the FamilyKit app", "",
+             f"Rating: {stars} {values['rating']}/5 ({FEEDBACK_RATINGS[values['rating'] - 1]})",
+             f"Tags: {', '.join(values['tags']) or 'None'}", f"Reference: {reference}", f"Received: {received}", "",
+             f"Name: {name}", f"Account email: {account.get('email') or 'Not available'}", "",
+             "Thoughts:", values.get("thoughts") or "(No comments)", "",
+             "Reply to this email to thank the user or ask a follow-up question." if account.get("email")
+             else "No verified account email was found."]
+    return subject, "\n".join(lines)
+
+
+def notify_feedback(values, account, reference, now):
+    sender, recipient = os.environ.get("CONTACT_FROM_EMAIL"), team_address("support")
+    if not sender or not recipient:
+        return "disabled"
+    subject, text = feedback_content(values, account, reference, now)
+    request = {"FromEmailAddress": formataddr(("FamilyKit App", sender)),
+               "Destination": {"ToAddresses": [recipient]},
+               "Content": {"Simple": {"Subject": {"Data": subject, "Charset": "UTF-8"},
+                                      "Body": {"Text": {"Data": text, "Charset": "UTF-8"}}}}}
+    if account.get("email"):
+        request["ReplyToAddresses"] = [account["email"]]
+    try:
+        ses().send_email(**request)
+        return "sent"
+    except ClientError as error:
+        print("Feedback email failed:", error.response["Error"]["Code"])
+        return "failed"
+
+
+def submit_feedback(body, user, *, table, now, reply, account):
+    values = clean_feedback(body)
+    if not allow_sender(table, "FEEDBACK_RATE#", user, now):
+        return reply(429, {"message": "You have sent feedback several times already. Please try again in an hour."})
+    details = account() or {}
+    message_id = str(uuid4())
+    reference = message_id[:8].upper()
+    key = {"pk": "FEEDBACK#" + message_id}
+    item = {**key, "recordType": "feedback", "source": "app", "reference": reference, "createdAt": now,
+            "userId": user, "emailStatus": "pending", **values}
+    if details.get("email"):
+        item["accountEmail"] = details["email"]
+    table.put_item(Item=item, ConditionExpression="attribute_not_exists(pk)")
+    email_status = notify_feedback(values, details, reference, now)
+    try:
+        table.update_item(Key=key, UpdateExpression="SET emailStatus = :status",
+                          ExpressionAttributeValues={":status": email_status})
+    except ClientError as error:
+        print("Feedback email status not saved:", error.response["Error"]["Code"])
     return reply(200, {"received": True, "reference": reference})

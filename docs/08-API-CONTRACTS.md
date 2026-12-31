@@ -153,6 +153,15 @@ Signed-in route (Cognito access token) on Mumbai Connections API `kjfkkqpnk7`, h
 - **Storage** — Connections table `REPORT#<uuid>`: `recordType: problemReport`, `status: new`, `source: app`, `reference`, `createdAt`, `userId`, optional `accountEmail`, the report fields, `hasScreenshot` and `emailStatus`. The screenshot is not stored; it is only attached to the email. `REPORT_RATE#<sha256 of user ID>` counts reports per hour.
 - **Email** — raw MIME email through SES from `CONTACT_FROM_EMAIL` to the `support` address in `CONTACT_ROUTES`. Subject `[Problem] <name> · REF <reference>`; Reply-To is the account's verified email; the screenshot is attached as `screenshot-<reference>.jpg`.
 
+### In-app feedback (`POST /support/feedback`)
+
+Signed-in route on Mumbai Connections API `kjfkkqpnk7`, handled by `submit_feedback` in [contact_messages.py](../backend/FamilyKit-Connections/contact_messages.py).
+
+- **Request** — JSON with only `rating` (required integer 1–5), `thoughts` (optional, up to 500) and `tags` (optional list from Easy to use, Helpful reminders, Needs improvement, Organised Documents).
+- **200** — `{received: true, reference}`. **400** — `{message}`. **401** — not signed in. **429** — more than 5 per account per hour.
+- **Storage** — `FEEDBACK#<uuid>`: `recordType: feedback`, `source: app`, `reference`, `createdAt`, `userId`, optional `accountEmail`, `rating`, `tags`, optional `thoughts`, `emailStatus`. `FEEDBACK_RATE#<sha256 of user ID>` counts per hour.
+- **Email** — SES to the `support` address in `CONTACT_ROUTES`. Subject `[Feedback] ★★★★☆ <name> · REF <reference>`; Reply-To is the account's verified email.
+
 ## Isolated document scanner
 
 Property sale deeds and tax receipts can capture the printed property name, type, property ID, area with unit, and Khata number. Sale deeds also capture an explicit sale consideration. A tax receipt's amount paid remains a separate field and is not used as the card price.
