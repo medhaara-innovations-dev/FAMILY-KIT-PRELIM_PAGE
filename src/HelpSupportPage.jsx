@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, ClipboardList, Headset, Info, MessageSquare, ShieldCheck, TriangleAlert } from "lucide-react";
 import "./MyProfile.css";
@@ -12,8 +12,8 @@ const groups = [
   [
     ["how", "How FamilyKit Works", BookOpen],
     ["contact", "Contact Support", Headset, "In-app support messaging is currently unavailable."],
-    ["privacy", "Privacy Policy", ShieldCheck, "The Privacy Policy is currently unavailable in the app."],
-    ["terms", "Terms of Service", ClipboardList, "The Terms of Service are currently unavailable in the app."],
+    ["privacy", "Privacy Policy", ShieldCheck, null, "/legal/privacy"],
+    ["terms", "Terms of Service", ClipboardList, null, "/legal/terms"],
     ["about", "About FamilyKit", Info, "FamilyKit helps families organise profiles, documents, events, notes, and important contacts."],
   ],
   [
@@ -89,7 +89,9 @@ function FeedbackForm() {
 
 export default function HelpSupportPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const topic = groups.flat().find(([id]) => id === params.get("topic"));
+  if (topic?.[4]) return <Navigate to={topic[4]} replace />;
   if (topic?.[0] === "how") return <FamilyKitWalkthrough stepParam={params.get("step")} />;
   if (topic?.[0] === "report") return <ReportProblemPage />;
 
@@ -104,8 +106,8 @@ export default function HelpSupportPage() {
       {topic?.[0] === "feedback" ? <FeedbackForm />
         : topic ? <section className="fk-settings-card fk-help-topic"><p>{topic[3]}</p></section>
         : groups.map((group) => <section className="fk-settings-card fk-help-group" key={group[0][0]}>
-          {group.map(([id, title, Icon]) => <button type="button" className="fk-settings-row" key={id}
-            onClick={() => setParams({ topic: id })}>
+          {group.map(([id, title, Icon, , page]) => <button type="button" className="fk-settings-row" key={id}
+            onClick={() => page ? navigate(page) : setParams({ topic: id })}>
             <span className="fk-settings-row-icon"><Icon size={16} aria-hidden="true" /></span>
             <span className="fk-settings-row-copy"><strong>{title}</strong></span>
             <ChevronRight size={17} aria-hidden="true" />

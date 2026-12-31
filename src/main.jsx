@@ -74,6 +74,7 @@ import PinPassDialog from "./components/PinPassDialog.jsx";
 const CardWalletPage = lazy(() => import("./vault/CardWalletPage.jsx"));
 const PasswordsPage = lazy(() => import("./vault/PasswordsPage.jsx"));
 const EmergencyAccessPage = lazy(() => import("./vault/EmergencyAccessPage.jsx"));
+const LegalPage = lazy(() => import("./legal/LegalPage.jsx"));
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
 
 function PushSession() {
@@ -93,7 +94,7 @@ function SessionRefresh() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    if (["/", "/login", "/signup", "/forgot-pin", "/reset-pin"].includes(pathname)) return;
+    if (["/", "/login", "/signup", "/forgot-pin", "/reset-pin"].includes(pathname) || pathname.startsWith("/legal/")) return;
     return startSessionRefresh(() => {
       clearFamilyKitSession();
       navigate("/login", { replace: true });
@@ -124,6 +125,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/" element={<LandingRoute />} />
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/legal/:policyId" element={<Suspense fallback={null}><LegalPage /></Suspense>} />
         <Route path="/forgot-pin" element={<ForgotPinPage />} />
         <Route path="/reset-pin" element={<ResetPinPage />} />
         <Route path="/my-family" element={<MyFamilyPage />} />

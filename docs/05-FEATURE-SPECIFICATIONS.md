@@ -6,7 +6,7 @@ Status reflects the reviewed source and deployed configuration. No end-to-end us
 
 | Feature | Status | Evidence and business rules |
 |---|---|---|
-| Landing and Contact Us | Partially implemented | [App.jsx](../src/App.jsx) presents public content, FAQ, and auth navigation. Contact form validates locally and displays completion without submitting. |
+| Landing and Contact Us | Implemented | [App.jsx](../src/App.jsx) presents public content, FAQ, and auth navigation. Footer **Contact Us** opens a form: topic, name, 10-digit mobile, email (optional; required for privacy), company (business only) and message, with a note for complaints, privacy and billing. It posts to the public `POST /contact` route of the Mumbai Connections API ([contact_messages.py](../backend/FamilyKit-Connections/contact_messages.py)), which stores the message, emails the team inbox for the topic and returns a reference used as the ticket number. |
 | Email registration and OTP | Implemented but not fully tested | [SignupPage.jsx](../src/auth/SignupPage.jsx) and Cognito handle signup, six-digit confirmation, resend, profile review and progression. |
 | Profile creation and PIN | Implemented but not fully tested | [SignupPage.jsx](../src/auth/SignupPage.jsx) requires identity details and matching four-digit PIN entries. PIN API saves the profile and verification material. |
 | Login and forgot PIN | Implemented but not fully tested | [LoginPage.jsx](../src/auth/LoginPage.jsx), [ForgotPinPage.jsx](../src/auth/ForgotPinPage.jsx), Cognito, and the PIN API. See [auth](10-AUTHENTICATION-SECURITY.md). |

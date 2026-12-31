@@ -419,28 +419,34 @@
 
 /* Fingerprint-first unlock (fingerprint login switched on for this account on this device).
    Card uses the PIN boxes' white, lavender border and shadow; existing FamilyKit purples only. */
+/* Round fingerprint button: brand-purple circle, white fingerprint, lime ring; the label sits below. */
 .fk-pwa-lock-content > .fk-pwa-lock-fingerprint {
   display: grid;
   justify-items: center;
-  gap: 10px;
+  gap: 16px;
   width: min(100%, 16rem);
   margin: clamp(28px, 9vw, 48px) auto 0;
-  padding: 22px 16px 20px;
-  border: 1px solid #e0d3fa;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 9px 20px #2d0b8410;
+  padding: 10px 16px 6px;
+  border: 0;
+  background: transparent;
   color: #2d0b84;
   font: 600 1.05rem/1.2 Poppins, sans-serif;
 }
-.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:active:not(:disabled) { background: #ebe6f7; }
-.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:focus-visible { outline: 3px solid #b294ff; outline-offset: 4px; }
-.fk-pwa-lock-content > .fk-pwa-lock-fingerprint[data-unlocked="true"] {
-  border-color: #4312a5;
-  background: #4312a5;
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint svg {
+  width: 50px;
+  height: 50px;
+  padding: 25px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #2d0b84, #4312a5);
   color: #fff;
-  box-shadow: 0 9px 20px #2d0b8433;
+  box-shadow: 0 0 0 5px #ffffffcc, 0 0 0 8px #efff94, 0 14px 28px #2d0b8438;
+  transition: transform .15s ease, box-shadow .2s ease;
 }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:active:not(:disabled) svg { transform: scale(.95); }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:focus-visible { outline: none; }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint:focus-visible svg { outline: 3px solid #b294ff; outline-offset: 12px; }
+.fk-pwa-lock-content > .fk-pwa-lock-fingerprint[data-unlocked="true"] svg { box-shadow: 0 0 0 5px #ffffffcc, 0 0 0 8px #efff94, 0 0 26px 10px #efff94aa; }
 .fk-pwa-lock-or {
   display: flex;
   align-items: center;

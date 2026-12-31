@@ -340,3 +340,24 @@ Replaces:
 - **Decision** — Names on a person's records and profile count as the same only when the same words appear in any order (capitals, dots and titles ignored). Initials ("N Krishna Mohan"), missing or extra words and spelling differences are raised, naming the record that differs from the one most others agree with and saying how. Name, father's and mother's name cards offer *Same person* / *Same father* / *Same mother*; the confirmed spellings are saved on that person's Family Members record (`self` → `PROFILE#SELF` for the owner) through the existing PUT route, never in localStorage, and can be undone under *Your choices*. Family overview now shows only what is not saved yet — health cover (family-wide or per person, with *Already covered*), a vehicle's RC / insurance / PUC, renewals within 30 days and a driving licence — plus an invitation suggestion for adult profiles the owner manages, linking to Refer a Family, with *Not now* for 90 days. The access list and vehicle service summary were removed. Gaps are reported only when every record and scanned detail loaded; a failed details read is retried once.
 - **Why** — Owner request: banks and passport offices compare names word for word, so initials and spellings matter, but the owner must be able to say once that two spellings are the same person. Overview cards that only repeated saved details were not useful; suggestions should feel helpful and optional rather than pressuring. Adults on managed profiles keeping their own account supports one account per family.
 - **Replaces** — Lenient name matching that accepted initials, and the insurance, service-history and document-access overview cards.
+
+## Round fingerprint button
+
+- **Date** — 2026-12-31
+- **Decision** — On the unlock screen, the inactivity lock and the "Confirm it's you" dialog, the fingerprint button is a round brand-purple circle (#2D0B84 → #4312A5) with a white fingerprint and a lime ring (#EFFF94) with a soft glow, with "Use fingerprint" below it. Everything else on those screens is unchanged. Brand colours only.
+- **Why** — Owner request, based on a reference lock screen; the owner chose purple with a lime ring (option A) over a lime fill, which would have little edge on a white screen. Fits a 360×640 phone.
+- **Replaces** — The white "Use fingerprint" card.
+
+## Legal pages
+
+- **Date** — 2026-12-31
+- **Decision** — Privacy Policy, Terms of Service, Refund Policy, Cookie Settings and Grievance Redressal Policy are public pages at `/legal/<policy>` (lazy-loaded, no sign-in or PIN), written for Indian law (DPDP Act 2023, IT Act and Intermediary Rules, Consumer Protection E-Commerce Rules) and including bill payments. The landing privacy callout, footer policy links and Help & Support privacy and terms rows open them. Company registration number, registered address, Grievance Officer details, city and official emails are bracketed placeholders until the owner supplies them.
+- **Why** — Owner request: the policy links on the landing page did nothing when tapped.
+- **Replaces** — Non-clickable footer policy labels and the Help & Support privacy topic text.
+
+## Website contact form
+
+- **Date** — 2026-12-31
+- **Decision** — Footer Contact Us on the landing page opens the existing contact dialog with a topic choice (general, account help, billing, business, privacy, complaint), a required message, a company field for business, topic notes, a hidden spam-trap field and a privacy note. It posts to a new public `POST /contact` route on the Mumbai Connections API. Each message is stored in the Connections table with a reference (ticket number) and status, limited to 5 per caller address per hour, and emailed through Amazon SES with a tagged subject: support, general and billing to familykit2026@gmail.com; business, privacy and grievance to hello@medhaara.com.
+- **Why** — Owner request: visitors contact the team from the website footer, and complaints and privacy requests must not get lost among general mail, because the Grievance Policy promises a 24-hour acknowledgement and 15-day resolution. The Connections API already has public routes, throttling and write access to its table. Inboxes are a Lambda setting so official per-topic mailboxes can replace them before launch without code changes.
+- **Replaces** — The demo dialog that showed "Form completed" without sending or saving anything.

@@ -132,6 +132,18 @@ New invitations use a manually shared link. Previously emailed invitations retai
 
 During founding mode, the public status endpoint exposes displayRemainingFamilies (100 minus completed family connections with two current enabled Cognito accounts) and remainingMemberSpots (200 minus enabled verified Cognito accounts). Superseded family records are excluded. Verified Google accounts are included. The Lambda caches the aggregate for up to 60 seconds per execution environment and omits the landing count when unavailable. The DynamoDB family count remains the source of truth for registration availability.
 
+### Website contact form (`POST /contact`)
+
+Public route (no sign-in) on Mumbai Connections API `kjfkkqpnk7`, handled by [contact_messages.py](../backend/FamilyKit-Connections/contact_messages.py).
+
+- **Request** — JSON with only these keys: `topic` (required: `general`, `support`, `billing`, `business`, `privacy` or `grievance`), `name` (required, up to 100 characters), `mobile` (required, 10 digits starting 6–9), `email` (optional, up to 254; required for `privacy`), `company` (optional, kept only for `business`), `message` (required, 10–1000 characters), `website` (hidden field; must be empty).
+- **200** — `{received: true, reference}`. `reference` is the first 8 characters of the message ID, upper case, and serves as the ticket number. A filled `website` field also gets `{received: true}` but nothing is stored or emailed.
+- **400** — `{message}` naming the invalid field, or `Invalid request.` for unknown keys.
+- **429** — more than 5 messages from the same caller address in the current hour.
+- **Storage** — the Connections table. `CONTACT#<uuid>` holds `recordType: contactMessage`, `status: new`, `source: website`, `reference`, `createdAt` (epoch seconds), `topic`, `name`, `mobile`, optional `email` and `company`, `message`, and `emailStatus` (`pending`, `sent`, `failed` or `disabled`). `CONTACT_RATE#<sha256 of caller address>` holds `window` (hour number) and `sent`; the address itself is never stored.
+- **Email** — after saving, Amazon SES (`sesv2 SendEmail`) sends a plain-text email from `CONTACT_FROM_EMAIL` to the address for the topic in `CONTACT_ROUTES` (JSON object of topic → address, with `default`). Subject: `[General|Support|Billing|Business|Privacy|Grievance] <name> · REF <reference>`. The body lists the details, the time in IST and the response deadline for the topic. Reply-To is the visitor's email when given. An email failure is logged and stored as `emailStatus: failed`; the visitor still gets their reference.
+- **Reading messages** — the team inboxes, or the DynamoDB console: Connections table, scan with filter `recordType = contactMessage`.
+
 ## Isolated document scanner
 
 Property sale deeds and tax receipts can capture the printed property name, type, property ID, area with unit, and Khata number. Sale deeds also capture an explicit sale consideration. A tax receipt's amount paid remains a separate field and is not used as the card price.

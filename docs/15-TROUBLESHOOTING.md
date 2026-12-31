@@ -15,7 +15,9 @@ The PIN service source logs the Google HTTP status and delivery stage (`oauth_to
 | CORS error on localhost | Compare browser origin with the allowlists. The observed APIs and photo bucket allow the Amplify development host. Configuration changes require approval. |
 | Contact write returns 409 | Refresh the list and check concurrent edits and the two-contact Emergency limit. |
 | Diary title differs between UI and API | Editor currently caps titles at 150 characters and the handler accepts up to 200. |
-| Calendar or Contact Us reports no persisted result | Calendar Create is a placeholder. The landing contact form sets a local completion state. See [feature specs](05-FEATURE-SPECIFICATIONS.md). |
+| Calendar reports no persisted result | Calendar Create is a placeholder. See [feature specs](05-FEATURE-SPECIFICATIONS.md). |
+| Contact Us says it couldn't send | The `POST /contact` route must exist on Connections API `kjfkkqpnk7`, and the page origin must be in its CORS list (the production site and `http://localhost:5174`; the phone LAN address is not). A 429 means the same address sent 5 messages within the hour. |
+| Contact message saved but no email arrived | Check `emailStatus` on the `CONTACT#` record. `failed` while SES is in sandbox usually means the sender or recipient address is not verified in SES `ap-south-1`; `disabled` means `CONTACT_FROM_EMAIL` or `CONTACT_ROUTES` is missing or invalid. Also check the inbox's Spam folder, since the sender is a gmail.com address sent through SES. |
 
 When authorized to review logs, use minimal request identifiers and avoid copying event bodies or customer information. Alarm ownership, escalation contacts, and formal incident procedures need verification.
 

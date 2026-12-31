@@ -19,7 +19,7 @@ export default function InstalledPinGate({ children }) {
   const navigate = useNavigate();
   const [account, setAccount] = useState(() => {
     if (!isInstalledFamilyKit()) return null;
-    if (["/login", "/signup", "/forgot-pin", "/invite"].includes(location.pathname) ||
+    if (["/login", "/signup", "/forgot-pin", "/invite"].includes(location.pathname) || location.pathname.startsWith("/legal/") ||
         new URLSearchParams(location.search).get("invite") === "1") return null;
     const access = getStoredAccessToken();
     if (getStoredSessionSubject() && (getStoredRefreshToken() || !isAccessTokenExpired(access, 0))) return null;

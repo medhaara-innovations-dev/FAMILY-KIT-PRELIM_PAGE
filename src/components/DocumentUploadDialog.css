@@ -509,11 +509,24 @@
    Same card look as the installed unlock screen; existing FamilyKit colours only. */
 .fk-document-dialog .fk-pin-pass-choice { display: grid; gap: 12px; margin-top: 16px; }
 .fk-document-dialog .fk-pin-pass-fingerprint {
-  display: grid; justify-items: center; gap: 8px; width: min(100%, 15rem); justify-self: center;
-  padding: 20px 16px 18px; border: 1px solid #e0d3fa; border-radius: 20px; background: #fff;
-  box-shadow: 0 9px 20px #2d0b8410; color: #2d0b84; font: 600 16px/1.2 Poppins, sans-serif; cursor: pointer;
+  display: grid; justify-items: center; gap: 14px; width: min(100%, 15rem); justify-self: center;
+  padding: 10px 16px 4px; border: 0; background: transparent;
+  color: #2d0b84; font: 600 16px/1.2 Poppins, sans-serif; cursor: pointer;
 }
-.fk-document-dialog .fk-pin-pass-fingerprint:active:not(:disabled) { background: #ebe6f7; }
+.fk-document-dialog .fk-pin-pass-fingerprint svg {
+  width: 44px;
+  height: 44px;
+  padding: 22px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #2d0b84, #4312a5);
+  color: #fff;
+  box-shadow: 0 0 0 5px #ffffffcc, 0 0 0 8px #efff94, 0 14px 28px #2d0b8438;
+  transition: transform .15s ease, box-shadow .2s ease;
+}
+.fk-document-dialog .fk-pin-pass-fingerprint:active:not(:disabled) svg { transform: scale(.95); }
+.fk-document-dialog .fk-pin-pass-fingerprint:focus-visible { outline: none; }
+.fk-document-dialog .fk-pin-pass-fingerprint:focus-visible svg { outline: 3px solid #b294ff; outline-offset: 12px; }
 .fk-document-dialog .fk-pin-pass-fingerprint:disabled { cursor: wait; }
 .fk-document-dialog .fk-pin-pass-choice p[role="alert"] { margin: 0; color: #b42318; text-align: center; }
 .fk-document-dialog .fk-pin-pass-or {

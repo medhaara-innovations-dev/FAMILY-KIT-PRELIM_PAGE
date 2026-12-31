@@ -1,5 +1,5 @@
-import { connectionsEnabled, foundingStatus } from "./api/familyConnectionsApi.js";
-import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { connectionsEnabled, foundingStatus, sendContactMessage } from "./api/familyConnectionsApi.js";
+import { useState, useEffect, useRef, useSyncExternalStore, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   FaXTwitter,
@@ -540,22 +540,67 @@ function FamilyKitEarlyAccess({ mobile = false }) {
   );
 }
 
+const contactTopics = [
+  ["general", "General question"],
+  ["support", "Account or app help"],
+  ["billing", "Billing or refund"],
+  ["business", "Business or partnership"],
+  ["privacy", "Privacy or my data"],
+  ["grievance", "Complaint or grievance"],
+];
+
 function FamilyKitContactForm({ onClose }) {
+  const [topic, setTopic] = useState("");
+  const [company, setCompany] = useState("");
   const [name, setName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const [reference, setReference] = useState("");
 
-  const submitContact = (event) => {
+  useEffect(() => {
+    const closeOnEscape = (event) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  const submitContact = async (event) => {
     event.preventDefault();
-    if (!name.trim() || !/^[0-9]{10}$/.test(mobileNumber)) {
+    if (status === "sending") return;
+    if (!topic) {
+      setError("Choose what your message is about.");
+      return;
+    }
+    if (!name.trim() || !/^[6-9][0-9]{9}$/.test(mobileNumber)) {
       setError("Enter your name and a valid 10-digit mobile number.");
       return;
     }
+    if (topic === "privacy" && !email.trim()) {
+      setError("Enter the email registered with FamilyKit so we can confirm it’s your account.");
+      return;
+    }
+    if (email.trim() && !/^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/.test(email.trim())) {
+      setError("Enter a valid email address, or leave it empty.");
+      return;
+    }
+    if (message.trim().length < 10) {
+      setError("Tell us a little more about how we can help (at least 10 characters).");
+      return;
+    }
     setError("");
-    setStatus("success");
+    setStatus("sending");
+    try {
+      const result = await sendContactMessage({ topic, name, mobile: mobileNumber, email, message, website, ...(topic === "business" && { company }) });
+      setReference(result.reference || "");
+      setStatus("success");
+    } catch (failure) {
+      setError(failure.status && failure.status < 500 && failure.status !== 404
+        ? failure.message : "We couldn’t send your message. Check your connection and try again.");
+      setStatus("idle");
+    }
   };
 
   return (
@@ -565,26 +610,43 @@ function FamilyKitContactForm({ onClose }) {
         {status === "success" ? (
           <div className="fk-contact-success" role="status">
             <span className="fk-contact-success-icon"><Check size={28} /></span>
-            <h2 id="fk-contact-title">Form completed</h2>
-            <p>Your details were entered successfully. This demo does not send or save submissions.</p>
+            <h2 id="fk-contact-title">Message sent</h2>
+            <p>Thanks, {name.trim().split(/\s+/)[0]}. Our team will get back to you soon.{reference && <><br />Your reference: <strong>{reference}</strong></>}</p>
             <button type="button" className="fk-contact-submit" onClick={onClose}>Close</button>
           </div>
         ) : (
           <>
             <span className="fk-contact-eyebrow">We’re here to help</span>
             <h2 id="fk-contact-title">Contact Us</h2>
-            <p className="fk-contact-intro">Enter your details below.</p>
-            <form className="fk-contact-form" name="familykit-contact" onSubmit={submitContact}>
+            <p className="fk-contact-intro">Tell us how we can help. We’ll reply on your mobile number or email.</p>
+            <form className="fk-contact-form" name="familykit-contact" noValidate onSubmit={submitContact}>
+              <label htmlFor="fk-contact-topic">What is this about? <span>*</span></label>
+              <select id="fk-contact-topic" name="topic" required autoFocus value={topic} onChange={(event) => { setTopic(event.target.value); setError(""); }}>
+                <option value="" disabled>Choose a topic</option>
+                {contactTopics.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+              </select>
+              {topic === "grievance" && <p className="fk-contact-note">We acknowledge every complaint within 24 hours and resolve it within 15 days. See our <Link to="/legal/grievance">Grievance Redressal Policy</Link>.</p>}
+              {topic === "privacy" && <p className="fk-contact-note">Use the email registered with FamilyKit so we can confirm it’s your account. We respond within 15 days.</p>}
+              {topic === "billing" && <p className="fk-contact-note">If this is about a payment, include the transaction date and amount.</p>}
               <label htmlFor="fk-contact-name">Name <span>*</span></label>
               <input id="fk-contact-name" name="name" type="text" autoComplete="name" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter your full name" />
               <label htmlFor="fk-contact-mobile">Mobile Number <span>*</span></label>
               <input id="fk-contact-mobile" name="mobile" type="tel" inputMode="numeric" autoComplete="tel-national" required pattern="[0-9]{10}" maxLength={10} value={mobileNumber} onChange={(event) => setMobileNumber(event.target.value.replace(/[^0-9]/g, "").slice(0, 10))} placeholder="Enter 10-digit mobile number" />
-              <label htmlFor="fk-contact-email">Email ID <small>(Optional)</small></label>
+              <label htmlFor="fk-contact-email">Email ID {topic === "privacy" ? <span>*</span> : <small>(Optional)</small>}</label>
               <input id="fk-contact-email" name="email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email address" />
-              <label htmlFor="fk-contact-message">Message <small>(Optional)</small></label>
-              <textarea id="fk-contact-message" name="message" rows={4} maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Write your message here..." />
+              {topic === "business" && <>
+                <label htmlFor="fk-contact-company">Company <small>(Optional)</small></label>
+                <input id="fk-contact-company" name="company" type="text" autoComplete="organization" maxLength={100} value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Enter your company name" />
+              </>}
+              <label htmlFor="fk-contact-message">Message <span>*</span></label>
+              <textarea id="fk-contact-message" name="message" rows={4} required minLength={10} maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Write your message here..." />
+              <div className="fk-contact-trap" aria-hidden="true">
+                <label htmlFor="fk-contact-website">Website</label>
+                <input id="fk-contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} />
+              </div>
               {error && <p className="fk-contact-error" role="alert">{error}</p>}
-              <button className="fk-contact-submit" type="submit" disabled={status === "sending"}>{status === "sending" ? "Submitting…" : "Submit"} <ArrowRight size={18} /></button>
+              <button className="fk-contact-submit" type="submit" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Submit"} <ArrowRight size={18} /></button>
+              <p className="fk-contact-privacy">We use these details only to reply to you. <Link to="/legal/privacy">Privacy Policy</Link></p>
             </form>
           </>
         )}
@@ -1909,9 +1971,9 @@ function LandingPrivacyPreview() {
           <div><h3>Your privacy is our commitment</h3>
             <p>FamilyKit is built to keep your family’s information safe and private.</p>
           </div>
-          <button type="button" className="fk-preview-hero-secondary" disabled title="Privacy policy coming soon">
+          <Link to="/legal/privacy" className="fk-preview-hero-secondary">
             Read our privacy policy
-          </button>
+          </Link>
         </div>
       </div>
     </section>
@@ -2076,8 +2138,10 @@ const linkGroups = [
     ["FAQ", "#faq"],
   ]],
   ["Company", [["About"], ["Our Story"], ["Partners"]]],
-  ["Support", [["Contact Us"], ["Help Center", "#faq"], ["Refund Policy"]]],
+  ["Support", [["Contact Us", "contact"], ["Help Center", "#faq"], ["Refund Policy", "/legal/refund"]]],
 ];
+const policyLinks = [["Privacy Policy", "/legal/privacy"], ["Terms of Service", "/legal/terms"],
+  ["Refund Policy", "/legal/refund"], ["Cookie Settings", "/legal/cookies"]];
 
 const socialIcons = [
   ["X", FaXTwitter],
@@ -2087,7 +2151,10 @@ const socialIcons = [
 ];
 
 function LandingFooterPreview() {
+  const [contactOpen, setContactOpen] = useState(false);
+  const closeContact = useCallback(() => setContactOpen(false), []);
   return (
+    <>
     <footer className="fk-preview-footer">
       <div className="fk-preview-footer-inner">
         <div className="fk-preview-footer-main">
@@ -2113,7 +2180,9 @@ function LandingFooterPreview() {
                 <ul>
                   {links.map(([label, href]) => (
                     <li key={label}>
-                      {href ? <a href={href}>{label}</a> : <span title="Coming soon">{label}</span>}
+                      {href === "contact" ? <button type="button" className="fk-preview-footer-contact" onClick={() => setContactOpen(true)}>{label}</button>
+                        : href?.startsWith("/") ? <Link to={href}>{label}</Link>
+                        : href ? <a href={href}>{label}</a> : <span title="Coming soon">{label}</span>}
                     </li>
                   ))}
                 </ul>
@@ -2124,13 +2193,15 @@ function LandingFooterPreview() {
         <div className="fk-preview-footer-bottom">
           <p>© 2026 Medhaara Innovations. All rights reserved.<br />Made in India.</p>
           <ul aria-label="Policies and settings">
-            {["Privacy Policy", "Terms of Service", "Refund Policy", "Cookie Settings"].map((label) => (
-              <li key={label}><span title="Coming soon">{label}</span></li>
+            {policyLinks.map(([label, href]) => (
+              <li key={label}><Link to={href}>{label}</Link></li>
             ))}
           </ul>
         </div>
       </div>
     </footer>
+    {contactOpen && <FamilyKitContactForm onClose={closeContact} />}
+    </>
   );
 }
 

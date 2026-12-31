@@ -210,6 +210,13 @@ Resources:
             Path: /invitations/preview
             Method: POST
             Auth: { Authorizer: NONE }
+        Contact:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ConnectionsApi
+            Path: /contact
+            Method: POST
+            Auth: { Authorizer: NONE }
         Enroll:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /founding/enroll, Method: POST }

@@ -1,0 +1,162 @@
+import json
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+from botocore.exceptions import ClientError
+
+import contact_messages
+
+ROUTES = json.dumps({"default": "support@example.invalid", "business": "team@example.invalid",
+                     "privacy": "team@example.invalid", "grievance": "team@example.invalid"})
+
+
+def conditional_failure():
+    return ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "UpdateItem")
+
+
+class FakeTable:
+    """Keeps rows in memory and evaluates the update conditions the module uses."""
+
+    def __init__(self):
+        self.rows = {}
+
+    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ConditionExpression=None, **_):
+        row = self.rows.get(Key["pk"])
+        values = ExpressionAttributeValues
+        if UpdateExpression == "SET emailStatus = :status":
+            row["emailStatus"] = values[":status"]
+        elif UpdateExpression.startswith("SET sent = sent"):
+            if not row or row["window"] != values[":window"] or row["sent"] >= values[":limit"]:
+                raise conditional_failure()
+            row["sent"] += 1
+        else:
+            if row and row["window"] == values[":window"]:
+                raise conditional_failure()
+            self.rows[Key["pk"]] = {"pk": Key["pk"], "window": values[":window"], "sent": 1}
+
+    def put_item(self, Item, ConditionExpression):
+        assert ConditionExpression == "attribute_not_exists(pk)"
+        self.rows[Item["pk"]] = dict(Item)
+
+
+def reply(code, body):
+    return {"statusCode": code, "body": json.dumps(body)}
+
+
+class ContactMessageTests(unittest.TestCase):
+    def setUp(self):
+        self.table = FakeTable()
+        self.event = {"requestContext": {"http": {"sourceIp": "203.0.113.7"}}}
+        self.body = {"topic": "support", "name": "  Asha   Rao ", "mobile": "9876543210",
+                     "email": "Asha@Example.com", "message": "Please tell me how family sharing works."}
+        self.ses = Mock()
+        contact_messages._ses = self.ses
+        self.addCleanup(setattr, contact_messages, "_ses", None)
+        env = patch.dict(os.environ, {"CONTACT_FROM_EMAIL": "sender@example.invalid", "CONTACT_ROUTES": ROUTES})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def submit(self, body=None, now=7200, event=None):
+        result = contact_messages.submit(event or self.event, self.body if body is None else body,
+                                         table=self.table, now=now, reply=reply)
+        return result["statusCode"], json.loads(result["body"])
+
+    def messages(self):
+        return [row for pk, row in self.table.rows.items() if pk.startswith("CONTACT#")]
+
+    def sent(self):
+        return self.ses.send_email.call_args.kwargs
+
+    def test_stores_cleaned_message_and_emails_support(self):
+        code, body = self.submit()
+        self.assertEqual(code, 200)
+        [saved] = self.messages()
+        self.assertEqual(body["reference"], saved["reference"])
+        self.assertEqual(len(saved["reference"]), 8)
+        self.assertEqual((saved["name"], saved["email"], saved["topic"]), ("Asha Rao", "asha@example.com", "support"))
+        self.assertEqual((saved["status"], saved["emailStatus"], saved["createdAt"]), ("new", "sent", 7200))
+        mail = self.sent()
+        self.assertEqual(mail["Destination"], {"ToAddresses": ["support@example.invalid"]})
+        self.assertEqual(mail["FromEmailAddress"], "FamilyKit Website <sender@example.invalid>")
+        self.assertEqual(mail["ReplyToAddresses"], ["asha@example.com"])
+        self.assertEqual(mail["Content"]["Simple"]["Subject"]["Data"], f"[Support] Asha Rao · REF {saved['reference']}")
+        text = mail["Content"]["Simple"]["Body"]["Text"]["Data"]
+        self.assertIn("Please tell me how family sharing works.", text)
+        self.assertIn("Received: 01 Jan 1970, 07:30 AM IST", text)
+
+    def test_routes_each_topic_to_its_team(self):
+        expected = {"general": "support", "support": "support", "billing": "support",
+                    "business": "team", "privacy": "team", "grievance": "team"}
+        for topic, team in expected.items():
+            with self.subTest(topic=topic):
+                self.submit({**self.body, "topic": topic}, now=3600 * len(self.messages()))
+                self.assertEqual(self.sent()["Destination"]["ToAddresses"], [f"{team}@example.invalid"])
+                tag = contact_messages.TOPICS[topic][0]
+                self.assertTrue(self.sent()["Content"]["Simple"]["Subject"]["Data"].startswith(f"[{tag}] "))
+
+    def test_grievance_email_states_the_deadline(self):
+        self.submit({**self.body, "topic": "grievance"})
+        self.assertIn("within 24 hours", self.sent()["Content"]["Simple"]["Body"]["Text"]["Data"])
+
+    def test_company_kept_only_for_business(self):
+        self.submit({**self.body, "topic": "business", "company": "Acme Pvt Ltd"})
+        self.submit({**self.body, "company": "Ignored Ltd"}, now=10800)
+        companies = sorted(row.get("company", "") for row in self.messages())
+        self.assertEqual(companies, ["", "Acme Pvt Ltd"])
+
+    def test_email_optional_except_privacy(self):
+        del self.body["email"]
+        self.assertEqual(self.submit()[0], 200)
+        self.assertNotIn("email", self.messages()[0])
+        self.assertNotIn("ReplyToAddresses", self.sent())
+        self.assertIn("gave no email", self.sent()["Content"]["Simple"]["Body"]["Text"]["Data"])
+        with self.assertRaises(ValueError) as caught:
+            self.submit({**self.body, "topic": "privacy"})
+        self.assertIn("email address", str(caught.exception))
+
+    def test_rejects_invalid_fields(self):
+        cases = [({"topic": "sales"}, "Choose what"), ({"mobile": "12345"}, "mobile"),
+                 ({"mobile": "5876543210"}, "mobile"), ({"name": "  "}, "name"),
+                 ({"email": "not-an-email"}, "email"), ({"message": "Hi"}, "more details"),
+                 ({"message": "x" * 1001}, "under 1000"), ({"name": ["Asha"]}, "valid name"),
+                 ({"extra": "field"}, "Invalid request")]
+        for change, expected in cases:
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError) as caught:
+                    self.submit({**self.body, **change})
+                self.assertIn(expected, str(caught.exception))
+        self.assertEqual(self.messages(), [])
+        self.ses.send_email.assert_not_called()
+
+    def test_email_failure_still_saves_the_message(self):
+        self.ses.send_email.side_effect = ClientError({"Error": {"Code": "MessageRejected"}}, "SendEmail")
+        code, body = self.submit()
+        self.assertEqual(code, 200)
+        self.assertEqual(self.messages()[0]["emailStatus"], "failed")
+
+    def test_without_settings_no_email_is_sent(self):
+        with patch.dict(os.environ, {"CONTACT_ROUTES": "not json"}):
+            self.assertEqual(self.submit()[0], 200)
+        self.ses.send_email.assert_not_called()
+        self.assertEqual(self.messages()[0]["emailStatus"], "disabled")
+
+    def test_hidden_field_is_accepted_but_not_stored(self):
+        code, body = self.submit({**self.body, "website": "spam.example"})
+        self.assertEqual((code, body), (200, {"received": True}))
+        self.assertEqual(self.table.rows, {})
+        self.ses.send_email.assert_not_called()
+
+    def test_limits_each_caller_per_hour_without_storing_the_address(self):
+        for _ in range(contact_messages.HOURLY_LIMIT):
+            self.assertEqual(self.submit()[0], 200)
+        self.assertEqual(self.submit()[0], 429)
+        other = {"requestContext": {"http": {"sourceIp": "198.51.100.2"}}}
+        self.assertEqual(self.submit(event=other)[0], 200)
+        self.assertEqual(self.submit(now=7200 + 3600)[0], 200)
+        self.assertEqual(len(self.messages()), contact_messages.HOURLY_LIMIT + 2)
+        self.assertNotIn("203.0.113.7", json.dumps(self.table.rows))
+
+
+if __name__ == "__main__":
+    unittest.main()

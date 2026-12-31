@@ -18,6 +18,7 @@ import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from dependent_sharing import route_request as dependent_sharing
 import protected_access
+import contact_messages
 from invitation_card import render_invitation_card
 from referral_card import render_referral_card
 from botocore.exceptions import ClientError
@@ -433,6 +434,8 @@ def lambda_handler(event, _context):
         if not isinstance(body, dict):
             raise ValueError("Invalid request.")
         now = int(time.time())
+        if route == "POST /contact":
+            return contact_messages.submit(event, body, table=table, now=now, reply=reply)
         if route in {"GET /invite-card/{previewId}", "GET /invite-card/{previewId}/image.jpg"}:
             return render_invitation_card(event, get=get, active_invite=active_invite, now=now,
                                           web_origin=os.environ.get("INVITATION_WEB_ORIGIN", ""),
