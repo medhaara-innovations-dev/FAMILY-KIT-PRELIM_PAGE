@@ -32,10 +32,10 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
   const identity = shown.aadhaar;
   const incomeOrEws = isIncomeOrEwsCertificate(fields.documentType);
   const rows = !aadhaar ? [] : [
-    ["fullName", "Name", UserRound],
-    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth?.length === 4 || !identity.dateOfBirth ? "Year of Birth" : "Date of Birth", CalendarDays],
+    ["fullName", "Full Name", UserRound],
+    [identity.dateOfBirth ? "dateOfBirth" : "yearOfBirth", identity.dateOfBirth?.length === 4 || !identity.dateOfBirth ? "Year of Birth" : "DOB", CalendarDays],
     ["fatherName", "Father’s Name", UsersRound],
-    ["lastFourDigits", "Aadhaar Number", Contact],
+    ["lastFourDigits", "Aadhaar No", Contact],
     ["address", "Address", MapPin],
   ].filter(([key]) => fields.aadhaar[key] || (key === "fullName" && Object.hasOwn(fields.aadhaar, key)))
     .map(([key, fallback, icon]) => [key, fields.aadhaarLabels?.[key] || fallback, icon]);
@@ -51,7 +51,7 @@ export default function AadhaarReviewFields({ fields, onApply, documentId, canRe
       <header className="fk-review-details-heading">
         <div><h3 id="fk-scan-review-heading" tabIndex={-1}>Extracted Details</h3>
           <p>{(["Passport", "Voter ID", "RC Book", "Ration Card", "Birth Certificate"].includes(fields.documentType) && !onApply) || childNameOnly
-            ? "Check the saved details against the original." : "Please verify the information before saving."}</p></div>
+            ? "Check the saved details against the original." : "Please verify the details before saving."}</p></div>
         {!editing && (onApply || extraFields.length > 0) && <button className="fk-review-secondary" type="button" onClick={() => {
           setDraft(fields);
           setDraftAdditional(additionalCorrections || {});

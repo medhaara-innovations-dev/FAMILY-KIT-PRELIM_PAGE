@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { updateFamilyMember } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
 import { updateFamilyKitProfile } from "../auth/authService.js";
-import { ArrowLeftRight, Check, CheckCircle2, ChevronLeft, FileText, ScanLine, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowLeftRight, BellRing, Check, CheckCircle2, ChevronDown, ChevronLeft, Contact, FileText, Mail, Phone, ScanLine, TriangleAlert, UserRound, UserRoundPlus, UserRoundSearch, UserRoundX } from "lucide-react";
+import ProfileAvatar from "./ProfileAvatar.jsx";
 import { DOCUMENT_SAVED } from "../api/documentsApi.js";
 import { connectionsEnabled, dependentProfileAction } from "../api/familyConnectionsApi.js";
 import { deleteScan, downloadScan, linkBloodDonationCertificate, saveScanReview, scannerRequest, stageProfileFiling, takeProfileFiling } from "../api/documentScannerApi.js";
 import CustomDocumentFields from "./CustomDocumentFields.jsx";
 import { saveEvent } from "../api/eventsApi.js";
-import { saveInsuranceAdvisor } from "../api/importantContactsApi.js";
+import { getContactCategories, saveInsuranceAdvisor } from "../api/importantContactsApi.js";
 import { hideMissingPanFather } from "./ScanDetails.jsx";
 import { bundleContents, bundleParts, pagesText } from "./medicalRecords.mjs";
 import { savedDocumentListRoute, isRecurringBill } from "./savedDocumentRoute.mjs";
@@ -25,6 +26,34 @@ import "./ScanReview.css";
 import { canonicalCategory, documentCategoryLabel } from "./documentCategoryLabels.mjs";
 import { downloadOriginals, originalEntry } from "./downloadOriginals.mjs";
 import { replacementName } from "./educationItems.mjs";
+
+const ADVISOR_CATEGORY = "Insurance";
+const ADVISOR_ROLE = "Insurance Advisor";
+const CUSTOM_CONTACT_ROLE = "Other / Custom Role";
+
+// A YYYY-MM-DD reminder date as "13 Sep 2026".
+function reminderDateLabel(value) {
+  const [year, month, day] = String(value).split("-").map(Number);
+  const name = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+  return name && day && year ? `${day} ${name} ${year}` : value;
+}
+
+// "Record belongs to" card: the profile the document is filed under, with its photo, relation and match state.
+// With no match, the card shows the person named on the document, who is not yet in the family.
+function ReviewProfileCard({ match, possible, missing, children }) {
+  const relation = missing ? "Others" : match.profile.memberId === SELF_PROFILE_ID ? "Me" : match.profile.relationship;
+  const Badge = missing ? UserRoundX : possible ? UserRoundSearch : CheckCircle2;
+  return <div className="fk-review-profile-card" data-possible={possible || undefined} data-missing={missing || undefined}>
+    <ProfileAvatar className="fk-review-profile-avatar" name={match.displayName} memberId={missing ? undefined : match.profile.memberId}>
+      <UserRound aria-hidden="true" size="70%" fill="currentColor" strokeWidth={1} />
+    </ProfileAvatar>
+    <div className="fk-review-profile-identity"><strong>{match.displayName}</strong>
+      {relation && <span className="fk-review-profile-relation">{relation}</span>}</div>
+    <span className="fk-review-profile-badge"><Badge size={14} aria-hidden="true" />
+      {missing ? "No match found" : possible ? "Possible match" : "Matched"}</span>
+    <div className="fk-review-profile-actions">{children}</div>
+  </div>;
+}
 
 const categories = ["Identity & Personal", "Education & Work", "Money", "Insurance",
   "Property", "Medical Records", "Legal", "Bills & Renewals", "Invoice & Warranties", "Other Documents"];
@@ -171,6 +200,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   const [reminder, setReminder] = useState("");
   const [saved, setSaved] = useState(null);
   const [advisorSave, setAdvisorSave] = useState(null);
+  const [contactCategories, setContactCategories] = useState([]);
+  const [advisorCategory, setAdvisorCategory] = useState(ADVISOR_CATEGORY);
+  const [advisorRole, setAdvisorRole] = useState(ADVISOR_ROLE);
   const [reminderSaved, setReminderSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -483,11 +515,23 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
   })) : [];
   const advisor = policy && fields.advisorContact?.name && fields.advisorContact?.mobile ? fields.advisorContact : null;
 
+  const offerAdvisor = phase === "saved" && Boolean(advisor);
+  useEffect(() => {
+    if (!offerAdvisor) return undefined;
+    let active = true;
+    getContactCategories().then((items) => { if (active && Array.isArray(items)) setContactCategories(items); }).catch(() => {});
+    return () => { active = false; };
+  }, [offerAdvisor]);
+  // Category and role lists come from Important Contacts; the advisor defaults stay available if they fail to load.
+  const advisorCategories = [...new Set([ADVISOR_CATEGORY, ...contactCategories.map(({ name }) => name)])];
+  const advisorRoles = [...new Set([...(advisorCategory === ADVISOR_CATEGORY ? [ADVISOR_ROLE] : []),
+    ...(contactCategories.find(({ name }) => name === advisorCategory)?.roles || [])])].filter((role) => role !== CUSTOM_CONTACT_ROLE);
+
   async function addAdvisor() {
-    if (!advisor || advisorSave?.busy || advisorSave?.complete) return;
+    if (!advisor || !advisorRole || advisorSave?.busy || advisorSave?.complete) return;
     setAdvisorSave({ busy: true });
     try {
-      const result = await saveInsuranceAdvisor(advisor);
+      const result = await saveInsuranceAdvisor({ ...advisor, category: advisorCategory, role: advisorRole });
       setAdvisorSave({ complete: true, message: result.alreadySaved
         ? "This mobile number is already in Important Contacts." : "Advisor added to Important Contacts." });
     } catch (failure) {
@@ -503,12 +547,16 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
     primarySuggestions[0].matches.length === 1 && !primarySuggestions[0].matches[0].birthDateConflict &&
     (aadhaarReview || sameNameSpelling(primarySuggestions[0].person.name, primarySuggestions[0].matches[0].displayName))
     ? primarySuggestions[0] : null;
+  const unmatchedPeople = profilesReady && !resolution ? primarySuggestions.filter(({ matches }) => !matches.length) : [];
+  // Close but not exact name matches (e.g. "V V S Abhiram" and "Abhiram"), shown as the same profile cards.
+  const possibleMatches = !suggestedProfile && !choosingAadhaarProfile && !resolution
+    ? primarySuggestions.filter(({ matches }) => matches.length) : [];
 
   const educationLayout = Boolean(detail?.education) || category === "Education & Work" ||
     /\beducation certificate\b/i.test(fields?.documentType || "");
   return <div className={reviewingDocument
     ? `fk-scan-review fk-extracted-review fk-aadhaar-review${aadhaarReview ? " fk-aadhaar-reference-review" : ""}${educationLayout && !aadhaarReview ? " fk-education-review" : ""}`
-    : "fk-scan-review"}>
+    : `fk-scan-review${phase === "saved" ? " fk-scan-saved" : ""}`}>
     {phase === "scan" ? <ScanProgress scan={detail ? { ...scan, ...detail } : scan} onDone={loadDetails} onChooseAnotherUpload={chooseAnotherUpload}
       restartBusy={busy} autoReview={!returnedToScan} doneLabel="Review details" /> : <>
       {!reviewingDocument && phase !== "saved" && <ol className="fk-scan-progress-steps" aria-label="Document steps">
@@ -530,7 +578,9 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <span className="fk-review-file-icon"><FileText size={20} aria-hidden="true" /></span>
             <span className="fk-review-summary-copy"><strong>{fields?.documentType === "SSC Certificate" && detail?.education
               ? compactEducationTitle(fields.title?.split(" – ").at(-1) || fields.documentType) : fields?.documentType || "Document"}</strong><small>Original document available</small></span>
-            <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType) ? "Identified" : "Check document type"}</span>
+            {fields?.documentType && !/unknown|unclassified/i.test(fields.documentType)
+              ? <span className="fk-aadhaar-review-badge fk-review-identified"><CheckCircle2 size={14} aria-hidden="true" /> Identified</span>
+              : <span className="fk-aadhaar-review-badge"><Check size={14} aria-hidden="true" /> Check document type</span>}
           </div>
           <AadhaarReviewFields fields={fields || { documentType: detail?.extracted?.documentType || "Document", title }}
             originalFields={detail?.extracted} onApply={fields ? (editedFields) => {
@@ -579,45 +629,36 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         {(!aadhaarReview || editingAadhaar) && <CustomDocumentFields fields={customFields}
           onChange={detail?.customFields ? setCustomFields : undefined} disabled={busy} />}
         <fieldset className="fk-review-filing"><legend>Record belongs to</legend>
-        {matchedProfile && <div className="fk-aadhaar-profile-suggestion">
-          <UserRound size={20} aria-hidden="true" />
-          <div><strong>{matchedProfile.displayName}</strong></div>
+        {(matchedProfile || suggestedProfile || unmatchedPeople.length > 0 || possibleMatches.length > 0) && primaryPeople[0]?.name && <p className="fk-review-document-name">
+          {enteredChildName ? "Entered name" : "Name on document"}: <strong>{(suggestedProfile?.person || primaryPeople[0]).name}</strong></p>}
+        {matchedProfile && <ReviewProfileCard match={matchedProfile}>
           <button type="button" className="fk-review-secondary" disabled={busy}
-            onClick={() => setChoosingAadhaarProfile(true)}>Choose another</button>
-        </div>}
-        {suggestedProfile && <><div className="fk-aadhaar-profile-suggestion">
-          <UserRound size={20} aria-hidden="true" />
-          <div><strong>{suggestedProfile.matches[0].displayName}</strong>
-            <span className="fk-aadhaar-review-badge">Suggested match</span>
-            <p>{aadhaarReview ? "Aadhaar name" : enteredChildName ? "Entered name" : "Document name"}: {suggestedProfile.person.name}</p><p>Both names appear to match.</p></div>
-        </div><div className="fk-aadhaar-review-columns fk-review-match-actions">
+            onClick={() => setChoosingAadhaarProfile(true)}><ArrowLeftRight size={16} aria-hidden="true" /> Choose another</button>
+        </ReviewProfileCard>}
+        {suggestedProfile && <ReviewProfileCard match={suggestedProfile.matches[0]} possible>
           <button type="button" className="fk-review-secondary" disabled={busy}
-            onClick={() => selectMember(suggestedProfile.matches[0].profile.memberId)}>{aadhaarReview && <Check size={16} aria-hidden="true" />} Both are same – Continue</button>
-          <button type="button" className="fk-review-secondary" disabled={busy}
-            onClick={() => setChoosingAadhaarProfile(true)}>{aadhaarReview && <ArrowLeftRight size={16} aria-hidden="true" />} Choose another</button>
-        </div></>}
-        {!suggestedProfile && !choosingAadhaarProfile && primarySuggestions.filter(({ matches }) => matches.length).map(({ person, matches }, index) => (
-          <div className="fk-review-notice fk-profile-match-notice" data-tone="attention" key={index}>
-          <div>
-            <div className="fk-profile-match-heading">
-              <TriangleAlert size={18} aria-hidden="true" />
-              <strong>{matches.length === 1 ? "Possible profile match" : "Possible profile matches"}</strong>
-              {matches.length === 1 && <span className="fk-profile-match-name">{matches[0].displayName}</span>}
-            </div>
-            {(matches.length > 1 || !sameNameSpelling(matches[0].displayName, person.name)) &&
-              <p>{enteredChildName ? "Entered name" : "Document name"}: {person.name}</p>}
-            {matches.map(({ profile, displayName, keepExistingOnConfirm, birthDateConflict }) => (
-              <div className="fk-profile-match-candidate" key={profile.memberId}>
-                {matches.length > 1 && <p>{displayName}{profile.relationship ? ` · ${profile.relationship}` : ""}</p>}
-                <button type="button" className="fk-review-secondary" disabled={busy}
-                  onClick={() => {
-                    if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
-                    else setResolution({ person, profile, displayName, keepExistingOnConfirm: profile.isConnected || restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
-                  }}>Review this profile</button>
-              </div>
-            ))}
-          </div>
-        </div>))}
+            onClick={() => setChoosingAadhaarProfile(true)}><ArrowLeftRight size={16} aria-hidden="true" /> Choose another</button>
+          <button type="button" className="fk-document-primary" disabled={busy}
+            onClick={() => selectMember(suggestedProfile.matches[0].profile.memberId)}><CheckCircle2 size={16} aria-hidden="true" /> Confirm Match</button>
+        </ReviewProfileCard>}
+        {possibleMatches.map(({ person, matches }, index) => <div className="fk-review-possible-matches" key={index}>
+          {primaryPeople.length > 1 && <p className="fk-review-document-name">{enteredChildName ? "Entered name" : "Name on document"}: <strong>{person.name}</strong></p>}
+          {matches.map((match) => {
+            const { profile, displayName, keepExistingOnConfirm, birthDateConflict } = match;
+            return <ReviewProfileCard key={profile.memberId} match={match} possible>
+              {matches.length === 1 && <button type="button" className="fk-review-secondary" disabled={busy}
+                onClick={() => setChoosingAadhaarProfile(true)}><ArrowLeftRight size={16} aria-hidden="true" /> Choose another</button>}
+              {/* Same action as before: a differently spelled name still goes through the name check. */}
+              <button type="button" className="fk-document-primary" disabled={busy}
+                onClick={() => {
+                  if (sameNameSpelling(person.name, displayName) && !birthDateConflict) selectMember(profile.memberId);
+                  else setResolution({ person, profile, displayName, keepExistingOnConfirm: profile.isConnected || restrictedCertificate || birth || bank || keepExistingOnConfirm, birthDateConflict, step: "compare" });
+                }}><CheckCircle2 size={16} aria-hidden="true" /> Confirm Match</button>
+            </ReviewProfileCard>;
+          })}
+          {matches.length > 1 && <button type="button" className="fk-review-secondary fk-review-choose-another" disabled={busy}
+            onClick={() => setChoosingAadhaarProfile(true)}><ArrowLeftRight size={16} aria-hidden="true" /> Choose another</button>}
+        </div>)}
         {resolution && <fieldset disabled={busy}>
           <legend>Name difference detected</legend>
           <p><strong>{enteredChildName ? "Child name entered by you" : "Name on uploaded document"}</strong></p>
@@ -646,21 +687,16 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <button type="button" className="fk-review-secondary" onClick={() => setResolution({ ...resolution, step: "compare" })}>Back</button>
           </>}
         </fieldset>}
-        {profilesReady && !resolution && primarySuggestions.filter(({ matches }) => !matches.length).map(({ person }, index) => (
-          <div key={index} className="fk-review-notice" data-tone="attention">
-            <TriangleAlert size={18} aria-hidden="true" />
-            <div>
-              <strong>No matching family profile found</strong>
-              <p>We couldn’t find a matching profile for {person.name} in your FamilyKit account. {detail?.household || restrictedCertificate || birth || bank ? "Choose a family profile below." : "Would you like to add one?"}</p>
-              {!detail?.household && !restrictedCertificate && !birth && !bank && <button type="button" className="fk-review-secondary" disabled={busy}
-                onClick={() => createProfile(person)}>Create a family member profile</button>}
-            </div>
-          </div>
+        {unmatchedPeople.map(({ person }, index) => (
+          <ReviewProfileCard key={index} match={{ displayName: person.name }} missing>
+            {!detail?.household && !restrictedCertificate && !birth && !bank && <button type="button" className="fk-document-primary" disabled={busy}
+              onClick={() => createProfile(person)}><UserRoundPlus size={16} aria-hidden="true" /> Add Member to Family</button>}
+          </ReviewProfileCard>
         ))}
-        <label>Family profile<select disabled={busy || !profilesReady} value={memberId} onChange={(event) => selectMember(event.target.value)}>
-          <option value="">Choose a family profile</option>
+        {!matchedProfile && !suggestedProfile && !possibleMatches.length && <label>{unmatchedPeople.length ? "Choose existing members" : "Family profile"}<select disabled={busy || !profilesReady} value={memberId} onChange={(event) => selectMember(event.target.value)}>
+          <option value="">{unmatchedPeople.length ? "Person name" : "Choose a family profile"}</option>
           {profiles.map(({ memberId: id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>
+        </select></label>}
         {!profilesReady && !profileError && <p role="status">Loading family profiles…</p>}
         {profileError && <p role="alert">{profileError}</p>}
         {profileError && onRetryProfiles && <button type="button" className="fk-review-secondary" disabled={busy} onClick={onRetryProfiles}>Refresh family profiles</button>}
@@ -725,7 +761,7 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             <input type="checkbox" checked={identityVerified} onChange={(event) => setIdentityVerified(event.target.checked)} />
             I checked the original and confirmed this is a separate document.
           </label>}
-          {!memberId && !suggestedProfile && <p>Choose the family profile this document belongs to.</p>}
+          {!memberId && !suggestedProfile && !unmatchedPeople.length && !possibleMatches.length && <p>Choose the family profile this document belongs to.</p>}
           {!aadhaarReview && <button className="fk-review-secondary" type="button" disabled={!memberId}
             onClick={() => setPhase("connections")}>Review connections</button>}
           {!aadhaarReview && <small>Make sure all the details are right.</small>}
@@ -817,20 +853,49 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
         </div>
       </>}
       {phase === "saved" && <>
-        <CheckCircle2 size={36} aria-hidden="true" /><h3>Document Saved!</h3>
-        <p>{title} was filed under {profileName} in {documentCategoryLabel(category)}{subcategory ? ` / ${subcategory}` : ""}.</p>
-        {reminderSaved && <p>Reminder created for {reminder}.</p>}
-        {advisor && <fieldset>
-          <legend>Suggested Important Contact</legend>
-          <strong>{advisor.name}</strong>
-          <p>{advisor.mobile} · Insurance Advisor · Insurance</p>
-          {advisorSave?.complete ? <p role="status">{advisorSave.message}</p> :
-            <button type="button" className="fk-review-secondary" disabled={advisorSave?.busy} onClick={addAdvisor}>
-              {advisorSave?.busy ? "Adding advisor…" : "Add to Important Contacts"}
-            </button>}
-          {advisorSave?.error && <p role="alert">{advisorSave.error}</p>}
-        </fieldset>}
-        <button type="button" className="fk-review-secondary fk-saved-review-action"
+        <span className="fk-saved-tick" aria-hidden="true"><Check size={40} strokeWidth={3} /></span>
+        <h3>Document Saved!</h3>
+        <p className="fk-saved-lead">The document, details and connections have been saved in FamilyKit.</p>
+        <div className="fk-saved-record">
+          <span className="fk-saved-record-icon" aria-hidden="true"><FileText size={22} /></span>
+          <div><strong>{title}</strong>
+            <small>{documentCategoryLabel(category)} · {profileName}</small></div>
+          <span className="fk-saved-badge"><CheckCircle2 size={13} aria-hidden="true" /> Saved</span>
+        </div>
+        {reminderSaved && <div className="fk-saved-reminder" role="status">
+          <BellRing size={20} aria-hidden="true" />
+          <div><strong>Reminder Created</strong><small>Reminder is created on {reminderDateLabel(reminder)} in calendar</small></div>
+        </div>}
+        {advisor && <section className="fk-saved-contact" aria-label="Important Contact">
+          <header><span className="fk-saved-contact-icon" aria-hidden="true"><Contact size={18} /></span>
+            <div><strong>Important Contact</strong><small>Make sure to add this contact in Important Contacts</small></div></header>
+          <div className="fk-saved-contact-card">
+            <div className="fk-saved-contact-person">
+              <span className="fk-saved-contact-avatar" aria-hidden="true"><UserRound size="70%" fill="currentColor" strokeWidth={1} /></span>
+              <div><strong>{advisor.name}</strong>
+                <span><Phone size={14} aria-hidden="true" /> {advisor.mobile}</span>
+                {advisor.email && <span><Mail size={14} aria-hidden="true" /> {advisor.email}</span>}</div>
+            </div>
+            {advisorSave?.complete ? <p role="status" className="fk-saved-contact-done"><CheckCircle2 size={16} aria-hidden="true" /> {advisorSave.message}</p> : <>
+              <div className="fk-saved-contact-fields">
+                <label>Category<span><select value={advisorCategory} disabled={advisorSave?.busy} onChange={(event) => {
+                  setAdvisorCategory(event.target.value);
+                  setAdvisorRole(event.target.value === ADVISOR_CATEGORY ? ADVISOR_ROLE : "");
+                }}>{advisorCategories.map((name) => <option key={name} value={name}>{name}</option>)}</select>
+                  <ChevronDown size={16} aria-hidden="true" /></span></label>
+                <label>Role<span><select value={advisorRole} disabled={advisorSave?.busy} onChange={(event) => setAdvisorRole(event.target.value)}>
+                  {!advisorRole && <option value="">Select role</option>}
+                  {advisorRoles.map((role) => <option key={role} value={role}>{role}</option>)}</select>
+                  <ChevronDown size={16} aria-hidden="true" /></span></label>
+              </div>
+              <button type="button" className="fk-document-primary" disabled={advisorSave?.busy || !advisorRole} onClick={addAdvisor}>
+                <Contact size={16} aria-hidden="true" /> {advisorSave?.busy ? "Adding contact…" : "Add Important Contacts"}
+              </button>
+            </>}
+            {advisorSave?.error && <p role="alert">{advisorSave.error}</p>}
+          </div>
+        </section>}
+        <button type="button" className="fk-document-primary fk-saved-review-action fk-saved-view"
           onClick={() => {
             // The section's own screen for the document's family member, with the document's viewer opened on it where
             // that screen lists it (Identity types, Insurance, Money).
@@ -840,14 +905,14 @@ export default function ScanReview({ scan, profiles, profilesReady, onDone, onRe
             navigate(destination, { state: { selectedFamily: saved.memberId || memberId || "all-family",
               ...openDocumentOnArrival(destination, saved.documentId) } });
           }}>
-          <FileText size={18} aria-hidden="true" /> View record
+          <FileText size={18} aria-hidden="true" /> View Record
         </button>
         <button type="button" className="fk-review-secondary fk-saved-review-action" onClick={onRestart}>
-          <ScanLine size={18} aria-hidden="true" /> Scan another document
+          <ScanLine size={18} aria-hidden="true" /> Scan other Document
         </button>
-        <button type="button" className="fk-document-primary fk-saved-review-done" onClick={onNextOriginal || onDone}>
-          {onNextOriginal ? "Review next document" : "Done"}
-        </button>
+        {onNextOriginal && <button type="button" className="fk-document-primary fk-saved-review-done" onClick={onNextOriginal}>
+          Review next document
+        </button>}
       </>}
     </>}
     {busy && phase === "scan" && <p role="status">Loading extracted details...</p>}

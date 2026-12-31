@@ -130,7 +130,7 @@ function normalizedContactMobile(value) {
   return cleaned.startsWith("+") && /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : "";
 }
 
-export async function saveInsuranceAdvisor({ name, mobile }) {
+export async function saveInsuranceAdvisor({ name, mobile, category = "Insurance", role = "Insurance Advisor" }) {
   const mobileNumber = normalizedContactMobile(mobile);
   if (!name?.trim() || name.trim().length > 100 || !mobileNumber) {
     throw new Error("Check the advisor name and mobile number before adding the contact.");
@@ -139,7 +139,7 @@ export async function saveInsuranceAdvisor({ name, mobile }) {
   const existing = contacts.find((contact) => normalizedContactMobile(contact.mobileNumber) === mobileNumber);
   if (existing) return { contact: existing, alreadySaved: true };
   const contact = await addImportantContact({
-    name: name.trim(), mobileNumber, category: "Insurance", role: "Insurance Advisor",
+    name: name.trim(), mobileNumber, category, role,
   });
   return { contact, alreadySaved: false };
 }
