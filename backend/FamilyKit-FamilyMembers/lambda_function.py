@@ -54,6 +54,74 @@ REQUIRED = {
     "dateOfBirth",
 }
 
+# Smart Insights choices, kept on the person's own record (the owner's on PROFILE#SELF).
+# Lists of name spellings the owner confirmed are the same person; a flag that the person
+# has health cover elsewhere; and the date until which the invitation suggestion is hidden.
+INSIGHT_ATTRIBUTES = {
+    "sameName": "insightSameName",
+    "sameFather": "insightSameFather",
+    "sameMother": "insightSameMother",
+    "healthCovered": "insightHealthCovered",
+    "inviteLater": "insightInviteLater",
+}
+INSIGHT_SELF_ALIAS = "self"
+MAX_CONFIRMED_NAMES = 20
+MAX_INVITE_DELAY_DAYS = 400
+
+
+def clean_insight_choice(choice):
+    if not isinstance(choice, dict) or set(choice) != {"field", "value"} or choice["field"] not in INSIGHT_ATTRIBUTES:
+        raise ValueError("Invalid insight choice.")
+    field, value = choice["field"], choice["value"]
+    if field.startswith("same"):
+        if not isinstance(value, list) or len(value) > MAX_CONFIRMED_NAMES or any(
+                not isinstance(name, str) or not name.strip() or len(name) > 256 for name in value):
+            raise ValueError("Invalid insight choice.")
+        names = []
+        for name in value:
+            name = " ".join(name.split())
+            if name not in names:
+                names.append(name)
+        return field, names
+    if field == "healthCovered":
+        if not isinstance(value, bool):
+            raise ValueError("Invalid insight choice.")
+        return field, value
+    if value == "":
+        return field, value
+    try:
+        until = datetime.strptime(value, "%Y-%m-%d").date() if isinstance(value, str) else None
+    except ValueError:
+        until = None
+    today = datetime.now(timezone.utc).date()
+    if not until or until.isoformat() != value or until < today or (until - today).days > MAX_INVITE_DELAY_DAYS:
+        raise ValueError("Invalid insight choice.")
+    return field, value
+
+
+def insight_choices(item):
+    return {field: item[attribute] for field, attribute in INSIGHT_ATTRIBUTES.items() if attribute in item}
+
+
+def save_insight_choice(user_id, member_id, choice):
+    field, value = clean_insight_choice(choice)
+    is_self = member_id == INSIGHT_SELF_ALIAS
+    key = {"userId": user_id, "memberId": SELF_MEMBER_ID if is_self else member_id}
+    remove = value in ([], False, "")
+    params = {
+        "Key": key,
+        "UpdateExpression": "REMOVE #choice" if remove else "SET #choice = :value",
+        "ExpressionAttributeNames": {"#choice": INSIGHT_ATTRIBUTES[field]},
+        "ReturnValues": "ALL_NEW",
+    }
+    if not remove:
+        params["ExpressionAttributeValues"] = {":value": value}
+    if not is_self:
+        # Never create a member record from a choice; the owner's own record may not exist yet.
+        params["ConditionExpression"] = "attribute_exists(userId) AND attribute_exists(memberId)"
+    attributes = table.update_item(**params).get("Attributes") or {}
+    return insight_choices(attributes)
+
 
 def respond(status, data):
     return {
@@ -421,6 +489,7 @@ def lambda_handler(event, context):
             # profile-picture metadata record.
             # Do not delete it from DynamoDB.
 
+            self_item = next((item for item in items if item.get("memberId") == SELF_MEMBER_ID), {})
             items = [
                 item
                 for item in items
@@ -434,7 +503,8 @@ def lambda_handler(event, context):
             )
 
             return respond(200, {
-                "members": items
+                "members": items,
+                "selfInsights": insight_choices(self_item)
             })
 
         # ----------------------------------------
@@ -487,6 +557,14 @@ def lambda_handler(event, context):
                 })
 
             body = parse_body(event)
+
+            # Smart Insights choice: { "insightChoice": { "field": ..., "value": ... } }
+            # "self" names the owner's own record; no other field may be sent with a choice.
+            if member_id == INSIGHT_SELF_ALIAS or "insightChoice" in body:
+                if set(body) != {"insightChoice"}:
+                    raise ValueError("Invalid insight choice.")
+                return respond(200, {"insightChoices": save_insight_choice(user_id, member_id, body["insightChoice"])})
+
             expected_name = body.get("expectedDocumentProfileName")
             if expected_name is not None and (not isinstance(expected_name, str) or not expected_name.strip() or
                                               len(expected_name) > 500 or not isinstance(body.get("name"), str)):

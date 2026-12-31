@@ -8,7 +8,7 @@ All keys below are strings. No global or local secondary indexes were listed.
 
 | Table | Partition key | Sort key | Representative item fields or purpose |
 |---|---|---|---|
-| FamilyKitFamilyMembers | userId | memberId | Name, relationship, mobile, optional profile details. The repository handler stores the custom label for Other as `relationshipDetail`. The Photo Lambda persists `profilePictureKey` and uses `PROFILE#SELF` for the owner photo. |
+| FamilyKitFamilyMembers | userId | memberId | Name, relationship, mobile, optional profile details. The repository handler stores the custom label for Other as `relationshipDetail`. The Photo Lambda persists `profilePictureKey` and uses `PROFILE#SELF` for the owner photo. Smart Insights choices are optional attributes on the person's record (the owner's on `PROFILE#SELF`): `insightSameName`, `insightSameFather`, `insightSameMother` (string lists), `insightHealthCovered` (boolean) and `insightInviteLater` (date string). |
 | FamilyKitPinCredentials | userId | — | Registration names and PIN verification material. |
 | FamilyKitPinResetOTP | resetId | — | Recovery verification state, counters and `expiresAt`, which is the enabled TTL attribute. |
 | FamilyKit-Diary | userId | entryId | `entryDate`, title, content, mood, timestamps. |

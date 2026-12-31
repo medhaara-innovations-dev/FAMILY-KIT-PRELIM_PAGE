@@ -41,15 +41,18 @@ The deployed PIN and Family Members Lambdas accept optional `instagramUrl`, `fac
 
 | Method and path | Request | Success |
 |---|---|---|
-| GET /family/members | No body | 200, `members` array |
+| GET /family/members | No body | 200, `members` array and `selfInsights` (the owner's Smart Insights choices) |
 | POST /family/members | Member fields | 201, `member` object |
 | GET /family/members/{memberId} | Path ID | 200, `member` object |
 | PUT /family/members/{memberId} | Path ID and update fields | 200, `member` object |
+| PUT /family/members/{memberId} with `insightChoice` | `{ "insightChoice": { "field", "value" } }` only; path `self` for the owner | 200, `insightChoices` for that person |
 | DELETE /family/members/{memberId} | Path ID, no body | 200, `deleted: true`. Returns 404 for missing members, members outside the caller's partition, and `PROFILE#SELF`. |
 
 When creating or editing a member with `relationship: "Other"`, include `relationshipDetail` with 1–80 characters after trimming. When changing to a standard relationship, omit the detail and the handler clears the stored value. The backend accepts this field. The updated form is local.
 
 The repository returns HTTP 409 for duplicate checks during creation or edits to identifying fields. `DUPLICATE_MEMBER` blocks the save and identifies the existing owner-scoped member profile. Matching mobile numbers are blocked unless the profile being saved is a Son or Daughter under 18. The shared number alone does not require confirmation for those children. Clear duplicate profiles are still blocked. `POSSIBLE_DUPLICATE` returns matching member IDs and names for review. After confirmation, retry with `acknowledgedDuplicateMemberIds` containing the returned IDs. This field is request-only. A changed match set requires confirmation again. These backend checks are deployed.
+
+**Smart Insights choices.** `field` is `sameName`, `sameFather` or `sameMother` (a list of up to 20 name spellings, each 1–256 characters, confirmed as the same person), `healthCovered` (boolean) or `inviteLater` (`YYYY-MM-DD`, today to 400 days ahead). An empty list, `false` or `""` removes the choice. The body must contain only `insightChoice`. The path `self` writes the owner's `PROFILE#SELF` record, creating it if needed; any other ID must be an existing member (404 otherwise), and the raw `PROFILE#SELF` path still returns 404. `updatedAt` is not changed. The Connections service shares only listed profile fields, so these choices are not visible to a connected member.
 
 Member removal uses the deployed Family Members Lambda, the JWT-authorized DELETE route, CORS allowing DELETE for the application origins, and the execution role's table-scoped `dynamodb:DeleteItem` permission. The handler conditionally deletes only the caller's member record. It does not delete S3 objects or linked records. End-to-end removal has not been tested against live member data.
 

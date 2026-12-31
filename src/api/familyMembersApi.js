@@ -1,4 +1,5 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { SELF_PROFILE_ID } from "./profilePicturesApi.js";
 
 const API_BASE_URL =
   "https://acipy0uo4e.execute-api.ap-south-1.amazonaws.com";
@@ -122,4 +123,24 @@ export async function deleteFamilyMember(memberId) {
   return apiRequest(`/family/members/${encodeURIComponent(memberId)}`, {
     method: "DELETE",
   });
+}
+
+// ======================================================
+// SMART INSIGHTS CHOICES
+// "Same person" name spellings, "Already covered" and "Not now", saved on the person's own record
+// (the owner's own choices come back as selfInsights with the member list).
+// ======================================================
+
+export async function getFamilyMembersWithInsights(signal) {
+  const data = await apiRequest("/family/members", { method: "GET", signal });
+  return { members: data.members || [], selfInsights: data.selfInsights || {} };
+}
+
+export async function saveInsightChoice(memberId, field, value) {
+  const id = memberId === SELF_PROFILE_ID ? "self" : memberId;
+  const data = await apiRequest(`/family/members/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ insightChoice: { field, value } }),
+  });
+  return data.insightChoices || {};
 }

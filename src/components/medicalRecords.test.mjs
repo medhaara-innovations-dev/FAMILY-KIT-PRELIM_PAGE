@@ -129,6 +129,22 @@ test("one patient's hospital papers saved together list as a hospital stay and u
   const [main, rx] = medicalRows([visit], new Map(), profiles);
   assert.deepEqual([main.type, main.company, rx.type, rx.plan], ["labs", "Lab Report", "prescriptions", "Page 1 of 3"]);
 
+  // The leading part is described like the others: its pages, the facility and its printed date.
+  const upload = doc("upload", "Lab Report", "PROFILE#SELF", { validation: { pageCount: 6, medicalBundle: true, medicalSections: [
+    { kind: "Lab Report", from: 1, to: 4, date: "01/05/2026" }, { kind: "Scan Report", from: 5, to: 6, date: "01/05/2026" }] } });
+  const labs = medicalRows([upload], new Map([["upload", details({ patientName: "Ravi Kumar", laboratory: "NIVA HOSPITAL" },
+    "Lab Report")]]), profiles);
+  assert.deepEqual(labs.map(({ type, company, plan, date, part }) => [type, company, plan, date, Boolean(part)]), [
+    ["labs", "Lab Report", "Pages 1–4 of 6 • NIVA HOSPITAL", "01/05/2026", false],
+    ["imaging", "Scan Report", "Pages 5–6 of 6 • NIVA HOSPITAL", "01/05/2026", true],
+  ]);
+  // Without printed section dates the record's own date is used, else none.
+  const undated = doc("undated", "Lab Report", "PROFILE#SELF", { validation: { pageCount: 3, medicalBundle: true, medicalSections: [
+    { kind: "Lab Report", from: 1, to: 2 }, { kind: "Scan Report", from: 3, to: 3 }] } });
+  assert.deepEqual(medicalRows([undated], new Map([["undated", details({ reportDate: "2026-05-02" }, "Lab Report")]]), profiles)
+    .map(({ date }) => date), ["2026-05-02", "2026-05-02"]);
+  assert.deepEqual(medicalRows([undated], new Map(), profiles).map(({ date }) => date), ["", ""]);
+
   // Ordinary records, records in review and unknown kinds are unchanged.
   assert.equal(bundleParts(doc("x", "Lab Report")), null);
   assert.equal(bundleParts({ validation: { medicalBundle: true, medicalSections: [{ kind: "Hospital Bill", from: 1, to: 2 }] } }), null);

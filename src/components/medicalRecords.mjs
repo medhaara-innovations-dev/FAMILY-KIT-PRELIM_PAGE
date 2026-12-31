@@ -63,9 +63,11 @@ export function bundleContents(item) {
 }
 
 /*
- * A bundle is one row under its main type: "Hospital stay" when it has a discharge summary (else its largest part, as
- * the scanner reads it), listing its parts. Each other part also lists under its own type ("Pages 3–6 of hospital
- * stay", or "Page 2 of 3" without a discharge summary), opening the same document at that page; part rows are marked part so totals count the document once.
+ * A bundle is one row under its main type: "Hospital stay" when it has a discharge summary, listing its parts; else its
+ * largest part (as the scanner reads it), described like every other part ("Pages 1–4 of 6 • hospital", with that
+ * part's printed date). Each other part also lists under its own type ("Pages 3–6 of hospital stay", or "Page 2 of 3"
+ * without a discharge summary), opening the same document at that page; part rows are marked part so totals count the
+ * document once. A row without its own printed date uses the record's date, else the first part date read.
  */
 function withBundleParts(row) {
   const bundle = !row.pending && bundleParts(row.items[0]);
@@ -75,14 +77,17 @@ function withBundleParts(row) {
   const main = stay ? bundle.parts.find(({ type }) => type === "discharge")
     : bundle.parts.reduce((best, part) => pages(part) > pages(best) ? part : best);
   const of = stay ? "hospital stay" : bundle.pageCount;
+  const bundleDate = row.date || bundle.parts.find(({ date }) => date)?.date || "";
   return [
     { ...row, type: main.type, company: stay ? "Hospital stay" : row.company,
-      plan: [bundle.parts.map(({ type }) => shortName(type)).join(" · "), row.place].filter(Boolean).join(" • "),
+      plan: [stay ? bundle.parts.map(({ type }) => shortName(type)).join(" · ") : `${pagesText(main.ranges)} of ${of}`, row.place]
+        .filter(Boolean).join(" • "),
+      date: main.date || bundleDate,
       bundle: { pageCount: bundle.pageCount, types: bundle.parts.map(({ type }) => type) } },
     ...bundle.parts.filter((part) => part !== main).map((part) => ({
       ...row, id: `${row.id}#${part.type}`, type: part.type, company: part.name,
       plan: [`${pagesText(part.ranges)} of ${of}`, row.place].filter(Boolean).join(" • "),
-      date: part.date || row.date, page: part.ranges[0][0], part: true,
+      date: part.date || bundleDate, page: part.ranges[0][0], part: true,
     })),
   ];
 }

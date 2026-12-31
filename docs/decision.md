@@ -333,3 +333,10 @@ Replaces:
 - **Why** — Owner request, completing fingerprint on every place the app asks for the PIN.
 - **Replaces** — PIN-only inactivity lock.
 
+
+## Smart Insights: strict name checks, gaps and invitations
+
+- **Date** — 2026-12-31
+- **Decision** — Names on a person's records and profile count as the same only when the same words appear in any order (capitals, dots and titles ignored). Initials ("N Krishna Mohan"), missing or extra words and spelling differences are raised, naming the record that differs from the one most others agree with and saying how. Name, father's and mother's name cards offer *Same person* / *Same father* / *Same mother*; the confirmed spellings are saved on that person's Family Members record (`self` → `PROFILE#SELF` for the owner) through the existing PUT route, never in localStorage, and can be undone under *Your choices*. Family overview now shows only what is not saved yet — health cover (family-wide or per person, with *Already covered*), a vehicle's RC / insurance / PUC, renewals within 30 days and a driving licence — plus an invitation suggestion for adult profiles the owner manages, linking to Refer a Family, with *Not now* for 90 days. The access list and vehicle service summary were removed. Gaps are reported only when every record and scanned detail loaded; a failed details read is retried once.
+- **Why** — Owner request: banks and passport offices compare names word for word, so initials and spellings matter, but the owner must be able to say once that two spellings are the same person. Overview cards that only repeated saved details were not useful; suggestions should feel helpful and optional rather than pressuring. Adults on managed profiles keeping their own account supports one account per family.
+- **Replaces** — Lenient name matching that accepted initials, and the insurance, service-history and document-access overview cards.

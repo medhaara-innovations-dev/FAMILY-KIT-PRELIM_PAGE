@@ -1,6 +1,7 @@
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { documentSection, identityType, savedDocumentRoute } from "./savedDocumentRoute.mjs";
-import { insurancePolicyType, unknownPolicyType } from "./insurancePolicyTypes.mjs";
+import { insurancePolicyType } from "./insurancePolicyTypes.mjs";
+import { insuranceMemberIds } from "./insuranceMembers.mjs";
 
 const clean = value => typeof value === "string" && !/^(?:n\/?a|unknown|not available|null|[-–—]+)$/i.test(value.trim()) ? value.trim() : "";
 const key = text => text.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -29,6 +30,58 @@ function namesMatch(a, b) {
     right.splice(i, 1);
     return true;
   });
+}
+
+// The same words in any order ("Noti Krishna Mohan" = "Krishna Mohan Noti"). Capitals, dots and titles are ignored;
+// initials, missing words and spelling differences are not, because certificates are checked word for word.
+export const nameKey = name => words(name).sort().join(" ");
+const titleWord = word => word.charAt(0).toUpperCase() + word.slice(1);
+const without = (list, other) => {
+  const pool = [...other];
+  return list.filter(word => {
+    const i = pool.indexOf(word);
+    if (i < 0) return true;
+    pool.splice(i, 1);
+    return false;
+  });
+};
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+// How `other` is written differently from `reference`, in words a person can check against the paper; "" when mixed.
+export function nameDifference(reference, other) {
+  const a = words(reference), b = words(other);
+  const missing = without(a, b), added = without(b, a);
+  const show = list => list.map(titleWord).join(" ");
+  if (!added.length && missing.length) return "“" + show(missing) + "” is missing";
+  if (!missing.length && added.length) return "it adds “" + show(added) + "”";
+  const letters = added.join("");
+  if (added.every(word => word.length <= 2 || !/[aeiou]/.test(word)) &&
+      [...letters].sort().join("") === missing.map(word => word[0]).sort().join("")) {
+    return "“" + show(missing) + "” is written as " + (letters.length > 1 ? "initials" : "the initial") + " “" + letters.toUpperCase() + "”";
+  }
+  if (missing.length === added.length) {
+    const pool = [...missing];
+    const pairs = added.map(word => {
+      const close = pool.map(candidate => [candidate, editDistance(word, candidate)])
+        .filter(([candidate, distance]) => distance <= (Math.min(word.length, candidate.length) >= 6 ? 2 : 1))
+        .sort((x, y) => x[1] - y[1])[0];
+      if (!close) return null;
+      pool.splice(pool.indexOf(close[0]), 1);
+      return [close[0], word];
+    });
+    if (pairs.every(Boolean)) {
+      return "the spelling differs (" + pairs.map(([from, to]) => "“" + titleWord(to) + "” for “" + titleWord(from) + "”").join(", ") + ")";
+    }
+  }
+  return "";
 }
 
 function readFields(item) {
@@ -73,6 +126,19 @@ function readFields(item) {
   };
 }
 
+const CONFIRMABLE = {
+  "Name": ["sameName", "Same person"],
+  "Father’s name": ["sameFather", "Same father"],
+  "Mother’s name": ["sameMother", "Same mother"],
+};
+const HOOKS = {
+  name: "Passport, bank and visa checks often compare names across documents, so it helps to know early.",
+  parent: "Passport and bank forms often ask for parents’ names, so it helps when your records agree.",
+  date: "Official forms check dates of birth closely. Check the originals before correcting a record.",
+  other: "Check the originals before correcting a record.",
+};
+const joinList = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1);
+
 function compareRecords(person, records, add) {
   const evidence = new Map();
   function observe(label, value, source) {
@@ -105,18 +171,47 @@ function compareRecords(person, records, add) {
     if (suffix) observe(type + " number", suffix, record);
   }
   for (const [label, entries] of evidence) {
-    const distinct = [];
-    for (const entry of entries) {
-      if (!distinct.some(other => label.toLowerCase().endsWith("name")
-        ? namesMatch(entry.value, other.value) : entry.value === other.value)) distinct.push(entry);
-    }
-    if (distinct.length < 2) continue;
-    const examples = distinct.map(({ source, value }) => {
-      const display = label === "Date of birth" ? dateLabel(value) : label.endsWith(" number") ? "•••• " + value : value;
-      return source.label + " shows “" + display + "”";
+    const isName = label.toLowerCase().endsWith("name");
+    const [choiceField, choiceLabel] = CONFIRMABLE[label] || [];
+    const confirmedList = (choiceField && person?.choices?.[choiceField]) || [];
+    const confirmed = new Set(confirmedList.map(nameKey));
+    const same = (a, b) => isName
+      ? nameKey(a) === nameKey(b) || (confirmed.has(nameKey(a)) && confirmed.has(nameKey(b))) : a === b;
+    const groups = [];
+    entries.forEach(({ value, source }, order) => {
+      const group = groups.find(other => same(other.value, value));
+      if (group) group.sources.push(source);
+      else groups.push({ value, order, sources: [source] });
     });
-    add("compare", label + " differs across records", examples.join(". ") + ". Check the originals before correcting a record.",
-      distinct.map(entry => safeLink(entry.source)));
+    if (groups.length < 2) continue;
+    // The spelling most records agree on is the reference; on a tie, documents outrank the profile, Aadhaar first.
+    const rank = group => [group.sources.length, group.sources.some(source => source !== person),
+      group.sources.some(source => source.type === "Aadhaar Card"), -group.order];
+    const [reference, ...others] = [...groups].sort((x, y) => {
+      const a = rank(x), b = rank(y);
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return Number(b[i]) - Number(a[i]);
+      return 0;
+    });
+    const display = value => label === "Date of birth" ? dateLabel(value) : label.endsWith(" number") ? "•••• " + value : value;
+    const labels = sources => joinList([...new Set(sources.map(source => source.label))]);
+    const says = sources => labels(sources) + (new Set(sources.map(source => source.label)).size > 1 ? " say" : " says");
+    const sentences = [says(reference.sources) + " “" + display(reference.value) + "”.",
+      ...others.map(group => {
+        const reason = isName ? nameDifference(reference.value, group.value) : "";
+        return says(group.sources) + " “" + display(group.value) + "”" + (reason ? ": " + reason : "") + ".";
+      })];
+    const hook = isName ? (label === "Name" ? HOOKS.name : HOOKS.parent) : label === "Date of birth" ? HOOKS.date : HOOKS.other;
+    const lone = others.length === 1 && others[0].sources.length === 1 ? others[0].sources[0] : null;
+    const field = label === "Name" ? "the name" : isName ? "the " + label.toLowerCase() : "";
+    const title = !lone ? label + " differs across records"
+      : lone === person ? (label === "Name" ? "Name on profile is written differently" : label + " on profile differs")
+      : field ? lone.label + " shows " + field + " differently"
+      : label === "Date of birth" ? lone.label + " shows a different date of birth"
+      : label + " differs across records";
+    const links = [...others.flatMap(group => group.sources), reference.sources[0]].slice(0, 3).map(safeLink);
+    const actions = choiceField && person?.memberId ? [{ label: choiceLabel, check: true, choice: { memberId: person.memberId, field: choiceField,
+      value: [...new Set([...confirmedList, ...groups.map(group => group.value)])] } }] : [];
+    add("compare", title, sentences.join(" ") + " " + hook, links, false, actions);
   }
 }
 
@@ -131,42 +226,50 @@ function duplicateKey({ item, type, policy, suffix, registration, name, dob, exp
   return null;
 }
 
-function serviceSummary(entries) {
-  if (!entries.length) return "No services saved yet. Add the last service to start tracking costs and mileage.";
-  const history = entries.map(entry => entry.values).sort((a,b) => a["Service date"].localeCompare(b["Service date"]));
-  const readings = history.filter(row => row["Odometer (km)"]);
-  const reversed = readings.some((row, i) => i > 0 && row["Service date"] !== readings[i-1]["Service date"] &&
-    Number(row["Odometer (km)"]) < Number(readings[i-1]["Odometer (km)"]));
-  const costs = history.map(row => row["Service cost (₹)"]).filter(Boolean).map(Number).filter(Number.isFinite);
-  return [history.length + (history.length === 1 ? " service" : " services"),
-    costs.length && "₹" + costs.reduce((sum, cost) => sum + cost, 0).toLocaleString("en-IN") + " recorded cost",
-    reversed && "Check the mileage. A later reading is lower than an earlier one."].filter(Boolean).join(" · ");
-}
-
 export function savedRecords(items) {
   return items.filter(item => !item.sharedSource && !item.shared && !item.reviewPending &&
     (!item.scanStatus || item.scanStatus === "READY"));
 }
 
-export function buildInsights({ people, documents, contacts, access, complete, now = new Date() }) {
+const PAPERS = [["rc", "RC"], ["insurance", "insurance"], ["puc", "PUC certificate"]];
+const VEHICLE_LINK = { label: "Vehicle papers", path: "/documents?section=Vehicle+%26+Travel&category=1" };
+const INSURANCE_LINK = { label: "Add policy", path: "/documents?section=Insurance" };
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+const addDays = (iso, days) => new Date(Date.parse(iso + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+function ageOn(birth, today) {
+  const iso = fullDate(birth);
+  if (!iso) return -1;
+  return Number(today.slice(0, 4)) - Number(iso.slice(0, 4)) - (today.slice(5) < iso.slice(5) ? 1 : 0);
+}
+
+/**
+ * people: [{ memberId, name, dateOfBirth, self?, connected?, label, path, choices }] where choices are the person's
+ * saved Smart Insights choices ({ sameName, sameFather, sameMother, healthCovered, inviteLater }).
+ * vehicles: [{ name, plate, members, rc, insurance, puc }] — document ids of each vehicle's papers (from vehicleRows()).
+ * complete: every list loaded; detailsComplete: every source and scanned detail loaded (gaps are only reported then).
+ * Findings are worth reviewing; the overview suggests what is not saved yet. Each card may carry actions
+ * ({ label, choice: { memberId, field, value } }) that save a choice; `confirmed` lists saved choices with their undo.
+ */
+export function buildInsights({ people, documents, contacts, vehicles = [], complete, detailsComplete, now = new Date() }) {
   const today = new Date(now.getTime() + 330 * 60000).toISOString().slice(0, 10); // India calendar day
   const records = savedRecords(documents);
   const recent = records.filter(item => {
     const age = now.getTime() - Date.parse(item.createdAt);
     return age >= 0 && age < 7 * 86400000;
   }).length;
-  const findings = [], overview = [];
+  const findings = [], overview = [], confirmed = [];
   const byPerson = new Map(people.map(person => [person.memberId, []]));
   for (const item of records) {
     if (!item.memberId) continue;
     if (!byPerson.has(item.memberId)) byPerson.set(item.memberId, []);
     byPerson.get(item.memberId).push(readFields(item));
   }
+  const allRows = [...byPerson.values()].flat();
   for (const [id, rows] of byPerson) {
     const person = people.find(p => p.memberId === id);
     const who = person?.name || "Family profile";
-    const add = (kind, title, text, links, info = false) =>
-      (info ? overview : findings).push({ kind, who, title, text, links });
+    const add = (kind, title, text, links, info = false, actions = []) =>
+      (info ? overview : findings).push({ kind, who, title, text, links, actions });
     if (person && !person.connected) {
       const missing = [!clean(person.name) && "name", !person.dateOfBirth && "date of birth",
         person.self && !person.mobile && "mobile number"].filter(Boolean);
@@ -182,7 +285,7 @@ export function buildInsights({ people, documents, contacts, access, complete, n
     compareRecords(person, rows, add);
     const duplicates = new Map();
     for (const row of rows) {
-      const { item, expiry, transport, policy, label } = row;
+      const { expiry, transport, label } = row;
       const group = duplicateKey(row);
       if (group) {
         if (!duplicates.has(group)) duplicates.set(group, []);
@@ -193,16 +296,6 @@ export function buildInsights({ people, documents, contacts, access, complete, n
         add("expired", expired ? label + " · Past expiry" : "Transport validity has ended",
           "The saved copy shows " + dateLabel(expired ? expiry : transport) + ". Check for a newer copy.", [row]);
       }
-      if (documentSection(item) === "Insurance" && (policy.insurer || policy.planName || policy.sumInsured || policy.coverageType)) {
-        const category = insurancePolicyType(item, item.extracted);
-        add("insurance", category === unknownPolicyType ? label : category,
-          [policy.insurer, policy.planName, policy.sumInsured && "Sum insured " + policy.sumInsured,
-            expired && "Past printed expiry"].filter(Boolean).join(" · ") || "Check the policy for coverage details.", [row], true);
-      }
-      if (item.vehicle && item.services) {
-        add("vehicle", item.vehicle, serviceSummary(item.services),
-          [{ label: "Service history", path: "/documents?section=Vehicle+%26+Travel&category=1" }], true);
-      }
     }
     for (const copies of duplicates.values()) {
       if (copies.length > 1) add("duplicate", "Possible duplicate · " + copies[0].label,
@@ -211,9 +304,74 @@ export function buildInsights({ people, documents, contacts, access, complete, n
   }
   if (contacts && !contacts.some(c => !c.shared && ["Emergency", "Emergency & Safety"].includes(c.category) && c.mobileNumber)) {
     findings.push({ kind: "contacts", title: "No emergency number saved", text: "Add someone you can call in an emergency.",
-      links: [{ label: "Important contacts", path: "/important-contacts" }] });
+      links: [{ label: "Important contacts", path: "/important-contacts" }], actions: [] });
   }
-  if (access?.length) overview.push({ kind: "access", title: "Family document access", text: access.join(" · "),
-    links: [{ label: "Access & Permissions", path: "/access-permissions" }] });
-  return { recent, total: records.length, findings, overview };
+
+  // What is not saved yet. Only said when every record and its details could be read, so nothing is reported missing by mistake.
+  const self = people.find(person => person.self);
+  const named = people.filter(person => clean(person.name));
+  if (complete && detailsComplete) {
+    const policies = records.filter(item => documentSection(item) === "Insurance" &&
+      insurancePolicyType(item, item.extracted) === "Health Insurance");
+    if (!policies.length) {
+      if (!self?.choices?.healthCovered) overview.push({ kind: "insurance", title: "Health cover for your family",
+        text: "No health insurance is saved yet. If you have a policy, add it so it’s at hand when a hospital asks.",
+        links: [INSURANCE_LINK], actions: self ? [{ label: "We’re covered", check: true, choice: { memberId: self.memberId, field: "healthCovered", value: true } }] : [] });
+    } else {
+      const profiles = named.map(({ memberId, name, dateOfBirth }) => ({ memberId, name, dateOfBirth }));
+      const covered = new Set(policies.flatMap(item => insuranceMemberIds(item, item.extracted, "Health Insurance", profiles)));
+      for (const person of named) {
+        if (person.connected || covered.has(person.memberId) || person.choices?.healthCovered) continue;
+        overview.push({ kind: "insurance", who: person.name, title: "Health cover",
+          text: "No health policy is saved for " + person.name + " yet. Covered under a family or work policy? Tap Already covered and we won’t ask again.",
+          links: [INSURANCE_LINK], actions: [{ label: "Already covered", check: true, choice: { memberId: person.memberId, field: "healthCovered", value: true } }] });
+      }
+    }
+
+    const expiryOf = new Map(allRows.map(row => [row.item.documentId, row.expiry]));
+    const soon = addDays(today, 30);
+    for (const vehicle of vehicles) {
+      const saved = PAPERS.filter(([paper]) => vehicle[paper]?.length).map(([, name]) => name);
+      const missing = PAPERS.filter(([paper]) => !vehicle[paper]?.length).map(([, name]) => name);
+      const renewals = PAPERS.slice(1).flatMap(([paper, name]) => {
+        const latest = (vehicle[paper] || []).map(id => expiryOf.get(id)).filter(Boolean).sort().at(-1);
+        return latest && latest >= today && latest <= soon ? [capital(name) + " renews on " + dateLabel(latest) + "."] : [];
+      });
+      if (!missing.length && !renewals.length) continue;
+      const owners = vehicle.members.map(memberId => people.find(person => person.memberId === memberId)?.name).filter(Boolean);
+      const text = [missing.length && "Keep the papers you need on the road in one place." +
+        (saved.length ? " " + capital(joinList(saved)) + (saved.length > 1 ? " are" : " is") + " saved." : "") +
+        " " + capital(joinList(missing)) + (missing.length > 1 ? " aren’t" : " isn’t") + " saved yet.", ...renewals].filter(Boolean).join(" ");
+      overview.push({ kind: "vehicle", who: owners.length ? joinList(owners) : "Family vehicle",
+        title: [vehicle.name || "Vehicle", vehicle.plate].filter(Boolean).join(" · "), text, links: [VEHICLE_LINK], actions: [] });
+    }
+    if (vehicles.length && !allRows.some(row => row.type === "Driving Licence")) {
+      overview.push({ kind: "missing", title: "Driving licence",
+        text: "Your vehicle papers are here, but no driving licence is saved yet. Add it to keep your road papers together.",
+        links: [VEHICLE_LINK], actions: [] });
+    }
+  }
+
+  // Adults on a profile you manage can keep their own FamilyKit. Never for you or your connected family member.
+  for (const person of named) {
+    if (person.self || person.connected || ageOn(person.dateOfBirth, today) < 18 ||
+        (person.choices?.inviteLater && person.choices.inviteLater >= today)) continue;
+    overview.push({ kind: "invite", who: person.name, title: "A FamilyKit of their own",
+      text: person.name + "’s documents are safe here with you. If " + person.name +
+        " would like to open and add records on their own phone, you can send an invitation.",
+      links: [{ label: "Invite", path: "/refer-family" }],
+      actions: [{ label: "Not now", choice: { memberId: person.memberId, field: "inviteLater", value: addDays(today, 90) } }] });
+  }
+
+  for (const person of people) {
+    const choices = person.choices || {};
+    const undo = (text, field, value) => confirmed.push({ who: person.name || "Family profile", text,
+      choice: { memberId: person.memberId, field, value } });
+    for (const [label, [field]] of Object.entries(CONFIRMABLE)) {
+      if (choices[field]?.length) undo(label + " written as " + joinList(choices[field].map(name => "“" + name + "”")) + " is the same", field, []);
+    }
+    if (choices.healthCovered) undo("Has health cover that isn’t saved here", "healthCovered", false);
+    if (choices.inviteLater && choices.inviteLater >= today) undo("Invitation suggestion hidden until " + dateLabel(choices.inviteLater), "inviteLater", "");
+  }
+  return { recent, total: records.length, findings, overview, confirmed };
 }
