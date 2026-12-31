@@ -150,7 +150,7 @@
   width: 22px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--lemon-lime, var(--yellow));
+  background: #EFFF94;
   color: var(--purple-dark);
 }
 
