@@ -237,3 +237,45 @@ class StepUpTests(unittest.TestCase):
     def test_unauthenticated_and_malformed(self):
         self.assertEqual(self.call({"pin": "1234"}, sub=None)["statusCode"], 401)
         self.assertEqual(self.call({"pin": 1234})["statusCode"], 403)
+
+    def fingerprint(self, **claims):
+        base = {"sub": "user-1", "token_use": "access", "scope": "aws.cognito.signin.user.admin",
+                "auth_time": str(int(fn.time()) - 5)}
+        base.update(claims)
+        event = {"routeKey": "POST /pin/step-up", "body": json.dumps({"method": "fingerprint"}),
+                 "requestContext": {"authorizer": {"jwt": {"claims": base}}}}
+        return fn.handle_step_up_api(event)
+
+    def test_fresh_fingerprint_sign_in_returns_pass(self):
+        result = self.fingerprint()
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(json.loads(result["body"])["token"], "t")
+        self.issue.assert_called_once_with("user-1")
+        self.assertNotIn("failedPinAttempts", self.table.items["user-1"])
+
+    def test_fingerprint_refuses_old_google_and_id_tokens(self):
+        cases = {
+            "old sign-in": {"auth_time": str(int(fn.time()) - 600)},
+            "Google browser token": {"scope": "openid email profile"},
+            "ID token": {"token_use": "id"},
+            "missing auth_time": {"auth_time": None},
+            "future auth_time": {"auth_time": str(int(fn.time()) + 600)},
+        }
+        for name, claims in cases.items():
+            with self.subTest(name):
+                result = self.fingerprint(**claims)
+                self.assertEqual(result["statusCode"], 403)
+                self.assertEqual(json.loads(result["body"])["code"], "FINGERPRINT_NOT_RECENT")
+        self.issue.assert_not_called()
+
+    def test_fingerprint_needs_signed_in_user_and_ignores_pin_lockout_count(self):
+        self.assertEqual(self.fingerprint(sub=None)["statusCode"], 401)
+        self.assertEqual(self.call({"method": "fingerprint", "pin": "1234"})["statusCode"], 403)
+        self.issue.assert_not_called()
+
+    def test_freshness_window(self):
+        claims = {"token_use": "access", "scope": "openid aws.cognito.signin.user.admin", "auth_time": "1000"}
+        self.assertTrue(fn.is_fresh_familykit_sign_in(claims, now=1120))
+        self.assertFalse(fn.is_fresh_familykit_sign_in(claims, now=1121))
+        self.assertTrue(fn.is_fresh_familykit_sign_in(claims, now=980))
+        self.assertFalse(fn.is_fresh_familykit_sign_in({**claims, "scope": "aws.cognito.signin.user.adminx"}, now=1000))

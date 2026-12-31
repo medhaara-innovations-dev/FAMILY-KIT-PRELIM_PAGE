@@ -10,7 +10,8 @@ import {
 
 // Offers "Login with fingerprint" for the account that switched it on on this device.
 // The Cognito challenge is fetched before the tap so the tap opens the fingerprint prompt at once.
-export default function useBiometricLogin(email) {
+// prefetch false: the screen calls prepare() itself when it opens (the document PIN dialog).
+export default function useBiometricLogin(email, { prefetch = true } = {}) {
   const [available, setAvailable] = useState(false);
   // True once this device's fingerprint/face support was checked (screens can wait for it).
   const [checked, setChecked] = useState(false);
@@ -45,10 +46,10 @@ export default function useBiometricLogin(email) {
       setChecked(true);
       if (!ok) return;
       setAvailable(true);
-      prepare().catch(() => {});
+      if (prefetch) prepare().catch(() => {});
     });
     return () => { active = false; };
-  }, [email, prepare]);
+  }, [email, prepare, prefetch]);
 
   const login = useCallback(async () => {
     // A challenge can be answered once; take it and fetch a fresh one only if needed.
@@ -64,5 +65,7 @@ export default function useBiometricLogin(email) {
     }
   }, [prepare]);
 
-  return { available, checked, login };
+  const prepareNow = useCallback(() => { prepare().catch(() => {}); }, [prepare]);
+
+  return { available, checked, login, prepare: prepareNow };
 }

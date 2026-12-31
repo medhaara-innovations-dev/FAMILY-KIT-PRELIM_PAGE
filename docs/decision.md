@@ -319,3 +319,10 @@ Replaces:
 - **Why** — Owner request, inspired by banking-app logins: fingerprint was easy to miss as a keypad key. Both views fit a 360×640 phone.
 - **Replaces** — The fingerprint key in the empty keypad cell left of 0.
 
+## Fingerprint for protected originals
+
+- **Date** — 2026-12-31
+- **Decision** — The protected-original PIN dialog opens fingerprint first for the device's fingerprint account, in the unlock screen's style. The PIN service's `POST /pin/step-up` also accepts `{"method": "fingerprint"}` and issues the 5-minute pass only when the request's validated access token comes from a FamilyKit sign-in (Cognito user scope) completed in the last 120 seconds. The PIN path and its lockout are unchanged.
+- **Why** — Owner request to use fingerprint where documents ask for the PIN. Checking freshness on the server keeps the pass impossible to obtain without a real fingerprint (or PIN) sign-in moments earlier; Google browser sessions cannot qualify.
+- **Replaces** — PIN-only step-up for protected originals.
+

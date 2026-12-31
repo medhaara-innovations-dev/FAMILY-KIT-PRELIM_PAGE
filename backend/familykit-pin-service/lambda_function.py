@@ -571,15 +571,52 @@ def get_api_gateway_user_id(event):
 # POST /pin/step-up  (Secure Vault Phase 3)
 # =========================================================
 
+# Fingerprint step-up: the app signs in again with the device passkey (Cognito USER_AUTH,
+# WEB_AUTHN) and calls this route with that fresh access token. Cognito verified the fingerprint.
+FINGERPRINT_STEP_UP_MAX_AGE_SECONDS = 120
+COGNITO_USER_SCOPE = "aws.cognito.signin.user.admin"
+
+
+def is_fresh_familykit_sign_in(claims, now=None):
+    """
+    True when the validated access token comes from a FamilyKit sign-in (fingerprint or PIN)
+    completed in the last two minutes. Google browser sign-in tokens do not carry the Cognito
+    user scope, and refreshing a token keeps the original auth_time, so neither qualifies.
+    """
+    now = int(time()) if now is None else now
+    if claims.get("token_use") != "access":
+        return False
+    if COGNITO_USER_SCOPE not in str(claims.get("scope", "")).split():
+        return False
+    try:
+        auth_time = int(claims.get("auth_time"))
+    except (TypeError, ValueError):
+        return False
+    # Allow a few seconds of clock difference.
+    return -30 <= now - auth_time <= FINGERPRINT_STEP_UP_MAX_AGE_SECONDS
+
+
 def handle_step_up_api(event):
-    """Check the signed-in user's PIN and return a 5-minute pass for Protected originals."""
+    """
+    Return a 5-minute pass for Protected originals after the signed-in user's PIN, or after a
+    fingerprint sign-in completed moments ago ({"method": "fingerprint"}, see above).
+    """
     user_id = get_api_gateway_user_id(event)
     if not user_id:
         return api_response(401, {"success": False, "message": "Unauthorized."})
     try:
-        pin = json.loads(event.get("body") or "{}").get("pin")
+        body = json.loads(event.get("body") or "{}")
     except (TypeError, ValueError):
-        pin = None
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    if body.get("method") == "fingerprint":
+        claims = event.get("requestContext", {}).get("authorizer", {}).get("jwt", {}).get("claims", {})
+        if not is_fresh_familykit_sign_in(claims):
+            return api_response(403, {"success": False, "code": "FINGERPRINT_NOT_RECENT",
+                                      "message": "Confirm with your fingerprint again or use your PIN."})
+        return api_response(200, {"success": True, **protected_access.issue_token(user_id)})
+    pin = body.get("pin")
     result, locked_until = check_pin_with_lockout(user_id, pin) if isinstance(pin, str) else ("wrong", 0)
     if result == "locked":
         # The signed-in user is told PIN entry is paused (sign-in keeps one answer for both).
