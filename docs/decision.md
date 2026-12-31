@@ -375,3 +375,10 @@ Replaces:
 - **Decision** — Help & Support → Feedback submits to a signed-in `POST /support/feedback` route on the Mumbai Connections API. Feedback is stored with a reference and emailed to the support inbox with the star rating in the subject and the account's verified email as Reply-To. Each account can send 5 an hour.
 - **Why** — Owner request: the form showed a thank-you but sent nothing. Reuses the Report a problem storage, limits and SES routing.
 - **Replaces** — "Thank you for your feedback / Feedback delivery is currently unavailable."
+
+## Permission to show feedback publicly
+
+- **Date** — 2026-12-31
+- **Decision** — The in-app Feedback form has an optional, unticked box "FamilyKit can show my rating and comment on its website" and, when ticked, a required name to show (2–40 characters, e.g. "Priya S., Hyderabad"). The choice is stored with the feedback; consented feedback starts as `testimonialStatus: pending` and needs team approval before any public use. Email and account details are never shown. The Privacy Policy lists feedback and reviews.
+- **Why** — Owner plan to show real reviews on the landing page later. Under the DPDP Act, feedback given for support cannot be reused publicly without separate, specific consent, and India's consumer rules treat misleading reviews as unfair. Collecting consent now means feedback from today can be used later. Google Play and Google Business Profile reviews must be written by users on those platforms and cannot be copied from the app.
+- **Replaces** — Feedback with no public-use option.

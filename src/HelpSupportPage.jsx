@@ -31,6 +31,8 @@ function FeedbackForm() {
   const [rating, setRating] = useState(0);
   const [thoughts, setThoughts] = useState("");
   const [tags, setTags] = useState([]);
+  const [publicConsent, setPublicConsent] = useState(false);
+  const [displayName, setDisplayName] = useState("");
   const [confirmation, setConfirmation] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -40,15 +42,22 @@ function FeedbackForm() {
   return <form className="fk-feedback-form" onSubmit={async (event) => {
     event.preventDefault();
     if (!rating || sending) return;
+    if (publicConsent && displayName.trim().length < 2) {
+      setError("Enter the name to show with your review, or untick the website option.");
+      return;
+    }
     setSending(true);
     setError("");
     try {
-      const result = await sendFeedback({ rating, tags, ...(thoughts.trim() && { thoughts }) });
+      const result = await sendFeedback({ rating, tags, ...(thoughts.trim() && { thoughts }), publicConsent,
+        ...(publicConsent && { displayName }) });
       setReference(result.reference || "");
       setConfirmation(true);
       setRating(0);
       setThoughts("");
       setTags([]);
+      setPublicConsent(false);
+      setDisplayName("");
     } catch (failure) {
       setError(failure.status && failure.status < 500 && failure.status !== 404 && failure.status !== 401
         ? failure.message : "We couldn’t send your feedback. Check your connection and try again.");
@@ -93,6 +102,20 @@ function FeedbackForm() {
         })}
       </div>
     </fieldset>
+    <div className="fk-feedback-consent">
+      <label>
+        <input type="checkbox" checked={publicConsent} onChange={(event) => { setPublicConsent(event.target.checked); setError(""); }} />
+        <span>FamilyKit can show my rating and comment on its website <small>(Optional)</small></span>
+      </label>
+      {publicConsent && <>
+        <label className="fk-feedback-display-name">
+          <strong>Name to show</strong>
+          <input type="text" required maxLength={40} autoComplete="off" value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)} placeholder="e.g., Priya S., Hyderabad" />
+        </label>
+        <p>We review every comment before it appears. Your email and account details are never shown. To remove it later, write to support.</p>
+      </>}
+    </div>
     {error && <p className="fk-report-error" role="alert">{error}</p>}
     <button type="submit" className="fk-feedback-send" disabled={!rating || sending}>{sending ? "Sending…" : "Send Feedback"}</button>
     <SupportConfirmation open={confirmation} title="Thank you for your feedback"

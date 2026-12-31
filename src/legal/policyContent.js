@@ -31,6 +31,7 @@ export const POLICIES = [
         ["Vault", "Card details, passwords and other secrets you keep in the Card Wallet or Passwords vault. These are end-to-end encrypted, so we receive only encrypted data we cannot read", "You"],
         ["Family connections", "The FamilyKit account you connect with, invitations you send, and the sharing permissions you set", "You"],
         ["Bill payments (when launched)", "Biller, customer or consumer number, bill amount, payment status and transaction reference. Card, UPI and bank credentials are entered with the payment provider, not stored by FamilyKit", "You, our bill payment partner"],
+        ["Feedback and reviews", "Star rating, comments and tags you send from the app. We show a rating and comment on our website only if you tick the option to allow it, under the name you choose, after we review it", "You"],
         ["Contact form", "Your name, mobile number, optional email and message when you contact us from our website. We use these only to reply to you", "You"],
         ["Technical", "Device and browser type, IP address, app version, push notification subscription, and security and error logs", "Your device"],
       ] },

@@ -283,7 +283,7 @@ def submit_report(body, user, *, table, now, reply, account):
 
 # ---- In-app feedback (signed-in users) ----
 
-FEEDBACK_FIELDS = {"rating", "thoughts", "tags"}
+FEEDBACK_FIELDS = {"rating", "thoughts", "tags", "publicConsent", "displayName"}
 FEEDBACK_RATINGS = ["Bad", "Okay", "Good", "Very Good", "Excellent"]
 FEEDBACK_TAGS = ["Easy to use", "Helpful reminders", "Needs improvement", "Organised Documents"]
 FEEDBACK_MAX = 500
@@ -299,9 +299,19 @@ def clean_feedback(body):
     tags = body.get("tags") or []
     if not isinstance(tags, list) or any(tag not in FEEDBACK_TAGS for tag in tags):
         raise ValueError("Choose tags from the list.")
-    values = {"rating": rating, "tags": [tag for tag in FEEDBACK_TAGS if tag in tags]}
+    consent = body.get("publicConsent", False)
+    if not isinstance(consent, bool):
+        raise ValueError("Invalid request.")
+    values = {"rating": rating, "tags": [tag for tag in FEEDBACK_TAGS if tag in tags], "publicConsent": consent}
     if thoughts:
         values["thoughts"] = thoughts
+    if consent:
+        display_name = clean_text(body.get("displayName"), "name to show", 40)
+        if len(display_name) < 2:
+            raise ValueError("Enter the name to show with your review.")
+        values["displayName"] = display_name
+        # Nothing is shown publicly until the team approves it.
+        values["testimonialStatus"] = "pending"
     return values
 
 
@@ -315,6 +325,9 @@ def feedback_content(values, account, reference, now):
              f"Tags: {', '.join(values['tags']) or 'None'}", f"Reference: {reference}", f"Received: {received}", "",
              f"Name: {name}", f"Account email: {account.get('email') or 'Not available'}", "",
              "Thoughts:", values.get("thoughts") or "(No comments)", "",
+             (f"Website permission: Yes, show as \"{values['displayName']}\". Awaiting your approval; check the comment "
+              "has no personal or family details before publishing.") if values.get("publicConsent")
+             else "Website permission: No. Do not show this feedback publicly.", "",
              "Reply to this email to thank the user or ask a follow-up question." if account.get("email")
              else "No verified account email was found."]
     return subject, "\n".join(lines)

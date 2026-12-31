@@ -294,6 +294,35 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.submit()[0], 429)
         self.assertEqual(self.submit(user="user-2")[0], 200)
 
+    def test_without_permission_feedback_is_private(self):
+        self.submit()
+        [row] = self.saved()
+        self.assertFalse(row["publicConsent"])
+        self.assertNotIn("displayName", row)
+        self.assertNotIn("testimonialStatus", row)
+        self.assertIn("Website permission: No", self.ses.send_email.call_args.kwargs["Content"]["Simple"]["Body"]["Text"]["Data"])
+
+    def test_permission_keeps_display_name_pending_approval(self):
+        self.submit({**self.body, "publicConsent": True, "displayName": "  Priya S.,   Hyderabad "})
+        [row] = self.saved()
+        self.assertEqual((row["publicConsent"], row["displayName"], row["testimonialStatus"]),
+                         (True, "Priya S., Hyderabad", "pending"))
+        text = self.ses.send_email.call_args.kwargs["Content"]["Simple"]["Body"]["Text"]["Data"]
+        self.assertIn('Website permission: Yes, show as "Priya S., Hyderabad". Awaiting your approval', text)
+
+    def test_permission_needs_a_display_name(self):
+        for change, expected in [({"publicConsent": True}, "name to show"), ({"publicConsent": True, "displayName": "P"}, "name to show"),
+                                 ({"publicConsent": True, "displayName": "x" * 41}, "under 40"), ({"publicConsent": "yes"}, "Invalid request")]:
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError) as caught:
+                    self.submit({**self.body, **change})
+                self.assertIn(expected, str(caught.exception))
+        self.assertEqual(self.saved(), [])
+
+    def test_display_name_ignored_without_permission(self):
+        self.submit({**self.body, "displayName": "Priya"})
+        self.assertNotIn("displayName", self.saved()[0])
+
 
 if __name__ == "__main__":
     unittest.main()

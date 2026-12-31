@@ -157,9 +157,9 @@ Signed-in route (Cognito access token) on Mumbai Connections API `kjfkkqpnk7`, h
 
 Signed-in route on Mumbai Connections API `kjfkkqpnk7`, handled by `submit_feedback` in [contact_messages.py](../backend/FamilyKit-Connections/contact_messages.py).
 
-- **Request** — JSON with only `rating` (required integer 1–5), `thoughts` (optional, up to 500) and `tags` (optional list from Easy to use, Helpful reminders, Needs improvement, Organised Documents).
+- **Request** — JSON with only `rating` (required integer 1–5), `thoughts` (optional, up to 500), `tags` (optional list from Easy to use, Helpful reminders, Needs improvement, Organised Documents), `publicConsent` (optional boolean, default false) and `displayName` (required when `publicConsent` is true, 2–40 characters; ignored otherwise).
 - **200** — `{received: true, reference}`. **400** — `{message}`. **401** — not signed in. **429** — more than 5 per account per hour.
-- **Storage** — `FEEDBACK#<uuid>`: `recordType: feedback`, `source: app`, `reference`, `createdAt`, `userId`, optional `accountEmail`, `rating`, `tags`, optional `thoughts`, `emailStatus`. `FEEDBACK_RATE#<sha256 of user ID>` counts per hour.
+- **Storage** — `FEEDBACK#<uuid>`: `recordType: feedback`, `source: app`, `reference`, `createdAt`, `userId`, optional `accountEmail`, `rating`, `tags`, optional `thoughts`, `publicConsent`, and when consented `displayName` and `testimonialStatus: pending`, plus `emailStatus`. Nothing is shown publicly unless `publicConsent` is true and the team changes `testimonialStatus` to approved. `FEEDBACK_RATE#<sha256 of user ID>` counts per hour.
 - **Email** — SES to the `support` address in `CONTACT_ROUTES`. Subject `[Feedback] ★★★★☆ <name> · REF <reference>`; Reply-To is the account's verified email.
 
 ## Isolated document scanner
