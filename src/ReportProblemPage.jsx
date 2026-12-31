@@ -4,11 +4,39 @@ import { AlignLeft, ChevronLeft, ImagePlus, Info, Layers, LayoutGrid, Smartphone
 import { reportCategoryOptions } from "./CategoriesPage.jsx";
 import SupportConfirmation from "./components/SupportConfirmation.jsx";
 import BackLink from "./components/BackLink.jsx";
+import { sendProblemReport } from "./api/familyConnectionsApi.js";
 
 const catalog = reportCategoryOptions();
 const allowedImages = new Set(["image/jpeg", "image/png", "image/svg+xml"]);
 const maxImageSize = 10 * 1024 * 1024;
 const initialReport = { section: "", category: "", documentSection: "", description: "", device: "", includeDevice: true };
+const screenshotEdge = 1600;
+
+// Redraw the screenshot as a JPEG no wider or taller than 1600px so it uploads quickly and safely.
+async function screenshotJpeg(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, screenshotEdge / Math.max(image.naturalWidth || 1, image.naturalHeight || 1));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((image.naturalWidth || screenshotEdge) * scale));
+    canvas.height = Math.max(1, Math.round((image.naturalHeight || screenshotEdge) * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("screenshot");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return btoa(binary);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 export default function ReportProblemPage() {
   const [report, setReport] = useState(initialReport);
@@ -17,6 +45,9 @@ export default function ReportProblemPage() {
   const [fileError, setFileError] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [confirmation, setConfirmation] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [reference, setReference] = useState("");
   const documentsSelected = report.category === "Documents";
   const platform = navigator.userAgentData?.platform || navigator.platform;
 
@@ -47,7 +78,42 @@ export default function ReportProblemPage() {
     }
   }
 
+  async function submitReport() {
+    if (sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      let attachment;
+      if (screenshot) {
+        try {
+          attachment = { data: await screenshotJpeg(screenshot) };
+        } catch {
+          setSendError("We couldn’t attach this screenshot. Remove it or choose a PNG or JPEG, then try again.");
+          return;
+        }
+      }
+      const result = await sendProblemReport({
+        section: report.section,
+        category: report.category,
+        ...(documentsSelected && report.documentSection && { documentSection: report.documentSection }),
+        description: report.description,
+        device: report.device,
+        ...(report.includeDevice && { platform: [platform, navigator.userAgent].filter(Boolean).join(" · ").slice(0, 300) }),
+        ...(attachment && { screenshot: attachment }),
+      });
+      setReference(result.reference || "");
+      setConfirmation(true);
+    } catch (failure) {
+      setSendError(failure.status && failure.status < 500 && failure.status !== 404 && failure.status !== 401
+        ? failure.message : "We couldn’t send your report. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   function reset() {
+    setReference("");
+    setSendError("");
     setConfirmation(false);
     setReport(initialReport);
     setScreenshot(null);
@@ -79,8 +145,9 @@ export default function ReportProblemPage() {
             <div><dt>{label}</dt><dd>{value}</dd></div>
           </div>)}
         </dl>
-        <p className="fk-report-note"><Info size={17} aria-hidden="true" /> Report delivery is currently unavailable.</p>
-        <button className="fk-feedback-send" type="button" onClick={() => setConfirmation(true)}>Submit Report</button>
+        <p className="fk-report-note"><Info size={17} aria-hidden="true" /> Our support team will reply to your registered email.</p>
+        {sendError && <p className="fk-report-error" role="alert">{sendError}</p>}
+        <button className="fk-feedback-send" type="button" disabled={sending} onClick={submitReport}>{sending ? "Sending…" : "Submit Report"}</button>
       </section> : <form key="form" className="fk-report-stage" onSubmit={(event) => { event.preventDefault(); setReviewing(true); }}>
         <p>Select the screen and category where you found the issue.</p>
         <label>Screen or Section Name <span aria-hidden="true">*</span>
@@ -127,8 +194,8 @@ export default function ReportProblemPage() {
           <button className="fk-feedback-send" type="submit">Continue</button>
         </div>
       </form>}
-      <SupportConfirmation open={confirmation} title="Your report has been prepared"
-        message="Sending to support is currently unavailable." onClose={reset} />
+      <SupportConfirmation open={confirmation} title="Report sent"
+        message={`Thanks for telling us. Our support team will look into it.${reference ? ` Your reference: ${reference}` : ""}`} onClose={reset} />
     </div>
   </main>;
 }

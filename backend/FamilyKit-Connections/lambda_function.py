@@ -319,6 +319,17 @@ def verified_recipient(claims):
     return None
 
 
+def report_account(user, claims):
+    """Name and verified email of the signed-in account, for the support team's reply."""
+    details = {}
+    try:
+        details["name"] = ((profile(user) or {}).get("yourName") or "").strip()
+        details["email"] = verified_recipient(claims)
+    except ClientError as error:
+        print("Report account lookup unavailable:", error.response["Error"]["Code"])
+    return details
+
+
 def email_digest(address):
     return hashlib.sha256(address.encode()).hexdigest()
 
@@ -454,6 +465,9 @@ def lambda_handler(event, _context):
         if not user or claims.get("token_use") != "access":
             return reply(401, {"message": "Sign in to continue."})
         user_key = "USER#" + user
+        if route == "POST /support/report":
+            return contact_messages.submit_report(body, user, table=table, now=now, reply=reply,
+                                                  account=lambda: report_account(user, claims))
         if route in {"GET /family-connection/events", "GET /family-connection/contacts"}:
             return reply(200, family_records(route, user))
         if route == "GET /family-connection":

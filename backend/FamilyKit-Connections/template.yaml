@@ -217,6 +217,9 @@ Resources:
             Path: /contact
             Method: POST
             Auth: { Authorizer: NONE }
+        SupportReport:
+          Type: HttpApi
+          Properties: { ApiId: !Ref ConnectionsApi, Path: /support/report, Method: POST }
         Enroll:
           Type: HttpApi
           Properties: { ApiId: !Ref ConnectionsApi, Path: /founding/enroll, Method: POST }

@@ -361,3 +361,10 @@ Replaces:
 - **Decision** — Footer Contact Us on the landing page opens the existing contact dialog with a topic choice (general, account help, billing, business, privacy, complaint), a required message, a company field for business, topic notes, a hidden spam-trap field and a privacy note. It posts to a new public `POST /contact` route on the Mumbai Connections API. Each message is stored in the Connections table with a reference (ticket number) and status, limited to 5 per caller address per hour, and emailed through Amazon SES with a tagged subject: support, general and billing to familykit2026@gmail.com; business, privacy and grievance to hello@medhaara.com.
 - **Why** — Owner request: visitors contact the team from the website footer, and complaints and privacy requests must not get lost among general mail, because the Grievance Policy promises a 24-hour acknowledgement and 15-day resolution. The Connections API already has public routes, throttling and write access to its table. Inboxes are a Lambda setting so official per-topic mailboxes can replace them before launch without code changes.
 - **Replaces** — The demo dialog that showed "Form completed" without sending or saving anything.
+
+## Report a problem sends to support
+
+- **Date** — 2026-12-31
+- **Decision** — Help & Support → Report a problem submits to a signed-in `POST /support/report` route on the Mumbai Connections API. The report is stored with a reference and emailed to the support inbox (familykit2026@gmail.com) with the screenshot attached and the account's name and verified email as Reply-To. Screenshots are redrawn on the device as JPEG (at most 1600px), which also turns SVG files into plain images. Each account can send 5 reports an hour.
+- **Why** — Owner request: the report was prepared on screen but sent nowhere. Reusing the contact form's storage, limits and SES routing avoids new infrastructure, and a signed-in route means users don't retype their name or contact details.
+- **Replaces** — "Your report has been prepared / Sending to support is currently unavailable."

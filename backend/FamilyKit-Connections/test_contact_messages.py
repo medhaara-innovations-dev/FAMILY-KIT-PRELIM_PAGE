@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import unittest
@@ -156,6 +157,87 @@ class ContactMessageTests(unittest.TestCase):
         self.assertEqual(self.submit(now=7200 + 3600)[0], 200)
         self.assertEqual(len(self.messages()), contact_messages.HOURLY_LIMIT + 2)
         self.assertNotIn("203.0.113.7", json.dumps(self.table.rows))
+
+
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 64
+
+
+class ProblemReportTests(unittest.TestCase):
+    def setUp(self):
+        self.table = FakeTable()
+        self.ses = Mock()
+        contact_messages._ses = self.ses
+        self.addCleanup(setattr, contact_messages, "_ses", None)
+        env = patch.dict(os.environ, {"CONTACT_FROM_EMAIL": "sender@example.invalid", "CONTACT_ROUTES": ROUTES})
+        env.start()
+        self.addCleanup(env.stop)
+        self.account = {"name": "Asha", "email": "asha@example.invalid"}
+        self.body = {"section": "Documents", "category": "Documents", "documentSection": "Identity",
+                     "description": "The upload button does nothing on my phone.", "device": "Pixel 8",
+                     "platform": "Android"}
+
+    def submit(self, body=None, user="user-1", now=7200, account=None):
+        result = contact_messages.submit_report(self.body if body is None else body, user, table=self.table,
+                                                now=now, reply=reply, account=lambda: account or self.account)
+        return result["statusCode"], json.loads(result["body"])
+
+    def reports(self):
+        return [row for pk, row in self.table.rows.items() if pk.startswith("REPORT#")]
+
+    def raw(self):
+        from email import message_from_bytes, policy
+        return message_from_bytes(self.ses.send_email.call_args.kwargs["Content"]["Raw"]["Data"], policy=policy.default)
+
+    def test_stores_report_and_emails_support_with_account_details(self):
+        code, body = self.submit()
+        self.assertEqual(code, 200)
+        [saved] = self.reports()
+        self.assertEqual((saved["reference"], saved["userId"], saved["accountEmail"]),
+                         (body["reference"], "user-1", "asha@example.invalid"))
+        self.assertEqual((saved["emailStatus"], saved["hasScreenshot"], saved["recordType"]), ("sent", False, "problemReport"))
+        mail = self.raw()
+        self.assertEqual(mail["To"], "support@example.invalid")
+        self.assertEqual(mail["Reply-To"], "asha@example.invalid")
+        self.assertEqual(mail["Subject"], f"[Problem] Asha · REF {body['reference']}")
+        text = mail.get_body(("plain",)).get_content()
+        self.assertIn("Screen or section: Documents · Identity", text)
+        self.assertIn("The upload button does nothing", text)
+        self.assertEqual(list(mail.iter_attachments()), [])
+
+    def test_attaches_jpeg_screenshot(self):
+        self.submit({**self.body, "screenshot": {"data": base64.b64encode(JPEG).decode()}})
+        [attachment] = list(self.raw().iter_attachments())
+        self.assertEqual(attachment.get_content_type(), "image/jpeg")
+        self.assertEqual(attachment.get_content(), JPEG)
+        self.assertTrue(self.reports()[0]["hasScreenshot"])
+
+    def test_rejects_bad_screenshots_and_fields(self):
+        cases = [({"screenshot": {"data": base64.b64encode(b"<svg/>").decode()}}, "screenshot again"),
+                 ({"screenshot": {"data": "not base64!"}}, "screenshot again"),
+                 ({"screenshot": "x"}, "screenshot again"),
+                 ({"screenshot": {"data": base64.b64encode(JPEG + b"0" * contact_messages.SCREENSHOT_MAX).decode()}}, "smaller"),
+                 ({"section": ""}, "section"), ({"device": ""}, "device"),
+                 ({"description": "short"}, "more details"), ({"extra": 1}, "Invalid request")]
+        for change, expected in cases:
+            with self.subTest(change=str(change)[:40]):
+                with self.assertRaises(ValueError) as caught:
+                    self.submit({**self.body, **change})
+                self.assertIn(expected, str(caught.exception))
+        self.assertEqual(self.reports(), [])
+
+    def test_missing_account_email_still_sends(self):
+        self.submit(account={"name": "", "email": None})
+        mail = self.raw()
+        self.assertIsNone(mail["Reply-To"])
+        self.assertTrue(mail["Subject"].startswith("[Problem] FamilyKit user"))
+        self.assertNotIn("accountEmail", self.reports()[0])
+
+    def test_limits_each_account_per_hour(self):
+        for _ in range(contact_messages.HOURLY_LIMIT):
+            self.assertEqual(self.submit()[0], 200)
+        self.assertEqual(self.submit()[0], 429)
+        self.assertEqual(self.submit(user="user-2")[0], 200)
+        self.assertNotIn("user-1", json.dumps([row for row in self.table.rows.values() if "window" in row]))
 
 
 if __name__ == "__main__":

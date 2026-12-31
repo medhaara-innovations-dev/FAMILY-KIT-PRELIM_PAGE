@@ -144,6 +144,15 @@ Public route (no sign-in) on Mumbai Connections API `kjfkkqpnk7`, handled by [co
 - **Email** — after saving, Amazon SES (`sesv2 SendEmail`) sends a plain-text email from `CONTACT_FROM_EMAIL` to the address for the topic in `CONTACT_ROUTES` (JSON object of topic → address, with `default`). Subject: `[General|Support|Billing|Business|Privacy|Grievance] <name> · REF <reference>`. The body lists the details, the time in IST and the response deadline for the topic. Reply-To is the visitor's email when given. An email failure is logged and stored as `emailStatus: failed`; the visitor still gets their reference.
 - **Reading messages** — the team inboxes, or the DynamoDB console: Connections table, scan with filter `recordType = contactMessage`.
 
+### In-app problem report (`POST /support/report`)
+
+Signed-in route (Cognito access token) on Mumbai Connections API `kjfkkqpnk7`, handled by `submit_report` in [contact_messages.py](../backend/FamilyKit-Connections/contact_messages.py).
+
+- **Request** — JSON with only these keys: `section` (required, up to 120), `category` and `documentSection` (optional, up to 80), `description` (required, 10–2000), `device` (required, up to 120), `platform` (optional, up to 300), `screenshot` (optional `{data}`: base64 JPEG, at most 2 MB decoded).
+- **200** — `{received: true, reference}`. **400** — `{message}` naming the invalid field. **401** — not signed in. **429** — more than 5 reports from the same account in the current hour.
+- **Storage** — Connections table `REPORT#<uuid>`: `recordType: problemReport`, `status: new`, `source: app`, `reference`, `createdAt`, `userId`, optional `accountEmail`, the report fields, `hasScreenshot` and `emailStatus`. The screenshot is not stored; it is only attached to the email. `REPORT_RATE#<sha256 of user ID>` counts reports per hour.
+- **Email** — raw MIME email through SES from `CONTACT_FROM_EMAIL` to the `support` address in `CONTACT_ROUTES`. Subject `[Problem] <name> · REF <reference>`; Reply-To is the account's verified email; the screenshot is attached as `screenshot-<reference>.jpg`.
+
 ## Isolated document scanner
 
 Property sale deeds and tax receipts can capture the printed property name, type, property ID, area with unit, and Khata number. Sale deeds also capture an explicit sale consideration. A tax receipt's amount paid remains a separate field and is not used as the card price.

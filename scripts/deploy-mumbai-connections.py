@@ -82,7 +82,7 @@ integration = api.create_integration(ApiId=api_id, IntegrationType="AWS_PROXY", 
 public = ["GET /founding", "GET /invite-card/{previewId}", "GET /invite-card/{previewId}/image.jpg", "POST /invitations/preview",
           "GET /referral-card/{previewId}", "GET /referral-card/{previewId}/image.jpg", "POST /contact"]
 protected = ["GET /family-connection", "GET /family-connection/events", "GET /family-connection/contacts", "GET /dependent-profiles"]
-protected += ["POST /referrals"]
+protected += ["POST /referrals", "POST /support/report"]
 protected += ["POST /invitations" + suffix for suffix in ("", "/shared", "/cancel", "/decline", "/review", "/accept")]
 protected += ["POST /family-connection/" + action for action in ("profile-sharing", "disconnect", "link-profile")]
 protected += ["POST /dependent-profiles/" + action for action in ("permissions", "grant", "open", "edit", "photo", "document")]

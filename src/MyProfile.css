@@ -316,6 +316,7 @@
 .fk-report-review dd { margin: 2px 0 0; color: #575066; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fk-report-note { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: #eee7fa; }
 .fk-report-note svg { flex-shrink: 0; color: #2d0b84; }
+.fk-report-error { margin: 0; color: #2d0b84; font-size: 13px; font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
   .fk-report-stage { animation: fk-feedback-confirmation-in 240ms ease-out both; }
 }
