@@ -6,6 +6,7 @@ import { BadgeCheck, Bell, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, F
 import { CameraIcon } from "./components/ReferenceIcons.jsx";
 import { getFamilyKitProfile, loginWithFamilyKitPin, updateFamilyKitProfile } from "./auth/authService.js";
 import { getValidAccessToken, clearFamilyKitSession, getVerifiedAccountContacts, getStoredSessionSubject, getAccessTokenSubject } from "./auth/sessionManager.js";
+import { biometricErrorMessage, finishBiometricSetup, getBiometricDevice, isBiometricAvailable, removeBiometricSetup, startBiometricSetup } from "./auth/biometricLogin.js";
 import {
   SELF_PROFILE_ID,
   uploadProfilePicture,
@@ -21,14 +22,15 @@ import { getChangedSocialLinks, normalizeSocialProfileUrl, socialProfileFields, 
 import ProfilePhotoCropper from "./ProfilePhotoCropper.jsx";
 import "./MyProfile.css";
 
-function SettingsRow({ icon: Icon, label, value, verified, onClick, toggle = false }) {
+function SettingsRow({ icon: Icon, label, value, verified, onClick, toggle = false, checked = false }) {
   const content = <>
     <span className="fk-settings-row-icon"><Icon size={17} aria-hidden="true" /></span>
     <span className="fk-settings-row-copy"><strong>{label}</strong>{value && <small>{value}</small>}</span>
     {verified && <BadgeCheck className="fk-settings-verified" size={20} aria-label="Verified" />}
-    {toggle ? <span className="fk-settings-toggle" aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />}
+    {toggle ? <span className="fk-settings-toggle" data-on={checked || undefined} aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />}
   </>;
-  return <button type="button" className="fk-settings-row" disabled={!onClick} onClick={onClick}>{content}</button>;
+  return <button type="button" className="fk-settings-row" disabled={!onClick} onClick={onClick}
+    role={toggle ? "switch" : undefined} aria-checked={toggle ? checked : undefined}>{content}</button>;
 }
 
 function ProfileDisclosure({ icon: Icon, title, children, initiallyOpen = false }) {
@@ -89,6 +91,15 @@ export default function MyProfile() {
   const [pin, setPin] = useState("");
   const [checkingPin, setCheckingPin] = useState(false);
   const pinDialog = useRef(null);
+  // What the PIN confirms: editing the profile, or switching fingerprint login on / off.
+  const [pinPurpose, setPinPurpose] = useState("profile");
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricOn, setBiometricOn] = useState(() => {
+    const device = getBiometricDevice();
+    return Boolean(device && device.subject === getStoredSessionSubject());
+  });
+  // Passkey options from Cognito once the PIN was confirmed; the next tap opens the fingerprint prompt.
+  const [biometricSetup, setBiometricSetup] = useState(null);
   const name = profile.yourName || "Me";
   const contacts = getVerifiedAccountContacts();
 
@@ -182,13 +193,52 @@ export default function MyProfile() {
     setProfileError("");
     setSuccess("");
     setPin("");
+    setPinPurpose("profile");
     setConfirmingPin(true);
     pinDialog.current?.showModal();
+  }
+
+  useEffect(() => {
+    let active = true;
+    isBiometricAvailable().then((ok) => { if (active) setBiometricAvailable(ok); });
+    return () => { active = false; };
+  }, []);
+
+  function toggleBiometric() {
+    if (readOnly || !contacts.email) return;
+    setProfileError("");
+    setSuccess("");
+    setPin("");
+    setBiometricSetup(null);
+    setPinPurpose(biometricOn ? "biometric-off" : "biometric-on");
+    setConfirmingPin(true);
+    pinDialog.current?.showModal();
+  }
+
+  async function completeBiometricSetup() {
+    if (!biometricSetup || checkingPin) return;
+    setCheckingPin(true);
+    setProfileError("");
+    try {
+      await finishBiometricSetup({ ...biometricSetup, email: contacts.email, subject: getStoredSessionSubject() });
+      setBiometricOn(true);
+      setBiometricSetup(null);
+      setConfirmingPin(false);
+      pinDialog.current?.close();
+      setSuccess("Fingerprint login is on for this device.");
+    } catch (failure) {
+      setProfileError(failure?.name === "NotAllowedError" || failure?.name === "AbortError"
+        ? "Fingerprint wasn’t confirmed. Tap Set up fingerprint to try again."
+        : "Couldn’t set up fingerprint login. Please try again.");
+    } finally {
+      setCheckingPin(false);
+    }
   }
 
   function closePinDialog() {
     if (checkingPin) return;
     setPin("");
+    setBiometricSetup(null);
     setConfirmingPin(false);
     setProfileError("");
     pinDialog.current?.close();
@@ -206,6 +256,26 @@ export default function MyProfile() {
       const proof = await loginWithFamilyKitPin(contacts.email, pin);
       if (subject !== getStoredSessionSubject() || getAccessTokenSubject(proof.accessToken) !== subject) {
         throw new Error("Authentication session changed.");
+      }
+      if (pinPurpose === "biometric-on") {
+        try {
+          setBiometricSetup({ accessToken: proof.accessToken, options: await startBiometricSetup(proof.accessToken) });
+        } catch (failure) {
+          setProfileError(biometricErrorMessage(failure));
+        }
+        return;
+      }
+      if (pinPurpose === "biometric-off") {
+        try {
+          await removeBiometricSetup(proof.accessToken);
+          setBiometricOn(false);
+          setConfirmingPin(false);
+          pinDialog.current?.close();
+          setSuccess("Fingerprint login is off for this device.");
+        } catch {
+          setProfileError("Couldn’t switch off fingerprint login. Please try again.");
+        }
+        return;
       }
       const { yourName, ...details } = profile;
       const storedMobile = details.mobile || "";
@@ -322,7 +392,9 @@ export default function MyProfile() {
             </section>
             <section className="fk-settings-card fk-settings-actions" aria-label="Account actions">
               <SettingsRow icon={KeyRound} label="Reset PIN" onClick={() => navigate("/reset-pin")} />
-              <SettingsRow icon={Fingerprint} label="Biometric Password" toggle />
+              <SettingsRow icon={Fingerprint} label="Biometric Password" toggle checked={biometricOn}
+                value={biometricAvailable ? undefined : "Not available on this device"}
+                onClick={biometricAvailable && contacts.email ? toggleBiometric : undefined} />
             </section>
             <section className="fk-settings-card" aria-label="Referral">
               <SettingsRow icon={HeartHandshake} label="Refer a Family" onClick={() => navigate("/refer-family")} />
@@ -436,7 +508,17 @@ export default function MyProfile() {
       )}
       {!readOnly && <dialog ref={pinDialog} className="fk-family-actions-dialog" aria-labelledby="fk-settings-pin-title"
         onCancel={(event) => { event.preventDefault(); closePinDialog(); }}>
-        <h2 id="fk-settings-pin-title">Confirm your PIN</h2>
+        <h2 id="fk-settings-pin-title">{biometricSetup ? "Set up fingerprint" : "Confirm your PIN"}</h2>
+        {biometricSetup ? <div className="fk-settings-pin">
+          <p>Tap the button, then touch your fingerprint sensor or look at your phone to finish.</p>
+          {profileError && <p role="alert">{profileError}</p>}
+          <div className="fk-profile-actions">
+            <button type="button" className="fk-profile-cancel" disabled={checkingPin} onClick={closePinDialog}>Cancel</button>
+            <button type="button" className="fk-profile-save" disabled={checkingPin} onClick={completeBiometricSetup}>
+              {checkingPin ? "Setting up…" : "Set up fingerprint"}
+            </button>
+          </div>
+        </div> :
         <form className="fk-settings-pin" onSubmit={verifyProfilePin}>
           <label htmlFor="fk-settings-pin">4-digit FamilyKit PIN</label>
           <input id="fk-settings-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4}
@@ -446,7 +528,7 @@ export default function MyProfile() {
             <button type="button" className="fk-profile-cancel" disabled={checkingPin} onClick={closePinDialog}>Cancel</button>
             <button type="submit" className="fk-profile-save" disabled={checkingPin || pin.length !== 4}>{checkingPin ? "Checking…" : "Confirm"}</button>
           </div>
-        </form>
+        </form>}
       </dialog>}
       {readOnly && <FamilyBottomNav active={fromFamily ? "family" : "home"} />}
       {photoToCrop && (

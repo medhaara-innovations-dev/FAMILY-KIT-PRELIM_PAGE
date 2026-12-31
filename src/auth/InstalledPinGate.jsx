@@ -7,6 +7,8 @@ import { clearFamilyKitSession, getAccessTokenSubject, getStoredSessionSubject, 
   saveSessionTokens } from "./sessionManager.js";
 import { getInstalledAccount, isInstalledFamilyKit, rememberInstalledAccount } from "./installedAccount.js";
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
+import { biometricErrorMessage, getBiometricDevice } from "./biometricLogin.js";
+import useBiometricLogin from "./useBiometricLogin.js";
 import "../InstalledAppLaunch.css";
 import UnlockPinBoxes, { emptyPin } from "./UnlockPinBoxes.jsx";
 import pinIntroUrl from "../assets/images/familykit-pin-intro.mp4";
@@ -26,6 +28,7 @@ export default function InstalledPinGate({ children }) {
   const [digits, setDigits] = useState(emptyPin);
   const pin = digits.join("");
   const [busy, setBusy] = useState(false);
+  const [usingFingerprint, setUsingFingerprint] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [error, setError] = useState("");
@@ -34,6 +37,9 @@ export default function InstalledPinGate({ children }) {
   );
   const introVideo = useRef(null);
   const unlockPending = useRef(false);
+  // Fingerprint unlock, when this account switched it on on this device.
+  const [biometricDevice] = useState(getBiometricDevice);
+  const biometric = useBiometricLogin(account && biometricDevice?.subject === account.subject ? biometricDevice.email : "");
 
   useEffect(() => {
     if (!account || !unlocked) return;
@@ -69,25 +75,44 @@ export default function InstalledPinGate({ children }) {
     <button type="button" className="fk-pwa-secondary" onClick={() => setShowIntro(false)}>Skip intro</button>
   </main>;
 
+  function acceptTokens(tokens) {
+    if (getAccessTokenSubject(tokens.accessToken) !== account.subject) {
+      throw new Error("Sign in again to confirm your account.");
+    }
+    clearFamilyKitSession();
+    saveSessionTokens(tokens);
+    rememberInstalledAccount(account.email, account.subject);
+    setUnlocked(true);
+  }
+
   async function unlock(value) {
     if (unlockPending.current || !/^[0-9]{4}$/.test(value)) return;
     unlockPending.current = true;
     setBusy(true);
     setError("");
     try {
-      const tokens = await loginWithFamilyKitPin(account.email, value);
-      if (getAccessTokenSubject(tokens.accessToken) !== account.subject) {
-        throw new Error("Sign in again to confirm your account.");
-      }
-      clearFamilyKitSession();
-      saveSessionTokens(tokens);
-      rememberInstalledAccount(account.email, account.subject);
-      setUnlocked(true);
+      acceptTokens(await loginWithFamilyKitPin(account.email, value));
     } catch (failure) {
       setError(failure.message || "Unable to unlock FamilyKit. Try again.");
       setDigits(emptyPin());
       setFailedAttempts((count) => count + 1);
       setBusy(false);
+      unlockPending.current = false;
+    }
+  }
+
+  async function unlockWithFingerprint() {
+    if (unlockPending.current) return;
+    unlockPending.current = true;
+    setBusy(true);
+    setUsingFingerprint(true);
+    setError("");
+    try {
+      acceptTokens(await biometric.login());
+    } catch (failure) {
+      setError(failure.message === "Sign in again to confirm your account." ? failure.message : biometricErrorMessage(failure));
+      setBusy(false);
+      setUsingFingerprint(false);
       unlockPending.current = false;
     }
   }
@@ -108,7 +133,9 @@ export default function InstalledPinGate({ children }) {
     <section className="fk-pwa-lock-content">
       <div className="fk-pwa-lock-brand"><img src={familyKitLogo} alt="" />Family<span>Kit</span></div>
       <h1 id="fk-pwa-pin-label">Enter your PIN to unlock</h1>
-      <p className="fk-pwa-lock-description">Welcome back. Enter your 4-digit app PIN.</p>
+      <p className="fk-pwa-lock-description">{biometric.available
+        ? "Welcome back. Enter your 4-digit app PIN or tap the fingerprint key."
+        : "Welcome back. Enter your 4-digit app PIN."}</p>
       <form className="fk-pwa-lock-form" data-unlocked={unlocked} onSubmit={(event) => {
         event.preventDefault();
         unlock(pin);
@@ -119,7 +146,7 @@ export default function InstalledPinGate({ children }) {
           {error && <p role="alert">{error}</p>}
           {busy && <p role="status">{unlocked
             ? <><CircleCheck aria-hidden="true" size={20} /> Unlocked. Welcome back</>
-            : "Checking your PIN…"}</p>}
+            : usingFingerprint ? "Checking your fingerprint…" : "Checking your PIN…"}</p>}
         </div>
       </form>
       <button type="button" onClick={() => {
@@ -129,7 +156,8 @@ export default function InstalledPinGate({ children }) {
       <button type="button" className="fk-pwa-lock-switch" onClick={useAnotherAccount} disabled={busy}>
         Use another account
       </button>
-      <PinKeypad digits={digits} onChange={changePin} disabled={busy} />
+      <PinKeypad digits={digits} onChange={changePin} disabled={busy}
+        onFingerprint={biometric.available ? unlockWithFingerprint : undefined} />
     </section>
   </main>;
 }

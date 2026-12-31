@@ -345,3 +345,28 @@
   .login-signup-text { margin: 25px 0 0; color: #4D485A; font: 13px Mulish, sans-serif; }
   .login-signup-text .login-link-button { margin: 0; }
 }
+
+/* Fingerprint login: outline version of the Continue button, existing FamilyKit purples only. */
+.login-biometric-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 12px 18px;
+  border: 1px solid #7d59c6;
+  border-radius: 28px;
+  background: #fff;
+  color: #2d0b84;
+  font: 500 14px Poppins, sans-serif;
+  cursor: pointer;
+}
+.login-biometric-button:hover:not(:disabled) { background: #f7f3ff; }
+.login-biometric-button:disabled { cursor: not-allowed; opacity: 0.6; }
+.login-biometric-button:focus-visible { outline: 2px solid #6c4cff; outline-offset: 2px; }
+@media (min-width: 769px) and (max-width: 1024px) {
+  .login-biometric-button { min-height: 54px; border-radius: 9px; font-size: 16px; font-weight: 600; }
+}

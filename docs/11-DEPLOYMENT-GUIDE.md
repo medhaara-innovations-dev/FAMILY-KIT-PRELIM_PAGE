@@ -8,7 +8,7 @@ Last verified: 2026-11-22.
 
 The [GitHub repo](https://github.com/medhaara-innovations-dev/FAMILY-KIT-PRELIM_PAGE) has `DEV_BRANCH`, `main` and `PROD_BRANCH`. Amplify app `d1l6et3gtffr4z` in Sydney tracks `DEV_BRANCH` with automatic builds enabled. The checkout and remote development head matched at `da84351`, which had a successful Amplify job.
 
-Amplify runs `npm ci`, then `npm run build`, and publishes `dist/`. The SPA rewrite serves `/index.html` for client routes. Automatic branch creation is off. Diff-based frontend deployment is disabled at app and branch level. The branch has no build-spec override. The observed frontend origin is `https://dev-branch.d1l6et3gtffr4z.amplifyapp.com`.
+Amplify runs `npm ci`, then `npm run build`, and publishes `dist/`. The SPA rewrite serves `/index.html` for client routes. Automatic branch creation is off. Diff-based frontend deployment is disabled at app and branch level. The branch has no build-spec override. The production frontend origin is `https://family-kit-prelim-page.amplify.app` (Amplify Gen 3 environment `production`, built from `mumbai_branch`); preview builds use `https://preview-as4b--family-kit-prelim-page.amplify.app`. Fingerprint login passkeys are bound to the production origin.
 
 For an approved frontend release, review the diff, run the [frontend checks](12-TESTING-CHECKLIST.md), confirm the intended branch and push authorization, then inspect the Amplify job for the intended commit. Run approved smoke checks against the deployed site. Coordinate rollback through an explicitly approved known-good revision. The intended production promotion and rollback flow needs verification.
 

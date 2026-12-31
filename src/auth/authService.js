@@ -32,7 +32,7 @@ const USER_POOL_ID = "ap-south-1_aIY55IC92";
 
 
 
-const CLIENT_ID = "5dnlm5n9i605hgsge6ntlco2a4";
+export const CLIENT_ID = "5dnlm5n9i605hgsge6ntlco2a4";
 
 
 
@@ -686,7 +686,7 @@ export async function completeGoogleLogin(
 
 
 
-const cognitoClient =
+export const cognitoClient =
 
   new CognitoIdentityProviderClient({
 
@@ -1512,7 +1512,7 @@ export async function getRegistrationStatus(
 
 
 
-async function resolveLoginUsername(
+export async function resolveLoginUsername(
 
   email
 

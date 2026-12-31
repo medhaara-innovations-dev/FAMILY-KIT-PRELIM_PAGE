@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BiometricNotSetUpError,
+  completeBiometricLogin,
+  forgetBiometricDevice,
+  isBiometricAvailable,
+  isPreparedLoginFresh,
+  prepareBiometricLogin,
+} from "./biometricLogin.js";
+
+// Offers "Login with fingerprint" for the account that switched it on on this device.
+// The Cognito challenge is fetched before the tap so the tap opens the fingerprint prompt at once.
+export default function useBiometricLogin(email) {
+  const [available, setAvailable] = useState(false);
+  const prepared = useRef(null);
+  const pending = useRef(null);
+
+  const prepare = useCallback(() => {
+    if (!email) return Promise.reject(new BiometricNotSetUpError());
+    if (!pending.current) {
+      pending.current = prepareBiometricLogin(email)
+        .then((result) => { prepared.current = result; return result; })
+        .catch((error) => {
+          if (error instanceof BiometricNotSetUpError) {
+            forgetBiometricDevice();
+            setAvailable(false);
+          }
+          throw error;
+        })
+        .finally(() => { pending.current = null; });
+    }
+    return pending.current;
+  }, [email]);
+
+  useEffect(() => {
+    let active = true;
+    prepared.current = null;
+    setAvailable(false);
+    if (!email) return undefined;
+    isBiometricAvailable().then((ok) => {
+      if (!active || !ok) return;
+      setAvailable(true);
+      prepare().catch(() => {});
+    });
+    return () => { active = false; };
+  }, [email, prepare]);
+
+  const login = useCallback(async () => {
+    // A challenge can be answered once; take it and fetch a fresh one only if needed.
+    let challenge = isPreparedLoginFresh(prepared.current) ? prepared.current : null;
+    prepared.current = null;
+    if (!challenge) challenge = await prepare();
+    prepared.current = null;
+    try {
+      return await completeBiometricLogin(challenge);
+    } catch (error) {
+      prepare().catch(() => {}); // ready for another tap
+      throw error;
+    }
+  }, [prepare]);
+
+  return { available, login };
+}

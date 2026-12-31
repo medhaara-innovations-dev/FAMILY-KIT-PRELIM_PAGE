@@ -416,3 +416,6 @@
 @keyframes fk-pwa-lock-enter {
   from { opacity: 0; transform: translateY(5px); }
 }
+
+/* Fingerprint unlock key: the empty keypad cell left of 0. */
+.fk-pwa-lock-keypad .fk-pwa-lock-keypad-fingerprint { grid-column: 1; grid-row: 4; }

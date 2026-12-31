@@ -304,3 +304,11 @@ Replaces:
 - **Decision** — Search shows on category, summary and family-wide list screens, and not on a family member's thumbnail screens, single record, property, product or vehicle screens, or original-document screens. The header Add (+) shows only where the bottom navigation (desktop: left panel) is hidden; elsewhere the navigation's global Add is used. Header Add buttons for non-document records (contacts, cards, passwords) stay, because the global Add only uploads documents.
 - **Why** — Owner request to standardise Search and Plus visibility. Search helps find a member or record on lists; on one member's thumbnails it adds nothing, and two Add buttons on one screen were duplicates.
 - **Replaces** — The per-screen Search and header Add choices.
+
+## Fingerprint login with Cognito passkeys
+
+- **Date** — 2026-12-31
+- **Decision** — Offer fingerprint/face login through Cognito passkeys (WebAuthn, `USER_AUTH`) on the current production address `family-kit-prelim-page.amplify.app`, with the PIN always available. Switch it on from Profile → Biometric Password after confirming the PIN. Offer it on the login page (outline **Login with fingerprint** button under Continue) and on the installed PIN screen (fingerprint key in the empty keypad cell left of 0, so the screen still fits small phones). Existing FamilyKit colours only.
+- **Why** — Owner request for fingerprint login. Cognito Essentials verifies passkeys natively, so no custom cryptography or new AWS service is needed, and the fingerprint never leaves the device. The owner chose not to wait for the familykit.in domain; testers switch fingerprint on again after the move.
+- **Replaces** — The non-working Biometric Password toggle.
+

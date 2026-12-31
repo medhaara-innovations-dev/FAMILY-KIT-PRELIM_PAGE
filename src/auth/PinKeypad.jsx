@@ -1,6 +1,7 @@
-import { Delete } from "lucide-react";
+import { Delete, Fingerprint } from "lucide-react";
 
-export default function PinKeypad({ digits, onChange, disabled }) {
+// onFingerprint: shows a fingerprint key in the empty cell left of 0 (fingerprint login switched on).
+export default function PinKeypad({ digits, onChange, disabled, onFingerprint }) {
   function pressKey(key) {
     if (disabled) return;
     const removing = key === "Backspace";
@@ -21,5 +22,9 @@ export default function PinKeypad({ digits, onChange, disabled }) {
     <button type="button" aria-label="Delete last digit" disabled={disabled || !digits.some(Boolean)} onClick={() => pressKey("Backspace")}>
       <Delete size={21} aria-hidden="true" />
     </button>
+    {onFingerprint && <button type="button" className="fk-pwa-lock-keypad-fingerprint" aria-label="Use fingerprint"
+      disabled={disabled} onClick={onFingerprint}>
+      <Fingerprint size={24} aria-hidden="true" />
+    </button>}
   </div>;
 }

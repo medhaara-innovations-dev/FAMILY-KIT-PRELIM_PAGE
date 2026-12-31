@@ -1,7 +1,7 @@
 import { rememberInstalledAccount } from "./installedAccount.js";
 import { getAccessTokenSubject, getStoredSessionSubject } from "./sessionManager.js";
 import { invitationReturnPath } from "../api/familyConnectionsApi.js";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Fingerprint } from "lucide-react";
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,6 +12,8 @@ import {
   getFamilyKitProfile,
 } from "./authService";
 
+import { biometricErrorMessage, getBiometricDevice } from "./biometricLogin.js";
+import useBiometricLogin from "./useBiometricLogin.js";
 import "./LoginPage.css";
 
 export default function LoginPage() {
@@ -24,6 +26,14 @@ export default function LoginPage() {
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Fingerprint login: offered when this device's account switched it on, unless another
+  // email address is typed.
+  const [biometricDevice] = useState(getBiometricDevice);
+  const biometric = useBiometricLogin(biometricDevice?.email || "");
+  const typedEmail = email.trim().toLowerCase();
+  const biometricEmail = biometric.available && biometricDevice &&
+    (!typedEmail || typedEmail === biometricDevice.email) ? biometricDevice.email : "";
 
   // Mobile account synchronization
   const [mobileStage, setMobileStage] = useState("login");
@@ -183,6 +193,64 @@ export default function LoginPage() {
   // Cognito FamilyKit PIN login
   // --------------------------------------------------
 
+  // Shared by PIN and fingerprint login once Cognito returned tokens.
+  const finishLogin = async (result, cleanEmail) => {
+    storeAuthenticationTokens(result, cleanEmail);
+
+    console.log("FamilyKit login successful.");
+
+    // Prefer the DynamoDB profile name.
+    // Do not block login if profile retrieval fails.
+
+    let savedName = getProfileName(result, cleanEmail);
+
+    try {
+      const profile = await getFamilyKitProfile(
+        result.accessToken
+      );
+
+      if (
+        typeof profile?.yourName === "string" &&
+        profile.yourName.trim()
+      ) {
+        savedName = profile.yourName.trim();
+      }
+    } catch (profileError) {
+      console.warn(
+        "Unable to retrieve FamilyKit profile:",
+        profileError
+      );
+    }
+
+    if (
+      window.matchMedia("(max-width: 768px)").matches
+    ) {
+      setVerifiedEmail(cleanEmail);
+      setProfileName(savedName);
+      setMobileStage("syncing");
+    } else {
+      navigate(invitationReturnPath(), { replace: true, state: { profileName: savedName, subject: getAccessTokenSubject(result.accessToken) } });
+    }
+  };
+
+  // --------------------------------------------------
+  // Fingerprint login (only for the account that switched it on on this device)
+  // --------------------------------------------------
+
+  const handleBiometricLogin = async () => {
+    if (loading || !biometricEmail) return;
+    setError("");
+    try {
+      setLoading(true);
+      const result = await biometric.login();
+      await finishLogin(result, biometricEmail);
+    } catch (err) {
+      setError(biometricErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogin = async () => {
     setError("");
 
@@ -206,42 +274,7 @@ export default function LoginPage() {
         pin
       );
 
-      storeAuthenticationTokens(result, cleanEmail);
-
-      console.log("FamilyKit login successful.");
-
-      // Prefer the DynamoDB profile name.
-      // Do not block login if profile retrieval fails.
-
-      let savedName = getProfileName(result, cleanEmail);
-
-      try {
-        const profile = await getFamilyKitProfile(
-          result.accessToken
-        );
-
-        if (
-          typeof profile?.yourName === "string" &&
-          profile.yourName.trim()
-        ) {
-          savedName = profile.yourName.trim();
-        }
-      } catch (profileError) {
-        console.warn(
-          "Unable to retrieve FamilyKit profile:",
-          profileError
-        );
-      }
-
-      if (
-        window.matchMedia("(max-width: 768px)").matches
-      ) {
-        setVerifiedEmail(cleanEmail);
-        setProfileName(savedName);
-        setMobileStage("syncing");
-      } else {
-        navigate(invitationReturnPath(), { replace: true, state: { profileName: savedName, subject: getAccessTokenSubject(result.accessToken) } });
-      }
+      await finishLogin(result, cleanEmail);
     } catch (err) {
       console.error("Login error:", err);
 
@@ -773,6 +806,19 @@ export default function LoginPage() {
           >
             {loading ? "Continuing..." : "Continue"}
           </button>
+
+          {/* Fingerprint login */}
+          {biometricEmail && (
+            <button
+              type="button"
+              className="login-biometric-button"
+              disabled={loading}
+              onClick={handleBiometricLogin}
+            >
+              <Fingerprint size={20} aria-hidden="true" />
+              Login with fingerprint
+            </button>
+          )}
 
           {/* Forgot PIN navigation - UPDATED */}
 

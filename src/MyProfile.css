@@ -491,6 +491,7 @@
 .fk-settings-verified { color: #20733b; }
 .fk-settings-toggle { display: flex; align-items: center; width: 30px; height: 17px; padding: 2px; border-radius: 999px; background: #e4dcf5; }
 .fk-settings-toggle::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: #fff; }
+.fk-settings-toggle[data-on] { justify-content: flex-end; background: #2d0b84; }
 .fk-settings-signout { width: 100%; min-height: 44px; border: 1px solid #d8c8ff; border-radius: 12px; background: #f7f3ff; color: #050011; font-weight: 600; }
 .fk-profile-settings-page .fk-self-profile-edit {
   padding: 0;
