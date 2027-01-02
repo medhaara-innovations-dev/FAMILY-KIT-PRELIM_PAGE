@@ -476,3 +476,9 @@ Replaces:
 - **Monthly budget** — Stays until it is changed. Connected accounts that share family expenses use the same one; the latest change applies.
 - **Not shown** — Entered by and Paid by are stored (both the signed-in user) but never sent to the app.
 - **Storage** — A new table, bucket and Lambda. No existing record is changed.
+
+## Home Quick Actions: Budget and Schedules
+
+- **Date** — 2027-01-02
+- **Decision** — Budget and Schedules replace Notes and Events in Home's Quick Actions, with the icons and colours of their Categories tiles. Notes and Events stay in Categories with their data, reminders and addresses.
+- **Why** — Owner request.

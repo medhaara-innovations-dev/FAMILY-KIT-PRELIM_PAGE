@@ -395,13 +395,9 @@
   color: #7543d7;
 }
 
-.fk-dash-action-icon.green {
-  color: #86bb4e;
-}
-
-.fk-dash-action-icon.orange {
-  color: #ee9543;
-}
+/* The same colours as their Categories tiles. */
+.fk-dash-action-icon.budget { color: #2D0B84; }
+.fk-dash-action-icon.schedules { color: #2882C6; }
 
 /* =========================================
    MY FAMILY — SCROLLABLE

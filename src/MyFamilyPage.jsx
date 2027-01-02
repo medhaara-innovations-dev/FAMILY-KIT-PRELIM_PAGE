@@ -10,6 +10,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
   CalendarDays,
+  ListTodo,
+  WalletCards,
   Search,
   Mic,
   AudioLines,
@@ -31,7 +33,7 @@ import FamilyCalendar from "./FamilyCalendar.jsx";
 import useSnoozes from "./components/useSnoozes.js";
 import AlertDetailsTip from "./components/AlertDetailsTip.jsx";
 
-import { ImportantContactsIcon, NotesIcon } from "./components/ReferenceIcons.jsx";
+import { ImportantContactsIcon } from "./components/ReferenceIcons.jsx";
 import "./MyFamilyPage.css";
 
 // =====================================================
@@ -503,19 +505,18 @@ export default function MyFamilyPage() {
               onClick={() => navigate("/diary")}
             />
 
-            {/* MY NOTES — ENABLED */}
             <QuickAction
-              icon={NotesIcon}
-              label="Notes"
-              tone="green"
-              onClick={() => navigate("/notes")}
+              icon={WalletCards}
+              label="Budget"
+              tone="budget"
+              onClick={() => navigate("/budget")}
             />
 
             <QuickAction
-              icon={CalendarDays}
-              label="Events"
-              tone="orange"
-              onClick={() => navigate("/events")}
+              icon={ListTodo}
+              label="Schedules"
+              tone="schedules"
+              onClick={() => navigate("/schedules")}
             />
           </div>
         </section>
