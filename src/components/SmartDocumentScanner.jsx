@@ -1,26 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Crop, Plus, RotateCw, ScanLine, Trash2, AlertTriangle, Zap, ZapOff } from "lucide-react";
-import { analyzeFrame, flatten, stableCorners, STABILITY_MS } from "./smartScanImage.js";
-import { compressPhoto, MAX_DOCUMENT_PAGES, photosToPdf } from "./photoCompression.mjs";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, EllipsisVertical, FileStack, FileText, IdCard, Image, Maximize, Plus,
+  Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { compressPhoto, IMAGE_UPLOAD_LIMIT, MAX_DOCUMENT_PAGES, PDF_UPLOAD_LIMIT, photosToPdf } from "./photoCompression.mjs";
+import { baseLook, cameraPage, finishPage, photoPage, savedPage } from "./scannerPages.js";
+import { addPages, movePage, readSettings, saveSettings } from "./scannerSettings.mjs";
+import ScannerCamera from "./ScannerCamera.jsx";
+import ScannerHeader from "./ScannerHeader.jsx";
+import { AdjustSheet, CropScreen, ManagePages, PagePicture, SavedDocuments, ScannerSettings, Sheet } from "./ScannerPanels.jsx";
 import "./SmartDocumentScanner.css";
 
-const defaults = { brightness: 4, contrast: 8, filter: "color", rotation: 0, trim: null };
 const fullCrop = [0, 0, 1, 1];
-const maxPages = MAX_DOCUMENT_PAGES;
-const maxPDF = 10 * 1024 * 1024;
-const maxImage = 3750000;
-const toBlob = (canvas, quality) => new Promise((resolve, reject) => {
-  canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not prepare the scanned page.")), "image/jpeg", quality);
-});
+const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
 
-function canvasFor(source, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  canvas.getContext("2d", { willReadFrequently: true }).drawImage(source, 0, 0, width, height);
-  return canvas;
-}
-
+/* The crop frame of Upload Images (CapturePages.jsx). */
 export function cropDocumentImage(flattened, trim) {
   const { zoom, x, y, bounds = fullCrop } = trim || { zoom: 1, x: 0, y: 0 };
   const [left, top, right, bottom] = bounds;
@@ -34,37 +26,6 @@ export function cropDocumentImage(flattened, trim) {
   return cropped;
 }
 
-function renderPage(page, flattened) {
-  const cropped = cropDocumentImage(flattened, page.trim);
-  const canvas = document.createElement("canvas");
-  const sideways = page.rotation % 180 !== 0;
-  canvas.width = sideways ? cropped.height : cropped.width;
-  canvas.height = sideways ? cropped.width : cropped.height;
-  const context = canvas.getContext("2d");
-  context.translate(canvas.width / 2, canvas.height / 2);
-  context.rotate(page.rotation * Math.PI / 180);
-  context.drawImage(cropped, -cropped.width / 2, -cropped.height / 2);
-  const image = context.getImageData(0, 0, canvas.width, canvas.height);
-  const { data } = image;
-  const original = new Uint8ClampedArray(data);
-  const stride = canvas.width * 4;
-  const contrast = 1 + page.contrast / 100;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = original[i] * 0.299 + original[i + 1] * 0.587 + original[i + 2] * 0.114;
-    for (let channel = 0; channel < 3; channel++) {
-      const p = i + channel;
-      const value = page.filter === "gray" ? gray : original[p];
-      const x = (i / 4) % canvas.width;
-      const sharpen = page.filter === "color" && x > 0 && x < canvas.width - 1 && p >= stride && p < data.length - stride
-        ? Math.max(-8, Math.min(8, (4 * original[p] - original[p - 4] - original[p + 4] - original[p - stride] - original[p + stride]) * 0.12))
-        : 0;
-      data[p] = (value - 128) * contrast + 128 + page.brightness + sharpen;
-    }
-  }
-  context.putImageData(image, 0, 0);
-  return canvas;
-}
-
 function Preview({ source, label }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -74,12 +35,6 @@ function Preview({ source, label }) {
     canvas.getContext("2d").drawImage(source, 0, 0);
   }, [source]);
   return <canvas ref={ref} role="img" aria-label={label} />;
-}
-
-function Outline({ corners }) {
-  return <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-    {corners && <polygon points={corners.map(([x, y]) => `${x * 100},${y * 100}`).join(" ")} />}
-  </svg>;
 }
 
 export function CropViewport({ source, crop, onChange }) {
@@ -187,311 +142,288 @@ export function CropViewport({ source, crop, onChange }) {
   </>;
 }
 
-const guideShapes = {
-  document: { label: "Document", subject: "document", ratio: 1 / 1.414 },
-  card: { label: "ID / Card", subject: "card", ratio: 1.586 },
-};
-
-export function guideRect(kind, frameWidth, frameHeight) {
-  const aspect = frameWidth && frameHeight ? frameWidth / frameHeight : 9 / 16;
-  const { ratio } = guideShapes[kind] || guideShapes.document;
-  let width = 0.86;
-  let height = width * aspect / ratio;
-  if (height > 0.8) {
-    height = 0.8;
-    width = height * ratio / aspect;
-  }
-  return { left: (1 - width) / 2, top: (1 - height) / 2, width, height };
-}
-
-const rectCorners = ({ left, top, width, height }) =>
-  [[left, top], [left + width, top], [left + width, top + height], [left, top + height]];
-
-function CameraView({ onCapture, onBack, pageNumber, pageCount }) {
-  const video = useRef(null);
-  const latch = useRef(false);
-  const latest = useRef(null);
-  const track = useRef(null);
-  const callback = useRef(onCapture);
-  callback.current = onCapture;
-  const [feedback, setFeedback] = useState({ tone: "idle", text: "Starting camera…" });
-  const [corners, setCorners] = useState(null);
-  const [ready, setReady] = useState(false);
-  const [size, setSize] = useState(null);
-  const [kind, setKind] = useState("document");
-  const [auto, setAuto] = useState(true);
-  const [torch, setTorch] = useState(null);
-  const settings = useRef({ kind, auto });
-  settings.current = { kind, auto };
-  const guide = guideRect(kind, size?.[0], size?.[1]);
-  const subject = guideShapes[kind].subject;
-
-  function capture() {
-    const source = video.current;
-    if (latch.current || !source?.videoWidth || source.readyState < 2) return;
-    latch.current = true;
-    const original = canvasFor(source, source.videoWidth, source.videoHeight);
-    const fallback = rectCorners(guideRect(settings.current.kind, source.videoWidth, source.videoHeight));
-    callback.current(original, latest.current || fallback);
-  }
-
-  async function toggleTorch() {
-    const next = !torch;
-    try {
-      await track.current?.applyConstraints({ advanced: [{ torch: next }] });
-      setTorch(next);
-    } catch { setTorch(null); }
-  }
-
-  useEffect(() => {
-    let stopped = false, stream, interval, generation = 0;
-    let anchor = null, stableSince = 0;
-    const sample = document.createElement("canvas");
-    const context = sample.getContext("2d", { willReadFrequently: true });
-    const element = video.current;
-    const release = () => {
-      generation++;
-      clearInterval(interval);
-      stream?.getTracks().forEach((item) => item.stop());
-      element.srcObject = null;
-      track.current = null;
-      anchor = null;
-      latest.current = null;
-    };
-    async function open() {
-      const request = ++generation;
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error();
-        const acquired = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false,
-        });
-        if (stopped || request !== generation || document.hidden) {
-          acquired.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        stream = acquired;
-        element.srcObject = stream;
-        await element.play();
-        if (stopped || request !== generation || document.hidden) return;
-        track.current = stream.getVideoTracks()[0] || null;
-        setTorch(track.current?.getCapabilities?.().torch ? false : null);
-        setSize([element.videoWidth, element.videoHeight]);
-        setReady(true);
-        interval = setInterval(() => {
-          if (latch.current || document.hidden || element.readyState < 2 || !element.videoWidth) return;
-          const scale = 320 / Math.max(element.videoWidth, element.videoHeight);
-          sample.width = Math.round(element.videoWidth * scale);
-          sample.height = Math.round(element.videoHeight * scale);
-          context.drawImage(element, 0, 0, sample.width, sample.height);
-          const result = analyzeFrame(context.getImageData(0, 0, sample.width, sample.height));
-          const { kind: current, auto: automatic } = settings.current;
-          const name = guideShapes[current].subject;
-          latest.current = result.corners;
-          setCorners(result.corners);
-          if (!result.corners || !result.quality) {
-            anchor = null;
-            setFeedback(result.corners
-              ? { tone: "warn", text: "Too dark or blurry. Add light and hold steady." }
-              : { tone: "idle", text: `Place the ${name} inside the frame` });
-            return;
-          }
-          if (!automatic) {
-            anchor = null;
-            setFeedback({ tone: "ready", text: `${name[0].toUpperCase()}${name.slice(1)} found. Tap to capture.` });
-            return;
-          }
-          const now = performance.now();
-          if (!stableCorners(anchor, result.corners)) {
-            anchor = result.corners;
-            stableSince = now;
-          }
-          setFeedback({ tone: "ready", text: "Hold still. Capturing…" });
-          if (now - stableSince >= STABILITY_MS) capture();
-        }, 100);
-      } catch {
-        if (stopped || request !== generation) return;
-        release();
-        if (!stopped) setFeedback({ tone: "error", text: "Camera unavailable. Allow camera access, or go back and upload a file." });
-      }
-    }
-    function visibility() {
-      if (document.hidden) {
-        release();
-        setReady(false);
-        setCorners(null);
-        setTorch(null);
-        setFeedback({ tone: "idle", text: "Camera paused." });
-      } else open();
-    }
-    if (!document.hidden) open();
-    document.addEventListener("visibilitychange", visibility);
-    return () => { stopped = true; release(); document.removeEventListener("visibilitychange", visibility); };
-  }, []);
-
-  const found = Boolean(corners);
-  return <div className="fk-smart-camera">
-    <div className="fk-smart-camera-top">
-      <span className="fk-smart-camera-page">Page {pageNumber}</span>
-      <div className="fk-smart-camera-kind" role="radiogroup" aria-label="What are you scanning?">
-        {Object.entries(guideShapes).map(([key, shape]) =>
-          <button key={key} type="button" role="radio" aria-checked={kind === key} onClick={() => setKind(key)}>{shape.label}</button>)}
-      </div>
-      {torch !== null
-        ? <button type="button" className="fk-smart-camera-icon" aria-pressed={torch} aria-label={torch ? "Turn flash off" : "Turn flash on"} onClick={toggleTorch}>
-          {torch ? <Zap size={18} aria-hidden="true" /> : <ZapOff size={18} aria-hidden="true" />}
-        </button>
-        : <span className="fk-smart-camera-icon-space" aria-hidden="true" />}
-    </div>
-    <div className="fk-smart-camera-stage">
-      <div className="fk-smart-camera-frame">
-        <video ref={video} autoPlay playsInline muted />
-        {ready && <div className={found ? "fk-smart-camera-guide is-found" : "fk-smart-camera-guide"} aria-hidden="true"
-          style={{ left: `${guide.left * 100}%`, top: `${guide.top * 100}%`, width: `${guide.width * 100}%`, height: `${guide.height * 100}%` }}>
-          <i /><i /><i /><i />
-        </div>}
-        <Outline corners={corners} />
-      </div>
-      {!ready && feedback.tone !== "error" && <span className="fk-smart-camera-loading" aria-hidden="true"><Camera size={28} /></span>}
-      <p className={`fk-smart-camera-status is-${feedback.tone}`} role="status">
-        {feedback.tone === "ready" ? <Check size={15} aria-hidden="true" /> : feedback.tone === "idle" ? <ScanLine size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}
-        <span>{feedback.text}</span>
-      </p>
-    </div>
-    <div className="fk-smart-camera-controls">
-      <button type="button" className="fk-smart-camera-side" onClick={onBack}
-        aria-label={pageCount ? `Back to review, ${pageCount} ${pageCount === 1 ? "page" : "pages"}` : "Cancel scanning"}>
-        {pageCount ? <><span className="fk-smart-camera-count">{pageCount}</span> Review</> : "Cancel"}
-      </button>
-      <button type="button" className="fk-smart-camera-shutter" disabled={!ready} onClick={capture} aria-label={`Capture ${subject}`}><span /></button>
-      <button type="button" className="fk-smart-camera-side fk-smart-camera-auto" role="switch" aria-checked={auto} onClick={() => setAuto(!auto)}>
-        Auto <b>{auto ? "On" : "Off"}</b>
-      </button>
-    </div>
-  </div>;
-}
-
-export default function SmartDocumentScanner({ setTitle, onBack, onExtract, disabled, scannerAvailable }) {
+/*
+ * The scanner: camera, scanned pages and their editing. Pages live only in memory until Done, when they become one
+ * image or PDF and go to the document review (onExtract).
+ */
+export default function SmartDocumentScanner({ onBack, onExtract, busy, error, onClearError, profiles, scannerAvailable, backRef }) {
+  const [settings, setSettings] = useState(readSettings);
   const [pages, setPages] = useState([]);
   const [selected, setSelected] = useState(0);
-  const [captureIndex, setCaptureIndex] = useState(0);
-  const [crop, setCrop] = useState(null);
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState("");
+  const [view, setView] = useState("camera");
+  const [origin, setOrigin] = useState("camera");
+  const [sheet, setSheet] = useState("");
+  const [retaking, setRetaking] = useState(false);
+  const [kind, setKind] = useState(settings.documentType === "card" ? "card" : "document");
+  const [findKind, setFindKind] = useState(settings.documentType === "auto");
+  const [look, setLook] = useState({ ...baseLook, filter: settings.filter });
+  const [working, setWorking] = useState("");
+  const [failure, setFailure] = useState("");
+  const [notice, setNotice] = useState(null);
   const [prepared, setPrepared] = useState(null);
-  const page = pages[selected];
-  const original = page?.original;
-  const corners = page?.corners;
-  const flattened = useMemo(() => original && flatten(original, corners), [original, corners]);
-  const preview = useMemo(() => page && flattened && renderPage(page, flattened), [page, flattened]);
+  const gallery = useRef(null);
+  const strip = useRef(null);
+  const swipe = useRef(null);
+  const index = Math.min(selected, Math.max(0, pages.length - 1));
+  const page = pages[index];
 
   useEffect(() => {
-    setTitle(captureIndex === null ? "Review & Adjust" : "Scan document");
-  }, [captureIndex, setTitle]);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  function accept(original, corners) {
-    const next = { original, autoCorners: corners, corners, ...defaults };
-    setPages((current) => {
-      const items = [...current];
-      items[captureIndex] = next;
-      return items;
-    });
+  useEffect(() => {
+    if (view === "review") strip.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [view, index, pages.length]);
+
+  function change(next, at = index) {
     setPrepared(null);
-    setSelected(captureIndex);
-    setCaptureIndex(null);
+    setFailure("");
+    onClearError();
+    setNotice(null);
+    setPages(next);
+    setSelected(Math.max(0, Math.min(at, next.length - 1)));
   }
 
   function edit(patch) {
-    setPrepared(null);
-    setPages((current) => current.map((item, i) => i === selected ? { ...item, ...patch } : item));
+    change(pages.map((item, i) => i === index ? { ...item, ...patch } : item));
   }
 
-  async function extract() {
-    setWorking(true);
-    setError("");
+  function remove(at) {
+    const next = pages.filter((_, i) => i !== at);
+    change(next, at < index ? index - 1 : index);
+    setNotice({ text: `Page ${at + 1} deleted.`, undo: { pages, selected: index } });
+    if (!next.length) { setSheet(""); setRetaking(false); setView("camera"); }
+  }
+
+  function undo() {
+    const before = notice.undo;
+    change(before.pages, before.selected);
+    setSheet("");
+    setView(before.pages.length ? "review" : "camera");
+  }
+
+  function addAll(incoming, problems = []) {
+    const result = addPages(pages, incoming, MAX_DOCUMENT_PAGES);
+    if (result.added) {
+      change(result.pages, pages.length);
+      setRetaking(false);
+      setView("review");
+    }
+    const text = [
+      result.added && `${count(result.added, "page")} added.`,
+      result.repeated && `${count(result.repeated, "page")} already in this scan.`,
+      result.over && `${count(result.over, "page")} left out: a scan can have up to ${MAX_DOCUMENT_PAGES} pages.`,
+      ...problems,
+    ].filter(Boolean).join(" ");
+    if (text) setNotice({ text, undo: result.added ? { pages, selected: index } : null });
+  }
+
+  async function pickPhotos(event) {
+    const files = Array.from(event.target.files);
+    event.target.value = "";
+    if (!files.length || working) return;
+    setNotice(null);
+    const ready = [], problems = [];
+    try {
+      // One photo at a time, so a phone never holds many full-size photos at once.
+      for (const [position, file] of files.entries()) {
+        setWorking(files.length > 1 ? `Adding photo ${position + 1} of ${files.length}…` : "Adding photo…");
+        try { ready.push(await photoPage(file, settings)); } catch (cause) { problems.push(cause.message); }
+      }
+      addAll(ready, problems);
+    } finally { setWorking(""); }
+  }
+
+  async function addSaved(items) {
+    if (working) return;
+    setWorking("Adding pages…");
+    try {
+      const ready = [];
+      for (const { file, key } of items) ready.push(await savedPage(file, key, settings));
+      addAll(ready);
+    } catch {
+      setNotice({ text: "These pages could not be added. Try again." });
+    } finally { setWorking(""); }
+  }
+
+  async function capture(frame, corners, scanned) {
+    const next = await cameraPage(frame, corners, scanned, look);
+    if (retaking) change(pages.map((item, i) => i === index ? next : item));
+    else change([...pages, next], pages.length);
+    setRetaking(false);
+    setView("review");
+  }
+
+  function openCamera(retake = false) {
+    setSheet("");
+    if (!retake && pages.length >= MAX_DOCUMENT_PAGES) {
+      setNotice({ text: `A scan can have up to ${MAX_DOCUMENT_PAGES} pages.` });
+      return;
+    }
+    setNotice(null);
+    setRetaking(retake);
+    setView("camera");
+  }
+
+  function open(next) {
+    if (next === "documents" && pages.length >= MAX_DOCUMENT_PAGES) {
+      setSheet("");
+      setNotice({ text: `A scan can have up to ${MAX_DOCUMENT_PAGES} pages.` });
+      return;
+    }
+    setSheet("");
+    setOrigin(view);
+    setView(next);
+  }
+
+  function changeSettings(patch) {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    saveSettings(next);
+    setPrepared(null);
+    if (patch.documentType) {
+      setFindKind(patch.documentType === "auto");
+      if (patch.documentType !== "auto") setKind(patch.documentType);
+    }
+    if (patch.filter) setLook((current) => ({ ...current, filter: patch.filter }));
+  }
+
+  const back = useCallback(() => {
+    if (working || busy) return;
+    if (sheet) setSheet("");
+    else if (view === "crop" || view === "full") setView("review");
+    else if (view === "settings" || view === "documents") setView(origin);
+    else if (view === "camera" && pages.length) { setRetaking(false); setView("review"); }
+    else if (view === "review") setSheet("discard");
+    else onBack();
+  }, [working, busy, sheet, view, origin, pages.length, onBack]);
+  // The phone's Back button and Escape close one step at a time.
+  useEffect(() => {
+    backRef.current = back;
+    return () => { backRef.current = null; };
+  }, [back, backRef]);
+
+  async function finish() {
+    if (working || busy) return;
+    setFailure("");
+    onClearError();
+    setNotice(null);
     try {
       let file = prepared;
       if (!file) {
-        if (pages.length === 1) {
-          const blob = await toBlob(renderPage(pages[0], flatten(pages[0].original, pages[0].corners)), 0.94);
-          file = new File([blob], "Scanned document.jpeg", { type: "image/jpeg" });
-          // Too big for one image: made smaller on the device (photoCompression.mjs).
-          if (scannerAvailable && file.size > maxImage) file = await compressPhoto(file, maxImage);
-        } else {
-          // Pages go in at full quality; when the PDF is too big, they are made smaller step by step.
-          const scanned = [];
-          for (const [index, item] of pages.entries()) {
-            const blob = await toBlob(renderPage(item, flatten(item.original, item.corners)), 0.94);
-            scanned.push(new File([blob], `Scanned page ${index + 1}.jpg`, { type: "image/jpeg" }));
-          }
-          file = await photosToPdf(scanned);
+        const finished = [];
+        for (const [position, item] of pages.entries()) {
+          setWorking(pages.length > 1 ? `Preparing page ${position + 1} of ${pages.length}…` : "Preparing page…");
+          // Lets the message show before the page is drawn.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          finished.push(new File([await finishPage(item, settings.quality)], `Scanned page ${position + 1}.jpg`, { type: "image/jpeg" }));
         }
-        const maximum = pages.length === 1 && scannerAvailable ? maxImage : maxPDF;
-        if (file.size > maximum) throw new Error(pages.length === 1 && scannerAvailable
-          ? "The scanned image is too large. Use a tighter crop or retake the page. The limit is 3.75 MB."
-          : "The scanned document exceeds 10 MB. Remove pages or scan them in separate batches.");
+        if (pages.length === 1 && settings.format === "image") {
+          file = new File(finished, "Scanned document.jpeg", { type: "image/jpeg" });
+          const maximum = scannerAvailable ? IMAGE_UPLOAD_LIMIT : PDF_UPLOAD_LIMIT;
+          // Too big for one image: made smaller on the device (photoCompression.mjs).
+          if (file.size > maximum) file = await compressPhoto(file, maximum);
+        } else file = await photosToPdf(finished);
         setPrepared(file);
       }
+      setWorking("Uploading…");
       await onExtract(file);
-    } catch (failure) { setError(failure.message || "Could not prepare this document."); }
-    finally { setWorking(false); }
+    } catch (cause) { setFailure(cause.message || "Could not prepare this document."); }
+    finally { setWorking(""); }
   }
 
-  function remove() {
-    setPrepared(null);
-    setPages(pages.filter((_, index) => index !== selected));
-    setSelected(Math.max(0, selected - 1));
-    if (pages.length === 1) setCaptureIndex(0);
-  }
+  const step = (by) => setSelected(Math.max(0, Math.min(pages.length - 1, index + by)));
+  const message = failure || error;
+  return <section className="fk-scan" aria-label="Document scanner">
+    {/* Opens the phone's photos. Chosen photos become pages of this scan. */}
+    <input ref={gallery} hidden type="file" accept="image/*" multiple aria-label="Choose photos" onChange={pickPhotos} />
+    {view === "camera" && <ScannerCamera settings={settings} onFlash={(flash) => changeSettings({ flash })}
+      kind={kind} onKind={(next, chosen) => { setKind(next); if (chosen) setFindKind(false); }} findKind={findKind} look={look}
+      paused={Boolean(sheet || working)} replacing={retaking} pageNumber={index + 1} pageCount={pages.length}
+      onCapture={capture} onClose={back} onReview={() => { setRetaking(false); setView("review"); }}
+      onGallery={() => gallery.current.click()} onDocuments={() => open("documents")} onAdjust={() => setSheet("adjust")} onSettings={() => open("settings")} />}
 
-  return <section className="fk-smart-scan" aria-label={captureIndex === null ? "Review and adjust pages" : "Camera scanner"}>
-    {captureIndex !== null ? <CameraView onCapture={accept} pageNumber={captureIndex + 1} pageCount={pages.length}
-      onBack={() => pages.length ? setCaptureIndex(null) : onBack()} /> : page && <>
-      {!crop && <div className="fk-smart-scan-frame">
-        <Preview source={preview} label={`Page ${selected + 1} preview`} />
-      </div>}
-      <fieldset disabled={disabled || working}>
-        {crop ? <>
-          <legend>Crop document</legend>
-          <CropViewport source={flattened} crop={crop} onChange={setCrop} />
-          <div className="fk-smart-scan-actions fk-smart-scan-capture-actions">
-            <button type="button" onClick={() => setCrop(null)}>Cancel</button>
-            <button type="button" className="fk-document-primary" onClick={() => { edit({ trim: crop }); setCrop(null); }}><Check size={16} /> Apply crop</button>
-          </div>
-        </> : <>
-          <div className="fk-smart-scan-actions fk-smart-scan-tools">
-            <button type="button" onClick={() => setCaptureIndex(selected)}><Camera size={16} /> Retake</button>
-            <button type="button" onClick={() => setCrop(page.trim || { zoom: 1, x: 0, y: 0 })}><Crop size={16} /> Crop</button>
-            <button type="button" onClick={() => edit({ rotation: (page.rotation + 90) % 360 })}><RotateCw size={16} /> Rotate</button>
-            <button type="button" onClick={remove}><Trash2 size={16} /> Delete</button>
-          </div>
-          <div className="fk-smart-scan-actions">
-            <label>Brightness<input type="range" min="-30" max="30" value={page.brightness} onChange={(event) => edit({ brightness: Number(event.target.value) })} /></label>
-            <label>Contrast<input type="range" min="-20" max="30" value={page.contrast} onChange={(event) => edit({ contrast: Number(event.target.value) })} /></label>
-            <label>Filter<select value={page.filter} onChange={(event) => edit({ filter: event.target.value })}><option value="color">Colour</option><option value="gray">Grayscale</option></select></label>
-          </div>
-          <button type="button" className="fk-smart-scan-reset" onClick={() => edit({ ...defaults, corners: page.autoCorners })}>Reset adjustments</button>
-          <div className="fk-smart-scan-pages" role="group" aria-label="Scanned pages">
-            {pages.map((item, index) => <button key={index} type="button" aria-pressed={index === selected} onClick={() => setSelected(index)}>
-              <Preview source={canvasFor(item.original, 64, Math.round(64 * item.original.height / item.original.width))} label={`Original page ${index + 1}`} />
-              Page {index + 1}
-            </button>)}
-            <button type="button" disabled={pages.length >= maxPages} onClick={() => setCaptureIndex(pages.length)}><Plus size={16} /> Add page</button>
-          </div>
-          <div className="fk-smart-scan-actions fk-smart-scan-reorder">
-            <button type="button" disabled={selected === 0} onClick={() => {
-              const items = [...pages]; [items[selected - 1], items[selected]] = [items[selected], items[selected - 1]];
-              setPrepared(null); setPages(items); setSelected(selected - 1);
-            }}>Move page earlier</button>
-            <button type="button" disabled={selected === pages.length - 1} onClick={() => {
-              const items = [...pages]; [items[selected + 1], items[selected]] = [items[selected], items[selected + 1]];
-              setPrepared(null); setPages(items); setSelected(selected + 1);
-            }}>Move page later</button>
-          </div>
-          <button type="button" className="fk-document-primary fk-smart-scan-continue" onClick={extract}>{working ? "Preparing pages…" : scannerAvailable ? "Extract Details" : "Confirm and save"}</button>
+    {view === "review" && page && <div className="fk-scan-sheaf">
+      <ScannerHeader label="Close scan" onBack={back}>
+        <button type="button" className="fk-scan-icon" aria-label={`Delete page ${index + 1}`} onClick={() => remove(index)}><Trash2 size={22} aria-hidden="true" /></button>
+        <button type="button" className="fk-scan-icon" aria-label="More options" onClick={() => setSheet("menu")}><EllipsisVertical size={22} aria-hidden="true" /></button>
+      </ScannerHeader>
+      <div className="fk-scan-page" onTouchStart={(event) => { swipe.current = event.touches.length === 1 ? [event.touches[0].clientX, event.touches[0].clientY] : null; }}
+        onTouchEnd={(event) => {
+          const start = swipe.current;
+          swipe.current = null;
+          if (!start || event.touches.length) return;
+          const dx = event.changedTouches[0].clientX - start[0];
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(event.changedTouches[0].clientY - start[1])) step(dx < 0 ? 1 : -1);
+        }}>
+        <div className="fk-scan-chips">
+          <span>{page.kind === "card" ? <IdCard size={17} aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}{page.kind === "card" ? "ID / Card Scan" : "Document Scan"}</span>
+          {page.brightness === baseLook.brightness && page.contrast === baseLook.contrast && <span className="is-good">Auto Enhanced <Check size={15} aria-hidden="true" /></span>}
+        </div>
+        <div className={`fk-scan-page-picture${page.kind === "card" ? " is-card" : ""}`}><PagePicture page={page} label={`Page ${index + 1}`} /></div>
+        {pages.length > 1 && <>
+          <button type="button" className="fk-scan-step is-before" aria-label="Previous page" disabled={index === 0} onClick={() => step(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+          <button type="button" className="fk-scan-step is-after" aria-label="Next page" disabled={index === pages.length - 1} onClick={() => step(1)}><ChevronRight size={20} aria-hidden="true" /></button>
         </>}
-      </fieldset>
-    </>}
-    {error && <p role="alert">{error}</p>}
+        <p className="fk-scan-page-number" aria-live="polite">Page {index + 1} of {pages.length}</p>
+        <button type="button" className="fk-scan-expand" aria-label="View full screen" onClick={() => setView("full")}><Maximize size={18} aria-hidden="true" /></button>
+      </div>
+      <div className="fk-scan-strip-head"><h3>Scanned Pages ({pages.length})</h3><button type="button" onClick={() => setSheet("manage")}>Manage Pages</button></div>
+      <div ref={strip} className="fk-scan-strip" role="group" aria-label="Scanned pages">
+        {pages.map((item, i) => <button key={item.id} type="button" aria-pressed={i === index} onClick={() => setSelected(i)}>
+          <PagePicture page={item} edge={200} /><span>Page {i + 1}</span>{i === index && <i aria-hidden="true"><Check size={13} /></i>}
+        </button>)}
+        <button type="button" className="fk-scan-add" onClick={() => openCamera()}><Plus size={24} aria-hidden="true" />Add Page</button>
+      </div>
+      <div className="fk-scan-bar">
+        <button type="button" onClick={() => openCamera()}><Camera size={20} aria-hidden="true" /><span>Add from Camera</span></button>
+        <button type="button" onClick={() => gallery.current.click()}><Image size={20} aria-hidden="true" /><span>Add from Gallery</span></button>
+        <button type="button" onClick={() => setSheet("adjust")}><SlidersHorizontal size={20} aria-hidden="true" /><span>Adjustments</span></button>
+        <button type="button" className="fk-scan-done" onClick={finish}><Check size={20} aria-hidden="true" />Done</button>
+      </div>
+    </div>}
+
+    {view === "full" && page && <div className="fk-scan-full">
+      <ScannerHeader icon="close" label="Close full screen" title={`Page ${index + 1} of ${pages.length}`} onBack={back} />
+      <div><PagePicture page={page} label={`Page ${index + 1}, full screen`} /></div>
+    </div>}
+    {view === "crop" && page && <CropScreen page={page} pageNumber={index + 1} onCancel={back}
+      onApply={(corners) => { edit({ corners }); setView("review"); setSheet("adjust"); }} />}
+    {view === "settings" && <ScannerSettings settings={settings} onChange={changeSettings} onBack={back} />}
+    {view === "documents" && <SavedDocuments profiles={profiles} room={MAX_DOCUMENT_PAGES - pages.length} onAdd={addSaved} onBack={back} />}
+
+    {sheet === "adjust" && (view === "review"
+      ? <AdjustSheet look={page} pageNumber={index + 1} onChange={edit} onClose={() => setSheet("")}
+        onCrop={() => { setSheet(""); setView("crop"); }} onRotate={() => edit({ rotation: (page.rotation + 90) % 360 })}
+        onReset={() => edit({ ...page.startLook, rotation: 0, corners: page.autoCorners })} />
+      : <AdjustSheet look={look} onChange={(patch) => setLook({ ...look, ...patch })} onClose={() => setSheet("")}
+        onReset={() => setLook({ ...baseLook, filter: settings.filter })} />)}
+    {sheet === "manage" && <ManagePages pages={pages} selected={index} onClose={() => setSheet("")} onDelete={remove}
+      onSelect={(at) => { setSelected(at); setSheet(""); }}
+      onMove={(from, to) => change(movePage(pages, from, to), index === from ? to : index === to ? from : index)} />}
+    {sheet === "menu" && <Sheet title={`Page ${index + 1}`} onClose={() => setSheet("")}>
+      <div className="fk-scan-menu">
+        <button type="button" className="fk-scan-row" onClick={() => openCamera(true)}><Camera size={18} aria-hidden="true" /> Retake page</button>
+        <button type="button" className="fk-scan-row" disabled={index === 0} onClick={() => { change(movePage(pages, index, index - 1), index - 1); setSheet(""); }}><ArrowUp size={18} aria-hidden="true" /> Move page earlier</button>
+        <button type="button" className="fk-scan-row" disabled={index === pages.length - 1} onClick={() => { change(movePage(pages, index, index + 1), index + 1); setSheet(""); }}><ArrowDown size={18} aria-hidden="true" /> Move page later</button>
+        <button type="button" className="fk-scan-row" onClick={() => open("documents")}><FileStack size={18} aria-hidden="true" /> Add from saved documents</button>
+        <button type="button" className="fk-scan-row" onClick={() => open("settings")}><Settings size={18} aria-hidden="true" /> Scanner Settings</button>
+        <button type="button" className="fk-scan-row is-danger" onClick={() => setSheet("discard")}><Trash2 size={18} aria-hidden="true" /> Discard scan</button>
+      </div>
+    </Sheet>}
+    {sheet === "discard" && <Sheet title="Discard this scan?" onClose={() => setSheet("")}>
+      <p>{count(pages.length, "scanned page")} will be removed. Your phone&rsquo;s photos and saved documents stay as they are.</p>
+      <div className="fk-scan-tools">
+        <button type="button" onClick={() => setSheet("")}>Keep scanning</button>
+        <button type="button" className="is-danger" onClick={onBack}>Discard</button>
+      </div>
+    </Sheet>}
+
+    {message && !working && <div className="fk-scan-notice is-error" role="alert"><span>{message}</span>
+      <button type="button" aria-label="Dismiss" onClick={() => { setFailure(""); onClearError(); }}><X size={16} aria-hidden="true" /></button></div>}
+    {notice && !message && !working && <div className="fk-scan-notice" role="status"><span>{notice.text}</span>{notice.undo && <button type="button" onClick={undo}>Undo</button>}</div>}
+    {(working || busy) && <div className="fk-scan-working" role="status"><i aria-hidden="true" /><p>{working || "Uploading…"}</p></div>}
   </section>;
 }

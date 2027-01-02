@@ -421,6 +421,18 @@ Replaces:
 - **Storage** — A note's reminder is a record in the events table with `kind: note` and `noteId`; events and schedules made from a note carry `noteId`. The Notes `reminder` boolean is no longer used. No new AWS resources or permissions.
 - **Replaces** — "Summarise with AI", the AI Extracted Details page, and "Reminder created" shown without a real reminder.
 
+## Full-screen document scanner
+
+- **Date** — 2027-01-02
+- **Decision** — Scan Document opens a full-screen camera in the owner's design: close, logo and title, flash; a large camera picture with the Document / ID Card selector; and Gallery, Multi, Capture, Adjustments and Settings. After a capture, Scanned Pages shows the page, a strip of pages, and Add from Camera, Add from Gallery, Adjustments and Done. Retake, Delete, page order and discard are in the page's own menus. Auto Capture is in Scanner Settings instead of on the camera screen. Done sends all pages as one document to the existing upload, extraction and review.
+- **Gallery** — Photos from the phone become pages of the current scan, in the order chosen. A photo already in the scan is not added twice. Each addition and deletion can be undone.
+- **Multi** — Lists the user's own saved documents (not drafts or documents shared by others). Chosen pages are copied into the current scan and the saved document is not changed. The list has no thumbnails, because opening a protected original asks for the PIN.
+- **Settings** — Kept on the phone: auto capture, edge detection, default filter, quality, document type, file format and flash. Defaults keep the earlier behaviour: auto capture on, colour, and a single page saved as an image. More than one page is always one PDF.
+- **Flash** — Automatic (on when it stays dark), on or off. Disabled when the camera has no light that the browser can control.
+- **Edges** — Rounded and slanted outlines now keep their real corners. Auto Detect switches to ID / Card for card-shaped outlines until the user picks a mode. After adding a page, automatic capture waits until that page has been taken away.
+- **Why** — Owner design and request: a fuller camera picture and less cluttered screens after it.
+- **Replaces** — The camera and Review & Adjust screens of D-026. Upload files and Upload Images are unchanged.
+
 ## Home: Need Attention and Coming Up do not overlap
 
 - **Date** — 2027-01-02

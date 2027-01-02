@@ -39,7 +39,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
   const [scan, setScan] = useState(initialScan);
   // A certificate photo attached in Blood Donations opens in Upload Images, as if it had been picked there.
   const [mode, setMode] = useState(initialImages?.length ? "images" : "");
-  const [cameraTitle, setCameraTitle] = useState("Scan document");
+  // The scanner fills the whole screen with its own header; Back closes one of its steps at a time.
+  const scanning = !scan && mode === "camera";
+  const scannerBack = useRef(null);
   const [pages, setPages] = useState(() => initialImages || []);
   const staged = useRef(null);
   const [pending, setPending] = useState(null);
@@ -186,18 +188,19 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
 
   function requestClose() {
     if (busy) return;
-    if (scan?.reviewPending) closeScanReview.current?.();
+    if (scannerBack.current) scannerBack.current();
+    else if (scan?.reviewPending) closeScanReview.current?.();
     else onClose();
   }
 
   return (
-    <dialog ref={dialog} className={choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload
+    <dialog ref={dialog} className={scanning ? "fk-document-dialog fk-scan-dialog" : choosingMethod ? "fk-document-dialog fk-document-sheet" : reviewingUpload
       ? `fk-document-dialog fk-upload-review${mode === "images" ? " fk-image-upload-review" : ""}` : "fk-document-dialog"} aria-labelledby="fk-document-dialog-title"
       onCancel={(event) => { event.preventDefault(); requestClose(); }}>
-      <button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={requestClose}>
+      {!scanning && <><button className="fk-document-close" type="button" aria-label="Close document upload" disabled={busy} onClick={requestClose}>
         <span><X size={14} aria-hidden="true" /></span>
       </button>
-      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : mode === "camera" ? cameraTitle : reviewingUpload ? "Review Pages" : "Add a document"}</h2>
+      <h2 id="fk-document-dialog-title">{scan ? "Review Details" : reviewingUpload ? "Review Pages" : "Add a document"}</h2></>}
       {replacement && <p>Replacing {replacement.name || replacement.fileName}</p>}
       {donationLink && <p>Certificate for the blood donation on {formatEventDate(donationLink.donationDate)}</p>}
       {!donationLink && bloodCertificate && <p>Blood donation certificate</p>}
@@ -214,8 +217,9 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
           </select></>}
           {!members && (!scannerAvailable || Boolean(pending)) && (profileError ? <button type="button" onClick={() => setRetry(retry + 1)}>Retry loading profiles</button>
             : <p role="status">Loading family profiles...</p>)}
-          {mode === "camera" ? <SmartDocumentScanner setTitle={setCameraTitle} onBack={() => { setMode(""); setError(""); }}
-            onExtract={save} disabled={busy || (!scannerAvailable && !member)} scannerAvailable={scannerAvailable} /> : mode ? <>
+          {mode === "camera" ? <SmartDocumentScanner onBack={() => { setMode(""); setError(""); }} backRef={scannerBack}
+            onExtract={save} busy={busy} error={error} onClearError={() => setError("")} scannerAvailable={scannerAvailable}
+            profiles={[{ memberId: SELF_PROFILE_ID, name: self?.yourName || "Me" }, ...(members || [])]} /> : mode ? <>
             <CapturePages pages={pages} setPages={setPages} camera={false} onExtract={save} disabled={busy || (!scannerAvailable && !member)} />
             <button className="fk-capture-back" type="button" disabled={busy} onClick={() => { setMode(""); setPages([]); setError(""); }}>Back to upload options</button>
           </> : pending ? <>
@@ -249,8 +253,8 @@ export default function DocumentUploadDialog({ onClose, initialScan = null, init
             {busy ? "Uploading..." : scannerAvailable ? "Extract Details" : "Confirm and save"}
           </button>}
       </form>}
-      {!scan && profileError && <p role="alert">{profileError}</p>}
-      {error && <p role="alert">{error}</p>}
+      {!scan && !scanning && profileError && <p role="alert">{profileError}</p>}
+      {error && !scanning && <p role="alert">{error}</p>}
     </dialog>
   );
 }

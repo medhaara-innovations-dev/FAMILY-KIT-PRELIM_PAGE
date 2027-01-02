@@ -20,7 +20,66 @@ function hull(points) {
   return [...side(points), ...side(points.reverse())];
 }
 
-export function analyzeFrame({ data, width, height }) {
+/**
+ * The four-sided outline around a rounded or slightly ragged shape: the shortest edges are dropped one at a time and
+ * their neighbours extended until they meet, so the real corners are kept (ID cards have rounded ones).
+ * added is how much larger the outline is than the shape.
+ */
+function fourSides(shape) {
+  const corners = [...shape];
+  let added = 0;
+  while (corners.length > 4) {
+    const n = corners.length;
+    let best = null;
+    for (let i = 0; i < n; i++) {
+      const [a, b, c, d] = [corners[(i + n - 1) % n], corners[i], corners[(i + 1) % n], corners[(i + 2) % n]];
+      const turn = (b[0] - a[0]) * (c[1] - d[1]) - (b[1] - a[1]) * (c[0] - d[0]);
+      if (Math.abs(turn) < 1e-9) continue;
+      const reach = ((c[0] - b[0]) * (c[1] - d[1]) - (c[1] - b[1]) * (c[0] - d[0])) / turn;
+      if (reach < 0) continue;
+      const point = [b[0] + (b[0] - a[0]) * reach, b[1] + (b[1] - a[1]) * reach];
+      // The neighbours must meet beyond both ends of the dropped edge.
+      if ((point[0] - c[0]) * (c[0] - d[0]) + (point[1] - c[1]) * (c[1] - d[1]) < 0) continue;
+      const area = Math.abs(cross(b, point, c)) / 2;
+      if (!best || area < best.area) best = { i, point, area };
+    }
+    if (!best) return { corners, added };
+    added += best.area;
+    corners[best.i] = best.point;
+    corners.splice((best.i + 1) % n, 1);
+  }
+  return { corners: corners.map((point) => point.map((value) => Math.max(0, Math.min(1, value)))), added };
+}
+
+export const sampleFrame = (canvas) => canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+
+// How far the paper's brightness is from what lies just outside each of its edges.
+function standsOut(gray, width, height, corners) {
+  const centre = corners.reduce(([x, y], point) => [x + point[0] / 4, y + point[1] / 4], [0, 0]);
+  const at = (x, y) => gray[Math.max(0, Math.min(height - 1, Math.round(y * height))) * width + Math.max(0, Math.min(width - 1, Math.round(x * width)))];
+  let clear = 0;
+  corners.forEach((point, index) => {
+    const next = corners[(index + 1) % 4];
+    let inside = 0, outside = 0;
+    for (let step = 1; step <= 9; step++) {
+      const x = point[0] + (next[0] - point[0]) * step / 10;
+      const y = point[1] + (next[1] - point[1]) * step / 10;
+      const span = Math.hypot(x - centre[0], y - centre[1]) || 1;
+      const [dx, dy] = [(x - centre[0]) / span * 0.025, (y - centre[1]) / span * 0.025];
+      inside += at(x - dx, y - dy);
+      outside += at(x + dx, y + dy);
+    }
+    if (Math.abs(inside - outside) / 9 > 24) clear++;
+  });
+  return clear >= 3;
+}
+
+/**
+ * accept(area, ratio) decides which outlines count: area is the share of the picture, ratio the long side over the
+ * short one. With paper, the outline must also lie on a different background, so a border or table printed on a
+ * full-page picture is not taken for the page's edge.
+ */
+export function analyzeFrame({ data, width, height }, { accept = (area) => area >= 0.14, paper = false } = {}) {
   const gray = new Float32Array(width * height);
   for (let i = 0; i < gray.length; i++) {
     gray[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114;
@@ -35,6 +94,11 @@ export function analyzeFrame({ data, width, height }) {
   const queue = new Int32Array(gray.length);
   let best = null;
   let bestScore = 0;
+  let bestRatio = 0;
+  let total = 0;
+  for (const value of gray) total += value;
+  // Brightness of the whole picture, 0 to 255 (the camera's automatic flash).
+  const brightness = total / gray.length;
   for (let start = 0; start < edges.length; start++) {
     if (edges[start] !== 1) continue;
     queue[0] = start;
@@ -55,17 +119,13 @@ export function analyzeFrame({ data, width, height }) {
     if (count < (width + height) * 0.38) continue;
     const points = Array.from(queue.subarray(0, count), (i) => [(i % width) / width, Math.floor(i / width) / height]);
     if (points.some(([x, y]) => Math.min(x, y, 1 - x, 1 - y) < 0.025)) continue;
-    const corners = hull(points);
-    let removedArea = 0;
-    while (corners.length > 4) {
-      const losses = corners.map((p, i) => cross(corners[(i + corners.length - 1) % corners.length], p, corners[(i + 1) % corners.length]));
-      const loss = Math.min(...losses);
-      removedArea += loss / 2;
-      corners.splice(losses.indexOf(loss), 1);
-    }
+    const { corners, added } = fourSides(hull(points));
     if (corners.length !== 4 || !validCorners(corners)) continue;
     const area = (cross(corners[0], corners[1], corners[2]) + cross(corners[0], corners[2], corners[3])) / 2;
-    if (area < 0.14 || removedArea > area * 0.045) continue;
+    const sides = corners.map((p, i) => Math.hypot((corners[(i + 1) % 4][0] - p[0]) * width, (corners[(i + 1) % 4][1] - p[1]) * height));
+    const [across, down] = [sides[0] + sides[2], sides[1] + sides[3]];
+    const ratio = Math.max(across, down) / Math.min(across, down);
+    if (!accept(area, ratio) || added > area * 0.045) continue;
     const support = corners.map((p, i) => {
       const q = corners[(i + 1) % 4];
       let hits = 0;
@@ -76,12 +136,23 @@ export function analyzeFrame({ data, width, height }) {
       }
       return hits / 20;
     });
-    if (Math.min(...support) < 0.7 || area <= bestScore) continue;
+    if (Math.min(...support) < 0.7 || area <= bestScore || (paper && !standsOut(gray, width, height, corners))) continue;
     bestScore = area;
+    bestRatio = ratio;
     const first = corners.reduce((min, p, i) => p[0] + p[1] < corners[min][0] + corners[min][1] ? i : min, 0);
     best = [...corners.slice(first), ...corners.slice(0, first)];
+    // The edge pixels lie just outside the paper: one pixel in leaves no strip of the table around the page.
+    best = best.map((p, i) => {
+      const toward = (q) => {
+        const [x, y] = [(q[0] - p[0]) * width, (q[1] - p[1]) * height];
+        const span = Math.hypot(x, y);
+        return [x / span, y / span];
+      };
+      const [a, b] = [toward(best[(i + 1) % 4]), toward(best[(i + 3) % 4])];
+      return [p[0] + (a[0] + b[0] + 0.5) / width, p[1] + (a[1] + b[1] + 0.5) / height];
+    });
   }
-  if (!best) return { corners: null, quality: false };
+  if (!best) return { corners: null, quality: false, ratio: 0, brightness };
   let count = 0, light = 0, sharpness = 0, clipped = 0;
   for (let y = 2; y < height - 2; y += 2) {
     for (let x = 2; x < width - 2; x += 2) {
@@ -95,7 +166,7 @@ export function analyzeFrame({ data, width, height }) {
       count++;
     }
   }
-  return { corners: best, quality: light / count > 45 && clipped / count < 0.45 && sharpness / count > 32 };
+  return { corners: best, ratio: bestRatio, brightness, quality: light / count > 45 && clipped / count < 0.45 && sharpness / count > 32 };
 }
 
 export function stableCorners(previous, current) {
