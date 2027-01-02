@@ -4,17 +4,17 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, ChevronLeft, ChevronRight, CalendarPlus, UserRound } from "lucide-react";
 import { EventDialog, EventForm } from "./components/EventDialog.jsx";
 import { deleteEvent, listEvents, saveEvent } from "./api/eventsApi.js";
-import { calendarDate, calendarHorizon, completedEventList, formatEventDate, occurrenceList } from "./eventDates.js";
+import { calendarDate, calendarHorizon, formatEventDate, occurrenceList, pastEventList } from "./eventDates.js";
+import { getDueEventReminders } from "./eventReminders.js";
+import useFamilyPeople from "./components/useFamilyPeople.js";
+import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
+import { clockTime as cardTime, eventProblem, isScheduleFor, personOf, reminderText } from "./components/scheduleHelpers.mjs";
 import "./EventsCalendarPage.css";
 import { returnsBack } from "./components/documentReturn.js";
 
 const dateParts = new Intl.DateTimeFormat("en-GB", {timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"});
 const monthTitle = new Intl.DateTimeFormat("en-GB", {timeZone:"UTC",month:"long",year:"numeric"});
 const cardDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-function cardTime(time) {
-  const [hour, minute] = time.split(":").map(Number);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
-}
 function istToday() {
   const p = Object.fromEntries(dateParts.formatToParts(new Date()).filter(x=>x.type!=="literal").map(x=>[x.type,Number(x.value)]));
   return {year:p.year,month:p.month-1,day:p.day};
@@ -34,9 +34,11 @@ export default function EventsCalendarPage(){
   const [filter,setFilter]=useState("All");
   const [selectedDate, setSelectedDate] = useState(openedDate);
   const [loadedEvents, setEvents] = useState([]);
+  const members = useFamilyPeople();
+  const profile = location.state?.selectedFamily;
   const events = location.state?.familyEventsOnly
-    ? loadedEvents.filter(({ familyEvent }) => familyEvent === true)
-    : location.state?.selectedFamily === "PROFILE#SELF" ? loadedEvents.filter(({ shared }) => !shared) : loadedEvents;
+    ? loadedEvents.filter((event) => event.familyEvent === true || isScheduleFor(event, profile, SELF_PROFILE_ID))
+    : profile === SELF_PROFILE_ID ? loadedEvents.filter((event) => isScheduleFor(event, profile, SELF_PROFILE_ID)) : loadedEvents;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [status, setStatus] = useState("");
@@ -84,13 +86,13 @@ export default function EventsCalendarPage(){
   const todayKey = calendarDate(today.year, today.month, today.day);
   useEffect(() => {
     if (!location.state?.createEvent || loading || loadError) return;
-    const bill = location.state.billReminder || location.state.noteReminder;
+    const bill = location.state.billReminder;
     setDialog({ mode: "edit", event: bill ? {
       title: bill.title, startDate: bill.startDate, endDate: bill.startDate,
-      allDay: true, kind: "reminder", reminderTime: "09:00", category: location.state.noteReminder ? "Notes" : "Bills",
-    } : { startDate: todayKey } });
+      allDay: true, kind: "reminder", reminderTime: "09:00", category: "Bills",
+    } : { startDate: openedDate || todayKey } });
     navigate(location.pathname, { replace: true, state: null });
-  }, [location, loading, loadError, navigate, todayKey]);
+  }, [location, loading, loadError, navigate, todayKey, openedDate]);
   useEffect(() => {
     const reminderId = location.state?.reminderEventId;
     if (!reminderId || loading || loadError || openedReminderRef.current === location.key) return;
@@ -102,17 +104,14 @@ export default function EventsCalendarPage(){
   }, [events, loading, loadError, location, openedDate]);
   const monthEvents = occurrenceList(events, calendarDate(year, month, 1), calendarDate(year, month, days));
   const repeatLimit = selectedDate || calendarHorizon(todayKey, 366);
-  const shown = filter === "Completed"
-    ? completedEventList(events).filter((event) => !selectedDate || (event.startDate <= selectedDate && event.endDate >= selectedDate))
+  const shown = filter === "Past"
+    ? pastEventList(events, todayKey).filter((event) => !selectedDate || (event.startDate <= selectedDate && event.endDate >= selectedDate))
     : occurrenceList(events, selectedDate || todayKey, selectedDate || "9999-12-31", repeatLimit)
       .filter((event) => !event.completed && (filter === "All" || (filter === "Reminders"
         ? event.kind === "reminder" || event.reminderTime
         : event.kind === "special")));
-  const timeNow = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(now);
-  const due = occurrenceList(events, todayKey, todayKey).filter((event) =>
-    !event.completed && event.startDate === todayKey && event.reminderTime && event.reminderTime <= timeNow);
+  const due = getDueEventReminders(events.filter((event) => !event.shared), now)
+    .filter(({ group }) => group === "Today").map(({ event }) => event);
   function changeMonth(delta){
     setFollowingToday(false);
     setSelectedDate("");
@@ -150,9 +149,9 @@ export default function EventsCalendarPage(){
   }
   async function submit(form) {
     if (busy) return;
-    if (!form.title.trim() || (form.endDate || form.startDate) + (form.allDay ? "" : form.endTime)
-      < form.startDate + (form.allDay ? "" : form.startTime)) {
-      setError("Enter a title and an end date and time on or after the start.");
+    const problem = eventProblem(form);
+    if (problem) {
+      setError(problem);
       return;
     }
     setBusy(true);
@@ -212,16 +211,16 @@ export default function EventsCalendarPage(){
         onClick={() => { setStatus(""); openDialog({ mode: "edit", event: { startDate: selectedDate || todayKey } }); }}>
         <CalendarPlus size={17}/>Create a New Event
       </button>
-      <div className="fk-events-filters" role="group" aria-label="Event type">{["All","Reminders","Special events","Completed"].map(f=><button type="button" key={f} className={filter===f?"selected":""} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>
+      <div className="fk-events-filters" role="group" aria-label="Event type">{["All","Reminders","Special events","Past"].map(f=><button type="button" key={f} className={filter===f?"selected":""} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}</div>
       {status && <p role="status">{status}</p>}
       {due.length > 0 && <section className="fk-events-reminders" aria-label="Reminders due today">
         <h2>Reminders due today</h2>
-        <ul>{due.map((event) => <li key={`${event.eventId}-${event.occurrenceDate || ""}`}>{event.title} · {event.reminderTime} IST</li>)}</ul>
+        <ul>{due.map((event) => <li key={`${event.eventId}-${event.occurrenceDate || ""}`}>{event.title} · {event.reminderDays && `${formatEventDate(event.startDate)} · `}{event.reminderTime} IST</li>)}</ul>
       </section>}
       {loading ? <p role="status">Loading events…</p> : loadError ? (
         <p role="alert" className="fk-events-error">{loadError} <button type="button" onClick={() => setReload((count) => count + 1)}>Retry</button></p>
       ) : <section className="fk-events-upcoming" ref={eventListRef} tabIndex={-1} aria-labelledby="fk-events-list-heading">
-        <h2 id="fk-events-list-heading">{selectedDate ? formatEventDate(selectedDate) : "Upcoming events"}</h2>
+        <h2 id="fk-events-list-heading">{selectedDate ? formatEventDate(selectedDate) : filter === "Past" ? "Past events" : "Upcoming events"}</h2>
         {shown.length === 0 ? <p className="fk-events-empty">No events to show.</p> : shown.map((event) => (
           <button className="fk-events-item" type="button" key={`${event.eventId}-${event.occurrenceDate || ""}`}
             onClick={() => openDialog({ mode: "view", event })}>
@@ -233,7 +232,7 @@ export default function EventsCalendarPage(){
               <strong>{event.title}</strong>
               <span className="fk-events-item-identity">
                 <span className="fk-events-item-avatar"><UserRound size={13} aria-hidden="true" /></span>
-                <span><b>You (Self)</b><small>{event.category}</small></span>
+                <span><b>{personOf(event, members)}</b><small>{event.category}</small></span>
               </span>
             </span>
             <span className="fk-events-item-schedule">
@@ -252,15 +251,15 @@ export default function EventsCalendarPage(){
       </section>}
     </main>
     <FamilyBottomNav active="category" />
-    {dialog?.mode === "edit" && <EventForm initial={dialog.event} singleOccurrence={dialog.single}
+    {dialog?.mode === "edit" && <EventForm initial={dialog.event} members={members} singleOccurrence={dialog.single}
       busy={busy} error={error} onSave={submit} onClose={() => openDialog(null)} />}
     {dialog?.mode === "view" && <EventDialog title={dialog.event.title} busy={busy} onClose={() => openDialog(null)}>
       <p>{formatEventDate(dialog.event.startDate)} {dialog.event.allDay ? "· All day" : `· ${dialog.event.startTime} IST`}</p>
       <p>Ends {formatEventDate(dialog.event.endDate)} {dialog.event.allDay ? "" : `· ${dialog.event.endTime} IST`}</p>
+      <p>{personOf(dialog.event, members)}</p>
       <p>{dialog.event.category} · {dialog.event.familyEvent ? "Family event" : "Private"}{dialog.event.occurrenceDate ? (dialog.event.recurrence === "monthly" ? " · Monthly series" : " · Yearly series") : ""}</p>
-      {dialog.event.shared && <p>Shared family event</p>}
       {dialog.event.completed && <p role="status">Completed</p>}
-      {dialog.event.reminderTime && <p>Reminder at {dialog.event.reminderTime} IST</p>}
+      {dialog.event.reminderTime && <p>{reminderText(dialog.event)}</p>}
       {dialog.event.notes && <p className="fk-events-notes">{dialog.event.notes}</p>}
       {error && <p role="alert" className="fk-events-error">{error}</p>}
       <div className="fk-events-dialog-actions">
@@ -269,6 +268,8 @@ export default function EventsCalendarPage(){
         </button>}
         <button type="button" disabled={busy} className="fk-events-secondary" onClick={() => openDialog(null)}>Close</button>
         {!dialog.event.shared && <>
+        {dialog.event.noteId && <button type="button" disabled={busy} className="fk-events-secondary"
+          onClick={() => navigate(`/notes/record?noteId=${encodeURIComponent(dialog.event.noteId)}`)}>Open note</button>}
         <button type="button" disabled={busy} className="fk-events-secondary" onClick={() => openDialog({ ...dialog, mode: "delete" })}>Delete</button>
         {dialog.event.occurrenceDate && <button type="button" disabled={busy} className="fk-events-secondary"
           onClick={() => openDialog({ ...dialog, mode: "edit", single: true })}>Edit this occurrence</button>}

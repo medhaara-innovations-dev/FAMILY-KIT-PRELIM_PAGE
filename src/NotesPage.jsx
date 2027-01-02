@@ -11,6 +11,10 @@ import {
   } from "lucide-react";
 
 import { getNotes } from "./api/notesApi";
+import { listEventsAndSchedules } from "./api/eventsApi.js";
+import { formatEventDate } from "./eventDates.js";
+import { noteReminderOf, noteTitle } from "./components/noteHelpers.mjs";
+import { clockTime, istNow } from "./components/scheduleHelpers.mjs";
 import { getStoredAccessToken, getStoredRefreshToken } from "./auth/sessionManager.js";
 import { NotesIcon } from "./components/ReferenceIcons.jsx";
 import "./NotesPage.css";
@@ -41,37 +45,11 @@ function parseISTTimestamp(timestamp) {
 }
 
 // =====================================================
-// FORMAT DATE AND TIME IN IST
+// TIME SINCE THE NOTE WAS LAST EDITED
 // =====================================================
 
-function formatISTDateTime(timestamp) {
+function getRelativeTime(timestamp, now) {
   const date = parseISTTimestamp(timestamp);
-
-  if (!date) return "";
-
-  const datePart = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(date);
-
-  const timePart = new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
-
-  return `${datePart}, ${timePart}`;
-}
-
-// =====================================================
-// RELATIVE CREATION TIME
-// =====================================================
-
-function getRelativeTime(createdAt, now) {
-  const date = parseISTTimestamp(createdAt);
 
   if (!date) return "";
 
@@ -116,6 +94,7 @@ export default function NotesPage() {
   const fromCategories = useLocation().state?.fromCategories === true;
 
   const [notes, setNotes] = useState([]);
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -149,10 +128,10 @@ export default function NotesPage() {
           ...(result.notes || []),
         ].sort((a, b) => {
           const aTime =
-            parseISTTimestamp(a.createdAt)?.getTime() || 0;
+            parseISTTimestamp(a.updatedAt || a.createdAt)?.getTime() || 0;
 
           const bTime =
-            parseISTTimestamp(b.createdAt)?.getTime() || 0;
+            parseISTTimestamp(b.updatedAt || b.createdAt)?.getTime() || 0;
 
           return bTime - aTime;
         });
@@ -173,6 +152,8 @@ export default function NotesPage() {
     }
 
     loadNotes();
+    // Only for the reminder labels, so the notes still show if this fails.
+    listEventsAndSchedules().then((data) => { if (active) setItems(data); }).catch(() => {});
 
     return () => {
       active = false;
@@ -359,13 +340,11 @@ export default function NotesPage() {
             <div className="fk-notes-grid">
               {filteredNotes.map((note) => {
                 const relativeTime = getRelativeTime(
-                  note.createdAt,
+                  note.updatedAt || note.createdAt,
                   now
                 );
-
-                const createdIST = formatISTDateTime(
-                  note.createdAt
-                );
+                const reminder = noteReminderOf(items, note.noteId);
+                const reminderDue = reminder && `${reminder.startDate}T${reminder.reminderTime}` >= istNow();
 
                 return (
                   <button
@@ -374,11 +353,11 @@ export default function NotesPage() {
                     key={note.noteId}
                     onClick={() => handleOpenNote(note)}
                     aria-label={`Open ${
-                      note.title || "Untitled Note"
+                      noteTitle(note)
                     } to view`}
                   >
                     <h3>
-                      {note.title || "Untitled Note"}
+                      {noteTitle(note)}
                     </h3>
 
                     <p className="fk-notes-preview">
@@ -387,13 +366,11 @@ export default function NotesPage() {
 
                     <div className="fk-notes-card-footer">
                       <div className="fk-notes-reminder-info">
-                        {note.reminder === true && (
+                        {reminderDue && (
                           <span className="fk-notes-reminder-date">
                             <Bell size={13} />
                             <span>
-                              {createdIST
-                                ? `Reminder created on ${createdIST}`
-                                : "Reminder"}
+                              {formatEventDate(reminder.startDate)}, {clockTime(reminder.reminderTime)}
                             </span>
                           </span>
                         )}

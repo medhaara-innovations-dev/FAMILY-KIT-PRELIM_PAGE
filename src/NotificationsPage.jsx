@@ -9,8 +9,8 @@ import {
   CalendarClock,
   } from "lucide-react";
 
-import { listEvents } from "./api/eventsApi.js";
-import { formatEventDate } from "./eventDates.js";
+import { listEventsAndSchedules } from "./api/eventsApi.js";
+import { formatEventDate, isNoteReminder, isSchedule } from "./eventDates.js";
 import { getDueEventReminders, getReadReminderIds, markRemindersRead, useReminderClock } from "./eventReminders.js";
 import "./NotificationsPage.css";
 import { goBack } from "./components/documentReturn.js";
@@ -56,7 +56,7 @@ export default function NotificationsPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    listEvents(controller.signal).then((records) => {
+    listEventsAndSchedules(controller.signal).then((records) => {
       if (!controller.signal.aborted) {
         setEvents(records);
         setRead(getReadReminderIds());
@@ -73,7 +73,7 @@ export default function NotificationsPage() {
     if (!/^[0-9a-f]{64}$/.test(target) || !events.length) return;
     let active = true;
     const encoder = new TextEncoder();
-    for (const item of getDueEventReminders(events, new Date())) {
+    for (const item of getDueEventReminders(events, new Date(), 30, true)) {
       crypto.subtle.digest("SHA-256", encoder.encode(item.id)).then(bytes => {
         const key = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
         if (active && key === target) openReminder(item, true);
@@ -87,7 +87,11 @@ export default function NotificationsPage() {
 
   function openReminder({ id, event }, replace = false) {
     setRead(markRemindersRead([id]));
-    navigate("/events", { replace, state: {
+    if (isNoteReminder(event)) {
+      navigate(`/notes/record?noteId=${encodeURIComponent(event.noteId)}`, { replace });
+      return;
+    }
+    navigate(isSchedule(event) ? "/schedules" : "/events", { replace, state: {
       eventDate: event.startDate, reminderEventId: event.eventId,
       reminderOccurrence: event.occurrenceDate,
     } });
@@ -249,7 +253,9 @@ function NotificationCard({ item, unread, onOpen }) {
       <span className="fk-notif-card-icon violet"><CalendarClock size={16} aria-hidden="true" /></span>
       <span className="fk-notif-card-copy">
         <strong>{item.event.title}</strong>
-        <small>Event reminder · {formatEventDate(item.event.startDate)} · {item.event.reminderTime} IST</small>
+        <small>{isSchedule(item.event) ? "Schedule" : isNoteReminder(item.event) ? "Note" : "Event"} {item.event.reminderDays
+          ? <>on {formatEventDate(item.event.startDate)} · reminder {formatEventDate(item.date)}, {item.event.reminderTime} IST</>
+          : <>reminder · {formatEventDate(item.event.startDate)} · {item.event.reminderTime} IST</>}</small>
       </span>
       {unread && <span className="fk-notif-unread-dot" aria-label="Unread" />}
     </button>

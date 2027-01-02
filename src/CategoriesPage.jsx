@@ -19,6 +19,7 @@ import {
   Search,
   Plus,
   CalendarDays,
+  ListTodo,
   History,
   KeyRound,
   ReceiptText,
@@ -92,7 +93,8 @@ import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listVaultItems } from "./api/vaultApi.js";
 import { getDiaryEntries } from "./api/diaryApi.js";
-import { listEvents } from "./api/eventsApi.js";
+import { listEvents, listSchedules } from "./api/eventsApi.js";
+import { activeSchedules, isScheduleFor, istDate } from "./components/scheduleHelpers.mjs";
 import { countEventEntries } from "./eventDates.js";
 import { getFamilyImportantContacts } from "./api/importantContactsApi.js";
 import { getNotes } from "./api/notesApi.js";
@@ -221,6 +223,15 @@ export const categories = [
     Icon: Houses,
     background: "#F7EFFB",
     color: "#9E28C6",
+  },
+  {
+    name: "Schedules",
+    Icon: ListTodo,
+    background: "#F0F6FB",
+    color: "#2882C6",
+    route: "/schedules",
+    loadRecords: (signal) => listSchedules(signal),
+    countRecords: (schedules) => activeSchedules(schedules, istDate()).length,
   },
   {
     // Opens the Travel & Trips screen of the Vehicle & Travel folder (the same records). Sky blue, as its tile there.
@@ -665,8 +676,10 @@ export default function CategoriesPage() {
       nomineeProfiles({ selfId: SELF_PROFILE_ID, selfName: selfProfile?.yourName || "", connectedMember, sharedMembers,
         members: managedMembers })).length;
     if (category.route === "/important-contacts") return records.length;
-    const matchingRecords = category.route === "/events" && otherFamilySelected ? records.filter(({ familyEvent }) => familyEvent === true)
-      : selectedFamily === "all-family" ? records : records.filter(
+    const matchingRecords = category.route === "/events" && otherFamilySelected
+      ? records.filter((event) => event.familyEvent === true || isScheduleFor(event, selectedFamily, SELF_PROFILE_ID))
+      : selectedFamily === "all-family" ? records : ["/events", "/schedules"].includes(category.route)
+        ? records.filter((item) => isScheduleFor(item, selectedFamily, SELF_PROFILE_ID)) : records.filter(
       ({ memberId }) => (memberId || SELF_PROFILE_ID) === selectedFamily
     );
     return category.countRecords ? category.countRecords(matchingRecords) : matchingRecords.length;
@@ -1213,7 +1226,7 @@ export default function CategoriesPage() {
       return;
     }
     if (category.route) {
-      const state = ["/important-contacts", "/diary", "/notes", "/events", "/nominees"].includes(category.route)
+      const state = ["/important-contacts", "/diary", "/notes", "/events", "/schedules", "/nominees"].includes(category.route)
         ? { fromCategories: true, selectedFamily, familyEventsOnly: otherFamilySelected && category.route === "/events" } : undefined;
       navigate(category.route, { state });
       return;

@@ -1,4 +1,4 @@
-import { calendarHorizon, occurrenceList } from "../eventDates.js";
+import { calendarHorizon, isNoteReminder, isSchedule, occurrenceList } from "../eventDates.js";
 import { normalizedBirthDate } from "./extractedFieldDisplay.mjs";
 import { dayNumber, premiumDueDay, premiumPaidThrough } from "./insurancePremiumSchedule.mjs";
 import { reviewDocumentRows } from "./reviewDocumentFields.mjs";
@@ -7,8 +7,19 @@ import { isRecurringBill, savedDocumentRoute } from "./savedDocumentRoute.mjs";
 export function homeSchedule(events, documents, today) {
   const end = calendarHorizon(today, 30);
   const inRange = date => date >= today && date <= end;
-  const items = occurrenceList(events, today, end).filter(event => inRange(event.startDate) && !event.completed);
-  const reminders = new Set(items.filter(item => item.kind === "reminder")
+  const items = occurrenceList(events, today, end).filter(event => inRange(event.startDate) && !event.completed && !isNoteReminder(event) &&
+    // Schedules often repeat daily, so Home shows only the ones for today.
+    (!isSchedule(event) || event.startDate === today))
+    .map(event => event.shared || event.memberId
+      ? { ...event, label: event.memberName || (event.shared ? "Shared by family" : "Family member") } : event);
+  items.push(...dueItems(documents, items, today, inRange));
+  return items.sort((a,b) => a.startDate.localeCompare(b.startDate));
+}
+
+// Unpaid bills, premiums, renewals and expiries from saved documents, unless the calendar already has a reminder for one.
+function dueItems(documents, events, today, inRange) {
+  const items = [];
+  const reminders = new Set(events.filter(item => item.kind === "reminder")
     .map(item => item.startDate + item.title.trim().toLowerCase()));
   for (const doc of documents) {
     if (doc.reviewPending || doc.customFields?.some(field => field.id === "familykit-bill-paid-date")) continue;
@@ -43,5 +54,19 @@ export function homeSchedule(events, documents, today) {
           : savedDocumentRoute(doc) });
     }
   }
-  return items.sort((a,b) => a.startDate.localeCompare(b.startDate));
+  return items;
+}
+
+// What the Home calendar marks with a dot between two dates.
+export function calendarItems(all, documents, today, from, to) {
+  const events = occurrenceList(all.filter(item => !isSchedule(item) && !isNoteReminder(item)), from, to);
+  return { events, payments: dueItems(documents, events, today, date => date >= from && date <= to) };
+}
+
+// The one schedule worth showing for a day: today, the next one still to do, or else the latest one missed.
+export function daySchedule(all, date, today, time) {
+  const items = occurrenceList(all.filter(isSchedule), date, date);
+  const open = items.filter(item => !item.completed);
+  const next = date !== today ? open[0] : open.find(item => item.startTime >= time) || open.at(-1);
+  return { total: items.length, next };
 }

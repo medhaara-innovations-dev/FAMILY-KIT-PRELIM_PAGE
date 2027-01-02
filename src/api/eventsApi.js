@@ -1,5 +1,6 @@
 import { connectionsEnabled, listConnectedEvents } from "./familyConnectionsApi.js";
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { isNoteReminder, isSchedule } from "../eventDates.js";
 
 const base = import.meta.env.DEV ? "/events-api" : "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com";
 export { base as eventsApiBase };
@@ -20,7 +21,8 @@ function eventPath(id, occurrence) {
   return `/${encodeURIComponent(id)}${occurrence ? `/occurrences/${encodeURIComponent(occurrence)}` : ""}`;
 }
 
-export async function listEvents(signal) {
+// Events and schedules share one table. Use listEvents for the calendar and listSchedules for Schedules.
+export async function listEventsAndSchedules(signal) {
   const data = await request("", "GET", undefined, signal);
   if (!connectionsEnabled) return data.events;
   const shared = await listConnectedEvents(signal).catch(() => ({ events: [] }));
@@ -28,6 +30,9 @@ export async function listEvents(signal) {
     ...event, eventId: `shared-${event.eventId}`,
   }))];
 }
+
+export const listEvents = (signal) => listEventsAndSchedules(signal).then((items) => items.filter((item) => !isSchedule(item) && !isNoteReminder(item)));
+export const listSchedules = (signal) => listEventsAndSchedules(signal).then((items) => items.filter(isSchedule));
 
 export function saveEvent(event, id, occurrence) {
   return id ? request(eventPath(id, occurrence), "PUT", event) : request("", "POST", event);

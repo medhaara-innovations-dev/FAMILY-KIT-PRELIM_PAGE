@@ -1,4 +1,4 @@
-import { calendarHorizon, occurrenceList } from "./eventDates.js";
+import { calendarHorizon, isNoteReminder, isSchedule, occurrenceList } from "./eventDates.js";
 
 export const topics = {
   tasks: "Tasks and personal reminders",
@@ -30,33 +30,45 @@ const categoryTopics = {
   Bills: "bills", Documents: "documents", Notes: "notes",
 };
 
+// The longest "days before" choice; the Events API accepts 1, 2, 3 or 7.
+const MAX_DAYS_BEFORE = 7;
+
 export function reminderTopic(event) {
+  if (isSchedule(event)) return "tasks";
+  if (isNoteReminder(event)) return "notes";
   if (event.shared || event.familyEvent) return "family";
   return categoryTopics[event.category] || (event.kind === "reminder" ? "tasks" : "events");
 }
 
-export function getDueEventReminders(events, now, days = 30) {
+// every: also return missed days of repeating schedules, which the bell hides so a daily
+// schedule does not fill the list.
+export function getDueEventReminders(events, now, days = 30, every = false) {
   const local = new Date(now.getTime() + 330 * 60000).toISOString();
   const today = local.slice(0, 10);
   const time = local.slice(11, 16);
   const earliest = calendarHorizon(today, 1 - days);
-  return occurrenceList(events, earliest, today)
+  // A shared schedule is visible to family, but only its creator is reminded.
+  const own = events.filter(event => !(event.shared && isSchedule(event)));
+  return occurrenceList(own, earliest, calendarHorizon(today, MAX_DAYS_BEFORE))
     // A shared event exposes its schedule only. Never use the owner's personal alert time.
-    .map(event => event.shared ? { ...event, reminderTime: event.allDay ? "09:00" : event.startTime } : event)
-    .filter(event => !event.completed && event.reminderTime && event.startDate >= earliest &&
-      (event.startDate < today || event.reminderTime <= time))
+    .map(event => event.shared ? { ...event, reminderTime: event.allDay ? "09:00" : event.startTime, reminderDays: "" } : event)
+    .filter(event => !event.completed && event.reminderTime)
     .map(event => ({
       event,
-      id: JSON.stringify([event.eventId, event.occurrenceDate || "", event.startDate, event.reminderTime]),
-      group: event.startDate === today ? "Today" : "Earlier",
+      date: event.reminderDays ? calendarHorizon(event.startDate, -Number(event.reminderDays)) : event.startDate,
+      id: JSON.stringify([event.eventId, event.occurrenceDate || "", event.startDate, event.reminderTime,
+        ...(event.reminderDays ? [event.reminderDays] : [])]),
     }))
-    .sort((a, b) => b.event.startDate.localeCompare(a.event.startDate) ||
+    .filter(({ event, date }) => date >= earliest && (date < today || date === today && event.reminderTime <= time) &&
+      (every || date === today || !isSchedule(event) || event.recurrence === "none"))
+    .map(item => ({ ...item, group: item.date === today ? "Today" : "Earlier" }))
+    .sort((a, b) => b.date.localeCompare(a.date) ||
       b.event.reminderTime.localeCompare(a.event.reminderTime));
 }
 
 export function pendingReminders(events, now, since) {
-  return getDueEventReminders(events, now, 2).filter(({ event }) => {
-    const at = Date.parse(event.startDate + "T" + event.reminderTime + ":00+05:30");
+  return getDueEventReminders(events, now, 2, true).filter(({ event, date }) => {
+    const at = Date.parse(date + "T" + event.reminderTime + ":00+05:30");
     return at >= since && at <= now.getTime();
   });
 }

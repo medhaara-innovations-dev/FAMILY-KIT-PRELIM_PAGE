@@ -8,14 +8,19 @@ import {
 
 import {
   ChevronLeft,
-  Sparkles,
+  Save,
   FileText,
   AlertCircle,
 } from "lucide-react";
 
-import { getNote } from "./api/notesApi";
+import { createNote, getNote, updateNote } from "./api/notesApi";
+import { deleteEvent, listEventsAndSchedules, saveEvent } from "./api/eventsApi.js";
+import { calendarHorizon } from "./eventDates.js";
+import { noteReminderOf, noteReminderRecord, savedNoteTitle } from "./components/noteHelpers.mjs";
+import { istDate, reminderPassed } from "./components/scheduleHelpers.mjs";
 
 import "./NotesEditorPage.css";
+import "./EventsCalendarPage.css";
 import "./NotesDetailsPage.css";
 
 export default function NotesEditorPage() {
@@ -27,32 +32,25 @@ export default function NotesEditorPage() {
 
   const isEditing = Boolean(noteId);
 
-  // Data returned when navigating back from details.
-  const returnedDraft = location.state || {};
-
-  const [noteText, setNoteText] = useState(
-    returnedDraft.noteText || ""
-  );
-
-  const [originalText, setOriginalText] = useState("");
-  const [noteTitle, setNoteTitle] = useState(
-    returnedDraft.noteTitle || "Untitled Note"
-  );
-  const [hasReminder, setHasReminder] = useState(
-    returnedDraft.hasReminder ?? false
-  );
+  const [noteText, setNoteText] = useState("");
+  const [noteTitle, setNoteTitle] = useState("");
+  // null while the saved reminder is unknown, so saving never changes a reminder that could not be loaded.
+  const [reminder, setReminder] = useState(isEditing ? null : { on: false, date: "", time: "09:00" });
+  const [original, setOriginal] = useState({ title: "", text: "", reminder });
 
   const [loading, setLoading] = useState(isEditing);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [showUnsavedPopup, setShowUnsavedPopup] =
     useState(false);
 
+  const savedReminderRef = useRef(null);
+  const savedIdRef = useRef(noteId);
   const leavingRef = useRef(false);
   const dirtyRef = useRef(false);
 
-  const isDirty = isEditing
-    ? noteText !== originalText
-    : noteText.trim().length > 0;
+  const sameReminder = JSON.stringify(reminder) === JSON.stringify(original.reminder);
+  const isDirty = noteText !== original.text || noteTitle !== original.title || !sameReminder;
 
   dirtyRef.current = isDirty;
 
@@ -82,20 +80,19 @@ export default function NotesEditorPage() {
 
         const savedContent = savedNote.content || "";
 
-        // If returning from details, preserve the draft.
-        const draft =
-          returnedDraft.noteText !== undefined
-            ? returnedDraft.noteText
-            : savedContent;
+        setNoteText(savedContent);
+        setNoteTitle(savedNoteTitle(savedNote));
+        setOriginal({ title: savedNoteTitle(savedNote), text: savedContent, reminder: null });
+        setLoading(false);
 
-        setNoteText(draft);
-        setOriginalText(savedContent);
-
-        setNoteTitle(
-          savedNote.title || "Untitled Note"
-        );
-
-        setHasReminder(savedNote.reminder === true);
+        const found = await listEventsAndSchedules()
+          .then((items) => noteReminderOf(items, noteId) || { off: true }, () => null);
+        if (!active || !found) return;
+        savedReminderRef.current = found.off ? null : found;
+        const loaded = found.off ? { on: false, date: "", time: "09:00" }
+          : { on: true, date: found.startDate, time: found.reminderTime };
+        setReminder(loaded);
+        setOriginal((previous) => ({ ...previous, reminder: loaded }));
       } catch (err) {
         if (!active) return;
 
@@ -208,27 +205,51 @@ export default function NotesEditorPage() {
   };
 
   // =====================================================
-  // CONTINUE TO DETAILS
+  // SAVE THE NOTE, THEN ITS REMINDER
   // =====================================================
 
-  const handleContinue = () => {
+  const handleSave = async () => {
+    if (saving) return;
     if (!noteText.trim()) {
-      setError("Please write your note before continuing.");
+      setError("Please write your note before saving.");
+      return;
+    }
+    if (reminder?.on && (!reminder.date || !reminder.time)) {
+      setError("Choose a date and time for the reminder.");
       return;
     }
 
-    leavingRef.current = true;
+    setSaving(true);
+    setError("");
+    let noteSaved = false;
+    try {
+      const fields = { title: noteTitle.trim(), content: noteText.trim() };
+      // After a failed reminder the note already exists, so trying again updates it.
+      const { note } = savedIdRef.current ? await updateNote(savedIdRef.current, fields) : await createNote(fields);
+      savedIdRef.current = note.noteId;
+      noteSaved = true;
 
-    navigate("/notes/details", {
-      state: {
-        fromCategories,
-        noteText,
-        noteId: isEditing ? noteId : null,
-        noteTitle,
-        hasReminder,
-        originalText,
-      },
-    });
+      const saved = savedReminderRef.current;
+      if (reminder?.on) {
+        const record = noteReminderRecord(note, reminder);
+        if (!saved || ["title", "startDate", "reminderTime"].some((key) => saved[key] !== record[key])) {
+          savedReminderRef.current = (await saveEvent(record, saved?.eventId)).event;
+        }
+      } else if (reminder && saved) {
+        await deleteEvent(saved.eventId);
+        savedReminderRef.current = null;
+      }
+
+      leavingRef.current = true;
+      navigate(`/notes/record?noteId=${encodeURIComponent(note.noteId)}`, {
+        replace: true,
+        state: { fromCategories, message: isEditing ? "Note updated." : "Note saved." },
+      });
+    } catch (err) {
+      setError(noteSaved ? "Your note is saved, but its reminder is not. Please try again."
+        : err.message || "Unable to save your note. Please try again.");
+      setSaving(false);
+    }
   };
 
   // =====================================================
@@ -291,9 +312,19 @@ export default function NotesEditorPage() {
                 </h2>
               </div>
 
+              <input
+                className="fk-note-editor-title"
+                aria-label="Title"
+                placeholder="Title (optional)"
+                value={noteTitle}
+                onChange={(event) => setNoteTitle(event.target.value)}
+                maxLength={120}
+              />
+
               <textarea
                 className="fk-note-editor-textarea"
-                placeholder="Start writing your thoughts, important information, ideas or reminders here..."
+                aria-label="Note"
+                placeholder="Start writing your thoughts, important information or ideas here..."
                 value={noteText}
                 onChange={(event) => {
                   setNoteText(event.target.value);
@@ -307,13 +338,27 @@ export default function NotesEditorPage() {
               </div>
             </section>
 
-            <div className="fk-note-editor-ai-message">
-              <Sparkles size={20} />
-
-              <p>
-                AI will summarise your data in the next page.
-              </p>
-            </div>
+            <section className="fk-note-editor-card fk-note-editor-reminder fk-events-form">
+              {reminder ? <>
+                <label className="fk-events-toggle">
+                  <span>Remind me</span>
+                  <input type="checkbox" role="switch" checked={reminder.on} onChange={(event) => setReminder({
+                    ...reminder, on: event.target.checked, date: reminder.date || calendarHorizon(istDate(), 1),
+                  })} />
+                </label>
+                {reminder.on && <>
+                  <div className="fk-events-form-grid">
+                    <label>Date<input type="date" value={reminder.date}
+                      onChange={(event) => setReminder({ ...reminder, date: event.target.value })} /></label>
+                    <label>Time (IST)<input type="time" value={reminder.time}
+                      onChange={(event) => setReminder({ ...reminder, time: event.target.value })} /></label>
+                  </div>
+                  <small>{reminderPassed({ startDate: reminder.date, reminderTime: reminder.time, recurrence: "none" })
+                    ? "This reminder time has already passed, so no phone alert will be sent."
+                    : "Phone alerts are available in Profile & Settings → Manage Notifications."}</small>
+                </>}
+              </> : <small role="status">The reminder is loading or unavailable. Saving will not change it.</small>}
+            </section>
 
             {error && (
               <p role="alert" style={{ color: "#b42323" }}>
@@ -324,14 +369,11 @@ export default function NotesEditorPage() {
             <button
               type="button"
               className="fk-note-editor-continue"
-              onClick={handleContinue}
-              disabled={!noteText.trim()}
+              onClick={handleSave}
+              disabled={saving || !noteText.trim()}
             >
-              <Sparkles size={19} />
-
-              {isEditing
-                ? "Continue to Save Changes"
-                : "Summarise with AI"}
+              <Save size={19} />
+              {saving ? "Saving..." : isEditing ? "Save Changes" : "Save Note"}
             </button>
           </>
         )}

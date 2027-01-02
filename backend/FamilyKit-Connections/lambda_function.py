@@ -260,6 +260,7 @@ def ensure_family(user):
 SHARED_EVENT_FIELDS = (
     "eventId", "title", "startDate", "endDate", "startTime", "endTime", "allDay", "recurrence",
     "kind", "category", "familyEvent", "completed", "completedOccurrences", "exceptions",
+    "weekdays", "repeatUntil", "memberName",
 )
 SHARED_CONTACT_FIELDS = ("contactId", "name", "category", "role", "customRole", "relation", "mobileNumber", "email", "photo")
 

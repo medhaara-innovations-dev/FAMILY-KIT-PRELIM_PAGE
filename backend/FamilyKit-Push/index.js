@@ -64,8 +64,8 @@ const fingerprint = values => hash(JSON.stringify(values.sort()));
 async function snapshot(user, selected, withEvents) {
   const activity = {};
   const events = [];
-  const schedule = "eventId, startDate, endDate, startTime, allDay, recurrence, kind, category, familyEvent, completed, completedOccurrences, exceptions";
-  const reminders = schedule + ", reminderTime";
+  const schedule = "eventId, startDate, endDate, startTime, allDay, recurrence, weekdays, repeatUntil, kind, category, familyEvent, completed, completedOccurrences, exceptions";
+  const reminders = schedule + ", reminderTime, reminderDays";
   if (withEvents) events.push(...await records(eventsTable, user, reminders));
   if (selected.includes("updates") && process.env.APP_RELEASE) activity.updates = process.env.APP_RELEASE;
   if (selected.includes("scans") || selected.includes("suggestions")) {

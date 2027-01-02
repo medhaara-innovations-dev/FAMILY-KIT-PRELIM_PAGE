@@ -24,9 +24,9 @@ import { getFamilyKitProfile } from "./auth/authService.js";
 import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
 import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
-import { listEvents } from "./api/eventsApi.js";
+import { listEventsAndSchedules } from "./api/eventsApi.js";
 import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
-import { calendarHorizon, formatEventDate } from "./eventDates.js";
+import { calendarHorizon, formatEventDate, isSchedule } from "./eventDates.js";
 import { scannerRequest } from "./api/documentScannerApi.js";
 import { homeSchedule } from "./components/homeSchedule.mjs";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
@@ -218,23 +218,25 @@ export default function MyFamilyPage() {
   const attentionItems = scheduledItems.filter((event) => event.startDate <= tomorrow);
   const comingUpItems = scheduledItems;
 
+  const openScheduled = (event) => event.route ? navigate(event.route) : navigate(isSchedule(event) ? "/schedules" : "/events", { state: {
+    eventDate: event.startDate,
+    reminderEventId: event.eventId,
+    reminderOccurrence: event.occurrenceDate,
+  } });
+
   const renderEventCard = (event) => (
     <UpcomingEventCard
       key={`${event.eventId}-${event.occurrenceDate || ""}`}
       event={event}
       today={today}
-      onOpen={() => event.route ? navigate(event.route) : navigate("/events", { state: {
-        eventDate: event.startDate,
-        reminderEventId: event.eventId,
-        reminderOccurrence: event.occurrenceDate,
-      } })}
+      onOpen={() => openScheduled(event)}
     />
   );
 
   useEffect(() => {
     if (!hasSession) return;
     const controller = new AbortController();
-    const refresh = () => listEvents(controller.signal).then((events) => {
+    const refresh = () => listEventsAndSchedules(controller.signal).then((events) => {
       if (controller.signal.aborted) return;
       setCalendarEvents(events);
       setUpcomingStatus("");
@@ -730,11 +732,12 @@ export default function MyFamilyPage() {
       {/* LIVE CALENDAR POPUP */}
       {calendarOpen && (
         <FamilyCalendar
-          events={calendarEvents}
-          onOpenDate={(eventDate) => {
-            setCalendarOpen(false);
-            navigate("/events", { state: { eventDate } });
-          }}
+          items={calendarEvents}
+          documents={dueDocs}
+          status={[upcomingStatus, dueStatus].filter(Boolean).join(" ")}
+          onOpen={openScheduled}
+          onOpenSchedules={(day) => navigate("/schedules", { state: { day } })}
+          onAddEvent={(eventDate) => navigate("/events", { state: { createEvent: true, eventDate } })}
           onClose={() => setCalendarOpen(false)}
         />
       )}

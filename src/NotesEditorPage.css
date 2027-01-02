@@ -65,10 +65,33 @@
   font: 600 17px "Poppins", sans-serif;
 }
 
+.fk-note-editor-title {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-bottom: 12px;
+  padding: 10px 17px;
+  border: 1px solid #e6e0ee;
+  border-radius: 12px;
+  outline: none;
+  background: #fcfbff;
+  color: #211b2d;
+  font: 600 16px "Mulish", sans-serif;
+}
+
+.fk-note-editor-title:focus {
+  border-color: #8b65dc;
+  box-shadow: 0 0 0 3px #8b65dc18;
+}
+
+.fk-note-editor-reminder {
+  margin-top: 16px;
+}
+
 .fk-note-editor-textarea {
   display: block;
   width: 100%;
-  min-height: 350px;
+  min-height: 220px;
   resize: vertical;
   border: 1px solid #e6e0ee;
   border-radius: 12px;
@@ -93,27 +116,6 @@
   margin-top: 10px;
   color: #91899e;
   font-size: 12px;
-}
-
-.fk-note-editor-ai-message {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 25px;
-  padding: 17px;
-  border-radius: 12px;
-  background: #ebe5fa;
-  color: #5632a0;
-}
-
-.fk-note-editor-ai-message p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.fk-note-editor-ai-message svg {
-  flex-shrink: 0;
 }
 
 .fk-note-editor-continue {
@@ -153,16 +155,8 @@
   }
 
   .fk-note-editor-textarea {
-    min-height: 390px;
+    min-height: 240px;
     font-size: 14px;
     padding: 14px;
-  }
-
-  .fk-note-editor-ai-message {
-    padding: 14px;
-  }
-
-  .fk-note-editor-ai-message p {
-    font-size: 13px;
   }
 }

@@ -1,0 +1,63 @@
+/* Shares the Events page styles (EventsCalendarPage.css); only the schedule rows and weekday buttons are new. */
+.fk-schedules-list { margin: 0; padding: 0; list-style: none; }
+.fk-schedules-item {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  margin-block: .625rem;
+  padding: .5rem .75rem;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 12px #32126626;
+}
+.fk-schedules-check {
+  flex: 0 0 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid #4e1caa;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+  cursor: pointer;
+}
+.fk-schedules-check[aria-checked="true"] { background: #4e1caa; }
+.fk-schedules-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+:is(.fk-schedules-check, .fk-schedules-open, .fk-schedules-days button):focus-visible { outline: 2px solid #4e1caa; outline-offset: 2px; }
+.fk-schedules-copy { min-width: 0; display: grid; gap: .125rem; overflow-wrap: anywhere; }
+.fk-schedules-copy strong { font-size: .875rem; line-height: 1.25; }
+.fk-schedules-copy span { display: flex; align-items: center; gap: .25rem; color: #4d485a; font-size: .75rem; }
+.fk-schedules-copy svg { flex: none; }
+.is-done .fk-schedules-copy strong { text-decoration: line-through; color: #4d485a; }
+.fk-schedules-when { flex: none; display: grid; justify-items: end; gap: .125rem; color: #4e1caa; font-size: .75rem; white-space: nowrap; }
+.fk-schedules-when time { font-weight: 700; }
+.fk-schedules-days { display: flex; justify-content: space-between; gap: .25rem; }
+.fk-events-dialog .fk-schedules-days button {
+  flex: 0 1 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid #e4dcf5;
+  border-radius: 50%;
+  background: #fff;
+  color: #32108e;
+  font: inherit;
+  font-weight: 700;
+}
+.fk-events-dialog .fk-schedules-days button[aria-pressed="true"] { background: #32108e; color: #fff; }

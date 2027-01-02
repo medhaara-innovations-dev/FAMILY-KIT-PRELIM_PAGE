@@ -9,7 +9,7 @@ import "./NotificationSettings.css";
 import { goBack } from "./components/documentReturn.js";
 
 const preferences = [
-  ["reminders", "Reminders", "Get notified about your reminders and events.", BellRing],
+  ["reminders", "Reminders", "Get notified about your events, schedules and reminders.", BellRing],
   ["updates", "App Updates", "Be notified when a new version is available.", History],
   ["suggestions", "Smart Insights", "Get helpful suggestions based on your family data.", Sparkles],
 ];

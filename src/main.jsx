@@ -7,7 +7,7 @@ import { lazy, StrictMode, Suspense, useEffect } from "react";
 import { restorePushOnLogin } from "./api/pushApi.js";
 import { clearFamilyKitSession, getStoredSessionSubject, startSessionRefresh } from "./auth/sessionManager.js";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import App from "./App.jsx";
 import SignupPage from "./auth/SignupPage.jsx";
@@ -26,12 +26,12 @@ import CategoriesPage from "./CategoriesPage.jsx";
 import NomineesPage from "./NomineesPage.jsx";
 import DocumentScannerPage from "./DocumentScannerPage.jsx";
 import EventsCalendarPage from "./EventsCalendarPage.jsx";
+import SchedulesPage from "./SchedulesPage.jsx";
 import DiaryPage from "./DiaryPage.jsx";
 import DiaryEditorPage from "./DiaryEditorPage.jsx";
 import NotesPage from "./NotesPage.jsx";
 import NotesViewPage from "./NotesViewPage.jsx";
 import NotesEditorPage from "./NotesEditorPage.jsx";
-import NotesDetailsPage from "./NotesDetailsPage.jsx";
 import SearchPage from "./SearchPage.jsx";
 import VoiceSearchPage from "./VoiceSearchPage.jsx";
 import SmartSuggestionsPage from "./SmartSuggestionsPage.jsx";
@@ -149,6 +149,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/documents" element={<CategoriesPage />} />
         <Route path="/documents/scanner" element={<DocumentScannerPage />} />
         <Route path="/events" element={<EventsCalendarPage />} />
+        <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/diary" element={<DiaryPage />} />
         <Route path="/diary/new" element={<DiaryEditorPage />} />
         <Route path="/diary/entry" element={<DiaryEditorPage />} />
@@ -157,7 +158,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/diary/:entryId/edit" element={<DiaryEditorPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/notes/new" element={<NotesEditorPage />} />
-        <Route path="/notes/details" element={<NotesDetailsPage />} />
+        <Route path="/notes/details" element={<Navigate to="/notes" replace />} />
         <Route path="/notes/record" element={<NotesViewPage />} />
         <Route path="/notes/record/edit" element={<NotesEditorPage />} />
         <Route path="/notes/:noteId/edit" element={<NotesEditorPage />} />

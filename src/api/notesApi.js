@@ -6,13 +6,14 @@
  */
 
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { eventsApiBase } from "./eventsApi.js";
 
 // ======================================================
 // API CONFIGURATION
 // ======================================================
 
-const NOTES_API_URL =
-  "https://u3ikvf75o4.execute-api.ap-south-1.amazonaws.com";
+// Notes and Events are served by the same API.
+const NOTES_API_URL = eventsApiBase;
 
 // ======================================================
 // SHARED AUTHENTICATED API REQUEST
@@ -49,14 +50,12 @@ async function notesRequest(endpoint, options = {}) {
 export async function createNote({
   title = "Untitled Note",
   content,
-  reminder = false,
 }) {
   return notesRequest("/notes", {
     method: "POST",
     body: JSON.stringify({
       title,
       content,
-      reminder,
     }),
   });
 }

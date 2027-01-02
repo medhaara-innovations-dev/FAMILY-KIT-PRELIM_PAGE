@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatEventDate } from "../eventDates.js";
+import PersonField from "./PersonField.jsx";
+import { moveEventStart, reminderDayChoices, reminderPassed } from "./scheduleHelpers.mjs";
 
 const categories = ["Personal", "Work", "Health", "Birthday", "Anniversary", "Festival", "Family", "Insurance",
   "Bills", "Documents", "Notes"];
@@ -20,17 +22,17 @@ export function EventDialog({ title, onClose, busy, children }) {
   );
 }
 
-export function EventForm({ initial, onSave, onClose, busy, error, singleOccurrence }) {
+export function EventForm({ initial, members = [], onSave, onClose, busy, error, singleOccurrence }) {
   const [form, setForm] = useState(() => ({
     title: "", startTime: "09:00", endTime: "09:00", allDay: false, endDate: initial.startDate,
-    reminderTime: "", recurrence: "none", notes: "", category: "Personal", kind: "special",
+    reminderTime: "", reminderDays: "", recurrence: "none", notes: "", category: "Personal", kind: "special",
     ...initial,
   }));
   const [more, setMore] = useState(Boolean(initial.notes || initial.category !== "Personal" && initial.category));
-  const update = (field, value) => setForm((previous) => ({
+  const update = (field, value) => setForm((previous) => ["startDate", "startTime"].includes(field)
+    ? moveEventStart(previous, { [field]: value }) : ({
     ...previous,
     [field]: value,
-    ...(field === "startDate" && (!previous.endDate || previous.endDate < value) && { endDate: value }),
     ...(field === "allDay" && !value && { startTime: previous.startTime || "09:00", endTime: previous.endTime || "09:00" }),
   }));
   return (
@@ -38,6 +40,7 @@ export function EventForm({ initial, onSave, onClose, busy, error, singleOccurre
       {singleOccurrence && <p>Editing the occurrence on {formatEventDate(initial.occurrenceDate)}.</p>}
       <form className="fk-events-form" onSubmit={(event) => { event.preventDefault(); onSave(form); }}>
         <label>Event title<input required maxLength={120} value={form.title} onChange={(e) => update("title", e.target.value)} /></label>
+        {!singleOccurrence && <PersonField form={form} members={members} onChange={(person) => setForm((previous) => ({ ...previous, ...person }))} />}
         <label className="fk-events-toggle">
           <span>All-day event</span>
           <input type="checkbox" role="switch" checked={form.allDay} onChange={(e) => update("allDay", e.target.checked)} />
@@ -53,8 +56,17 @@ export function EventForm({ initial, onSave, onClose, busy, error, singleOccurre
           <input type="checkbox" role="switch" checked={Boolean(form.reminderTime)}
             onChange={(e) => update("reminderTime", e.target.checked ? form.allDay ? "09:00" : form.startTime : "")} />
         </label>
-        {form.reminderTime && <label>Reminder time on start date (IST)<input type="time" required value={form.reminderTime}
-          onChange={(e) => update("reminderTime", e.target.value)} /><small>Phone alerts are available in Profile &amp; Settings → Manage Notifications.</small></label>}
+        {form.reminderTime && <>
+          <div className="fk-events-form-grid">
+            <label>When<select value={form.reminderDays} onChange={(e) => update("reminderDays", e.target.value)}>
+              {reminderDayChoices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+            <label>Reminder time (IST)<input type="time" required value={form.reminderTime}
+              onChange={(e) => update("reminderTime", e.target.value)} /></label>
+          </div>
+          <small>{reminderPassed(form) ? "This reminder time has already passed, so no phone alert will be sent."
+            : "Phone alerts are available in Profile & Settings → Manage Notifications."}</small>
+        </>}
         {!singleOccurrence && <label>Repeat<select value={form.recurrence} onChange={(e) => update("recurrence", e.target.value)}>
           <option value="none">Does not repeat</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
         </select></label>}
@@ -73,9 +85,6 @@ export function EventForm({ initial, onSave, onClose, busy, error, singleOccurre
           {more ? "Fewer options" : "More options"}
         </button>
         {more && <>
-          <label>Event type<select value={form.kind} onChange={(e) => update("kind", e.target.value)}>
-            <option value="special">Special event</option><option value="reminder">Reminder</option>
-          </select></label>
           <fieldset className="fk-events-categories">
             <legend>Category</legend>
             {categories.map((category) => (
