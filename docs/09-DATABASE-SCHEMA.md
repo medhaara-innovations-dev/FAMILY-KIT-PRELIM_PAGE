@@ -15,6 +15,7 @@ All keys below are strings. No global or local secondary indexes were listed.
 | FamilyKit-Notes | userId | noteId | Title, content, boolean reminder, `createdAt`, `updatedAt` and `createdDate`. |
 | FamilyKit-Events | userId | eventId | Private event, schedule (`kind: schedule`) and note reminder (`kind: note`) fields, optional `noteId`, optional `reminderTime` and `reminderDays` (days before), `recurrence`, `weekdays` (digits, Sunday = 0), `repeatUntil`, `memberId`/`memberName`, and occurrence overrides and `completedOccurrences` keyed by original date. |
 | FamilyKit-ImportantContacts | userId | contactId | Name, category, role, mobileNumber, optional email and timestamps. The handler also uses transactional state to enforce the Emergency cap. |
+| familykit-mumbai-budget | userId | recordId | Budget expenses, monthly budgets and access settings. See the [Budget service](../backend/FamilyKit-Budget/README.md). |
 | AWSintegration-success | id | — | Needs verification. |
 | Test | id | — | Needs verification. |
 | Type3 | id | — | No tracked application use found. Intended purpose needs verification. |

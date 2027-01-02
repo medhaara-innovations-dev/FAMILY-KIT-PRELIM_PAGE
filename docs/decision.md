@@ -465,3 +465,14 @@ Replaces:
 - **One-tap button** — The browser cannot sign in from an alert, so the button sends a random code to `POST /notifications/snooze`, a route without sign-in. The code went only to that phone, works once, expires with the delivery record after two days, can only snooze that reminder for 10 minutes, and stops working when the phone signs out. Only its hash is stored. The route has its own low request limit.
 - **Storage** — Records in the existing push table under `SNOOZES`, removed automatically two days after the snooze ends. No new tables.
 - **Limits** — Alerts are sent once a minute, so a snooze can end up to a minute late. Web apps on iPhone generally show no buttons on alerts; those users snooze in the app.
+
+## Budget: individual and family expenses
+
+- **Date** — 2027-01-02
+- **Decision** — Budget is a main category in the owner's reference design: Overview, Members and Analysis, adding an expense in steps (type, member, details), a monthly budget, and a list of a month's expenses (Reports) with a CSV download. The purple header and yellow selected tab use the existing colour tokens. The shared bottom navigation stays.
+- **Privacy** — An expense you add under your own name is private. One added under the connected member's name is shared with that member. Family expenses are shared with the connected account unless switched off. Access & Permissions → Budget has the two switches, for past and future expenses. There is no administrator who sees more. A new connection starts from the defaults again.
+- **Members without an account** — Only the person who adds such an expense sees it, unless individual access is on. It reaches the member if their profile is connected later.
+- **Totals** — Calculated from the expenses the person may see, so the two accounts can have different totals. Every screen with totals says so. An expense is either individual or family, so nothing counts twice.
+- **Monthly budget** — Stays until it is changed. Connected accounts that share family expenses use the same one; the latest change applies.
+- **Not shown** — Entered by and Paid by are stored (both the signed-in user) but never sent to the app.
+- **Storage** — A new table, bucket and Lambda. No existing record is changed.

@@ -358,3 +358,20 @@ DELETE /scans/{documentId} accepts an encoded household asset ID to delete the o
 Scanner document details include an owner-only `customFields` array of `{id, title, value}` entries and a `customFieldsRevision` concurrency token. The existing review endpoint accepts optional `customFields` when filing a draft. For saved records, send the full list and the current `customFieldsRevision` to update only the custom fields. Up to 20 fields are supported, with 100 characters per title and 1,000 per value. Replacing the original preserves existing entries and appends any entries added in the replacement review. Custom fields are kept separate from AI extraction and remain private to the document owner.
 
 On 2026-12-06, the scanner custom-fields handler was deployed to `FamilyKit-DocumentScanner` in `ap-southeast-2` as a code-only update to `$LATEST`. AWS reported revision `2049c17a-34dd-4265-8239-868aa9811906` as Active with a Successful update and a matching package hash. The frontend release and authenticated end-to-end verification are pending.
+
+## Budget
+
+JWT-protected routes on the personal API, served by [FamilyKit-Budget](../backend/FamilyKit-Budget/README.md). Amounts are whole paise (`amountPaise`).
+
+| Route | Request | Answer |
+|---|---|---|
+| `GET /budget?month=2026-12&months=6` | Up to 12 months ending at `month` | `{ month, budget: { amountPaise, since } or null, expenses }` with only the expenses the user may see |
+| `POST /budget/expenses` | `expenseType`, `memberId` (individual), `category`, `title`, `amountPaise`, `date`, optional `notes`, `attachment`, `id` (a UUID, so a repeated save adds one expense) | `{ expense }` |
+| `PUT /budget/expenses/{expenseId}` | Same fields. Leaving out `attachment` keeps it, `null` removes it | `{ expense }` |
+| `DELETE /budget/expenses/{expenseId}` | — | `{ deleted }` |
+| `GET /budget/expenses/{expenseId}/attachment` | `shared=1` for an expense entered by the connected account | `{ url, type }`, valid for a minute |
+| `POST /budget/attachments` | `type`: JPEG, PNG, WebP or PDF, up to 10 MB | `{ id, url, fields }` for the upload |
+| `PUT /budget/limit` | `month`, `amountPaise` (0 removes it) | `{ budget }` |
+| `GET /budget/access`, `PUT /budget/access` | `{ individual, family }` | `{ connected, access }` |
+
+An expense has `expenseId`, `date`, `expenseType`, `member` (`id`, `name`), `category`, `title`, `amountPaise`, `notes`, `visibility`, `mine`, `attachment` and `createdAt`. Account IDs, `enteredBy` and `paidBy` are not returned. An expense the user may not see answers 404, like one that does not exist.

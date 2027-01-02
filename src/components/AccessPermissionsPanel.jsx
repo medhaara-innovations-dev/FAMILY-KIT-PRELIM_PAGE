@@ -1,7 +1,7 @@
 import { canonicalCategoryPermissions } from "./documentCategoryLabels.mjs";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound, Pencil, Trash2, ShieldCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Eye, Info, Share2, UserRound, UsersRound, Pencil, Trash2, ShieldCheck, WalletCards } from "lucide-react";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, familyConnection, listSharedDependents, prepareConnectedDocumentProfile } from "../api/familyConnectionsApi.js";
 import { getFamilyMembers } from "../api/familyMembersApi.js";
 import { SELF_PROFILE_ID } from "../api/profilePicturesApi.js";
@@ -39,7 +39,7 @@ const categoryKeys = [...documentSections.map(([name]) => name), "Warranties", "
 const filingId = owner => owner.memberId === CONNECTED_PROFILE_ID ? owner.linkedMemberId : owner.memberId;
 const has = (object, key) => Object.hasOwn(object, key);
 
-function Member({ member }) {
+export function Member({ member }) {
   const age = getBirthDetails(member.dateOfBirth)?.age;
   return <>
     <ProfileAvatar className="fk-access-avatar" name={member.name} memberId={member.memberId}
@@ -54,7 +54,7 @@ function Member({ member }) {
   </>;
 }
 
-function Switch({ label, value, disabled, onClick }) {
+export function Switch({ label, value, disabled, onClick }) {
   return <button type="button" role="checkbox" aria-label={label} aria-checked={value}
     className="fk-access-switch" disabled={disabled} onClick={onClick}><span /></button>;
 }
@@ -363,6 +363,14 @@ export function AccessPermissionsPage() {
               <small>Existing family profiles in your account</small>
             </span>
             <span className="fk-access-profile-count">{count} {count === 1 ? "Profile" : "Profiles"}</span>
+          </button>
+          <button className="fk-access-family" onClick={() => navigate("/access-permissions/budget")}>
+            <span className="fk-access-avatar"><WalletCards size={22} /></span>
+            <span className="fk-access-identity">
+              <strong>Budget</strong>
+              <small>Who can view your expenses</small>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
           </button>
           <section className="fk-access-list fk-access-profile-selection">
             <h2>Existing Family Members in Your Account</h2>

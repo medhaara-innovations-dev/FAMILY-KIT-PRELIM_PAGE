@@ -33,7 +33,7 @@ import {
   Scale,
   UserRoundCheck,
   BadgeCheck,
-  Plane,
+  Plane, WalletCards,
   } from "lucide-react";
 
 import { ImportantContactsIcon, MoneyIcon, NotesIcon, VehiclesIcon } from "./components/ReferenceIcons.jsx";
@@ -128,6 +128,15 @@ export const categories = [
     Icon: ReceiptText,
     background: "#FAF7F0",
     color: "#B89C10",
+  },
+  {
+    // Expenses can be private, so the tile shows no count.
+    name: "Budget",
+    Icon: WalletCards,
+    background: "#EBE6F7",
+    color: "#2D0B84",
+    route: "/budget",
+    tileLabel: "Individual & family",
   },
   {
     name: "Diary",

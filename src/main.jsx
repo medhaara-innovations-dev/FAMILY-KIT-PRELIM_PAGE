@@ -74,6 +74,10 @@ if (launchUrl.searchParams.has("_fk_update")) {
 import PinPassDialog from "./components/PinPassDialog.jsx";
 const CardWalletPage = lazy(() => import("./vault/CardWalletPage.jsx"));
 const PasswordsPage = lazy(() => import("./vault/PasswordsPage.jsx"));
+const BudgetPage = lazy(() => import("./budget/BudgetPage.jsx"));
+const AddExpensePage = lazy(() => import("./budget/AddExpensePage.jsx"));
+const BudgetExpensesPage = lazy(() => import("./budget/BudgetExpensesPage.jsx"));
+const BudgetAccessPage = lazy(() => import("./budget/BudgetAccessPage.jsx"));
 const EmergencyAccessPage = lazy(() => import("./vault/EmergencyAccessPage.jsx"));
 const LegalPage = lazy(() => import("./legal/LegalPage.jsx"));
 const LandingNavPreview = import.meta.env.DEV ? lazy(() => import("./LandingNavPreview.jsx")) : null;
@@ -139,6 +143,10 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />
         <Route path="/my-profile" element={<MyProfile />} />
         <Route path="/access-permissions" element={<AccessPermissionsPage />} />
+        <Route path="/access-permissions/budget" element={<Suspense fallback={null}><BudgetAccessPage /></Suspense>} />
+        <Route path="/budget" element={<Suspense fallback={null}><BudgetPage /></Suspense>} />
+        <Route path="/budget/add" element={<Suspense fallback={null}><AddExpensePage /></Suspense>} />
+        <Route path="/budget/expenses" element={<Suspense fallback={null}><BudgetExpensesPage /></Suspense>} />
         <Route path="/cards" element={<Suspense fallback={null}><CardWalletPage /></Suspense>} />
         <Route path="/passwords" element={<Suspense fallback={null}><PasswordsPage /></Suspense>} />
         <Route path="/emergency-access" element={<Suspense fallback={null}><EmergencyAccessPage /></Suspense>} />
