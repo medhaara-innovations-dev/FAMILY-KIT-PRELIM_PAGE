@@ -461,7 +461,8 @@ export default function CategoriesPage() {
   }, []);
   const connectedMember = useConnectedFamilyMember(true, familyRetry);
   const connectedOwnerId = connectedMember?.memberId;
-  const sharedDocuments = sharedDocumentResults.map((item) => ({
+  // The tile screens count a shared document as soon as it is listed. A section waits for its details (title, owner, type).
+  const sharedDocuments = sharedDocumentResults.filter((item) => !section || !item.detailsPending).map((item) => ({
     ...item,
     memberId: item.sharedSource.memberId === SELF_PROFILE_ID && connectedOwnerId ? connectedOwnerId : item.memberId,
     sharedByName: connectedMember?.name,
@@ -502,18 +503,13 @@ export default function CategoriesPage() {
     return () => controller.abort();
   }, [familyRetry]);
 
-  // Insurance lists a policy under every member it insures, so it needs every shared profile's documents
-  // whichever member is selected (a floater shared from a spouse's account also covers me and our children).
-  const sharedScope = insuranceDocumentsOpen || vehicleDocumentsOpen ? "all-family" : selectedFamily;
+  // Every shared profile's documents load once, whoever is selected: the screens filter them. Loading them per person
+  // emptied the list on each tap, which took that person out of the family strip and started the load again.
   useEffect(() => {
     const controller = new AbortController();
-    const applicable = sharedMembers.filter(({ memberId, isRecipientProfile }) =>
-      sharedScope === "all-family" || sharedScope === `shared:${memberId}` ||
-      (isRecipientProfile && sharedScope === SELF_PROFILE_ID) ||
-      (memberId === SELF_PROFILE_ID && sharedScope === connectedOwnerId));
-    setSharedDocuments([]);
+    const applicable = sharedMembers;
     setSharedDocumentsError("");
-    if (!applicable.length) return;
+    if (!applicable.length) { setSharedDocuments([]); return; }
     Promise.allSettled(applicable.map(async ({ memberId, isRecipientProfile }) => {
       const { documents: permitted } = await dependentProfileAction("open", { memberId }, controller.signal);
       return permitted.map(({ id, fileName, permissions, category, subcategory, duplicateOf }) => ({
@@ -524,12 +520,18 @@ export default function CategoriesPage() {
       if (controller.signal.aborted) return;
       const records = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
       let incomplete = results.some((result) => result.status === "rejected");
+      // Details already loaded stay in use while they are read again.
+      const waiting = ({ sharedSource }) => sharedSource.documentId.startsWith("scan:");
+      setSharedDocuments((previous) => records.map((item) => {
+        const known = previous.find(({ documentId, sharedDetails }) => sharedDetails && documentId === item.documentId);
+        return known ? { ...known, ...item } : { ...item, detailsPending: waiting(item) };
+      }));
       let next = 0;
       async function loadDetails() {
         while (next < records.length && !controller.signal.aborted) {
           const index = next++;
           const item = records[index];
-          if (!item.sharedSource.documentId.startsWith("scan:")) continue;
+          if (!waiting(item)) continue;
           try {
             const { details } = await dependentProfileAction("document", { ...item.sharedSource, action: "details" }, controller.signal);
             records[index] = { ...item, title: details.title || details.extracted?.title || item.title,
@@ -546,7 +548,7 @@ export default function CategoriesPage() {
       if (incomplete) setSharedDocumentsError("Some shared document details could not be loaded.");
     });
     return () => controller.abort();
-  }, [sharedMembers, sharedScope, connectedOwnerId]);
+  }, [sharedMembers]);
 
   useEffect(() => {
     if (documentsOpen) return;
@@ -710,9 +712,10 @@ export default function CategoriesPage() {
     !vehicleTravelTile || group === vehicleTravelTile[0]);
   // Vehicles are listed under the owner named on them, so every family vehicle document is loaded. The Vehicle card on
   // the Vehicle & Travel screen and the Vehicles tile on Categories count vehicles the same way that screen lists them.
+  // Papers of one vehicle are matched by their details, so a shared paper joins once those are loaded.
   const vehicleOverview = vehicleTravelOpen && !vehicleTravelTile;
   const vehicleSource = vehicleDocumentsOpen ? matches || [] : (vehicleOverview || !documentsOpen || !section) && documents
-    ? [...documents, ...sharedDocuments] : null;
+    ? [...documents, ...sharedDocuments.filter((item) => !item.detailsPending)] : null;
   const vehicleInputs = vehicleDocumentsOpen ? visibleVehicleTravelRecords || [] : vehicleSource ? vehicleSource.flatMap((document) => {
     const classification = classifyVehicleTravelDocument(document, documentSection(document));
     return classification?.group === "vehicle" ? [{ document, ...classification }] : [];

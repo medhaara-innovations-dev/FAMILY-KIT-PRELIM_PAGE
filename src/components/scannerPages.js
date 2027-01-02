@@ -85,14 +85,14 @@ export async function photoPage(file, settings) {
   const still = settings.edges ? stillCorners(preview, settings.documentType) : { corners: fullFrame };
   const kind = settings.documentType !== "auto" ? settings.documentType
     : looksLikeCard(still.found ? still.ratio : shapeOf(preview)) ? "card" : "document";
-  return newPage({ file, key: await contentKey(file), kind, preview, corners: still.corners, autoCorners: still.corners }, { ...baseLook, filter: settings.filter, enhance: settings.enhance });
+  return newPage({ file, key: await contentKey(file), kind, preview, corners: still.corners, autoCorners: still.corners }, { ...baseLook, enhance: settings.enhance });
 }
 
 // A page copied from a saved document: already cropped, so it is used whole.
 export async function savedPage(file, key, settings) {
   const preview = await openImage(file, PREVIEW_EDGE);
   return newPage({ file, key, kind: looksLikeCard(shapeOf(preview)) ? "card" : "document", preview, corners: fullFrame,
-    autoCorners: fullFrame }, { ...baseLook, filter: settings.filter, enhance: false });
+    autoCorners: fullFrame }, { ...baseLook, enhance: false });
 }
 
 /**
@@ -133,41 +133,6 @@ export async function readSavedPages(url, { signal, limit }) {
   }
 }
 
-// Each pixel compared with the paper around it, so shadows turn white and the writing stays black.
-function blackAndWhite(data, width, height, brightness, contrast) {
-  const gray = new Float32Array(width * height);
-  const sums = new Float64Array((width + 1) * (height + 1));
-  const stride = width + 1;
-  for (let y = 0; y < height; y++) {
-    let row = 0;
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      gray[i] = data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114;
-      row += gray[i];
-      sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1] + row;
-    }
-  }
-  // Paper is never taken as much darker than the brightest parts, so photos and solid dark areas stay dark.
-  const levels = new Uint32Array(256);
-  for (const value of gray) levels[Math.round(value)]++;
-  let white = 255;
-  for (let seen = levels[255]; white > 0 && seen < gray.length * 0.1; seen += levels[white]) white--;
-  const darkest = white * 0.6;
-  const reach = Math.max(4, Math.round(Math.max(width, height) / 32));
-  const steep = 6 * contrast;
-  for (let y = 0; y < height; y++) {
-    const top = Math.max(0, y - reach), bottom = Math.min(height, y + reach + 1);
-    for (let x = 0; x < width; x++) {
-      const left = Math.max(0, x - reach), right = Math.min(width, x + reach + 1);
-      const around = (sums[bottom * stride + right] - sums[top * stride + right] - sums[bottom * stride + left] + sums[top * stride + left])
-        / ((bottom - top) * (right - left));
-      const i = y * width + x;
-      const value = (gray[i] / Math.max(darkest, around, 1) - 0.8 + brightness / 200) * steep * 255 + 90;
-      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = value;
-    }
-  }
-}
-
 // The cropped page, cleaned up when the page asks for it.
 export function straighten(source, { corners, enhance, kind }) {
   const flat = flatten(source, corners);
@@ -189,18 +154,12 @@ export function renderPage(page, flattened) {
   context.translate(canvas.width / 2, canvas.height / 2);
   context.rotate(page.rotation * Math.PI / 180);
   context.drawImage(flattened, -flattened.width / 2, -flattened.height / 2);
+  if (!page.contrast && !page.brightness) return canvas;
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const { data } = image;
   const contrast = 1 + page.contrast / 100;
-  if (page.filter === "bw") {
-    blackAndWhite(data, canvas.width, canvas.height, page.brightness, contrast);
-    context.putImageData(image, 0, 0);
-    return canvas;
-  }
-  if (page.filter === "color" && !page.contrast && !page.brightness) return canvas;
   for (let i = 0; i < data.length; i += 4) {
-    const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-    for (let p = i; p < i + 3; p++) data[p] = ((page.filter === "gray" ? gray : data[p]) - 128) * contrast + 128 + page.brightness;
+    for (let p = i; p < i + 3; p++) data[p] = (data[p] - 128) * contrast + 128 + page.brightness;
   }
   context.putImageData(image, 0, 0);
   return canvas;

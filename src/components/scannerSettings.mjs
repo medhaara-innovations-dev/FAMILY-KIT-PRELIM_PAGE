@@ -5,14 +5,13 @@
 const KEY = "familykit.scanner.settings";
 
 export const settingChoices = {
-  filter: ["color", "gray", "bw"],
   quality: ["standard", "high"],
   documentType: ["auto", "document", "card"],
   format: ["image", "pdf"],
   flash: ["auto", "on", "off"],
 };
 export const defaultSettings = {
-  autoCapture: true, edges: true, enhance: true, filter: "color", quality: "standard", documentType: "auto", format: "image", flash: "auto",
+  autoCapture: true, edges: true, enhance: true, quality: "standard", documentType: "auto", format: "image", flash: "auto",
 };
 
 export function cleanSettings(saved) {
@@ -32,8 +31,6 @@ export function saveSettings(settings) {
   // Without storage (private window), the choices last until the scanner closes.
   try { localStorage.setItem(KEY, JSON.stringify(cleanSettings(settings))); } catch { /* not kept */ }
 }
-
-export const filterNames = { color: "Colour", gray: "Grayscale", bw: "Black & White" };
 
 // Longest side of a finished page, in px.
 export const qualityEdge = { standard: 2000, high: 3200 };

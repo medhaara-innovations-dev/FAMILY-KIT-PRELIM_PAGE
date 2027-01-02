@@ -6,7 +6,7 @@ import { analyzeFrame, steadyWatch, validCorners } from "./smartScanImage.js";
 test("unknown or damaged saved preferences fall back to the defaults", () => {
   assert.deepEqual(cleanSettings(null), defaultSettings);
   assert.equal(cleanSettings({ enhance: false }).enhance, false);
-  assert.deepEqual(cleanSettings({ autoCapture: "no", filter: "sepia", quality: "high", extra: 1 }), { ...defaultSettings, quality: "high" });
+  assert.deepEqual(cleanSettings({ autoCapture: "no", filter: "gray", quality: "high", extra: 1 }), { ...defaultSettings, quality: "high" });
 });
 
 test("the camera picture fills its box without being stretched", () => {

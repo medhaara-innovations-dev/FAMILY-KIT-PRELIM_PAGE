@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Crop, FileText, Info, RotateCcw, RotateCw, ScanLine, Search, Trash2, X } from "lucide-react";
 import { validCorners, fullFrame } from "./smartScanImage.js";
 import { readSavedPages, renderPage, stillCorners, straighten, within } from "./scannerPages.js";
-import { defaultSettings, filterNames } from "./scannerSettings.mjs";
+import { defaultSettings } from "./scannerSettings.mjs";
 import ScannerHeader from "./ScannerHeader.jsx";
 import useDocuments from "./useDocuments.js";
 import { downloadDocument } from "../api/documentsApi.js";
@@ -12,15 +12,15 @@ import { formatEventDate } from "../eventDates.js";
 // A page as it will be saved, drawn no larger than edge px.
 export function PagePicture({ page, edge = 1200, label }) {
   const ref = useRef(null);
-  const { preview, corners, enhance, kind, brightness, contrast, filter, rotation } = page;
+  const { preview, corners, enhance, kind, brightness, contrast, rotation } = page;
   const flat = useMemo(() => straighten(within(preview, preview.width, preview.height, edge), { corners, enhance, kind }), [preview, corners, enhance, kind, edge]);
   useEffect(() => {
-    const picture = renderPage({ brightness, contrast, filter, rotation }, flat);
+    const picture = renderPage({ brightness, contrast, rotation }, flat);
     const canvas = ref.current;
     canvas.width = picture.width;
     canvas.height = picture.height;
     canvas.getContext("2d").drawImage(picture, 0, 0);
-  }, [flat, brightness, contrast, filter, rotation]);
+  }, [flat, brightness, contrast, rotation]);
   return <canvas ref={ref} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} />;
 }
 
@@ -54,7 +54,6 @@ export function AdjustSheet({ look, pageNumber, onChange, onCrop, onRotate, onRe
       <label>Brightness<input type="range" min="-60" max="60" value={look.brightness} onChange={(event) => onChange({ brightness: Number(event.target.value) })} /></label>
       <label>Contrast<input type="range" min="-40" max="60" value={look.contrast} onChange={(event) => onChange({ contrast: Number(event.target.value) })} /></label>
     </div>
-    <Choices label="Filter" value={look.filter} options={Object.entries(filterNames)} onChange={(filter) => onChange({ filter })} />
     <div className="fk-scan-sheet-end">
       <small>{pageNumber ? "Changes apply to this page only." : "Used for the next pages you capture. Crop and rotate after capturing."}</small>
       <button type="button" onClick={onReset}><RotateCcw size={15} aria-hidden="true" /> Reset</button>
@@ -163,7 +162,6 @@ export function ScannerSettings({ settings, onChange, onBack }) {
       <section><h3>Image Preferences</h3>
         <Switch label="Auto Enhance" hint="Removes shadows, whitens paper and sharpens writing. Stamps, signatures and photos keep their colours."
           checked={settings.enhance} onChange={(enhance) => onChange({ enhance })} />
-        {choose("Default Filter", "filter", Object.entries(filterNames))}
         {choose("Scan Quality", "quality", [["standard", "Standard"], ["high", "High Quality"]], "High Quality keeps small print sharper and makes larger files.")}
       </section>
       <section><h3>Document Preferences</h3>

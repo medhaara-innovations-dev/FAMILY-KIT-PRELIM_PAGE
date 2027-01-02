@@ -8,9 +8,7 @@ import ScannerHeader from "./ScannerHeader.jsx";
 const DARK = 45;
 const flashNames = { auto: "automatic", on: "on", off: "off" };
 const nextFlash = { auto: "on", on: "off", off: "auto" };
-const filterStyles = { color: "", gray: "grayscale(1)", bw: "grayscale(1) contrast(2.2)" };
-const liveLook = ({ brightness, contrast, filter }) =>
-  `${filterStyles[filter]} contrast(${1 + contrast / 100}) brightness(${1 + brightness / 128})`.trim();
+const liveLook = ({ brightness, contrast }) => `contrast(${1 + contrast / 100}) brightness(${1 + brightness / 128})`;
 
 export default function ScannerCamera({ settings, onFlash, kind, onKind, findKind, look, paused, replacing, pageNumber, pageCount,
   onCapture, onClose, onReview, onGallery, onDocuments, onAdjust, onSettings }) {

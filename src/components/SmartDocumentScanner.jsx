@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, EllipsisVertical, FileStack, FileText, IdCard, Image, Maximize, Plus,
+import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, EllipsisVertical, FileStack, Image, Maximize, Plus,
   ScanText, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { compressPhoto, IMAGE_UPLOAD_LIMIT, MAX_DOCUMENT_PAGES, PDF_UPLOAD_LIMIT, photosToPdf } from "./photoCompression.mjs";
 import { baseLook, cameraPage, finishPage, photoPage, savedPage } from "./scannerPages.js";
@@ -156,7 +156,7 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
   const [retaking, setRetaking] = useState(false);
   const [kind, setKind] = useState(settings.documentType === "card" ? "card" : "document");
   const [findKind, setFindKind] = useState(settings.documentType === "auto");
-  const [look, setLook] = useState({ ...baseLook, filter: settings.filter, enhance: settings.enhance });
+  const [look, setLook] = useState({ ...baseLook, enhance: settings.enhance });
   const [working, setWorking] = useState("");
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState(null);
@@ -292,7 +292,6 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
       setFindKind(patch.documentType === "auto");
       if (patch.documentType !== "auto") setKind(patch.documentType);
     }
-    if (patch.filter) setLook((current) => ({ ...current, filter: next.filter }));
     if ("enhance" in patch) setLook((current) => ({ ...current, enhance: next.enhance }));
   }
 
@@ -365,7 +364,6 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
           if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(event.changedTouches[0].clientY - start[1])) step(dx < 0 ? 1 : -1);
         }}>
         <div className="fk-scan-chips">
-          <span>{page.kind === "card" ? <IdCard size={17} aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}{page.kind === "card" ? "ID / Card Scan" : "Document Scan"}</span>
           {page.enhance && <span className="is-good">Auto Enhanced <Check size={15} aria-hidden="true" /></span>}
         </div>
         <div className={`fk-scan-page-picture${page.kind === "card" ? " is-card" : ""}`}><PagePicture page={page} label={`Page ${index + 1}`} /></div>
@@ -403,7 +401,7 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
         onCrop={() => { setSheet(""); setView("crop"); }} onRotate={() => edit({ rotation: (page.rotation + 90) % 360 })}
         onReset={() => edit({ ...page.startLook, rotation: 0, corners: page.autoCorners })} />
       : <AdjustSheet look={look} onChange={(patch) => setLook({ ...look, ...patch })} onClose={() => setSheet("")}
-        onReset={() => setLook({ ...baseLook, filter: settings.filter, enhance: settings.enhance })} />)}
+        onReset={() => setLook({ ...baseLook, enhance: settings.enhance })} />)}
     {sheet === "manage" && <ManagePages pages={pages} selected={index} onClose={() => setSheet("")} onDelete={remove}
       onSelect={(at) => { setSelected(at); setSheet(""); }}
       onMove={(from, to) => change(movePage(pages, from, to), index === from ? to : index === to ? from : index)} />}

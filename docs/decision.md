@@ -521,3 +521,18 @@ Replaces:
 - **Date** — 2027-01-02
 - **Decision** — Aadhaar Card, PAN Card, Bank Accounts, Driving Licence, Passport and Voter Card come first, in that order. The rest follow A to Z: Birth Certificate, Caste Certificate, Income Certificate, Ration Card.
 - **Why** — Owner request.
+
+## Simpler scanner screens
+
+- **Date** — 2027-01-02
+- **Decision** — Scans are always in colour: the Filter choice is gone from Adjustments and Scanner Settings, and a Grayscale or Black & White default saved earlier is ignored. The scanner header shows only the screen title, without the FamilyKit logo and name. The "Document Scan" and "ID / Card Scan" labels are gone from the scanned page; Auto Enhanced stays.
+- **Unchanged** — Crop, Rotate, Auto Enhance, Brightness, Contrast and Reset, the Document or ID / Card choice on the camera, and documents already saved.
+- **Why** — Owner request.
+
+## Shared documents load once for the whole family
+
+- **Date** — 2027-01-02
+- **Decision** — Categories and Documents load every shared profile's documents once. Choosing someone in the family strip only filters them.
+- **Counts** — Category and Documents tiles count shared documents as soon as they are listed, before each one's details are read. Vehicles and Nominees still need the details.
+- **Replaces** — Loading shared documents per selected person, which reloaded without end in Education & Work and removed connected members from the strip there and in Identity & Personal.
+- **Why** — Owner reported that a connected spouse's Education card disappeared and that shared counts came late.
