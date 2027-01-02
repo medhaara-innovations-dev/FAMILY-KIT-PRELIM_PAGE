@@ -19,7 +19,7 @@ function remember(part) {
 
 /** What Need Attention and Coming Up show, on Home and on its View All screen. */
 export default function useHomeSchedule(enabled) {
-  const { documents, error: documentError } = useDocuments(enabled, true);
+  const { documents, error: documentError } = useDocuments(enabled, true, false, true);
   const [dueDocs, setDueDocs] = useState(() => remembered().dueDocs || []);
   const [dueStatus, setDueStatus] = useState("");
   const [events, setEvents] = useState(() => remembered().events || []);
@@ -31,8 +31,10 @@ export default function useHomeSchedule(enabled) {
     if (!enabled || !documents) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const queue = documents.filter(doc => doc.scanStatus === "READY" && !doc.reviewPending);
-    const loaded = [];
+    const saved = documents.filter(doc => doc.scanStatus === "READY" && !doc.reviewPending);
+    // Details normally come with the list; only those the service left out are asked for one by one.
+    const loaded = saved.filter(doc => doc.extracted);
+    const queue = saved.filter(doc => !doc.extracted);
     let failed = false;
     setDueStatus(queue.length && !remembered().dueDocs ? "Checking document due dates…" : "");
     async function load() {

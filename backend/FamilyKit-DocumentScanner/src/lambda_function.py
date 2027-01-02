@@ -223,6 +223,22 @@ EDITABLE_EDUCATION_FIELDS = {"studentName", "fatherName", "rollNumber", "institu
                              "institutionDistrict", "board", "classesAttended", "studyPeriod"}
 
 
+# Lambda replies are limited to 6 MB, and quotes in the body are escaped again.
+DUE_DETAILS_LIMIT = 4_000_000
+
+
+def due_details(item):
+    """The saved details Home needs to find due dates, as GET /scans/{documentId} shows them."""
+    try:
+        # Without the product links, which would read every linked document and are not used for due dates.
+        shown = public({key: value for key, value in item.items() if key != "householdLinks"}, details=True)
+        found = {key: shown[key] for key in ("extracted", "customFields", "customFieldsRevision") if key in shown}
+        return found, len(json.dumps(found))
+    except Exception as exc:  # One unreadable record must not hide the others; the app asks for it on its own.
+        logger.warning("Due details skipped (%s)", type(exc).__name__)
+        return {}, 0
+
+
 def public(item, details=False):
     result = {k: item[k] for k in ("documentId", "memberId", "fileName", "mime", "scanStatus", "createdAt")}
     if details:
@@ -2784,6 +2800,7 @@ def api(event):
         drafts = query.get("drafts") == "1"
         attention = query.get("attention") == "1"
         nominees_only = query.get("nominees") == "1"
+        due, due_size = query.get("due") == "1", 0
         pending = False
         if attention:
             try:
@@ -2811,6 +2828,11 @@ def api(event):
                     elif (not drafts and item.get("scanStatus") == "READY"
                           and (item.get("extracted") or {}).get("documentType") == bank_details_extraction.TYPE):
                         summary["bankSummary"] = bank_details_extraction.list_summary(item, account_groups)
+                    if due and not drafts and item.get("scanStatus") == "READY" and item.get("extracted"):
+                        found, size = due_details(item)
+                        if due_size + size <= DUE_DETAILS_LIMIT:
+                            summary.update(found)
+                            due_size += size
                     items.append(summary)
             if "LastEvaluatedKey" not in page:
                 break

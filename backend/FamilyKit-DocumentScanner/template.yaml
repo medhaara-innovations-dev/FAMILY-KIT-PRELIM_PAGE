@@ -67,8 +67,8 @@ Resources:
         AllowHeaders: [Authorization, Content-Type]
         AllowMethods: [GET, POST, DELETE, OPTIONS]
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 20
-        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 100
+        ThrottlingRateLimit: 50
       Auth:
         DefaultAuthorizer: Cognito
         Authorizers:

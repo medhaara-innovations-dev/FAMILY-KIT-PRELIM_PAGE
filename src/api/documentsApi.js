@@ -1,16 +1,17 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { retryBusy } from "./retryBusy.mjs";
 
 const base = import.meta.env.VITE_DOCUMENTS_API_URL || "https://czguffedj3.execute-api.ap-south-1.amazonaws.com";
 export const OPEN_DOCUMENT_UPLOAD = "familykit:open-document-upload";
 export const DOCUMENT_SAVED = "familykit:document-saved";
 
 async function request(path, { data, signal, method = data ? "POST" : "GET" } = {}) {
-  const result = await authenticatedFetch(`${base}/documents${path}`, {
+  const result = await retryBusy(() => authenticatedFetch(`${base}/documents${path}`, {
     signal,
     method,
     cache: "no-store",
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
-  });
+  }), { signal, readOnly: method === "GET" });
   const payload = await result.json().catch(() => ({}));
   if (!result.ok) throw new Error(payload.message || "Could not access documents. Try again.");
   return payload;

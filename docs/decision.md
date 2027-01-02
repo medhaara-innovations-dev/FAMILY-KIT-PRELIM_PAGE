@@ -449,3 +449,10 @@ Replaces:
 - **Overdue** — Unpaid bills and missed insurance premiums stay in Need Attention for 30 days after the due date, or until marked as paid. The insurance card shows a missed premium first, so it can be marked as paid. Monthly premiums worked out from the policy are usually debited automatically, so they count as missed only once a premium of that policy has been marked as paid. Expired policies, renewals, identity documents and other dated documents are not shown as overdue, because they cannot be marked as paid.
 - **Why** — Owner request: five or more items took too much of Home, and a bill disappeared from Home the day after it was due.
 - **Replaces** — The full list on Home, and Coming Up's link to Events.
+
+## Document details: one request for Home, and waiting when the service is busy
+
+- **Date** — 2027-01-02
+- **Decision** — Home gets the details it needs for due dates with the document list (`GET /scans?due=1`) instead of asking for each document. A request refused by the shared limit is sent again after a pause, and at most four document reads run together, on every screen.
+- **Why** — Owner report: "Some document due dates could not be checked". The document API accepts 10 requests a second (bursts of 20) for all users together; opening Home with many documents went over it, and refused documents were skipped, so a due bill could be missing.
+- **Order** — The app works with and without the updated scanner service; without it, Home asks for the documents one by one.

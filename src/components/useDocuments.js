@@ -3,7 +3,8 @@ import { DOCUMENT_SAVED, listDocuments } from "../api/documentsApi.js";
 
 import { scannerAvailable, scannerRequest } from "../api/documentScannerApi.js";
 
-export default function useDocuments(enabled = true, includeScans = false, pollScans = false) {
+// withDetails: saved scans also carry their details (extracted, customFields), when the service could include them.
+export default function useDocuments(enabled = true, includeScans = false, pollScans = false, withDetails = false) {
   const [state, setState] = useState({ documents: null, error: "" });
   useEffect(() => {
     if (!enabled) return;
@@ -15,7 +16,7 @@ export default function useDocuments(enabled = true, includeScans = false, pollS
       const request = new AbortController();
       controller = request;
       const scannerDocuments = includeScans && scannerAvailable
-        ? scannerRequest("", { signal: request.signal }).then(({ documents }) => documents)
+        ? scannerRequest(withDetails ? "?due=1" : "", { signal: request.signal }).then(({ documents }) => documents)
         : Promise.resolve([]);
       Promise.all([listDocuments(request.signal), scannerDocuments]).then(([originals, scans]) => {
         const documents = [...originals, ...scans];
@@ -35,6 +36,6 @@ export default function useDocuments(enabled = true, includeScans = false, pollS
       controller.abort();
       window.removeEventListener(DOCUMENT_SAVED, refresh);
     };
-  }, [enabled, includeScans, pollScans]);
+  }, [enabled, includeScans, pollScans, withDetails]);
   return state;
 }

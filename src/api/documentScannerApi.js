@@ -1,15 +1,16 @@
 import { authenticatedFetch } from "../auth/sessionManager.js";
+import { retryBusy } from "./retryBusy.mjs";
 
 const base = (import.meta.env.VITE_SCANNER_API_URL || "https://czguffedj3.execute-api.ap-south-1.amazonaws.com").replace(/\/$/, "");
 export const scannerAvailable = Boolean(base);
 
 export async function scannerRequest(path, { data, signal, method = data ? "POST" : "GET" } = {}) {
-  const response = await authenticatedFetch(`${base}/scans${path}`, {
+  const response = await retryBusy(() => authenticatedFetch(`${base}/scans${path}`, {
     signal,
     method,
     cache: "no-store",
     ...(data && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
-  });
+  }), { signal, readOnly: method === "GET" });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(payload.message || "The document scanner is unavailable.");

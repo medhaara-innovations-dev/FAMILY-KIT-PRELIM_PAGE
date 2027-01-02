@@ -234,6 +234,10 @@ Document reconciliation can send expectedDocumentProfileName on a name-only prof
 
 The family tree status uses this endpoint. The Documents screens no longer call it.
 
+`GET /scans?due=1` returns the normal list with `extracted`, `customFields` and `customFieldsRevision` added to each saved (READY, not a draft) document, as in `GET /scans/{documentId}` and with the same masking. Home uses it to find due dates with one request. Details are left out of a document when the reply would become too large or the record cannot be read; the app then requests that document on its own.
+
+The document API refuses requests above its shared limit with 429. `src/api/retryBusy.mjs` sends a refused `/scans` or `/documents` request again up to four times after growing pauses. At most four reads run together, so a list of cards cannot use up the limit by itself.
+
 GET /scans?attention=1 returns attention summaries for the authenticated owner's scanner records, plus a pending flag for scans still processing. Each document appears once with review and expiry reasons when applicable. Pending or stalled review drafts are excluded from saved upload totals. Expiry uses explicit stored validity or expiry dates and a UTC date comparison. DOCUMENT_EXPIRY_ALERT_DAYS accepts 0 through 365 and defaults to 30. Shared-document and ordinary upload responses retain their existing contracts.
 
 Saved Identity & Personal scanner records can include an identitySummary on GET /scans. It contains the extracted type, available holder name, and at most the final four identifier characters. Existing records and list consumers do not require migration.
