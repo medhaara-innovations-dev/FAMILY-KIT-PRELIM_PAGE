@@ -3,6 +3,7 @@
  * one member, and a vehicle's own document list that opens the full-screen viewer.
  */
 import { Bike, Bus, CarFront, CarTaxiFront, ChevronRight, FileText, IdCard, Tractor, Truck } from "lucide-react";
+import SummaryCard from "./SummaryCard.jsx";
 import VehicleDetail from "./VehicleDetail.jsx";
 import { maskedPlate, VEHICLE_CATEGORIES, vehicleCategory } from "./vehicleRecords.mjs";
 import "./InsuranceSummary.css";
@@ -25,26 +26,11 @@ const paperNames = (documents) => [...documents.reduce((names, item) => names.se
 
 export const vehicleLine = (row) => [typeName(row), maskedPlate(row.number)].filter(Boolean).join(" · ");
 
-/** The Family Vehicles Summary: total, owners, and one tile per category that has vehicles (Insurance summary layout). */
-function VehicleSummary({ vehicles, title, subtitle }) {
-  const tiles = VEHICLE_CATEGORIES.map((category) => {
-    const list = vehicles.filter(({ type }) => type === category.type);
-    // Commercial Vehicles: "1 Truck · 2 Tractors" for the subtypes that could be read.
-    const caption = (category.subtypes || []).map(([name, many]) => [name, many, list.filter(({ subtype }) => subtype === name).length])
-      .filter(([, , count]) => count).map(([name, many, count]) => plural(count, name, many).replace(" ", "\u00a0")).join(" · ");
-    return { ...category, count: list.length, caption };
-  }).filter(({ count }) => count);
-  return <section className="fk-ins-overview fk-veh-summary" aria-labelledby="fk-vlist-overview-title">
-    <header className="fk-ins-overview-head">
-      <span><h3 id="fk-vlist-overview-title">{title}</h3><small>{subtitle}</small></span>
-      <b>{plural(vehicles.length, "Vehicle", "Vehicles")}</b>
-    </header>
-    {tiles.length > 0 && <div className="fk-ins-tiles">
-      {tiles.map(({ type, many, count, caption }) => <div key={type} className="fk-ins-tile">
-        <small>{many}</small><strong>{plural(count, "Vehicle", "Vehicles")}</strong>{caption && <em>{caption}</em>}
-      </div>)}
-    </div>}
-  </section>;
+/** The Family Vehicles Summary: total, owners, and one tile per category (Bikes and Cars always). */
+function VehicleSummary({ vehicles, members }) {
+  const tiles = VEHICLE_CATEGORIES.map(({ type, many }) => ({ id: type, label: many, count: vehicles.filter((row) => row.type === type).length, Icon: ICONS[type] }))
+    .filter(({ id, count }) => count || ["Bike", "Car"].includes(id));
+  return <SummaryCard name="Vehicles Summary" members={members} total={vehicles.length} tiles={tiles} />;
 }
 
 /**
@@ -66,9 +52,7 @@ export default function VehicleList({ rows, profiles, accent, member, itemId, on
   const ordered = [...vehicles, ...rows.filter((row) => !isVehicle(row))];
 
   return <div className="fk-vlist-list" style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <VehicleSummary vehicles={vehicles} title={member ? "Vehicles Summary" : "Family Vehicles Summary"}
-      subtitle={member ? vehicles.length ? `Owned by ${nameOf(member)}` : "No vehicles added yet"
-        : owners === 1 ? "1 Family Member owns vehicles" : `${owners} Family Members own vehicles`} />
+    <VehicleSummary vehicles={vehicles} members={member ? Number(vehicles.length > 0) : owners} />
 
     <h3 className="fk-vlist-list-title">Vehicles List</h3>
     {!ordered.length && <p role="status">No vehicle documents added yet.</p>}

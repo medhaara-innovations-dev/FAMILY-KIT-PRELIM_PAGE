@@ -40,6 +40,10 @@
   --fk-primary-hover: #3D2184;
   --fk-primary-pressed: #130438;
   --fk-focus: #B294FF;
+  /* Documents Summary Card (Figma): ribbon end and trim, and its divider lines. */
+  --fk-summary-ribbon-end: #280873;
+  --fk-summary-trim: #EFFE95;
+  --fk-summary-line: #A59BBE;
 }
 
 * { box-sizing:border-box; }

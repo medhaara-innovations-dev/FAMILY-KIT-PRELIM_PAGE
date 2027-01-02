@@ -74,6 +74,7 @@ if (launchUrl.searchParams.has("_fk_update")) {
 import PinPassDialog from "./components/PinPassDialog.jsx";
 const CardWalletPage = lazy(() => import("./vault/CardWalletPage.jsx"));
 const PasswordsPage = lazy(() => import("./vault/PasswordsPage.jsx"));
+const ShareKycPage = lazy(() => import("./ShareKycPage.jsx"));
 const BudgetPage = lazy(() => import("./budget/BudgetPage.jsx"));
 const AddExpensePage = lazy(() => import("./budget/AddExpensePage.jsx"));
 const BudgetExpensesPage = lazy(() => import("./budget/BudgetExpensesPage.jsx"));
@@ -138,6 +139,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/family" element={<FamilyMembersPage />} />
         <Route path="/family/add" element={<AddFamilyMemberPage />} />
         <Route path="/family/profile" element={<FamilyMemberProfile />} />
+        <Route path="/family/share-kyc" element={<Suspense fallback={null}><ShareKycPage /></Suspense>} />
         <Route path="/family/shared" element={<SharedDependentProfile />} />
         <Route path="/family/shared/:memberId" element={<SharedDependentProfile />} />
         <Route path="/family/:memberId" element={<FamilyMemberProfile />} />

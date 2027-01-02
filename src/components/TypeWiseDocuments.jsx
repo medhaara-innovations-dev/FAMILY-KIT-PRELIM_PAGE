@@ -4,7 +4,7 @@
  * same summary with their counts and a card per type; a type opens their thumbnails, with Download / Share; a thumbnail opens
  * the full-screen viewer. Medical Records → Blood Donations has its own screen (BloodDonations.jsx).
  */
-import { Award, ClipboardList, Droplet, FileText, Flame, FlaskConical, Gavel, Handshake, Home, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText,
+import { Award, ClipboardList, ClipboardPlus, Droplet, FileText, Flame, FlaskConical, Gavel, Handshake, HeartPulse, Home, Hospital, IdCard, Mail, Pill, Receipt, ScanLine, ScrollText,
   Smartphone, Stamp, Syringe, Tv, UsersRound, Wifi, Zap } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import BankSummary from "./BankSummary.jsx";
@@ -15,6 +15,7 @@ import { bloodHistoryRows, MEDICAL_ALWAYS, MEDICAL_KINDS, medicalKindOf, medical
 import { OTHER_ALWAYS, OTHER_KINDS, otherKindOf, otherRows } from "./otherRecords.mjs";
 import { BILL_ALWAYS, BILL_KINDS, billKindOf, billRows } from "./billRecords.mjs";
 import { printedDate } from "./typeWiseRecords.mjs";
+import { BodyScanIcon } from "./SummaryCard.jsx";
 import { TypeWiseMemberList, TypeWiseMemberSummary } from "./TypeWiseMember.jsx";
 
 /*
@@ -36,6 +37,9 @@ export const TYPE_WISE_SECTIONS = {
     icons: { prescriptions: Pill, labs: FlaskConical, imaging: ScanLine, discharge: Hospital, vaccination: Syringe, blood: Droplet, other: FileText },
     accents: { prescriptions: "#13A699", labs: "#283DC6", imaging: "#526F8B", discharge: "#C62882", vaccination: "#2D0B84", blood: "#C62882",
       other: "#844B06" },
+    // The summary card's first three types, names and icons (owner's reference).
+    tileOrder: ["labs", "imaging", "prescriptions", "blood", "vaccination", "discharge", "other"],
+    tileLabels: { labs: "Reports" }, tileIcons: { labs: FileText, imaging: BodyScanIcon, prescriptions: ClipboardPlus, other: HeartPulse }, othersIcon: HeartPulse,
   },
   "Other Documents": {
     id: "other", param: "otherType", kinds: OTHER_KINDS, always: OTHER_ALWAYS, kindOf: otherKindOf, rows: otherRows,
@@ -93,7 +97,8 @@ export default function TypeWiseDocuments({ section, rows, profiles, member, kin
       <BankSummary accounts={rows.map((row) => ({ ...row, kind: row.type }))} profiles={profiles} onSelectMember={onSelectMember}
         onSelectKind={(value) => onSelectKind(value)} terms={{
           id: section.id, title: section.title, has: section.has, membersTitle: section.membersTitle,
-          one: "Document", many: "Documents", kinds: order, always: new Set(section.always), label: shortName, accent }} />
+          one: "Document", many: "Documents", kinds: section.tileOrder || order, always: new Set(section.always), label: shortName, accent,
+          icon: FileText, icons: { ...icons, ...section.tileIcons }, tileLabels: section.tileLabels, othersIcon: section.othersIcon }} />
     </div>;
   }
 

@@ -1,8 +1,10 @@
 import { canonicalCategory } from "./documentCategoryLabels.mjs";
 
 export const identitySection = "Identity & Personal";
-export const identityTypes = ["Aadhaar Card", "Birth Certificate", "Caste Certificate", "Driving Licence",
-  "Income Certificate", "EWS Certificate", "PAN Card", "Ration Card", "Voter Card", "Bank Passbook", "Passport", "Bank Accounts"];
+// The order of the Identity & Personal tiles: the six main documents as the owner listed them, then A to Z.
+// Bank Passbook and EWS Certificate have no tile of their own.
+export const identityTypes = ["Aadhaar Card", "PAN Card", "Bank Accounts", "Driving Licence", "Passport", "Voter Card",
+  "Bank Passbook", "Birth Certificate", "Caste Certificate", "EWS Certificate", "Income Certificate", "Ration Card"];
 
 const identityAliases = new Map([
   ["aadhar card", "aadhaar card"], ["aadhar", "aadhaar card"], ["aadhaar", "aadhaar card"],

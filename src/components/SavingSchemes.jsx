@@ -30,7 +30,7 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 const summaryTerms = { id: "scheme", title: "Saving Schemes Summary", has: "saving schemes", membersTitle: "Members with Saving Schemes",
   one: "Scheme", many: "Schemes", kinds: KINDS, always: new Set(["PPF", "EPF", "NPS"]), label: (kind) => kind,
-  accent: "#d6166d" }; // Money → Saving Schemes tile colour
+  icon: PiggyBank, accent: "#d6166d" }; // Money → Saving Schemes tile colour
 
 const memberTerms = {
   one: "Scheme", many: "Schemes", numberLabel: "A/c No", empty: "No saving schemes added yet.", section: "saving",

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ChevronRight, Info, UsersRound } from "lucide-react";
+import { Car, ChevronRight, HeartPulse, Info, ShieldCheck, Umbrella, UsersRound } from "lucide-react";
 import ProfileAvatar from "./ProfileAvatar.jsx";
+import SummaryCard from "./SummaryCard.jsx";
 import { unknownPolicyType } from "./insurancePolicyTypes.mjs";
 import "./InsuranceSummary.css";
 
 const MAIN_TYPES = ["Life Insurance", "Health Insurance", "Vehicle Insurance"];
+const ICONS = { "Life Insurance": Umbrella, "Health Insurance": HeartPulse, "Vehicle Insurance": Car };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const lineLabel = (type) => type === "Vehicle Insurance" ? "Motor Insurance" : type === unknownPolicyType ? "Other Insurance" : type;
 const tileLabel = (type) => lineLabel(type).replace(/\s+Insurance$/i, "");
@@ -27,34 +29,13 @@ export default function InsuranceSummary({ policies, profiles, onSelectMember, o
   const floaters = policies.filter(({ floater }) => floater);
   const covered = profiles.filter(({ id }) => floaters.some(({ members: ids }) => ids.includes(id))).map(({ label }) => label);
 
-  function caption(list, type) {
-    if (!list.length) return "No policy";
-    if (type === "Health Insurance" && list.every(({ floater }) => floater)) return "Family Floater";
-    const count = companies(list);
-    return count ? plural(count, "Company", "Companies") : "";
-  }
-
   return <div className="fk-ins-summary" style={accent ? { "--fk-section-accent": accent } : undefined}>
-    <section className="fk-ins-overview" aria-labelledby="fk-ins-overview-title">
-      <header className="fk-ins-overview-head">
-        <span>
-          <h3 id="fk-ins-overview-title">Family Insurance Summary</h3>
-          <small>{members.length === 1 ? "1 Member has insurance" : `${members.length} Members have insurance`}</small>
-        </span>
-        <b>{plural(policies.length, "Policy", "Policies")}</b>
-      </header>
-      <div className="fk-ins-tiles">
-        {types.map((type) => {
-          const list = byType(policies, type);
-          const content = <><small>{tileLabel(type)}</small><strong>{plural(list.length, "Policy", "Policies")}</strong><em>{caption(list, type)}</em></>;
-          // A line with policies opens its policy list; an empty line stays a plain tile.
-          return list.length && onSelectType
-            ? <button key={type} type="button" className="fk-ins-tile" onClick={() => onSelectType(type)}
-              aria-label={`${lineLabel(type)}: ${plural(list.length, "policy", "policies")}`}>{content}</button>
-            : <div key={type} className="fk-ins-tile">{content}</div>;
-        })}
-      </div>
-    </section>
+    <SummaryCard name="Family Insurance Summary" members={members.length} total={policies.length}
+      tiles={types.map((type) => {
+        const count = byType(policies, type).length;
+        // A line with policies opens its policy list; an empty line stays a plain tile.
+        return { id: type, label: tileLabel(type), count, Icon: ICONS[type] || ShieldCheck, onClick: count && onSelectType ? () => onSelectType(type) : undefined };
+      })} />
 
     <section className="fk-education-records fk-ins-members" aria-labelledby="fk-ins-members-title">
       <h3 id="fk-ins-members-title">Family Members</h3>

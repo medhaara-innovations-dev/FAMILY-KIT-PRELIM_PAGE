@@ -4,8 +4,9 @@
  * saved date, Download / Share and the full-screen viewer, like the Education document lists.
  */
 import { useRef, useState } from "react";
-import { Building2, ChevronRight, FileText, House, Houses, LandPlot, MapPin, Store } from "lucide-react";
+import { Building2, ChevronRight, FileText, House, Houses, LandPlot, MapPin, Sprout, Store } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
+import SummaryCard from "./SummaryCard.jsx";
 import RecordListActions from "./RecordListActions.jsx";
 import { PROPERTY_GROUPS } from "./propertyRecords.mjs";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
@@ -49,23 +50,16 @@ function PropertyDocument({ item, originalUrl, onOpen }) {
   </article>;
 }
 
+const GROUP_ICONS = { residential: House, commercial: Store, agricultural: Sprout, plots: LandPlot, other: Houses };
+
 /**
  * The Property Summary card, like the Insurance and Medical Records summaries: the number of properties for the selected
  * family filter and a tile per group that has properties (Residential, Commercial, Agricultural Land, Open Plots / Land).
  */
-function PropertySummary({ rows, title, subtitle }) {
-  const groups = PROPERTY_GROUPS.map(([id, label]) => [label, rows.filter(({ group }) => group === id).length]).filter(([, count]) => count);
-  return <section className="fk-ins-overview fk-prop-summary" aria-labelledby="fk-plist-overview-title">
-    <header className="fk-ins-overview-head">
-      <span><h3 id="fk-plist-overview-title">{title}</h3><small>{subtitle}</small></span>
-      <b>{plural(rows.length, "Property", "Properties")}</b>
-    </header>
-    {groups.length > 0 && <div className="fk-ins-tiles">
-      {groups.map(([label, count]) => <div key={label} className="fk-ins-tile">
-        <small>{label}</small><strong>{plural(count, "Property", "Properties")}</strong>
-      </div>)}
-    </div>}
-  </section>;
+function PropertySummary({ rows, members }) {
+  const tiles = PROPERTY_GROUPS.map(([id, label]) => ({ id, label, count: rows.filter(({ group }) => group === id).length, Icon: GROUP_ICONS[id] }))
+    .filter(({ id, count }) => count || ["residential", "commercial", "plots"].includes(id));
+  return <SummaryCard name="Properties Summary" members={members} total={rows.length} tiles={tiles} />;
 }
 
 function PropertyDetail({ row, summary, accent, ...viewerActions }) {
@@ -102,9 +96,7 @@ export default function PropertyList({ rows, summaryRows = rows, profiles, accen
   const ownerOf = (row) => row.owner || row.members.map(nameOf).filter(Boolean).join(" & ");
 
   const owners = new Set(summaryRows.flatMap(({ members }) => members)).size;
-  const summary = <PropertySummary rows={summaryRows} title={member ? "Properties Summary" : "Family Properties Summary"}
-    subtitle={member ? summaryRows.length ? `Owned by ${nameOf(member)}` : "No property added yet"
-      : owners === 1 ? "1 Family Member owns properties" : `${owners} Family Members own properties`} />;
+  const summary = <PropertySummary rows={summaryRows} members={member ? Number(summaryRows.length > 0) : owners} />;
 
   if (itemId) {
     const row = rows.find(({ id }) => id === itemId);

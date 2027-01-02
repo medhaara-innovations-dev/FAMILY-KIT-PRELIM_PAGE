@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Laptop, Package, PlugZap, ReceiptText, ShieldCheck, Sofa, WashingMachine } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
 import AssetDetail from "./AssetDetail.jsx";
+import SummaryCard from "./SummaryCard.jsx";
 import { paperKind, PRODUCT_CATEGORIES } from "./productRecords.mjs";
 import "./InsuranceSummary.css";
 import "./ProductList.css";
@@ -130,23 +131,10 @@ export default function ProductList({ rows, profiles, accent, member, itemId, ca
 
   const { invoices, warranties } = paperCounts(rows);
   return <div className="fk-vlist-list" style={style}>
-    <section className="fk-ins-overview fk-iw-summary" aria-labelledby="fk-iw-summary-title">
-      <header className="fk-ins-overview-head">
-        <span><h3 id="fk-iw-summary-title">Invoices &amp; Warranties Summary</h3>
-          <small>{member && !rows.length ? `No products for ${nameOf(member)} yet` : "Product purchase and warranty documents"}</small></span>
-        <b>{plural(rows.length, "Item", "Items")}</b>
-      </header>
-      <div className="fk-iw-totals">
-        <div className="fk-iw-total">
-          <ReceiptText size={30} strokeWidth={1.7} aria-hidden="true" />
-          <span><small>Invoices</small><strong>{invoices}</strong><em>Total Invoices</em></span>
-        </div>
-        <div className="fk-iw-total">
-          <ShieldCheck size={30} strokeWidth={1.7} aria-hidden="true" />
-          <span><small>Warranties</small><strong>{warranties}</strong><em>Total Warranties</em></span>
-        </div>
-      </div>
-    </section>
+    <SummaryCard name="Invoices and Warranties Summary" members={member ? Number(rows.length > 0) : new Set(rows.flatMap(({ members }) => members || [])).size}
+      total={rows.length} totalLabel={rows.length === 1 ? "Product" : "Products"}
+      tiles={[{ id: "invoices", label: "Invoices", count: invoices, Icon: ReceiptText },
+        { id: "warranties", label: "Warranties", count: warranties, Icon: ShieldCheck }]} />
 
     <ProductCategories rows={rows} onCategory={onCategory} />
 

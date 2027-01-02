@@ -482,3 +482,42 @@ Replaces:
 - **Date** — 2027-01-02
 - **Decision** — Budget and Schedules replace Notes and Events in Home's Quick Actions, with the icons and colours of their Categories tiles. Notes and Events stay in Categories with their data, reminders and addresses.
 - **Why** — Owner request.
+
+## Profile card contact row and Share KYC
+
+- **Date** — 2027-01-02
+- **Decision** — The profile card no longer shows the mobile number. A Contact row has View, Copy, WhatsApp and Call. Share KYC sits beside the social links and opens for that member only: choose, review, then the device's own share sheet.
+- **Selection** — Nothing is selected to begin with, and an item that is not saved cannot be chosen. Numbers, mobile and email are masked in the list. Bank statements and deposit receipts are not on the list.
+- **Review** — Lists exactly what will be shared, with blurred pictures that open on a tap and masked account numbers. The files themselves are the saved originals, so they show full numbers, and the screen says so. FamilyKit does not mask them.
+- **PIN** — Documents need the FamilyKit PIN or fingerprint as everywhere else. Bank account details need it too, because the full account number is shared.
+- **Nominees** — Kept apart and loaded only after the user says nominee details were asked for. Only names on that member's own policies, as text, never selected automatically.
+- **Connected accounts** — A document received from another account can be shared only when its owner allowed Share.
+- **Privacy** — No link, portal or stored copy. Files stay in the page's memory and are dropped after sharing or on leaving. Saved documents and profiles are not changed. No backend change.
+- **Limits** — Up to 10 documents at once. Some apps drop the written details when files are attached, so the user can copy them. A browser that cannot share files says so.
+- **Why** — Owner request.
+
+## One Summary Card for every Documents section
+
+- **Date** — 2027-01-02
+- **Decision** — Every Documents section except Identity & Personal uses one Summary Card from the owner's Figma reference. The purple ribbon is the same everywhere; the left edge, pill, diamond and icons take the section colour. Money groups keep their own tile colours.
+- **Tiles** — At most four in a row. With more types, the fourth is Others, which opens the rest below it. Tiles open the same lists as before.
+- **New** — The Money overview, the Vehicle & Travel folders and Travel & Trips had no summary and now have one.
+- **Tokens** — `--fk-summary-ribbon-end`, `--fk-summary-trim`, `--fk-summary-line`.
+- **Replaces** — The earlier Insurance-style summary cards and their styles. Counts are unchanged.
+- **Why** — Owner request.
+
+## Sort button on All Categories
+
+- **Date** — 2027-01-02
+- **Decision** — Categories are listed A to Z by the name shown. A sort button beside All Categories, with the same round icon as Money → Investments, offers A to Z or My order.
+- **My order** — Opens Arrange categories the first time: drag a row by its handle or use the arrows, then Done. Closing without Done changes nothing. Reset to A to Z followed by Done clears it. Changing to A to Z in the menu keeps the order for later.
+- **New categories** — Appear at the end of a person's own order.
+- **Saved** — Per signed-in person, on that phone only. No backend change.
+- **Unchanged** — Documents sections, Home and Access Permissions do not use the order.
+- **Why** — Owner request.
+
+## Order of the Identity & Personal tiles
+
+- **Date** — 2027-01-02
+- **Decision** — Aadhaar Card, PAN Card, Bank Accounts, Driving Licence, Passport and Voter Card come first, in that order. The rest follow A to Z: Birth Certificate, Caste Certificate, Income Certificate, Ration Card.
+- **Why** — Owner request.

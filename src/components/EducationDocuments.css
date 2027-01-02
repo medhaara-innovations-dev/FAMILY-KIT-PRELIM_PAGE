@@ -370,8 +370,7 @@
 .fk-education-records, .fk-education-related { display: grid; gap: 8px; }
 /* Education & Work Summary: the Invoices & Warranties Summary card (ProductList.css); a tile with documents is a button
    that scrolls to its list, which stops below the sticky header. */
-button.fk-iw-total { width: 100%; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-button.fk-iw-total:focus-visible { outline: 2px solid var(--fk-primary); outline-offset: 2px; }
+
 .fk-education-records { scroll-margin-top: 12px; }
 .fk-education-records h3, .fk-education-related h3 { margin: 0; font: 500 15px/1.4 Poppins, sans-serif; }
 /* The accent follows the section's icon colour (--fk-section-accent); Education keeps its green. */
@@ -718,7 +717,6 @@ button.fk-iw-total:focus-visible { outline: 2px solid var(--fk-primary); outline
   .fk-edu-member-top, .fk-edu-footer { margin-inline: -14px; }
   .fk-edu-footer { padding-inline: 14px; }
 }
-
 
 /* Document picker pop-up: every action asks which documents first. */
 .fk-edu-picker.fk-document-dialog {

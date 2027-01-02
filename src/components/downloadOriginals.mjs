@@ -88,7 +88,7 @@ async function fetchFile(entry) {
 }
 
 /** Two documents with the same name in one download get "Name (2).pdf". */
-function uniqueNames(files) {
+export function uniqueNames(files) {
   const seen = new Map();
   return files.map((file) => {
     const count = (seen.get(file.name) || 0) + 1;

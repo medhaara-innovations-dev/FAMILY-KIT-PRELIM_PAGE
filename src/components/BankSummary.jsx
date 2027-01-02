@@ -2,8 +2,9 @@
  * Bank Accounts — family summary (All Family view of Money → Bank Accounts).
  * Same layout as the Insurance summary: a summary card with one tile per account type and a card per member.
  */
-import { ChevronRight } from "lucide-react";
+import { CalendarCheck, CalendarSync, ChevronRight, Landmark, PiggyBank } from "lucide-react";
 import ProfileAvatar from "./ProfileAvatar.jsx";
+import SummaryCard from "./SummaryCard.jsx";
 import "./EducationDocuments.css";
 import "./InsuranceSummary.css";
 
@@ -17,7 +18,8 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 // Wording and types for the summary; other Money groups (e.g. Saving Schemes) pass their own.
 const bankSummaryTerms = { id: "bank", title: "Bank Accounts Summary", has: "bank accounts", membersTitle: "Members with Bank Accounts",
-  one: "Account", many: "Accounts", kinds: KINDS, always: ALWAYS, label, accent: BANK_ACCENT };
+  one: "Account", many: "Accounts", kinds: KINDS, always: ALWAYS, label, accent: BANK_ACCENT,
+  icon: Landmark, icons: { Savings: PiggyBank, "Fixed Deposit": CalendarCheck, "Recurring Deposit": CalendarSync } };
 
 /**
  * accounts: records with kind and memberId (bankAccounts() output), or members for a record several people share;
@@ -39,25 +41,12 @@ export default function BankSummary({ accounts, profiles, onSelectMember, onSele
   return <div className={`fk-ins-summary fk-bank-summary fk-summary--${terms.id}`} style={{ "--fk-section-accent": terms.accent }}>
     <h2 className="fk-cat-grid-heading">Results for All Family<small className="fk-cat-doc-total">{membersText}</small></h2>
 
-    <section className="fk-ins-overview" aria-labelledby={`fk-${terms.id}-overview-title`}>
-      <header className="fk-ins-overview-head">
-        <span>
-          <h3 id={`fk-${terms.id}-overview-title`}>{terms.title}</h3>
-          <small>{members.length === 1 ? `1 Member has ${terms.has}` : `${members.length} Members have ${terms.has}`}</small>
-        </span>
-        <b>{plural(whole(accounts), one, many)}</b>
-      </header>
-      <div className="fk-ins-tiles">
-        {kinds.map((kind) => {
-          const count = accounts.filter((account) => account.kind === kind).length;
-          const content = <><small>{label(kind)}</small><strong>{plural(count, one, many)}</strong></>;
-          return count && onSelectKind
-            ? <button key={kind} type="button" className="fk-ins-tile" onClick={() => onSelectKind(kind)}
-              aria-label={`${label(kind)}: ${plural(count, one.toLowerCase(), many.toLowerCase())}`}>{content}</button>
-            : <div key={kind} className="fk-ins-tile">{content}</div>;
-        })}
-      </div>
-    </section>
+    <SummaryCard name={terms.title} OthersIcon={terms.othersIcon} members={members.length} total={whole(accounts)}
+      tiles={kinds.map((kind) => {
+        const count = accounts.filter((account) => account.kind === kind).length;
+        return { id: kind, label: terms.tileLabels?.[kind] || label(kind), count, Icon: terms.icons?.[kind] || terms.icon,
+          onClick: count && onSelectKind ? () => onSelectKind(kind) : undefined };
+      })} />
 
     <section className="fk-education-records fk-ins-members" aria-labelledby={`fk-${terms.id}-members-title`}>
       <div className="fk-bank-members-head">

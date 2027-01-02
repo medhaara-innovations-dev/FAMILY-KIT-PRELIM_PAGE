@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { returnsBack } from "./components/documentReturn.js";
 import { dependentProfileAction } from "./api/familyConnectionsApi.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
+import { shareKycPath } from "./components/shareKyc.mjs";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
@@ -135,7 +136,7 @@ export default function SharedDependentProfile() {
               <div className="fk-profile-relation-row"><p>{member.relationship}</p></div>
             </div>
             <MobileProfileDetails member={member} />
-            <MobileProfileActions profile={member} mobile={member.mobile} canShare={false}
+            <MobileProfileActions profile={member} mobile={member.mobile} canShare={false} kycPath={shareKycPath(memberId, true)}
               documentTotal={Array.isArray(data.documents) ? new Set(data.documents.map(({ id }) => id)).size : null} />
           </div>
         </section>

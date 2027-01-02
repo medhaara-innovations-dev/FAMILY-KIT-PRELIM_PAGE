@@ -2,8 +2,6 @@
 .fk-vlist-card-text small.fk-vlist-card-location { display: flex; align-items: flex-start; gap: 4px; }
 .fk-vlist-card-location svg { flex: none; margin-top: 2px; color: var(--fk-vehicle-accent, var(--fk-primary)); }
 
-.fk-prop-summary .fk-ins-tile { border-left-color: var(--fk-section-accent, var(--fk-primary)); }
-.fk-prop-summary .fk-ins-tiles { grid-auto-columns: minmax(108px, 1fr); }
 .fk-prop-doc { border-left-color: var(--fk-section-accent, var(--fk-primary)); }
 .fk-prop-doc-text { justify-items: start; gap: 5px; }
 .fk-prop-doc-text strong { font: 600 13px/1.3 Poppins, sans-serif; color: #18151d; overflow-wrap: anywhere; }

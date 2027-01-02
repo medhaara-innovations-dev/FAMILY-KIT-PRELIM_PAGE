@@ -3,10 +3,15 @@
  * All Family opens a summary (a tile per type and a card per member); a member opens their records grouped by type;
  * a record opens its documents in the full-screen viewer, with the saved record under ⋮ → "<Group> Details".
  */
-import { Coins, FolderOpen, HandCoins, ReceiptIndianRupee, TrendingUp } from "lucide-react";
+import { BriefcaseBusiness, Car, ChartLine, ChartPie, Coins, FileCheck, FileText, FolderOpen, Gem, GraduationCap, HandCoins, House, Mail, Medal, Receipt,
+  ReceiptIndianRupee, ScrollText, TrendingUp, UserRound } from "lucide-react";
 import BankSummary from "./BankSummary.jsx";
 import InsuranceMemberPolicies from "./InsuranceMemberPolicies.jsx";
 
+// Summary card icons; a kind without one uses its group's icon.
+const TILE_ICONS = { ETF: ChartLine, "Mutual Funds": ChartPie, Bonds: ScrollText, Stocks: TrendingUp, Gold: Gem, Silver: Medal, Home: House, Vehicle: Car,
+  Education: GraduationCap, "Gold Loan": Gem, Business: BriefcaseBusiness, Personal: UserRound, "Form 16": FileText, "Tax Paid": Receipt,
+  Statements: FileText, Receipts: Receipt, Certificates: FileCheck, Letters: Mail };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const text = (item) => [item.subcategory, item.documentType, item.title, item.fileName].filter(Boolean).join(" ").replace(/[_-]+/g, " ");
 const docKind = (item) => {
@@ -131,7 +136,8 @@ export default function MoneyGroupSummary({ group, records, profiles, member, on
   if (!member) return <div className="bank-records bank-family">
     <BankSummary accounts={rows} profiles={profiles} onSelectMember={onSelectMember} terms={{
       id: config.id, title: `${group} Summary`, has: config.has, membersTitle: `Members with ${group}`, one, many,
-      kinds: order, always: new Set(config.always), label: short, accent: config.accent }} />
+      kinds: order, always: new Set(config.always), label: short, accent: config.accent,
+      icon: Icon, icons: TILE_ICONS }} />
   </div>;
   return <div className="bank-records bank-family" style={{ "--fk-section-accent": config.accent }}>
     <InsuranceMemberPolicies key={member} thumbnailCards thumbnailPage={config.id === "tax" ? "tax" : "blank"} {...viewerActions}

@@ -51,6 +51,7 @@ import { SELF_PROFILE_ID, uploadProfilePicture } from "./api/profilePicturesApi.
 
 import DependentPermissions from "./components/DependentPermissions.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
+import { shareKycPath } from "./components/shareKyc.mjs";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
@@ -761,7 +762,7 @@ export default function FamilyMemberProfile() {
             </div>
             {!editing && <>
               <MobileProfileDetails member={member} />
-              <MobileProfileActions key={memberId} mobile={member.mobile} profile={member} canShare={!isConnectedProfile}
+              <MobileProfileActions key={memberId} mobile={member.mobile} profile={member} canShare={!isConnectedProfile} kycPath={shareKycPath(memberId)}
                 documentTotal={documentCount?.memberId === memberId ? documentCount.total : null} />
             </>}
             </div>

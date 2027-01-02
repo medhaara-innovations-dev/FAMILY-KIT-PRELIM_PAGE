@@ -15,6 +15,7 @@ import {
 import IndianMobileField from "./components/IndianMobileField.jsx";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
+import { shareKycPath } from "./components/shareKyc.mjs";
 import MobileProfileDetails, { MobileProfileActions } from "./components/MobileProfileDetails.jsx";
 import ProfileConnectedDocuments from "./components/ProfileConnectedDocuments.jsx";
 import ProfileFields, { ownerProfileFields } from "./components/ProfileFields.jsx";
@@ -413,7 +414,7 @@ export default function MyProfile() {
             </div>
           </div>
           {!loading && <MobileProfileDetails member={profile} />}
-          {!loading && <MobileProfileActions mobile={profile.mobile} profile={profile} canShare={false} documentTotal={documentCount?.total} />}
+          {!loading && <MobileProfileActions mobile={profile.mobile || contacts.mobile} profile={profile} canShare={false} kycPath={shareKycPath(SELF_PROFILE_ID)} documentTotal={documentCount?.total} />}
         </section> : !profileForm && (
           <>
             <section className="fk-settings-card">

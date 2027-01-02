@@ -1,7 +1,7 @@
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import DocumentScopeActions from "./components/DocumentScopeActions.jsx";
 import { canonicalCategory, documentCategoryLabel } from "./components/documentCategoryLabels.mjs";
-import { MoneyGrid, moneyGroups, moneyGroupOf } from "./components/MoneyGrid.jsx";
+import { MoneyGrid, MoneySummary, moneyGroups, moneyGroupOf } from "./components/MoneyGrid.jsx";
 import { MoneyRecords, MoneySort } from "./components/MoneyRecords.jsx";
 import BankAccounts from "./components/BankAccounts.jsx";
 
@@ -83,7 +83,9 @@ import { classifyVehicleTravelDocument, vehicleTravelFolder } from "./components
 import { documentSection, identitySection, identityType, identityTypes } from "./components/savedDocumentRoute.mjs";
 import { reviewDocumentRows } from "./components/reviewDocumentFields.mjs";
 export { documentSection } from "./components/savedDocumentRoute.mjs";
-import VehicleTravelGroups from "./components/VehicleTravelGroups.jsx";
+import CategorySort from "./components/CategorySort.jsx";
+import { inSavedOrder, readCategorySort, saveCategorySort } from "./components/categoryOrder.mjs";
+import VehicleTravelGroups, { VehicleTravelSummary } from "./components/VehicleTravelGroups.jsx";
 import { deleteDocument, downloadDocument, DOCUMENT_SAVED, OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import { CONNECTED_PROFILE_ID, connectionsEnabled, dependentProfileAction, listDependentProfiles } from "./api/familyConnectionsApi.js";
 import SharedDocumentMutations from "./components/SharedDocumentMutations.jsx";
@@ -100,7 +102,7 @@ import { getFamilyImportantContacts } from "./api/importantContactsApi.js";
 import { getNotes } from "./api/notesApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import { getFamilyKitProfile } from "./auth/authService.js";
-import { getValidAccessToken } from "./auth/sessionManager.js";
+import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
 import "./CategoriesPage.css";
 import emptyDocumentsArt from "./assets/images/first-document-folder.svg";
 import emptyWarrantiesArt from "./assets/images/warranties-empty.png";
@@ -122,6 +124,7 @@ const healthOriginalUrl = async (item) => item.sharedSource
   ? (await dependentProfileAction("document", item.sharedSource)).url
   : item.scanStatus ? downloadScan(item.documentId) : downloadDocument(item.documentId);
 
+// A to Z by the name shown; a test keeps it so.
 export const categories = [
   {
     name: "Bills & Renewals",
@@ -170,19 +173,6 @@ export const categories = [
       new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date())),
   },
   {
-    name: "Money",
-    Icon: MoneyIcon,
-    background: "#EFF0FB",
-    color: "#283DC6",
-  },
-  {
-    name: "Health & Reports",
-    displayLabel: "Medical Records",
-    Icon: HeartPulse,
-    background: "#FAEFF6",
-    color: "#C62882",
-  },
-  {
     name: "Important Contacts",
     Icon: ImportantContactsIcon,
     route: "/important-contacts",
@@ -197,10 +187,30 @@ export const categories = [
     color: "#13A699",
   },
   {
+    name: "Warranties",
+    displayLabel: "Invoice & Warranties",
+    Icon: BadgeCheck,
+    background: "#F9EDF3",
+    color: "#B31351",
+  },
+  {
     name: "Legal",
     Icon: Scale,
     background: "#F5F1ED",
     color: "#844B06",
+  },
+  {
+    name: "Health & Reports",
+    displayLabel: "Medical Records",
+    Icon: HeartPulse,
+    background: "#FAEFF6",
+    color: "#C62882",
+  },
+  {
+    name: "Money",
+    Icon: MoneyIcon,
+    background: "#EFF0FB",
+    color: "#283DC6",
   },
   {
     name: "Nominees",
@@ -256,13 +266,6 @@ export const categories = [
     background: "#eaf0f5",
     color: "#526f8b",
   },
-  {
-    name: "Warranties",
-    displayLabel: "Invoice & Warranties",
-    Icon: BadgeCheck,
-    background: "#F9EDF3",
-    color: "#B31351",
-  },
 ];
 
 export const documentSections = [
@@ -309,7 +312,7 @@ function inDocumentSection(document, name) {
 // KYC asks for Aadhaar, PAN and bank proof together, so the bank proof filed under Money (passbook, cancelled cheque,
 // statement — not deposit receipts) is also listed in Identity & Personal → Bank Accounts. It is the same document.
 const depositPaper = /\b(?:fixed|term|recurring) deposit\b|\b(?:fd|fdr|rd)\b/i;
-function kycBankDocument(document) {
+export function kycBankDocument(document) {
   return documentSection(document) === "Money" && moneyGroupOf(document) === "Bank Accounts" &&
     !depositPaper.test([document.subcategory, document.documentType, document.title, document.fileName].join(" ").replace(/[_-]+/g, " "));
 }
@@ -594,7 +597,9 @@ export default function CategoriesPage() {
   // SEARCH FILTER
   // ==========================================
 
-  const filteredCategories = categories.filter(
+  // A to Z, or this person's own order kept on this phone.
+  const [categorySort, setCategorySort] = useState(() => readCategorySort(getStoredSessionSubject()));
+  const filteredCategories = (categorySort.mode === "mine" ? inSavedOrder(categories, categorySort.order) : categories).filter(
     (category) =>
       (category.displayLabel ?? category.name)
         .toLowerCase()
@@ -1547,7 +1552,7 @@ export default function CategoriesPage() {
             </label>
           )}
 
-          {!vehicleTravelGroupId && !typeWiseScreen && !bloodOpen && !propertyItemId && !productItemId && !productCategoryId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
+          {documentsOpen ? !vehicleTravelGroupId && !typeWiseScreen && !bloodOpen && !propertyItemId && !productItemId && !productCategoryId && !billHistoryOpen && !insuranceOriginalId && !memberOriginalsOpen && !vehicleId && !educationMember && !insuranceMemberOpen && !insuranceLineOpen && !vehicleItemId && !emptyCategoryTitle && !warrantyList && <h2 id="all-categories-heading" className="fk-cat-grid-heading">
             {bankPage || moneyGroup ? null : documentsOpen ? (!recordId && <>{`Results for${typeWise || (vehicleTravelOpen && !vehicleDocumentsOpen) ? ":" : ""} ${selectedLabel}`}
               {matches && insuranceSummaryOpen ? <small className="fk-cat-doc-total">{insuranceMemberCount} {insuranceMemberCount === 1 ? "Member" : "Members"}</small>
                 : matches && vehicleScreen && vehicleDetails ? <small className="fk-cat-doc-total">{vehicleCount} {vehicleCount === 1 ? "Vehicle" : "Vehicles"}</small>
@@ -1559,8 +1564,14 @@ export default function CategoriesPage() {
                 ? healthCardCount === 1 ? "Card" : "Cards" : vehiclesMain || propertyMain
                 ? sectionDocuments.length === 1 ? "Card" : "Cards"
                 : (section ? sectionDocuments : matches).length === 1 ? "document" : "documents"}</small>}
-            </>) : "All Categories"}
-          </h2>}
+            </>) : null}
+          </h2> : <div className="fk-cat-heading-row">
+            <h2 id="all-categories-heading" className="fk-cat-grid-heading">All Categories</h2>
+            <CategorySort categories={categories} sort={categorySort} onChange={(next) => {
+              setCategorySort(next);
+              return saveCategorySort(getStoredSessionSubject(), next);
+            }} />
+          </div>}
         </div>
 
         {/* ==========================================
@@ -1750,14 +1761,16 @@ export default function CategoriesPage() {
                   filter={moneyFilter} select={selectMoneyFilter} label={selectedLabel}
                   open={item => item.reviewPending ? navigate({pathname:"/documents", search:locationSearch}, {state:{resumeDocumentId:item.documentId}})
                     : openSection("Money",item.documentId)}/>
-                : moneyOverview ? <MoneyGrid records={sectionDocuments} cards={visibleWalletCards} profiles={familyFilters} query={query}
+                : moneyOverview ? <>{!mainCategory && !query && sectionDocuments?.length > 0 && <MoneySummary records={sectionDocuments} profiles={visibleFamilyFilters}
+                  accent={categories.find(({ name }) => name === "Money")?.color} onOpen={(group) => { setSearchText(""); setParams(moneyParams({ group })); }} />}
+                <MoneyGrid records={sectionDocuments} cards={visibleWalletCards} profiles={familyFilters} query={query}
                   onOpen={group => {
                     setSearchText("");
                     // Payment cards live in the end-to-end encrypted Card Wallet.
                     // From Documents the wallet opens in the Bank Accounts-style layout; the main Money category keeps its list.
                     if (group === "Cards") navigate("/cards", mainCategory ? undefined : { state: { cardLayout: "summary" } });
                     else setParams(moneyParams({ group }));
-                  }} />
+                  }} /></>
                 : identityOverview ? (
                   <div className="fk-cat-document-groups fk-cat-identity-grid" aria-label="Identity and Personal document types">
                     {identityOverviewTypes.filter((name) => !query || name.toLowerCase().includes(query) ||
@@ -1803,7 +1816,7 @@ export default function CategoriesPage() {
                     {...recordViewerActions} />
                 ) : section?.[0] === "Education & Work" ? (
                   <EducationDocuments key={educationMemberId || selectedFamily}
-                    journey={educationJourney}
+                    journey={educationJourney} accent={categories.find(({ name }) => name === "Education")?.color}
                     selectedMember={educationMemberId} onSelectMember={selectEducationMember}
                     onAllFamily={() => { selectEducationMember(null); setSelectedFamily("all-family"); }}
                     onManage={(item) => canManageDocument(item) && openDocumentProfile(item, true)}
@@ -1849,7 +1862,9 @@ export default function CategoriesPage() {
                           onClick={() => openSection(section[0], item.documentId)}>
                           <span>{item.title || item.fileName}</span><ChevronRight size={17} aria-hidden="true" />
                         </button>} />
-                ) : vehicleTravelOpen && !vehicleTravelTile ? (
+                ) : vehicleTravelOpen && !vehicleTravelTile ? (<>
+                  {!query && vehicleTravelRecords.length > 0 && <VehicleTravelSummary records={vehicleTravelRecords} profiles={visibleFamilyFilters}
+                    accent={categories.find(({ name }) => name === "Vehicles")?.color} />}
                   <div className="fk-cat-vehicle-travel-tiles" aria-label="Vehicle and travel folders">
                     {vehicleTravelTiles.map(([id, title, Icon]) => {
                       const records = vehicleTravelRecords.filter(({ group }) => group === id);
@@ -1867,7 +1882,7 @@ export default function CategoriesPage() {
                       </button>;
                     })}
                   </div>
-                ) : section && !sectionDocuments.length ? (
+                </>) : section && !sectionDocuments.length ? (
                   <div className="fk-cat-doc-empty">
                     <img src={emptyDocumentsArt} alt="" />
                     <p role="status">{selectedType && !query ? "No documents added yet." : "No Results"}</p>
@@ -1881,7 +1896,7 @@ export default function CategoriesPage() {
                     member={selectedFamily === "all-family" ? null : selectedFamily} itemId={vehicleItemId} onOpen={openVehicleItem}
                     {...recordViewerActions} />
                 ) : vehicleTravelTile ? (
-                  <VehicleTravelGroups records={visibleVehicleTravelRecords} mode={vehicleTravelTile[0]} activeId={vehicleTravelGroupId}
+                  <VehicleTravelGroups familyProfiles={visibleFamilyFilters} accent={categories.find(({ name }) => name === "Travel & Trips")?.color} records={visibleVehicleTravelRecords} mode={vehicleTravelTile[0]} activeId={vehicleTravelGroupId}
                     onManage={documentAccessAction}
                     originalId={vehicleTravelOriginalId}
                     profiles={familyFilters} selfName={selfProfile?.yourName} onOpen={openVehicleTravelGroup} originalUrl={healthOriginalUrl}

@@ -4,8 +4,9 @@
  * Everything is computed on the device from the already-decrypted cards: nothing is sent, stored or exported,
  * and only the last four digits are shown. Opening a card goes to the existing card detail (reveal, auto-hide).
  */
-import { ChevronRight, CreditCard } from "lucide-react";
+import { ChevronRight, CreditCard, WalletCards } from "lucide-react";
 import ProfileAvatar from "../components/ProfileAvatar.jsx";
+import SummaryCard from "../components/SummaryCard.jsx";
 import InsuranceMemberPolicies from "../components/InsuranceMemberPolicies.jsx";
 import { ownerOf } from "./familyOwners.js";
 import { cardName, expiryTag } from "./CardFamilyList.jsx";
@@ -81,21 +82,9 @@ export default function CardSummaryList({ entries, owners, member, onMember, onO
     {strip}
     <h2 className="fk-cat-grid-heading">Results for All Family<small className="fk-cat-doc-total">{plural(members.length, "Member", "Members")}</small></h2>
 
-    <section className="fk-ins-overview" aria-labelledby="fk-card-overview-title">
-      <header className="fk-ins-overview-head">
-        <span>
-          <h3 id="fk-card-overview-title">Cards Summary</h3>
-          <small>{members.length === 1 ? "1 Member has cards" : `${members.length} Members have cards`}</small>
-        </span>
-        <b>{plural(entries.length, "Card", "Cards")}</b>
-      </header>
-      <div className="fk-ins-tiles">
-        {types.map((type) => <div key={type} className="fk-ins-tile">
-          <small>{typeLabel(type)}</small>
-          <strong>{plural(entries.filter((entry) => typeOf(entry) === type).length, "Card", "Cards")}</strong>
-        </div>)}
-      </div>
-    </section>
+    <SummaryCard name="Cards Summary" members={members.length} total={entries.length}
+      tiles={types.map((type) => ({ id: type, label: type, count: entries.filter((entry) => typeOf(entry) === type).length,
+        Icon: type === "Debit" ? WalletCards : CreditCard }))} />
 
     <section className="fk-education-records fk-ins-members" aria-labelledby="fk-card-members-title">
       <div className="fk-bank-members-head">

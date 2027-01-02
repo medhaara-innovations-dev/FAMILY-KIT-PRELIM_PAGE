@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { CalendarClock, ChevronRight, FileText } from "lucide-react";
 import { formatEventDate } from "../eventDates.js";
+import SummaryCard from "./SummaryCard.jsx";
 import RecordListActions from "./RecordListActions.jsx";
 import { printedDate } from "./typeWiseRecords.mjs";
 import useDocumentThumbnail from "./useDocumentThumbnail.js";
@@ -33,7 +34,7 @@ export function TypeWiseMemberSummary({ section, rows, member, name, accent, onO
   // A part of a medical bundle (medicalRecords.mjs) counts under its own type but not again in the total.
   const total = mine.filter(({ part }) => !part).length;
   // The same tiles as the family summary, counted for this member.
-  const tiles = KINDS.map(([id]) => id).filter((kind) => section.always.includes(kind) || rows.some(({ type }) => type === kind));
+  const tiles = (section.tileOrder || KINDS.map(([id]) => id)).filter((kind) => section.always.includes(kind) || rows.some(({ type }) => type === kind));
   const opens = (kind) => of(kind).length > 0 || (kind === "blood" && blood?.canAdd);
   const cards = KINDS.map(([id]) => id).filter((kind) => of(kind).length || (kind === "blood" && (blood?.donations || blood?.canAdd)));
 
@@ -52,22 +53,9 @@ export function TypeWiseMemberSummary({ section, rows, member, name, accent, onO
   return <div className={`fk-ins-summary fk-bank-summary fk-summary--${section.id} fk-tw-member`} style={{ "--fk-section-accent": accent }}>
     <h2 className="fk-cat-grid-heading">Results for {name}<small className="fk-cat-doc-total">{plural(total, "Document", "Documents")}</small></h2>
 
-    <section className="fk-ins-overview" aria-labelledby={`fk-${section.id}-member-overview`}>
-      <header className="fk-ins-overview-head">
-        <span><h3 id={`fk-${section.id}-member-overview`}>{section.title}</h3><small>{name}</small></span>
-        <b>{plural(total, "Document", "Documents")}</b>
-      </header>
-      <div className="fk-ins-tiles">
-        {tiles.map((kind) => {
-          const count = of(kind).length;
-          const content = <><small>{shortName(kind)}</small><strong>{plural(count, "Document", "Documents")}</strong></>;
-          return opens(kind)
-            ? <button key={kind} type="button" className="fk-ins-tile" onClick={() => onOpenKind(kind)}
-              aria-label={`${shortName(kind)}: ${plural(count, "document", "documents")}`}>{content}</button>
-            : <div key={kind} className="fk-ins-tile">{content}</div>;
-        })}
-      </div>
-    </section>
+    <SummaryCard name={`${section.title}, ${name}`} OthersIcon={section.othersIcon} members={mine.length ? 1 : 0} total={total}
+      tiles={tiles.map((kind) => ({ id: kind, label: section.tileLabels?.[kind] || shortName(kind), count: of(kind).length,
+        Icon: section.tileIcons?.[kind] || icons[kind], onClick: opens(kind) ? () => onOpenKind(kind) : undefined }))} />
 
     <section className="fk-education-records fk-ins-members" aria-labelledby={`fk-${section.id}-member-types`}>
       <div className="fk-bank-members-head">

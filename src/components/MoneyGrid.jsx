@@ -1,6 +1,7 @@
-import { Layers } from "lucide-react";
+import { Coins, FolderOpen, HandCoins, Landmark, Layers, PiggyBank, ReceiptIndianRupee, TrendingUp } from "lucide-react";
 import { Bank, Cards, Investments, Savings, Loans, Tax, Other } from "./MoneyIcons.jsx";
 import ProfileAvatar from "./ProfileAvatar.jsx";
+import SummaryCard from "./SummaryCard.jsx";
 import { identityType } from "./savedDocumentRoute.mjs";
 import "./MoneyGrid.css";
 
@@ -47,6 +48,21 @@ function Border() {
       </g>)}
     </g>)}
   </svg>;
+}
+
+const SUMMARY_ICONS = { "Bank Accounts": Landmark, Investments: TrendingUp, "Saving Schemes": PiggyBank, "Gold & Assets": Coins, Loans: HandCoins,
+  "Income Tax": ReceiptIndianRupee, "Other Finance": FolderOpen };
+
+/** Summary of every Money document by group (cards are encrypted in the Card Wallet, so they are not counted). */
+export function MoneySummary({ records, profiles, accent, onOpen }) {
+  const unique = [...new Map(records.map(item => [item.documentId, item])).values()];
+  const tiles = ["Bank Accounts", "Investments", "Saving Schemes", ...moneyGroups.map(([name]) => name)]
+    .filter((name, index, all) => name !== "Cards" && all.indexOf(name) === index).map(name => {
+      const count = unique.filter(item => moneyGroupOf(item) === name).length;
+      return { id: name, label: name, count, Icon: SUMMARY_ICONS[name], onClick: count ? () => onOpen(name) : undefined };
+    });
+  return <SummaryCard name="Money Summary" accent={accent} members={profiles.filter(({ id }) => unique.some(({ memberId }) => memberId === id)).length}
+    total={unique.length} tiles={tiles} />;
 }
 
 export function MoneyGrid({ records, cards, profiles, query, onOpen }) {

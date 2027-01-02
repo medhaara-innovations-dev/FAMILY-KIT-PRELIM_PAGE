@@ -27,7 +27,7 @@ function useAccountRecords(items) {
   return [state.key === key ? state.records : {}, records => setState(current => ({ ...current, records }))];
 }
 
-function accountFields(items, records) {
+export function accountFields(items, records) {
   const fields = {};
   for (const item of items) {
     const rows = (records[item.documentId]?.extracted || item.sharedDetails?.extracted)?.details || [];
