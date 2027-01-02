@@ -55,6 +55,22 @@ test("only the creator of a shared schedule is reminded", () => {
   assert.equal(getDueEventReminders([item({ shared: true, kind: "special", recurrence: "none" })], now).length, 1);
 });
 
+test("family is reminded early and at the start of a shared event", () => {
+  const shared = item({ kind: "special", recurrence: "none", startDate: "2027-01-05", endDate: "2027-01-05", startTime: "18:00",
+    reminderTime: "10:00", reminderDays: "3", shared: true, familyEvent: true });
+  const sent = (event, at) => { const now = new Date(at + "+05:30"); return pendingReminders([event], now, now.getTime() - 300000).length; };
+  assert.equal(sent(shared, "2027-01-02T10:00:30"), 1);
+  assert.equal(sent(shared, "2027-01-05T18:00:30"), 1);
+  assert.equal(sent(shared, "2027-01-05T10:00:30"), 0);
+  // A reminder on the day itself stays the creator's own.
+  assert.equal(sent({ ...shared, reminderDays: "" }, "2027-01-05T10:00:30"), 0);
+  assert.equal(sent({ ...shared, reminderDays: "", reminderTime: undefined }, "2027-01-05T18:00:30"), 1);
+  assert.equal(sent({ ...shared, completed: true }, "2027-01-02T10:00:30"), 0);
+  assert.equal(sent({ ...shared, kind: "schedule" }, "2027-01-02T10:00:30"), 0);
+  const both = getDueEventReminders([shared], new Date("2027-01-05T19:00:00+05:30"));
+  assert.equal(new Set(both.map(({ id }) => id)).size, 2);
+});
+
 test("relative reminders round trip, including across midnight", () => {
   assert.deepEqual(scheduleReminder("00:05", "10"), { reminderTime: "23:55", reminderDays: "1" });
   assert.deepEqual(scheduleReminder("09:00", "4320"), { reminderTime: "09:00", reminderDays: "3" });

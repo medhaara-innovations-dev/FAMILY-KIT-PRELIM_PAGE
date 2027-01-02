@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BellRing, ChevronLeft, History, Sparkles } from "lucide-react";
+import { BellRing, ChevronLeft, Eye, History, Sparkles } from "lucide-react";
 import { getStoredSessionSubject } from "./auth/sessionManager.js";
 import { notificationGroups } from "../backend/FamilyKit-Push/reminders.js";
 import { pushSupported, getPushState, enablePush, disablePush, savePushTopics } from "./api/pushApi.js";
@@ -71,6 +71,17 @@ export default function NotificationSettings() {
     });
   }
 
+  const remindersOn = enabled && notificationGroups.reminders.some(topic => selected.includes(topic));
+  function toggleDetails() {
+    run(async () => {
+      const details = !state.details;
+      const result = await savePushTopics(state.subscription, selected, details);
+      if (Boolean(result.details) !== details) throw new Error("This choice could not be saved. Try again later.");
+      setState({ ...state, details });
+      setMessage("Preferences saved.");
+    });
+  }
+
   return <div className="fk-my-profile-page fk-profile-settings-page fk-push">
     <header className="fk-push-header fk-glass-header fk-glass-sticky">
       <button type="button" aria-label="Back to Profile & Settings" onClick={() => goBack(navigate, "/my-profile")}><ChevronLeft size={24} strokeWidth={2.25} className="fk-back-icon" aria-hidden="true" /></button>
@@ -81,6 +92,10 @@ export default function NotificationSettings() {
         {preferences.map(([key, label, description, Icon]) => <Switch key={key} label={label} description={description} Icon={Icon}
           checked={enabled && notificationGroups[key].some(topic => selected.includes(topic))}
           disabled={!state || busy || blocked || !supported} onChange={() => toggleTopic(key)} />)}
+        <Switch label="Show details in alerts" Icon={Eye} checked={remindersOn && state.details === true}
+          description={remindersOn ? "Show each reminder's title, date and time. Anyone who can see this phone's lock screen can read them."
+            : "Turn on Reminders first to use this."}
+          disabled={!remindersOn || busy || blocked} onChange={toggleDetails} />
       </section>
       <section className="fk-push-feedback">
         {!supported ? <p>Use the installed FamilyKit app or a supported browser over HTTPS. On iPhone, add FamilyKit to your Home Screen and open it there.</p>

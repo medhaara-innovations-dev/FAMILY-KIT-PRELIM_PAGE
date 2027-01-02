@@ -403,9 +403,10 @@ Replaces:
 - **Date** — 2027-01-02
 - **Decision** — Schedules is a category beside Events for routines and to-dos (Today, Upcoming and Completed). A schedule can repeat daily, on chosen weekdays or monthly, have a last day, be for a family member, be shared, and be marked done each day. Tasks are one-time schedules, not a separate feature. Reminders are a setting on events and schedules, not a category: events can remind on the day or 1, 2, 3 or 7 days before; schedules at the time, 10 minutes, 1 hour, or 1, 2 or 3 days before. Schedules do not appear on the Events calendar; Home shows only the ones for today. Only the creator of a shared schedule is reminded. The bell hides missed days of repeating schedules.
 - **Why** — Owner request: users need their own schedules and could not be reminded before an event day.
-- **Events changes** — Moving the start keeps the event's length; shared events say "Shared by family"; the Event type choice is removed (existing Reminder-type events keep working); 29 February yearly events fall on 28 February in other years; the Completed filter is now Past and also lists events that are over but were never marked done (repeating ones for the last year). Events also have "Who is it for?". Agreed for later: early reminders for family members on shared events.
+- **Events changes** — Moving the start keeps the event's length; shared events say "Shared by family"; the Event type choice is removed (existing Reminder-type events keep working); 29 February yearly events fall on 28 February in other years; the Completed filter is now Past and also lists events that are over but were never marked done (repeating ones for the last year). Events also have "Who is it for?". Family members are alerted when a shared event starts and, when the creator chose a reminder days before, at that time too. A same-day reminder time stays private to the creator, and shared schedules still remind only the creator.
 - **Storage** — Schedules are records in the existing events table with `kind: schedule`. No new AWS resources.
-- **Not yet done** — Snooze, and an opt-in setting to show titles in phone alerts.
+- **Alert details** — Manage Notifications has "Show details in alerts", off by default and saved for each phone. When on, a reminder alert shows its title, date and time, never notes; scan, sharing, connection and emergency alerts keep their fixed wording. Home shows a one-time tip about it on phones that receive reminders.
+- **Not yet done** — Snooze.
 
 ## Home calendar day summary
 
@@ -419,3 +420,9 @@ Replaces:
 - **Decision** — A note is written, titled and saved on one screen; an untitled note is called by its first line. The AI summary page and wording are removed until the feature exists. A note can have one reminder, be deleted, and be converted to an event or a schedule in a pre-filled form. The note is kept and linked both ways. Deleting a note deletes its reminder but not events or schedules made from it. Notes are listed by last edit. Diary is not a convert target.
 - **Storage** — A note's reminder is a record in the events table with `kind: note` and `noteId`; events and schedules made from a note carry `noteId`. The Notes `reminder` boolean is no longer used. No new AWS resources or permissions.
 - **Replaces** — "Summarise with AI", the AI Extracted Details page, and "Reminder created" shown without a real reminder.
+
+## Home: Need Attention and Coming Up do not overlap
+
+- **Date** — 2027-01-02
+- **Decision** — Need Attention shows items due today and tomorrow. Coming Up shows later items, up to 30 days ahead.
+- **Why** — Owner report: items due tomorrow appeared in both.

@@ -61,11 +61,11 @@ async function keys() {
 const connection = (pk, projection) => get({ pk }, connectionsTable, projection);
 const fingerprint = values => hash(JSON.stringify(values.sort()));
 
-async function snapshot(user, selected, withEvents) {
+async function snapshot(user, selected, withEvents, details) {
   const activity = {};
   const events = [];
   const schedule = "eventId, startDate, endDate, startTime, allDay, recurrence, weekdays, repeatUntil, kind, category, familyEvent, completed, completedOccurrences, exceptions";
-  const reminders = schedule + ", reminderTime, reminderDays";
+  const reminders = schedule + ", reminderTime, reminderDays" + (details ? ", title" : "");
   if (withEvents) events.push(...await records(eventsTable, user, reminders));
   if (selected.includes("updates") && process.env.APP_RELEASE) activity.updates = process.env.APP_RELEASE;
   if (selected.includes("scans") || selected.includes("suggestions")) {
@@ -89,7 +89,7 @@ async function snapshot(user, selected, withEvents) {
       peers.push(peer);
       // The calendar currently exposes one linked family's shared events.
       if (withEvents && peers.length === 1 && selected.includes("family")) {
-        const shared = await records(eventsTable, peer, schedule, true);
+        const shared = await records(eventsTable, peer, reminders, true);
         events.push(...shared.map(e => ({ ...e, shared: true, eventId: "shared-" + e.eventId })));
       }
       if (!selected.includes("sharing")) continue;
@@ -150,14 +150,14 @@ async function api(event) {
   if (event.routeKey !== "POST /notifications/push") return fail(404,"Unknown route.");
   let body;
   try { body = JSON.parse(event.body); } catch { return fail(400,"Invalid request."); }
-  const { action, subscription, topics, endpoint = subscription?.endpoint } = body || {};
+  const { action, subscription, topics, details, endpoint = subscription?.endpoint } = body || {};
   if (action === "status" && !endpoint) return response(200, { enabled: false, publicKey: (await keys()).publicKey });
   if (!validEndpoint(endpoint)) return fail(400,"Unsupported notification service.");
   const key = deviceKey(endpoint);
   const current = await get(key);
   const own = current?.userId === userId;
   if (action === "status") return response(200, {
-    enabled: own, publicKey: (await keys()).publicKey, ...(own && { topics: current.topics })
+    enabled: own, publicKey: (await keys()).publicKey, ...(own && { topics: current.topics, details: current.details === true })
   });
   if (current && !own) return fail(409,"Reconnect this device to enable notifications.");
   if (action === "disable" || action === "pause") {
@@ -169,19 +169,20 @@ async function api(event) {
     return result === "expired" ? fail(410,"Turn notifications on again.") : response(200,{ accepted: true });
   }
   if (action !== "save" || !validSubscription(subscription) || endpoint !== subscription.endpoint ||
-      !validTopics(topics)) return fail(400,"Invalid notification preferences.");
+      !validTopics(topics) || ![undefined, true, false].includes(details)) return fail(400,"Invalid notification preferences.");
   const { p256dh, auth } = subscription.keys;
   const { activity } = await snapshot(userId, topics, false);
-  const Item = { ...key, userId, topics, activity, versionId: crypto.randomUUID(),
+  // Older app versions do not send details, so their saves keep the saved choice.
+  const Item = { ...key, userId, topics, details: details ?? current?.details === true, activity, versionId: crypto.randomUUID(),
     since: current?.since || Date.now(), subscription: { endpoint, keys: { p256dh, auth } } };
   await db.send(new PutCommand({ TableName, Item, ConditionExpression: "attribute_not_exists(pk) OR userId = :user",
     ExpressionAttributeValues: { ":user": userId } }));
-  return response(200, { enabled: true, topics });
+  return response(200, { enabled: true, topics, details: Item.details });
 }
 
 async function processDevice(device, now) {
   if (!device.topics.length) return;
-  const { activity, events } = await snapshot(device.userId, device.topics, true);
+  const { activity, events } = await snapshot(device.userId, device.topics, true, device.details === true);
   const updates = changes(device.activity, activity, device.topics);
   for (const message of [...dueMessages(events, device, now), ...updates]) {
     if (await deliver(device, message) === "expired") return;

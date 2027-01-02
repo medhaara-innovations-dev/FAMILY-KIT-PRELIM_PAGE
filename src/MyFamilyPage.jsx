@@ -26,13 +26,14 @@ import { connectionsEnabled, listSharedDependents } from "./api/familyConnection
 import { getFamilyMembers } from "./api/familyMembersApi.js";
 import { listEventsAndSchedules } from "./api/eventsApi.js";
 import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
-import { calendarHorizon, formatEventDate, isSchedule } from "./eventDates.js";
+import { formatEventDate, isSchedule } from "./eventDates.js";
 import { scannerRequest } from "./api/documentScannerApi.js";
-import { homeSchedule } from "./components/homeSchedule.mjs";
+import { homeSchedule, splitHomeSchedule } from "./components/homeSchedule.mjs";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import FamilyCalendar from "./FamilyCalendar.jsx";
+import AlertDetailsTip from "./components/AlertDetailsTip.jsx";
 
 import { ImportantContactsIcon, NotesIcon } from "./components/ReferenceIcons.jsx";
 import "./MyFamilyPage.css";
@@ -213,10 +214,7 @@ export default function MyFamilyPage() {
   const unreadReminders = getDueEventReminders(calendarEvents, reminderClock)
     .filter(({ id }) => !readReminders.has(id)).length;
   const today = localDate.format(reminderClock);
-  const tomorrow = calendarHorizon(today, 1);
-  const scheduledItems = homeSchedule(calendarEvents, dueDocs, today);
-  const attentionItems = scheduledItems.filter((event) => event.startDate <= tomorrow);
-  const comingUpItems = scheduledItems;
+  const { attention: attentionItems, comingUp: comingUpItems } = splitHomeSchedule(homeSchedule(calendarEvents, dueDocs, today), today);
 
   const openScheduled = (event) => event.route ? navigate(event.route) : navigate(isSchedule(event) ? "/schedules" : "/events", { state: {
     eventDate: event.startDate,
@@ -536,6 +534,8 @@ export default function MyFamilyPage() {
           </section>
         )}
 
+        <AlertDetailsTip />
+
         {/* =========================================
             NEED ATTENTION
            ========================================= */}
@@ -575,7 +575,7 @@ export default function MyFamilyPage() {
                 <CalendarDays size={20} aria-hidden="true" />
                 {upcomingStatus || (
                   <div>
-                    <strong>No upcoming items in the next 30 days.</strong>
+                    <strong>{attentionItems.length ? "Nothing else" : "No upcoming items"} in the next 30 days.</strong>
                   </div>
                 )}
               </div>

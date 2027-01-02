@@ -50,8 +50,12 @@ export function getDueEventReminders(events, now, days = 30, every = false) {
   // A shared schedule is visible to family, but only its creator is reminded.
   const own = events.filter(event => !(event.shared && isSchedule(event)));
   return occurrenceList(own, earliest, calendarHorizon(today, MAX_DAYS_BEFORE))
-    // A shared event exposes its schedule only. Never use the owner's personal alert time.
-    .map(event => event.shared ? { ...event, reminderTime: event.allDay ? "09:00" : event.startTime, reminderDays: "" } : event)
+    // Family is alerted when a shared event starts, and also on the earlier day if its creator chose one.
+    // The creator's own alert time on the day of the event stays private.
+    .flatMap(event => event.shared ? [
+      { ...event, reminderTime: event.allDay ? "09:00" : event.startTime, reminderDays: "" },
+      ...(event.reminderDays ? [event] : []),
+    ] : event)
     .filter(event => !event.completed && event.reminderTime)
     .map(event => ({
       event,

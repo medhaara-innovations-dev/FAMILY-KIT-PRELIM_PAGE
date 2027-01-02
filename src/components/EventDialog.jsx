@@ -78,7 +78,7 @@ export function EventForm({ initial, members = [], onSave, onClose, busy, error,
           </label>
           <small id="fk-family-event-help" className="fk-events-sharing-help">
             {singleOccurrence ? "Change sharing on the full event series."
-              : "Turn on to show this event to securely connected family members."}
+              : "Turn on to show this event to securely connected family members. They are alerted when it starts, and also on the earlier day if you choose a reminder days before."}
           </small>
         </div>
         <button type="button" className="fk-events-secondary" aria-expanded={more} onClick={() => setMore(!more)}>

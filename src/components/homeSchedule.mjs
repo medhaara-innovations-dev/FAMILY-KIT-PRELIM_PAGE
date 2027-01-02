@@ -16,6 +16,12 @@ export function homeSchedule(events, documents, today) {
   return items.sort((a,b) => a.startDate.localeCompare(b.startDate));
 }
 
+// Today and tomorrow need attention; everything later is coming up. An item is never in both.
+export function splitHomeSchedule(items, today) {
+  const tomorrow = calendarHorizon(today, 1);
+  return { attention: items.filter(item => item.startDate <= tomorrow), comingUp: items.filter(item => item.startDate > tomorrow) };
+}
+
 // Unpaid bills, premiums, renewals and expiries from saved documents, unless the calendar already has a reminder for one.
 function dueItems(documents, events, today, inRange) {
   const items = [];

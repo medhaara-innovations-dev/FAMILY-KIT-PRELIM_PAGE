@@ -265,6 +265,12 @@ SHARED_EVENT_FIELDS = (
 SHARED_CONTACT_FIELDS = ("contactId", "name", "category", "role", "customRole", "relation", "mobileNumber", "email", "photo")
 
 
+def early_reminder(item, days):
+    """The reminder family shares: only one set for days before. A reminder on the day itself stays private."""
+    time = item.get("reminderTime")
+    return {"reminderDays": days, "reminderTime": time} if days and time else {"reminderDays": ""}
+
+
 def family_records(route, user):
     family = family_record(user)
     events = route.endswith("/events")
@@ -275,7 +281,7 @@ def family_records(route, user):
     if user not in (first, second):
         return {key: []}
     other = second if user == first else first
-    fields = SHARED_EVENT_FIELDS if events else SHARED_CONTACT_FIELDS
+    fields = SHARED_EVENT_FIELDS + ("reminderDays", "reminderTime") if events else SHARED_CONTACT_FIELDS
     aliases = {f"#field{i}": field for i, field in enumerate(fields)}
     params = {"KeyConditionExpression": Key("userId").eq(other),
               "ProjectionExpression": ", ".join(aliases), "ExpressionAttributeNames": aliases,
@@ -293,11 +299,18 @@ def family_records(route, user):
             if events and item.get("familyEvent") is not True or not events and not item.get("name"):
                 continue
             result = {field: item[field] for field in fields if field in item}
+            if events:
+                # Only the creator is reminded about a shared schedule.
+                private = item.get("kind") == "schedule"
+                days = "" if private else item.get("reminderDays", "")
+                result.pop("reminderTime", None)
+                result.update(early_reminder(item, days))
             if events and isinstance(result.get("exceptions"), dict):
                 occurrence_fields = {"title", "startDate", "endDate", "startTime", "endTime", "allDay",
                                      "kind", "category", "cancelled"}
                 result["exceptions"] = {
-                    date: {field: value for field, value in occurrence.items() if field in occurrence_fields}
+                    date: {**{field: value for field, value in occurrence.items() if field in occurrence_fields},
+                           **early_reminder(occurrence, "" if private else occurrence.get("reminderDays", days))}
                     for date, occurrence in result["exceptions"].items() if isinstance(occurrence, dict)
                 }
             result["shared"] = True

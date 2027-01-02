@@ -1,4 +1,5 @@
-// Never render arbitrary push text or follow a URL supplied in a payload.
+// Never follow a URL supplied in a payload. Text from the payload is shown only for a reminder, and is
+// sent only to a phone whose owner turned on "Show details in alerts"; every other alert uses these words.
 const notices = {
   test: ["Notifications are on for this device.", "settings"],
   connections: ["Your family connections have changed.", "family"],
@@ -13,10 +14,12 @@ self.addEventListener("push", event => {
   let message = {};
   try { message = event.data.json() || {}; } catch { /* generic reminder */ }
   const tag = /^[a-f0-9]{64}$/.test(message.tag) ? message.tag : undefined;
-  const [body, target] = Object.hasOwn(notices, message.topic) ? notices[message.topic]
-    : ["You have a reminder. Open FamilyKit for details.", tag];
+  const known = Object.hasOwn(notices, message.topic);
+  const detailed = !known && tag && typeof message.title === "string" && message.title && typeof message.text === "string";
+  const [body, target] = known ? notices[message.topic]
+    : [detailed ? message.text.slice(0, 120) : "You have a reminder. Open FamilyKit for details.", tag];
   event.waitUntil(Promise.all([
-    self.registration.showNotification("FamilyKit", {
+    self.registration.showNotification(detailed ? message.title.slice(0, 120) : "FamilyKit", {
       body, icon: "/icons/familykit-192.png", tag, data: { target },
     }),
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(windows => {

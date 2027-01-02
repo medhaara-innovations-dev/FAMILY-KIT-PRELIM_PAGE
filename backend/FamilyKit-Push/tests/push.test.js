@@ -5,7 +5,7 @@ import vm from "node:vm";
 import webpush from "web-push";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { getDueEventReminders, topics, notificationGroups } from "../reminders.js";
-import { changes, dueMessages, validEndpoint, validSubscription, validTopics } from "../delivery.js";
+import { changes, dueMessages, reminderDetails, validEndpoint, validSubscription, validTopics } from "../delivery.js";
 import { handler } from "../index.js";
 
 const event = { eventId:"one", title:"Secret task", kind:"reminder", category:"Personal", startDate:"2026-01-31",
@@ -33,6 +33,19 @@ test("completed, cancelled, moved and shared occurrences", () => {
   assert.equal(dueMessages([moved],device,new Date("2026-02-28T04:30:00Z")).length,1);
   assert.equal(dueMessages([{ ...event,shared:true,allDay:true }],device,now)[0].topic,"family");
   assert.deepEqual(dueMessages([{ ...event,shared:true,startTime:"10:00" }],device,now),[]);
+});
+
+test("details are sent only to a phone that asked for them, and never the notes", () => {
+  const item = { ...event, notes:"private", startTime:"18:00" };
+  const [plain] = dueMessages([item],device,now);
+  assert.deepEqual(Object.keys(plain),["topic","tag"]);
+  const [detailed] = dueMessages([item],{...device,details:true},now);
+  assert.deepEqual([detailed.title,detailed.text,detailed.tag],["Secret task","Today, 6:00 PM",plain.tag]);
+  assert(!JSON.stringify(detailed).includes("private"));
+  const text = change => reminderDetails({...item,...change},now).text;
+  assert.equal(text({startDate:"2026-03-01",startTime:"00:05",shared:true}),"Tomorrow, 12:05 AM · Shared by family");
+  assert.equal(text({startDate:"2026-03-03",allDay:true,startTime:""}),"Tue 3 Mar, all day · in 3 days");
+  assert.equal(text({kind:"note"}),"Note reminder");
 });
 
 test("activity starts silently, respects topics and ignores deleted scans", () => {
@@ -72,7 +85,9 @@ test("JWT ownership, subscriptions, encrypted push, deduplication and expired en
     const { Key, Item, ConditionExpression } = command.input;
     if (command.constructor.name === "QueryCommand") return { Items:[...rows.values()].filter(r=>r.pk==="DEVICES") };
     if (Item) {
-      if (rows.has(key(Item)) && ConditionExpression.startsWith("attribute_not_exists")) {
+      const sameOwner = ConditionExpression.includes("OR userId = :user") &&
+        rows.get(key(Item))?.userId === command.input.ExpressionAttributeValues[":user"];
+      if (rows.has(key(Item)) && !sameOwner && ConditionExpression.startsWith("attribute_not_exists")) {
         throw Object.assign(new Error(), {name:"ConditionalCheckFailedException"});
       }
       rows.set(key(Item),Item);
@@ -97,6 +112,14 @@ test("JWT ownership, subscriptions, encrypted push, deduplication and expired en
   assert.equal((await request("bob","save")).statusCode,409);
   assert.equal((await request("bob","disable")).statusCode,409);
   assert.equal((await request("bob","pause")).statusCode,409);
+  const save = extra => handler({ routeKey:"POST /notifications/push", requestContext:{authorizer:{jwt:{claims:{sub:"alice"}}}},
+    body:JSON.stringify({action:"save",subscription,topics:device.topics,...extra}) }).then(r => [r.statusCode, JSON.parse(r.body).details]);
+  assert.deepEqual(await save({}),[200,false]);
+  assert.deepEqual(await save({details:true}),[200,true]);
+  assert.deepEqual(await save({}),[200,true]);
+  assert.equal(JSON.parse((await request("alice","status")).body).details,true);
+  assert.deepEqual(await save({details:false}),[200,false]);
+  assert.equal((await save({details:"yes"}))[0],400);
   assert.deepEqual(JSON.parse((await request("alice","pause")).body), { enabled:false, topics:device.topics });
   assert.equal(JSON.parse((await request("alice","status")).body).enabled,false);
   assert.equal((await request("alice","save")).statusCode,200);
@@ -145,11 +168,11 @@ test("a scheduled retry delivers a due event once, filtered by device", async t 
   assert.deepEqual(attempts, Array(2).fill([phones[0].subscription.endpoint,"tasks"]));
 });
 
-test("worker never uses a supplied title, body or external link", async () => {
+test("worker uses supplied text only for detailed reminders and never an external link", async () => {
   const listeners = {};
-  let notice, url, task;
+  let notice, shown, url, task;
   const self = {location:{origin:"https://example.org"}, addEventListener:(type,fn)=>listeners[type]=fn,
-    registration:{ showNotification:async (title,data)=>{ notice=data; } },
+    registration:{ showNotification:async (title,data)=>{ shown=title; notice=data; } },
     clients:{matchAll:async()=>[],openWindow:async target=>{ url=target; }} };
   vm.runInNewContext(readFileSync(new URL("../../../src/push-worker.js",import.meta.url),"utf8"),{self,URL});
   const waitUntil = promise => {task=promise;};
@@ -159,4 +182,9 @@ test("worker never uses a supplied title, body or external link", async () => {
   listeners.notificationclick({waitUntil,notification:{...notice,close(){}}});
   await task;
   assert.equal(url,"https://example.org/notifications?open=documents");
+  const show = async message => { listeners.push({waitUntil,data:{json:()=>message}}); await task; return [shown,notice.body]; };
+  const tag = "a".repeat(64);
+  assert.deepEqual(await show({topic:"tasks",tag,title:"Medicine",text:"Today, 9:00 AM"}),["Medicine","Today, 9:00 AM"]);
+  assert.deepEqual(await show({topic:"tasks",tag}),["FamilyKit","You have a reminder. Open FamilyKit for details."]);
+  assert.equal((await show({topic:"emergency",tag,title:"Fake",text:"Fake"}))[0],"FamilyKit");
 });

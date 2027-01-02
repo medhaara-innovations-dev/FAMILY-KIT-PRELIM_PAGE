@@ -901,3 +901,12 @@
 @media (min-width: 768px) and (max-width: 1199px) {
   .fk-dash-first-document { grid-column: 1 / -1; }
 }
+
+/* One-time tip about alert details (AlertDetailsTip.jsx) */
+.fk-alert-tip { margin-block: 16px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: 0 4px 12px #32126626; }
+.fk-alert-tip h2 { margin: 0 0 6px; font: 600 15px/1.35 Poppins, sans-serif; }
+.fk-alert-tip p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: #4d485a; }
+.fk-alert-tip div { display: flex; justify-content: flex-end; gap: 8px; }
+.fk-alert-tip button { min-height: 42px; padding: 8px 16px; border: 1px solid #e4dcf5; border-radius: 10px; background: #fff; color: #32108e; font: 700 13px Mulish, sans-serif; cursor: pointer; }
+.fk-alert-tip .is-primary { border-color: #32108e; background: #32108e; color: #fff; }
+.fk-alert-tip button:disabled { opacity: .6; }

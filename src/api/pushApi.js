@@ -20,6 +20,9 @@ export async function pushRequest(action, data, signal) {
 
 function preferenceKey(user) { return "familykit.push.topics." + user; }
 
+// "Show details in alerts", so signing in again on this device restores the same choice.
+function detailsKey(user) { return "familykit.push.details." + user; }
+
 function remembered(user) {
   try {
     const topics = JSON.parse(localStorage.getItem(preferenceKey(user)));
@@ -27,9 +30,11 @@ function remembered(user) {
   } catch { return null; }
 }
 
-function remember(user, topics) {
+function remember(user, topics, details) {
   if (!user || !Array.isArray(topics)) return;
   localStorage.setItem(preferenceKey(user), JSON.stringify(topics));
+  if (details === true) localStorage.setItem(detailsKey(user), "1");
+  else if (details === false) localStorage.removeItem(detailsKey(user));
 }
 
 async function readState() {
@@ -60,7 +65,7 @@ export async function getPushState() {
   const user = getStoredSessionSubject();
   await restorePushOnLogin();
   const state = await readState();
-  if (state.enabled) remember(user, state.topics);
+  if (state.enabled) remember(user, state.topics, state.details);
   return state;
 }
 
@@ -81,8 +86,8 @@ async function subscribe(state, topics, user) {
   });
   try {
     if (!user || getStoredSessionSubject() !== user) throw new Error("Please sign in again.");
-    const result = await pushRequest("save", { subscription, topics });
-    remember(user, result.topics);
+    const result = await pushRequest("save", { subscription, topics, details: localStorage.getItem(detailsKey(user)) === "1" });
+    remember(user, result.topics, result.details);
     return { ...state, ...result, subscription };
   } catch (error) {
     await subscription.unsubscribe().catch(() => {});
@@ -90,10 +95,10 @@ async function subscribe(state, topics, user) {
   }
 }
 
-export async function savePushTopics(subscription, topics) {
+export async function savePushTopics(subscription, topics, details) {
   const user = getStoredSessionSubject();
-  const result = await pushRequest("save", { subscription, topics });
-  remember(user, result.topics);
+  const result = await pushRequest("save", { subscription, topics, details });
+  remember(user, result.topics, result.details);
   return result;
 }
 
@@ -102,6 +107,7 @@ export async function disablePush(subscription) {
   const user = getStoredSessionSubject();
   await pushRequest("disable", { endpoint: subscription.endpoint });
   localStorage.removeItem(preferenceKey(user));
+  localStorage.removeItem(detailsKey(user));
   await subscription.unsubscribe();
 }
 
