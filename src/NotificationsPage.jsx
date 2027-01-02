@@ -1,17 +1,22 @@
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
   ChevronLeft,
   ListFilter,
   CalendarClock,
+  AlarmClock,
   } from "lucide-react";
 
 import { listEventsAndSchedules } from "./api/eventsApi.js";
 import { formatEventDate, isNoteReminder, isSchedule } from "./eventDates.js";
-import { getDueEventReminders, getReadReminderIds, markRemindersRead, useReminderClock } from "./eventReminders.js";
+import { bellReminders, getDueEventReminders, getReadReminderIds, markRemindersRead, snoozeText, useReminderClock } from "./eventReminders.js";
+import useSnoozes from "./components/useSnoozes.js";
+import { SnoozeChoices } from "./components/SnoozeReminder.jsx";
+import { EventDialog } from "./components/EventDialog.jsx";
+import "./EventsCalendarPage.css";
 import "./NotificationsPage.css";
 import { goBack } from "./components/documentReturn.js";
 
@@ -36,6 +41,10 @@ export default function NotificationsPage() {
   const [retry, setRetry] = useState(0);
   const now = useReminderClock();
   const target = new URLSearchParams(window.location.search).get("open");
+  const { snoozes, change } = useSnoozes(hasSession);
+  const [snoozing, setSnoozing] = useState(null);
+  const [snoozeError, setSnoozeError] = useState("");
+  const openedTarget = useRef(null);
   useEffect(() => {
     const refresh = e => { if (e.data?.type === "familykit-push") setRetry(value => value + 1); };
     navigator.serviceWorker?.addEventListener("message", refresh);
@@ -70,23 +79,34 @@ export default function NotificationsPage() {
   }, [hasSession, navigate, retry, target]);
 
   useEffect(() => {
-    if (!/^[0-9a-f]{64}$/.test(target) || !events.length) return;
+    // "snooze-…" comes from More times on an alert: show the choices instead of opening the reminder.
+    const [, more, tag] = /^(snooze-)?([0-9a-f]{64})$/.exec(target || "") || [];
+    if (!tag || !events.length || openedTarget.current === target) return;
     let active = true;
     const encoder = new TextEncoder();
     for (const item of getDueEventReminders(events, new Date(), 30, true)) {
       crypto.subtle.digest("SHA-256", encoder.encode(item.id)).then(bytes => {
         const key = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
-        if (active && key === target) openReminder(item, true);
+        if (!active || key !== tag) return;
+        openedTarget.current = target;
+        if (more) setSnoozing(item);
+        else openReminder(item, true);
       });
     }
     return () => { active = false; };
   }, [events, target]);
 
-  const reminders = getDueEventReminders(events, now);
-  const visible = reminders.filter(({ id }) => tab === "all" || (tab === "unread" && !read.has(id)));
+  const reminders = bellReminders(events, now, snoozes);
+  const isUnread = ({ readId, snoozedUntil }) => !snoozedUntil && !read.has(readId);
+  const visible = reminders.filter((item) => tab === "all" || (tab === "unread" && isUnread(item)));
 
-  function openReminder({ id, event }, replace = false) {
-    setRead(markRemindersRead([id]));
+  function cancelSnooze(id) {
+    setSnoozeError("");
+    change(id).catch((failure) => setSnoozeError(failure.message));
+  }
+
+  function openReminder({ id, readId = id, event }, replace = false) {
+    setRead(markRemindersRead([readId]));
     if (isNoteReminder(event)) {
       navigate(`/notes/record?noteId=${encodeURIComponent(event.noteId)}`, { replace });
       return;
@@ -170,7 +190,7 @@ export default function NotificationsPage() {
 
             <button
               type="button"
-              onClick={() => setRead(markRemindersRead(reminders.map(({ id }) => id)))}
+              onClick={() => setRead(markRemindersRead(reminders.filter(isUnread).map(({ readId }) => readId)))}
             >
               Mark all as read
             </button>
@@ -186,6 +206,8 @@ export default function NotificationsPage() {
           aria-label="Notification cards"
           key={tab}
         >
+          {snoozeError && <p className="fk-notif-empty" role="alert">{snoozeError}</p>}
+
           {/* TODAY NOTIFICATIONS */}
 
           {visible
@@ -194,7 +216,8 @@ export default function NotificationsPage() {
               <NotificationCard
                 key={item.id}
                 item={item}
-                unread={!read.has(item.id)} onOpen={() => openReminder(item)}
+                now={now} unread={isUnread(item)} onOpen={() => openReminder(item)}
+                onSnooze={() => setSnoozing(item)} onCancel={() => cancelSnooze(item.id)}
               />
             ))}
 
@@ -216,7 +239,8 @@ export default function NotificationsPage() {
               <NotificationCard
                 key={item.id}
                 item={item}
-                unread={!read.has(item.id)} onOpen={() => openReminder(item)}
+                now={now} unread={isUnread(item)} onOpen={() => openReminder(item)}
+                onSnooze={() => setSnoozing(item)} onCancel={() => cancelSnooze(item.id)}
               />
             ))}
 
@@ -239,6 +263,16 @@ export default function NotificationsPage() {
           ========================================== */}
 
       <FamilyBottomNav active="home" />
+
+      {snoozing && <EventDialog title="Remind me again" onClose={() => setSnoozing(null)}>
+        <div className="fk-snooze-sheet">
+          <p>{snoozing.event.title}</p>
+          <SnoozeChoices now={now} onChoose={async (choice) => { await change(snoozing.id, choice); setSnoozing(null); }} />
+          <div className="fk-events-dialog-actions">
+            <button type="button" className="fk-events-secondary" onClick={() => setSnoozing(null)}>Close</button>
+          </div>
+        </div>
+      </EventDialog>}
     </div>
   );
 }
@@ -247,17 +281,24 @@ export default function NotificationsPage() {
 // NOTIFICATION CARD
 // =====================================================
 
-function NotificationCard({ item, unread, onOpen }) {
+function NotificationCard({ item, now, unread, onOpen, onSnooze, onCancel }) {
   return (
-    <button type="button" className="fk-notif-card fk-notif-reminder-card" onClick={onOpen}>
-      <span className="fk-notif-card-icon violet"><CalendarClock size={16} aria-hidden="true" /></span>
-      <span className="fk-notif-card-copy">
-        <strong>{item.event.title}</strong>
-        <small>{isSchedule(item.event) ? "Schedule" : isNoteReminder(item.event) ? "Note" : "Event"} {item.event.reminderDays
-          ? <>on {formatEventDate(item.event.startDate)} · reminder {formatEventDate(item.date)}, {item.event.reminderTime} IST</>
-          : <>reminder · {formatEventDate(item.event.startDate)} · {item.event.reminderTime} IST</>}</small>
-      </span>
+    <div className="fk-notif-reminder">
+      <button type="button" className="fk-notif-card fk-notif-reminder-card" onClick={onOpen}>
+        <span className="fk-notif-card-icon violet"><CalendarClock size={16} aria-hidden="true" /></span>
+        <span className="fk-notif-card-copy">
+          <strong>{item.event.title}</strong>
+          <small>{isSchedule(item.event) ? "Schedule" : isNoteReminder(item.event) ? "Note" : "Event"} {item.event.reminderDays
+            ? <>on {formatEventDate(item.event.startDate)} · reminder {formatEventDate(item.date)}, {item.event.reminderTime} IST</>
+            : <>reminder · {formatEventDate(item.event.startDate)} · {item.event.reminderTime} IST</>}</small>
+          {item.snoozedUntil && <small className="fk-notif-snoozed">Snoozed until {snoozeText(item.snoozedUntil, now)}</small>}
+        </span>
+      </button>
+      <button type="button" className="fk-notif-snooze" aria-label={`${item.snoozedUntil ? "Cancel snooze" : "Snooze"}: ${item.event.title}`}
+        onClick={item.snoozedUntil ? onCancel : onSnooze}>
+        {item.snoozedUntil ? "Cancel" : <><AlarmClock size={14} aria-hidden="true" />Snooze</>}
+      </button>
       {unread && <span className="fk-notif-unread-dot" aria-label="Unread" />}
-    </button>
+    </div>
   );
 }

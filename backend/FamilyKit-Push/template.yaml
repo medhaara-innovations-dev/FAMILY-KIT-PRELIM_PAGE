@@ -78,6 +78,23 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${EventsApiId}/*/POST/notifications/push'
+  # The Snooze button on an alert: no sign-in, a single-use code instead. Limit it on the Events API stage
+  # (route settings "POST /notifications/snooze": 5 requests a second, bursts of 20).
+  SnoozePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Push
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${EventsApiId}/*/POST/notifications/snooze'
+  SnoozeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DependsOn: SnoozePermission
+    Properties:
+      ApiId: !Ref EventsApiId
+      RouteKey: POST /notifications/snooze
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${PushIntegration}'
   PushRoute:
     Type: AWS::ApiGatewayV2::Route
     DependsOn: PushPermission

@@ -406,7 +406,7 @@ Replaces:
 - **Events changes** — Moving the start keeps the event's length; shared events say "Shared by family"; the Event type choice is removed (existing Reminder-type events keep working); 29 February yearly events fall on 28 February in other years; the Completed filter is now Past and also lists events that are over but were never marked done (repeating ones for the last year). Events also have "Who is it for?". Family members are alerted when a shared event starts and, when the creator chose a reminder days before, at that time too. A same-day reminder time stays private to the creator, and shared schedules still remind only the creator.
 - **Storage** — Schedules are records in the existing events table with `kind: schedule`. No new AWS resources.
 - **Alert details** — Manage Notifications has "Show details in alerts", off by default and saved for each phone. When on, a reminder alert shows its title, date and time, never notes; scan, sharing, connection and emergency alerts keep their fixed wording. Home shows a one-time tip about it on phones that receive reminders.
-- **Not yet done** — Snooze.
+- **Snooze** — Added later; see Snooze for reminders.
 
 ## Home calendar day summary
 
@@ -456,3 +456,12 @@ Replaces:
 - **Decision** — Home gets the details it needs for due dates with the document list (`GET /scans?due=1`) instead of asking for each document. A request refused by the shared limit is sent again after a pause, and at most four document reads run together, on every screen.
 - **Why** — Owner report: "Some document due dates could not be checked". The document API accepts 10 requests a second (bursts of 20) for all users together; opening Home with many documents went over it, and refused documents were skipped, so a due bill could be missing.
 - **Order** — The app works with and without the updated scanner service; without it, Home asks for the documents one by one.
+
+## Snooze for reminders
+
+- **Date** — 2027-01-02
+- **Decision** — A due reminder of an event, schedule or note can be snoozed for 10 minutes, 1 hour, until this evening (6 PM) or tomorrow (9 AM). It is personal: the event, its date and other people's reminders do not change. The alert has "Snooze 10 min", which works in one tap, and "More times", which opens the choices in FamilyKit. The bell list and the details of a due event or schedule have Snooze too. A snoozed reminder shows until when and Cancel, and is not counted; afterwards it is unread again and alerts on all the person's phones. Completing, deleting or changing the time of the event ends the snooze.
+- **Not covered** — Bills, premiums and documents on Home: they have no alert time, and hiding an overdue bill could cause a missed payment.
+- **One-tap button** — The browser cannot sign in from an alert, so the button sends a random code to `POST /notifications/snooze`, a route without sign-in. The code went only to that phone, works once, expires with the delivery record after two days, can only snooze that reminder for 10 minutes, and stops working when the phone signs out. Only its hash is stored. The route has its own low request limit.
+- **Storage** — Records in the existing push table under `SNOOZES`, removed automatically two days after the snooze ends. No new tables.
+- **Limits** — Alerts are sent once a minute, so a snooze can end up to a minute late. Web apps on iPhone generally show no buttons on alerts; those users snooze in the app.

@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import webpush from "web-push";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { hash, validEndpoint, validSubscription, validTopics, dueMessages, changes } from "./delivery.js";
+import { hash, validEndpoint, validSubscription, validTopics, validReminderId, dueMessages, changes } from "./delivery.js";
+import { snoozeUntil } from "./reminders.js";
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TableName = process.env.PUSH_TABLE;
@@ -117,11 +119,59 @@ const guard = device => ({
   ExpressionAttributeValues: { ":user": device.userId, ":v": device.versionId }
 });
 
-async function deliver(device, message) {
-  const time = Date.now();
-  const Key = { pk: "DELIVERY#" + device.sk, sk: message.tag };
+// Snoozes of all users are under one key, so each scheduled run reads them with one query.
+const snoozeKey = (userId, id) => ({ pk: "SNOOZES", sk: userId + "#" + hash(id) });
+
+async function saveSnooze(userId, id, until) {
+  await db.send(new PutCommand({ TableName, Item: { ...snoozeKey(userId, id), userId, id, until,
+    expiresAt: Math.floor(until / 1000) + 172800 } }));
+}
+
+async function userSnoozes(userId) {
+  const rows = [];
+  let ExclusiveStartKey;
+  do {
+    const page = await db.send(new QueryCommand({ TableName, ConsistentRead: true, ExclusiveStartKey,
+      KeyConditionExpression: "pk = :key AND begins_with(sk, :user)",
+      ExpressionAttributeValues: { ":key": "SNOOZES", ":user": userId + "#" } }));
+    rows.push(...page.Items);
+    ExclusiveStartKey = page.LastEvaluatedKey;
+  } while (ExclusiveStartKey);
+  return rows.map(({ id, until }) => ({ id, until }));
+}
+
+// The button on an alert works without signing in. Its code was sent only to that phone, works once, and can only
+// snooze the one reminder it came with. Only a hash of it is stored.
+async function snoozeFromAlert(event) {
+  let code;
+  try { code = JSON.parse(event.body).code; } catch { /* answered below */ }
+  const [, device, delivery, secret] = /^([a-f0-9]{64})\.([a-f0-9]{64})\.([\w-]{43})$/.exec(typeof code === "string" ? code : "") || [];
+  if (!secret) return fail(400,"Invalid request.");
+  const used = () => fail(410,"This alert can no longer be snoozed.");
+  let sent;
   try {
-    await db.send(new PutCommand({ TableName, Item: { ...Key, expiresAt: Math.floor(time / 1000) + 172800 },
+    sent = (await db.send(new UpdateCommand({ TableName, Key: { pk: "DELIVERY#" + device, sk: delivery },
+      UpdateExpression: "REMOVE snoozeCode", ConditionExpression: "snoozeCode = :code AND expiresAt > :now",
+      ExpressionAttributeValues: { ":code": hash(secret), ":now": Math.floor(Date.now() / 1000) }, ReturnValues: "ALL_OLD" }))).Attributes;
+  } catch (error) {
+    if (conflict(error)) return used();
+    throw error;
+  }
+  // Signing out or turning alerts off removes the phone, and with it this button.
+  if ((await get({ pk: "DEVICES", sk: device }))?.userId !== sent.userId) return used();
+  const until = snoozeUntil("10m", new Date());
+  await saveSnooze(sent.userId, sent.reminder, until);
+  return response(200, { until });
+}
+
+async function deliver(device, { id, once, ...message }) {
+  const time = Date.now();
+  const Key = { pk: "DELIVERY#" + device.sk, sk: once || message.tag };
+  const secret = id && randomBytes(32).toString("base64url");
+  if (secret) message.snooze = [device.sk, Key.sk, secret].join(".");
+  try {
+    await db.send(new PutCommand({ TableName, Item: { ...Key, expiresAt: Math.floor(time / 1000) + 172800,
+      ...(secret && { userId: device.userId, reminder: id, snoozeCode: hash(secret) }) },
       ConditionExpression: "attribute_not_exists(pk) OR expiresAt < :now",
       ExpressionAttributeValues: { ":now": Math.floor(time / 1000) } }));
   } catch (error) {
@@ -151,6 +201,15 @@ async function api(event) {
   let body;
   try { body = JSON.parse(event.body); } catch { return fail(400,"Invalid request."); }
   const { action, subscription, topics, details, endpoint = subscription?.endpoint } = body || {};
+  if (action === "snoozes") return response(200, { snoozes: await userSnoozes(userId) });
+  if (action === "snooze" || action === "unsnooze") {
+    if (!validReminderId(body.id)) return fail(400,"Invalid reminder.");
+    const until = action === "snooze" && snoozeUntil(body.choice, new Date());
+    if (until === null) return fail(400,"Choose another time.");
+    if (until) await saveSnooze(userId, body.id, until);
+    else await db.send(new DeleteCommand({ TableName, Key: snoozeKey(userId, body.id) }));
+    return response(200, { snoozes: await userSnoozes(userId) });
+  }
   if (action === "status" && !endpoint) return response(200, { enabled: false, publicKey: (await keys()).publicKey });
   if (!validEndpoint(endpoint)) return fail(400,"Unsupported notification service.");
   const key = deviceKey(endpoint);
@@ -180,11 +239,11 @@ async function api(event) {
   return response(200, { enabled: true, topics, details: Item.details });
 }
 
-async function processDevice(device, now) {
+async function processDevice(device, now, snoozes) {
   if (!device.topics.length) return;
   const { activity, events } = await snapshot(device.userId, device.topics, true, device.details === true);
   const updates = changes(device.activity, activity, device.topics);
-  for (const message of [...dueMessages(events, device, now), ...updates]) {
+  for (const message of [...dueMessages(events, device, now, snoozes), ...updates]) {
     if (await deliver(device, message) === "expired") return;
   }
   if (JSON.stringify(device.activity) !== JSON.stringify(activity)) {
@@ -198,9 +257,12 @@ export async function handler(event) {
   if (event.source === "familykit.scheduler" && !event.requestContext) {
     const now = new Date();
     let failed = 0;
+    const snoozes = {};
+    for await (const page of pages(TableName, "pk", "SNOOZES"))
+      for (const { userId, id, until } of page) (snoozes[userId] ||= []).push({ id, until });
     for await (const page of pages(TableName, "pk", "DEVICES")) {
       for (let i = 0; i < page.length; i += 10) {
-        const results = await Promise.allSettled(page.slice(i,i+10).map(device => processDevice(device,now)));
+        const results = await Promise.allSettled(page.slice(i,i+10).map(device => processDevice(device,now,snoozes[device.userId])));
         failed += results.filter(r => r.status === "rejected" && !conflict(r.reason)).length;
       }
     }
@@ -217,7 +279,7 @@ export async function handler(event) {
         .map(device => deliver(device, { topic: "emergency", tag })));
     return;
   }
-  try { return await api(event); }
+  try { return await (event.routeKey === "POST /notifications/snooze" ? snoozeFromAlert(event) : api(event)); }
   catch (error) {
     if (conflict(error)) return fail(409,"Settings changed. Refresh and try again.");
     return fail(503,"Notifications are temporarily unavailable. Try again.");

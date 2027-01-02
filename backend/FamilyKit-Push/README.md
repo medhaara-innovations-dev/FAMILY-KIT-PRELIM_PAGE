@@ -18,6 +18,7 @@ Sign-out pauses delivery by removing the subscription. The browser remembers the
 
 - An unauthenticated POST must fail. An authenticated status request without a subscription returns only the public key and disabled state.
 - In Profile & Settings → Manage Notifications, opt in on a dedicated test device. Request a test. Set a reminder a few minutes ahead in IST, close the app, check the phone shade and open it. Confirm authentication and that the correct occurrence opens. Check the bell with phone alerts off.
+- Tap Snooze 10 min on an alert with the app closed and check that it returns once. Tap More times while signed out and check that the choices open after sign-in. Check that a used or invalid code gets 410 or 400 from `POST /notifications/snooze`.
 - Repeat with a muted topic, a second device, a completed task and a changed event time. Check shared events with separate accounts. A reminder set days before an event also alerts the connected account; same-day reminder times and notes must never appear there. Exercise sign-out, revoked permission and expired subscriptions.
 - Check sharing, connection and scanner changes after enrollment. These are generic activity alerts. The bell lists calendar reminders. A scan does not automatically create a dated reminder. A Notes reminder requires saving the calendar event.
 

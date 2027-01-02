@@ -23,11 +23,12 @@ import { getFamilyKitProfile } from "./auth/authService.js";
 import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
 import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
-import { getDueEventReminders, getReadReminderIds } from "./eventReminders.js";
+import { bellReminders, getReadReminderIds } from "./eventReminders.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
 import FamilyCalendar from "./FamilyCalendar.jsx";
+import useSnoozes from "./components/useSnoozes.js";
 import AlertDetailsTip from "./components/AlertDetailsTip.jsx";
 
 import { ImportantContactsIcon, NotesIcon } from "./components/ReferenceIcons.jsx";
@@ -149,8 +150,9 @@ export default function MyFamilyPage() {
   const [profileError, setProfileError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const readReminders = getReadReminderIds();
-  const unreadReminders = getDueEventReminders(calendarEvents, reminderClock)
-    .filter(({ id }) => !readReminders.has(id)).length;
+  const { snoozes } = useSnoozes(hasSession);
+  const unreadReminders = bellReminders(calendarEvents, reminderClock, snoozes)
+    .filter(({ readId, snoozedUntil }) => !snoozedUntil && !readReminders.has(readId)).length;
   const openScheduled = (item) => openHomeItem(navigate, item);
 
   const connectedMember = useConnectedFamilyMember(hasSession);

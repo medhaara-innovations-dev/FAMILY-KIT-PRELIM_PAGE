@@ -76,3 +76,49 @@ export function pendingReminders(events, now, since) {
     return at >= since && at <= now.getTime();
   });
 }
+
+// Snooze: "remind me again later". It belongs to one person and never changes the event.
+export const snoozeChoices = { "10m": "10 minutes", "1h": "1 hour", evening: "This evening, 6 PM", tomorrow: "Tomorrow, 9 AM" };
+
+const IST = 330 * 60000;
+const istDate = value => new Date(value + IST).toISOString().slice(0, 10);
+
+/** When a snooze chosen now ends, in milliseconds, or null when the choice is not possible (this evening after 6 PM). */
+export function snoozeUntil(choice, now) {
+  const at = now.getTime();
+  if (choice === "10m") return at + 10 * 60000;
+  if (choice === "1h") return at + 60 * 60000;
+  if (choice === "tomorrow") return Date.parse(calendarHorizon(istDate(at), 1) + "T09:00:00+05:30");
+  const evening = Date.parse(istDate(at) + "T18:00:00+05:30");
+  return choice === "evening" && evening > at ? evening : null;
+}
+
+export function snoozeText(until, now) {
+  const [hour, minute] = new Date(until + IST).toISOString().slice(11, 16).split(":");
+  const time = `${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
+  return istDate(until) === istDate(now.getTime()) ? time : `tomorrow, ${time}`;
+}
+
+// A reminder at most 30 days old can be snoozed until tomorrow. One that was completed, deleted or given another
+// time is no longer found under its id, which also ends its snooze.
+const snoozable = (events, now) => getDueEventReminders(events, now, 32, true);
+
+/** The bell's reminders with their snoozes ({ id, until }). After a snooze the reminder is new again, so its read mark changes. */
+export function bellReminders(events, now, snoozes = [], every = false) {
+  const ends = new Map(snoozes.map(({ id, until }) => [id, until]));
+  const shown = new Set(getDueEventReminders(events, now, 30, every).map(({ id }) => id));
+  const order = item => item.returned ? new Date(item.returned + IST).toISOString().slice(0, 16) : `${item.date}T${item.event.reminderTime}`;
+  return snoozable(events, now).filter(({ id }) => shown.has(id) || ends.has(id)).map(item => {
+    const until = ends.get(item.id);
+    if (!until) return { ...item, readId: item.id };
+    if (until > now.getTime()) return { ...item, readId: item.id, snoozedUntil: until };
+    return { ...item, readId: `${item.id}@${until}`, returned: until, group: istDate(until) === istDate(now.getTime()) ? "Today" : "Earlier" };
+  }).sort((a, b) => order(b).localeCompare(order(a)));
+}
+
+/** Reminders whose snooze ended between since and now. */
+export function endedSnoozes(events, now, since, snoozes) {
+  const ended = new Map(snoozes.filter(({ until }) => until >= since && until <= now.getTime()).map(({ id, until }) => [id, until]));
+  if (!ended.size) return [];
+  return snoozable(events, now).filter(({ id }) => ended.has(id)).map(item => ({ ...item, until: ended.get(item.id) }));
+}

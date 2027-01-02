@@ -1,6 +1,6 @@
 import { createHash, ECDH } from "node:crypto";
 import { isNoteReminder } from "./eventDates.js";
-import { pendingReminders, reminderTopic, topics } from "./reminders.js";
+import { endedSnoozes, pendingReminders, reminderTopic, topics } from "./reminders.js";
 
 export const hash = value => createHash("sha256").update(value).digest("hex");
 
@@ -42,12 +42,23 @@ export function reminderDetails(event, now) {
   return { title, text: [`${day}, ${time}`, days > 1 && `in ${days} days`, event.shared && "Shared by family"].filter(Boolean).join(" · ") };
 }
 
-export function dueMessages(events, device, now) {
+// id and once stay on the server: id names the reminder to snooze, once makes each return after a snooze a new delivery.
+export function dueMessages(events, device, now, snoozes = []) {
   const since = Math.max(device.since, now.getTime() - 5 * 60000);
-  return pendingReminders(events, now, since)
+  const waiting = new Set(snoozes.filter(({ until }) => until > now.getTime()).map(({ id }) => id));
+  return [...pendingReminders(events, now, since).filter(({ id }) => !waiting.has(id)), ...endedSnoozes(events, now, since, snoozes)]
     .filter(({ event }) => device.topics.includes(reminderTopic(event)))
-    .map(({ id, event }) => ({ topic: reminderTopic(event), tag: hash(id),
+    .map(({ id, event, until }) => ({ topic: reminderTopic(event), tag: hash(id), id, ...(until && { once: hash(id + "@" + until) }),
       ...(device.details === true && event.title && reminderDetails(event, now)) }));
+}
+
+// The ids made by getDueEventReminders: a short JSON list of texts.
+export function validReminderId(id) {
+  if (typeof id !== "string" || id.length > 300) return false;
+  try {
+    const parts = JSON.parse(id);
+    return Array.isArray(parts) && parts.length >= 4 && parts.length <= 5 && parts.every(part => typeof part === "string");
+  } catch { return false; }
 }
 
 export function changes(previous, current, selected) {

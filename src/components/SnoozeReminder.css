@@ -1,0 +1,19 @@
+.fk-snooze-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block: .5rem 1rem; }
+.fk-snooze-line > span { display: inline-flex; align-items: center; gap: 6px; color: #4d485a; font-size: 13px; }
+.fk-events-dialog .fk-snooze-link, .fk-snooze-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0; border: 0; background: none;
+  color: #32108e; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.fk-snooze-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.fk-snooze-choices > :is(small, p) { grid-column: 1 / -1; margin: 0; }
+.fk-snooze-choices small { color: #4d485a; font-size: 12px; }
+.fk-snooze-sheet > p { margin: 0 0 12px; }
+.fk-snooze-sheet .fk-events-dialog-actions { margin-top: 12px; }
+
+/* A reminder in the bell list: the card opens it, the button beside it snoozes it. */
+.fk-notif-reminder { position: relative; flex: 0 0 auto; display: flex; align-items: stretch; border-radius: 12px; background: #fff; box-shadow: 0 3px 11px rgba(47,31,81,.08); }
+.fk-notif-reminder .fk-notif-reminder-card { flex: 1; min-width: 0; background: none; box-shadow: none; }
+.fk-notif-snooze { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-width: 64px; justify-content: center; margin-top: 14px; padding: 0 12px 0 4px; border: 0; background: none; color: #32108e; font-size: 11px; font-weight: 600; cursor: pointer; }
+.fk-notif-snooze:disabled { opacity: .6; }
+.fk-notif-reminder .fk-notif-snoozed { color: #4b239e; font-weight: 600; }
+.fk-notif-reminder:has(.fk-notif-snoozed) .fk-notif-card-icon { opacity: .55; }

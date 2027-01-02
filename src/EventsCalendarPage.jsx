@@ -6,6 +6,7 @@ import { EventDialog, EventForm } from "./components/EventDialog.jsx";
 import { deleteEvent, listEvents, saveEvent } from "./api/eventsApi.js";
 import { calendarDate, calendarHorizon, formatEventDate, occurrenceList, pastEventList } from "./eventDates.js";
 import { getDueEventReminders } from "./eventReminders.js";
+import SnoozeReminder from "./components/SnoozeReminder.jsx";
 import useFamilyPeople from "./components/useFamilyPeople.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import { clockTime as cardTime, eventProblem, isScheduleFor, personOf, reminderText } from "./components/scheduleHelpers.mjs";
@@ -260,6 +261,7 @@ export default function EventsCalendarPage(){
       <p>{dialog.event.category} · {dialog.event.familyEvent ? "Family event" : "Private"}{dialog.event.occurrenceDate ? (dialog.event.recurrence === "monthly" ? " · Monthly series" : " · Yearly series") : ""}</p>
       {dialog.event.completed && <p role="status">Completed</p>}
       {dialog.event.reminderTime && <p>{reminderText(dialog.event)}</p>}
+      <SnoozeReminder item={dialog.event} events={loadedEvents} />
       {dialog.event.notes && <p className="fk-events-notes">{dialog.event.notes}</p>}
       {error && <p role="alert" className="fk-events-error">{error}</p>}
       <div className="fk-events-dialog-actions">

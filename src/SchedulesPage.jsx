@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, Check, ChevronLeft, ListPlus, Repeat, UserRound } from "lucide-react";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 import { EventDialog } from "./components/EventDialog.jsx";
+import SnoozeReminder from "./components/SnoozeReminder.jsx";
 import ScheduleForm from "./components/ScheduleForm.jsx";
 import { deleteEvent, listSchedules, saveEvent } from "./api/eventsApi.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
@@ -200,6 +201,7 @@ export default function SchedulesPage() {
       <p>{personOf(item)} · {item.category}{!item.shared && ` · ${item.familyEvent ? "Shared with family" : "Private"}`}</p>
       {item.recurrence !== "none" && <p>{repeatText(item)}{item.repeatUntil && ` until ${formatEventDate(item.repeatUntil)}`}</p>}
       {item.reminderTime && <p>{reminderText(item)}</p>}
+      <SnoozeReminder item={item} events={schedules} />
       {item.completed && <p role="status">Completed</p>}
       {item.notes && <p className="fk-events-notes">{item.notes}</p>}
       {error && <p role="alert" className="fk-events-error">{error}</p>}
