@@ -296,8 +296,6 @@
   color: #b5a4d5;
 }
 
-.fk-dash-upcoming-list { display: grid; gap: 12px; }
-
 .fk-dash-upcoming-event {
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr) auto;
@@ -797,18 +795,18 @@
 }
 
 /* Keep the first section below the fixed header. */
-.fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document) {
+.fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document, .fk-alert-tip) {
   margin-top: 148px;
 }
 
 @media (max-width: 390px) {
   .fk-dash-sticky-top { padding: 25px 14px 0; }
-  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document) { margin-top: 148px; }
+  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document, .fk-alert-tip) { margin-top: 148px; }
 }
 
 @media (min-width: 768px) {
   .fk-dash-sticky-top { padding-top: 35px; }
-  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document) { margin-top: 148px; }
+  .fk-dash-sticky-top + :is(.fk-dash-section, .fk-dash-first-document, .fk-alert-tip) { margin-top: 148px; }
 }
 
 /* =========================================
@@ -910,3 +908,27 @@
 .fk-alert-tip button { min-height: 42px; padding: 8px 16px; border: 1px solid #e4dcf5; border-radius: 10px; background: #fff; color: #32108e; font: 700 13px Mulish, sans-serif; cursor: pointer; }
 .fk-alert-tip .is-primary { border-color: #32108e; background: #32108e; color: #fff; }
 .fk-alert-tip button:disabled { opacity: .6; }
+/* Tablet and desktop: its own full-width row above the sections. */
+@media (min-width: 768px) {
+  .fk-alert-tip { grid-column: 1 / -1; margin-block: 0; }
+}
+@media (min-width: 1200px) {
+  .fk-dash-container:has(> .fk-alert-tip) {
+    grid-template-areas:
+      "header header"
+      "tip tip"
+      "attention actions"
+      "events actions"
+      "family suggestions";
+  }
+  .fk-dash-container:has(> .fk-dash-first-document):has(> .fk-alert-tip) {
+    grid-template-areas:
+      "header header"
+      "document document"
+      "tip tip"
+      "attention actions"
+      "events actions"
+      "family suggestions";
+  }
+  .fk-alert-tip { grid-area: tip; }
+}

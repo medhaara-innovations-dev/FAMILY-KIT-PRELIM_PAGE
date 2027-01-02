@@ -27,6 +27,7 @@ import NomineesPage from "./NomineesPage.jsx";
 import DocumentScannerPage from "./DocumentScannerPage.jsx";
 import EventsCalendarPage from "./EventsCalendarPage.jsx";
 import SchedulesPage from "./SchedulesPage.jsx";
+import HomeItemsPage from "./HomeItemsPage.jsx";
 import DiaryPage from "./DiaryPage.jsx";
 import DiaryEditorPage from "./DiaryEditorPage.jsx";
 import NotesPage from "./NotesPage.jsx";
@@ -150,6 +151,7 @@ createRoot(document.getElementById("root")).render(
         <Route path="/documents/scanner" element={<DocumentScannerPage />} />
         <Route path="/events" element={<EventsCalendarPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
+        <Route path="/due-soon" element={<HomeItemsPage />} />
         <Route path="/diary" element={<DiaryPage />} />
         <Route path="/diary/new" element={<DiaryEditorPage />} />
         <Route path="/diary/entry" element={<DiaryEditorPage />} />

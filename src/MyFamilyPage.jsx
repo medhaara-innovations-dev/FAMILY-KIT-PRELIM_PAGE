@@ -1,5 +1,6 @@
 import firstDocumentFolder from "./assets/images/first-document-folder.svg";
-import useDocuments from "./components/useDocuments.js";
+import useHomeSchedule from "./components/useHomeSchedule.js";
+import { HomeItemSwiper, openHomeItem } from "./components/HomeItems.jsx";
 import { OPEN_DOCUMENT_UPLOAD } from "./api/documentsApi.js";
 import FamilyBottomNav from "./components/FamilyBottomNav.jsx";
 
@@ -8,7 +9,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Bell,
-  Cake,
   CalendarDays,
   Search,
   Mic,
@@ -17,18 +17,13 @@ import {
   ChevronRight,
   BookMarked,
   Sparkles,
-  UserRound,
 } from "lucide-react";
 
 import { getFamilyKitProfile } from "./auth/authService.js";
 import { getStoredSessionSubject, getValidAccessToken } from "./auth/sessionManager.js";
 import { connectionsEnabled, listSharedDependents } from "./api/familyConnectionsApi.js";
 import { getFamilyMembers } from "./api/familyMembersApi.js";
-import { listEventsAndSchedules } from "./api/eventsApi.js";
-import { getDueEventReminders, getReadReminderIds, useReminderClock } from "./eventReminders.js";
-import { formatEventDate, isSchedule } from "./eventDates.js";
-import { scannerRequest } from "./api/documentScannerApi.js";
-import { homeSchedule, splitHomeSchedule } from "./components/homeSchedule.mjs";
+import { getDueEventReminders, getReadReminderIds } from "./eventReminders.js";
 import { SELF_PROFILE_ID } from "./api/profilePicturesApi.js";
 import useConnectedFamilyMember from "./components/useConnectedFamilyMember.js";
 import ProfileAvatar from "./components/ProfileAvatar.jsx";
@@ -38,49 +33,23 @@ import AlertDetailsTip from "./components/AlertDetailsTip.jsx";
 import { ImportantContactsIcon, NotesIcon } from "./components/ReferenceIcons.jsx";
 import "./MyFamilyPage.css";
 
-const localDate = new Intl.DateTimeFormat("sv-SE");
-
-function UpcomingEventCard({ event, today, onOpen }) {
-  const Icon = event.category === "Birthday" ? Cake
-    : event.kind === "reminder" || event.reminderTime ? Bell : CalendarDays;
-  const daysUntil = (Date.parse(event.startDate) - Date.parse(today)) / 86_400_000;
-  const timing = daysUntil > 1 ? `${daysUntil} days`
-    : daysUntil === 1 ? "Tomorrow" : daysUntil === 0 ? "Today" : "Ongoing";
-
-  return (
-    <button type="button" className="fk-dash-events-card fk-dash-upcoming-event" onClick={onOpen}>
-      <span className="fk-dash-upcoming-icon"><Icon size={22} aria-hidden="true" /></span>
-      <span className="fk-dash-upcoming-copy">
-        <strong>{event.title}</strong>
-        <span className="fk-dash-upcoming-meta">
-          <span className="fk-dash-upcoming-avatar"><UserRound size={14} aria-hidden="true" /></span>
-          <span>
-            <b>{event.label || "You (Self)"}</b>
-            <small><time dateTime={event.startDate}>{formatEventDate(event.startDate)}</time> · {timing}</small>
-          </span>
-        </span>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </button>
-  );
-}
-
 // =====================================================
 // SECTION HEADING
 // =====================================================
 
-function SectionTitle({ title, onViewAll }) {
+// count: undefined for sections without one; 0 hides both the number and View All.
+function SectionTitle({ title, count, onViewAll }) {
   return (
     <div className="fk-dash-section-title">
-      <h2>{title}</h2>
+      <h2>{title}{count > 0 && ` (${count})`}</h2>
 
-      <button
+      {count !== 0 && <button
         type="button"
         disabled={!onViewAll}
         onClick={onViewAll}
       >
         View All
-      </button>
+      </button>}
     </div>
   );
 }
@@ -168,36 +137,8 @@ export default function MyFamilyPage() {
     sessionStorage.getItem("familykit_refresh_token")
   );
 
-  const { documents, error: documentError } = useDocuments(hasSession, true);
-  const [dueDocs, setDueDocs] = useState([]);
-  const [dueStatus, setDueStatus] = useState("");
-  useEffect(() => {
-    if (!hasSession || !documents) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const queue = documents.filter(doc => doc.scanStatus === "READY" && !doc.reviewPending);
-    const loaded = [];
-    let failed = false;
-    setDueDocs([]);
-    setDueStatus(queue.length ? "Checking document due dates…" : "");
-    async function load() {
-      while (!signal.aborted && queue.length) {
-        const doc = queue.shift();
-        try {
-          const details = await scannerRequest("/" + encodeURIComponent(doc.documentId), { signal });
-          loaded.push({ ...doc, ...details });
-        } catch {
-          failed = true;
-        }
-      }
-    }
-    Promise.all(Array.from({length: Math.min(4, queue.length)}, load)).then(() => {
-      if (signal.aborted) return;
-      setDueDocs(loaded);
-      setDueStatus(failed ? "Some document due dates could not be checked." : "");
-    });
-    return () => controller.abort();
-  }, [documents, hasSession]);
+  const { attention: attentionItems, comingUp: comingUpItems, clock: reminderClock, today, events: calendarEvents,
+    eventStatus: upcomingStatus, documents, documentError, dueDocs, dueStatus } = useHomeSchedule(hasSession);
   const firstDocument = documents?.length === 0;
   const openUpload = () => window.dispatchEvent(new Event(OPEN_DOCUMENT_UPLOAD));
 
@@ -207,53 +148,10 @@ export default function MyFamilyPage() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarEvents, setCalendarEvents] = useState([]);
-  const [upcomingStatus, setUpcomingStatus] = useState("Loading events…");
-  const reminderClock = useReminderClock();
   const readReminders = getReadReminderIds();
   const unreadReminders = getDueEventReminders(calendarEvents, reminderClock)
     .filter(({ id }) => !readReminders.has(id)).length;
-  const today = localDate.format(reminderClock);
-  const { attention: attentionItems, comingUp: comingUpItems } = splitHomeSchedule(homeSchedule(calendarEvents, dueDocs, today), today);
-
-  const openScheduled = (event) => event.route ? navigate(event.route) : navigate(isSchedule(event) ? "/schedules" : "/events", { state: {
-    eventDate: event.startDate,
-    reminderEventId: event.eventId,
-    reminderOccurrence: event.occurrenceDate,
-  } });
-
-  const renderEventCard = (event) => (
-    <UpcomingEventCard
-      key={`${event.eventId}-${event.occurrenceDate || ""}`}
-      event={event}
-      today={today}
-      onOpen={() => openScheduled(event)}
-    />
-  );
-
-  useEffect(() => {
-    if (!hasSession) return;
-    const controller = new AbortController();
-    const refresh = () => listEventsAndSchedules(controller.signal).then((events) => {
-      if (controller.signal.aborted) return;
-      setCalendarEvents(events);
-      setUpcomingStatus("");
-    }).catch(() => {
-      if (!controller.signal.aborted) setUpcomingStatus("Unable to load events");
-    });
-    refresh();
-    const onMessage = event => { if (event.data?.type === "familykit-push") refresh(); };
-    const onResume = () => { if (!document.hidden) refresh(); };
-    window.addEventListener("online", onResume);
-    document.addEventListener("visibilitychange", onResume);
-    navigator.serviceWorker?.addEventListener("message", onMessage);
-    return () => {
-      controller.abort();
-      window.removeEventListener("online", onResume);
-      document.removeEventListener("visibilitychange", onResume);
-      navigator.serviceWorker?.removeEventListener("message", onMessage);
-    };
-  }, [hasSession]);
+  const openScheduled = (item) => openHomeItem(navigate, item);
 
   const connectedMember = useConnectedFamilyMember(hasSession);
   const [sharedMembers, setSharedMembers] = useState([]);
@@ -541,12 +439,11 @@ export default function MyFamilyPage() {
            ========================================= */}
 
         <section className="fk-dash-section fk-dash-attention-section">
-          <SectionTitle title="Need Attention" />
+          <SectionTitle title="Need Attention" count={attentionItems.length} onViewAll={() => navigate("/due-soon")} />
 
           {attentionItems.length ? (
-            <div className="fk-dash-upcoming-list">
-              {attentionItems.map(renderEventCard)}
-            </div>
+            <HomeItemSwiper items={attentionItems} today={today} label="Need Attention" onOpen={openScheduled}
+              onViewAll={() => navigate("/due-soon")} />
           ) : (
             <div className="fk-dash-attention-card">
               <div className="fk-dash-attention-symbol">
@@ -562,13 +459,12 @@ export default function MyFamilyPage() {
            ========================================= */}
 
         <section className="fk-dash-section fk-dash-events-section">
-          <SectionTitle title="Coming Up" onViewAll={() => navigate("/events")} />
+          <SectionTitle title="Coming Up" count={comingUpItems.length} onViewAll={() => navigate("/due-soon?tab=coming-up")} />
           {(documentError || dueStatus) && <p role="status">{documentError ? "Document due dates unavailable." : dueStatus}</p>}
 
           {comingUpItems.length ? (
-            <div className="fk-dash-upcoming-list">
-              {comingUpItems.map(renderEventCard)}
-            </div>
+            <HomeItemSwiper items={comingUpItems} today={today} label="Coming Up" onOpen={openScheduled}
+              onViewAll={() => navigate("/due-soon?tab=coming-up")} />
           ) : (
             <div className="fk-dash-events-card">
               <div className="fk-dash-events-message">

@@ -1,12 +1,13 @@
 import { analyzeFrame, flatten, fullFrame, sampleFrame } from "./smartScanImage.js";
 import { accepts, looksLikeCard, qualityEdge } from "./scannerSettings.mjs";
+import { enhancePage } from "./enhancePage.mjs";
 import { PHOTO_PICK_LIMIT, sizeText } from "./photoCompression.mjs";
 
 /*
  * A scanned page keeps its original file untouched, plus a small copy for the screen. Crop, rotation and colours are
  * only notes on the page; they are applied to the original when the document is finished.
  */
-export const baseLook = { brightness: 4, contrast: 8 };
+export const baseLook = { brightness: 0, contrast: 0 };
 const PREVIEW_EDGE = 1200;
 
 export const toBlob = (canvas, quality) => new Promise((resolve, reject) => {
@@ -59,13 +60,16 @@ export function stillCorners(preview, documentType = "auto") {
 const shapeOf = ({ width, height }) => Math.max(width, height) / Math.min(width, height);
 
 // startLook is what Reset goes back to.
-function newPage(details, { brightness, contrast, filter }) {
-  const startLook = { brightness, contrast, filter };
+function newPage(details, { brightness, contrast, filter, enhance }) {
+  const startLook = { brightness, contrast, filter, enhance };
   return { id: crypto.getRandomValues(new Uint32Array(2)).join("-"), rotation: 0, ...details, ...startLook, startLook };
 }
 
-export async function cameraPage(frame, corners, kind, look) {
-  const file = await toBlob(frame, 0.95);
+export function cameraPage(frame, corners, kind, look) {
+  // Browsers save pictures as low-priority work, which can take seconds on a busy phone. The page is shown at once and
+  // finishPage waits for its file.
+  const file = toBlob(frame, 0.95);
+  file.catch(() => {});
   return newPage({ file, key: "", kind, preview: within(frame, frame.width, frame.height, PREVIEW_EDGE), corners, autoCorners: corners }, look);
 }
 
@@ -81,14 +85,14 @@ export async function photoPage(file, settings) {
   const still = settings.edges ? stillCorners(preview, settings.documentType) : { corners: fullFrame };
   const kind = settings.documentType !== "auto" ? settings.documentType
     : looksLikeCard(still.found ? still.ratio : shapeOf(preview)) ? "card" : "document";
-  return newPage({ file, key: await contentKey(file), kind, preview, corners: still.corners, autoCorners: still.corners }, { ...baseLook, filter: settings.filter });
+  return newPage({ file, key: await contentKey(file), kind, preview, corners: still.corners, autoCorners: still.corners }, { ...baseLook, filter: settings.filter, enhance: settings.enhance });
 }
 
 // A page copied from a saved document: already cropped, so it is used whole.
 export async function savedPage(file, key, settings) {
   const preview = await openImage(file, PREVIEW_EDGE);
   return newPage({ file, key, kind: looksLikeCard(shapeOf(preview)) ? "card" : "document", preview, corners: fullFrame,
-    autoCorners: fullFrame }, { brightness: 0, contrast: 0, filter: settings.filter });
+    autoCorners: fullFrame }, { ...baseLook, filter: settings.filter, enhance: false });
 }
 
 /**
@@ -164,6 +168,18 @@ function blackAndWhite(data, width, height, brightness, contrast) {
   }
 }
 
+// The cropped page, cleaned up when the page asks for it.
+export function straighten(source, { corners, enhance, kind }) {
+  const flat = flatten(source, corners);
+  if (enhance) {
+    const context = flat.getContext("2d");
+    const image = context.getImageData(0, 0, flat.width, flat.height);
+    enhancePage(image, kind);
+    context.putImageData(image, 0, 0);
+  }
+  return flat;
+}
+
 export function renderPage(page, flattened) {
   const canvas = document.createElement("canvas");
   const sideways = page.rotation % 180 !== 0;
@@ -181,19 +197,10 @@ export function renderPage(page, flattened) {
     context.putImageData(image, 0, 0);
     return canvas;
   }
-  const original = new Uint8ClampedArray(data);
-  const stride = canvas.width * 4;
+  if (page.filter === "color" && !page.contrast && !page.brightness) return canvas;
   for (let i = 0; i < data.length; i += 4) {
-    const gray = original[i] * 0.299 + original[i + 1] * 0.587 + original[i + 2] * 0.114;
-    for (let channel = 0; channel < 3; channel++) {
-      const p = i + channel;
-      const value = page.filter === "gray" ? gray : original[p];
-      const x = (i / 4) % canvas.width;
-      const sharpen = page.filter === "color" && x > 0 && x < canvas.width - 1 && p >= stride && p < data.length - stride
-        ? Math.max(-8, Math.min(8, (4 * original[p] - original[p - 4] - original[p + 4] - original[p - stride] - original[p + stride]) * 0.12))
-        : 0;
-      data[p] = (value - 128) * contrast + 128 + page.brightness + sharpen;
-    }
+    const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+    for (let p = i; p < i + 3; p++) data[p] = ((page.filter === "gray" ? gray : data[p]) - 128) * contrast + 128 + page.brightness;
   }
   context.putImageData(image, 0, 0);
   return canvas;
@@ -201,8 +208,8 @@ export function renderPage(page, flattened) {
 
 // The finished page, made from its original.
 export async function finishPage(page, quality) {
-  const source = await openImage(page.file, qualityEdge[quality] || qualityEdge.standard);
-  const canvas = renderPage(page, flatten(source, page.corners));
+  const source = await openImage(await page.file, qualityEdge[quality] || qualityEdge.standard);
+  const canvas = renderPage(page, straighten(source, page));
   const blob = await toBlob(canvas, 0.94);
   source.width = 0;
   canvas.width = 0;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, EllipsisVertical, FileStack, FileText, IdCard, Image, Maximize, Plus,
-  Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
+  ScanText, Settings, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { compressPhoto, IMAGE_UPLOAD_LIMIT, MAX_DOCUMENT_PAGES, PDF_UPLOAD_LIMIT, photosToPdf } from "./photoCompression.mjs";
 import { baseLook, cameraPage, finishPage, photoPage, savedPage } from "./scannerPages.js";
 import { addPages, movePage, readSettings, saveSettings } from "./scannerSettings.mjs";
@@ -143,7 +143,7 @@ export function CropViewport({ source, crop, onChange }) {
 }
 
 /*
- * The scanner: camera, scanned pages and their editing. Pages live only in memory until Done, when they become one
+ * The scanner: camera, scanned pages and their editing. Pages live only in memory until Extract, when they become one
  * image or PDF and go to the document review (onExtract).
  */
 export default function SmartDocumentScanner({ onBack, onExtract, busy, error, onClearError, profiles, scannerAvailable, backRef }) {
@@ -156,7 +156,7 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
   const [retaking, setRetaking] = useState(false);
   const [kind, setKind] = useState(settings.documentType === "card" ? "card" : "document");
   const [findKind, setFindKind] = useState(settings.documentType === "auto");
-  const [look, setLook] = useState({ ...baseLook, filter: settings.filter });
+  const [look, setLook] = useState({ ...baseLook, filter: settings.filter, enhance: settings.enhance });
   const [working, setWorking] = useState("");
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState(null);
@@ -248,8 +248,8 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
     } finally { setWorking(""); }
   }
 
-  async function capture(frame, corners, scanned) {
-    const next = await cameraPage(frame, corners, scanned, look);
+  function capture(frame, corners, scanned) {
+    const next = cameraPage(frame, corners, scanned, look);
     if (retaking) change(pages.map((item, i) => i === index ? next : item));
     else change([...pages, next], pages.length);
     setRetaking(false);
@@ -265,6 +265,11 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
     setNotice(null);
     setRetaking(retake);
     setView("camera");
+  }
+
+  function addPage() {
+    if (pages.length < MAX_DOCUMENT_PAGES) setSheet("add");
+    else setNotice({ text: `A scan can have up to ${MAX_DOCUMENT_PAGES} pages.` });
   }
 
   function open(next) {
@@ -287,7 +292,8 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
       setFindKind(patch.documentType === "auto");
       if (patch.documentType !== "auto") setKind(patch.documentType);
     }
-    if (patch.filter) setLook((current) => ({ ...current, filter: patch.filter }));
+    if (patch.filter) setLook((current) => ({ ...current, filter: next.filter }));
+    if ("enhance" in patch) setLook((current) => ({ ...current, enhance: next.enhance }));
   }
 
   const back = useCallback(() => {
@@ -360,7 +366,7 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
         }}>
         <div className="fk-scan-chips">
           <span>{page.kind === "card" ? <IdCard size={17} aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}{page.kind === "card" ? "ID / Card Scan" : "Document Scan"}</span>
-          {page.brightness === baseLook.brightness && page.contrast === baseLook.contrast && <span className="is-good">Auto Enhanced <Check size={15} aria-hidden="true" /></span>}
+          {page.enhance && <span className="is-good">Auto Enhanced <Check size={15} aria-hidden="true" /></span>}
         </div>
         <div className={`fk-scan-page-picture${page.kind === "card" ? " is-card" : ""}`}><PagePicture page={page} label={`Page ${index + 1}`} /></div>
         {pages.length > 1 && <>
@@ -375,13 +381,11 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
         {pages.map((item, i) => <button key={item.id} type="button" aria-pressed={i === index} onClick={() => setSelected(i)}>
           <PagePicture page={item} edge={200} /><span>Page {i + 1}</span>{i === index && <i aria-hidden="true"><Check size={13} /></i>}
         </button>)}
-        <button type="button" className="fk-scan-add" onClick={() => openCamera()}><Plus size={24} aria-hidden="true" />Add Page</button>
+        <button type="button" className="fk-scan-add" onClick={addPage}><Plus size={24} aria-hidden="true" />Add Page</button>
       </div>
       <div className="fk-scan-bar">
-        <button type="button" onClick={() => openCamera()}><Camera size={20} aria-hidden="true" /><span>Add from Camera</span></button>
-        <button type="button" onClick={() => gallery.current.click()}><Image size={20} aria-hidden="true" /><span>Add from Gallery</span></button>
         <button type="button" onClick={() => setSheet("adjust")}><SlidersHorizontal size={20} aria-hidden="true" /><span>Adjustments</span></button>
-        <button type="button" className="fk-scan-done" onClick={finish}><Check size={20} aria-hidden="true" />Done</button>
+        <button type="button" className="fk-scan-done" onClick={finish}><ScanText size={20} aria-hidden="true" />Extract</button>
       </div>
     </div>}
 
@@ -399,10 +403,16 @@ export default function SmartDocumentScanner({ onBack, onExtract, busy, error, o
         onCrop={() => { setSheet(""); setView("crop"); }} onRotate={() => edit({ rotation: (page.rotation + 90) % 360 })}
         onReset={() => edit({ ...page.startLook, rotation: 0, corners: page.autoCorners })} />
       : <AdjustSheet look={look} onChange={(patch) => setLook({ ...look, ...patch })} onClose={() => setSheet("")}
-        onReset={() => setLook({ ...baseLook, filter: settings.filter })} />)}
+        onReset={() => setLook({ ...baseLook, filter: settings.filter, enhance: settings.enhance })} />)}
     {sheet === "manage" && <ManagePages pages={pages} selected={index} onClose={() => setSheet("")} onDelete={remove}
       onSelect={(at) => { setSelected(at); setSheet(""); }}
       onMove={(from, to) => change(movePage(pages, from, to), index === from ? to : index === to ? from : index)} />}
+    {sheet === "add" && <Sheet title="Add Page" onClose={() => setSheet("")}>
+      <div className="fk-scan-sources">
+        <button type="button" onClick={() => openCamera()}><Camera size={24} aria-hidden="true" />Scan with Camera</button>
+        <button type="button" onClick={() => { setSheet(""); gallery.current.click(); }}><Image size={24} aria-hidden="true" />Choose from Gallery</button>
+      </div>
+    </Sheet>}
     {sheet === "menu" && <Sheet title={`Page ${index + 1}`} onClose={() => setSheet("")}>
       <div className="fk-scan-menu">
         <button type="button" className="fk-scan-row" onClick={() => openCamera(true)}><Camera size={18} aria-hidden="true" /> Retake page</button>

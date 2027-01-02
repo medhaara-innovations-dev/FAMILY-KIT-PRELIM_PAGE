@@ -455,12 +455,9 @@
 }
 .fk-scan-bar button span { text-align: start; }
 .fk-scan-bar .fk-scan-done { border-radius: 999px; color: white; background: var(--fk-primary); font-size: 13px; }
-.fk-scan-sheaf .fk-scan-bar button:nth-child(3) { flex-grow: 1.15; }
-@media (max-width: 379px) {
-  .fk-scan-sheaf .fk-scan-bar { gap: 5px; padding-inline: 6px; }
-  .fk-scan-sheaf .fk-scan-bar button:not(.fk-scan-done) { flex-direction: column; gap: 2px; }
-  .fk-scan-sheaf .fk-scan-bar span { text-align: center; }
-}
+.fk-scan-sheaf .fk-scan-bar { gap: 10px; }
+.fk-scan-sheaf .fk-scan-bar button { gap: 8px; border-radius: 999px; font-size: 13.5px; }
+.fk-scan-sheaf .fk-scan-bar .fk-scan-done { flex-grow: 1.3; }
 .fk-scan-full > div { display: grid; flex: 1; min-height: 0; padding: 8px; overflow: auto; }
 .fk-scan-full canvas { width: 100%; height: auto; margin: auto; }
 
@@ -527,6 +524,20 @@
   color: var(--fk-primary);
   background: var(--lavender);
   font: 600 12.5px/1.2 Poppins, sans-serif;
+}
+.fk-scan-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fk-scan-sources button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: 96px;
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--fk-primary);
+  background: var(--lavender);
+  font: 600 13px/1.3 Poppins, sans-serif;
 }
 .fk-scan-tools .is-danger { color: white; background: #b42318; }
 .fk-scan-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 13px; }

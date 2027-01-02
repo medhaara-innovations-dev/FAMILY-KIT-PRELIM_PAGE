@@ -61,7 +61,7 @@ Open Diary, Notes, or Important Contacts from the dashboard or linked category, 
 
 The Diary, Notes, Events and Important Contacts back arrows return to Categories when opened from their category tiles. When opened from Home or from a direct link, they return to Home. Diary and Notes carry the entry point through their view and edit screens.
 
-On Home, Upcoming Events shows up to three pending event cards and a **View All** link. Selecting a card opens that event’s details. **Add Event** appears when the event list loads successfully and there are no upcoming events.
+On Home, Need Attention and Coming Up show up to three cards to swipe and a **View All** link to the full list. Selecting a card opens that event, schedule or document. An overdue insurance premium opens the Insurance cards, where it can be marked as paid.
 
 Sources: [dashboard](../src/MyFamilyPage.jsx), [member form](../src/AddFamilyMemberPage.jsx), [photo wrapper](../src/api/profilePicturesApi.js), and [feature specs](05-FEATURE-SPECIFICATIONS.md).
 

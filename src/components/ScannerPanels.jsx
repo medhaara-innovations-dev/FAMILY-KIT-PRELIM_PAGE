@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Crop, FileText, Info, RotateCcw, RotateCw, ScanLine, Search, Trash2, X } from "lucide-react";
-import { validCorners, flatten, fullFrame } from "./smartScanImage.js";
-import { readSavedPages, renderPage, stillCorners, within } from "./scannerPages.js";
+import { validCorners, fullFrame } from "./smartScanImage.js";
+import { readSavedPages, renderPage, stillCorners, straighten, within } from "./scannerPages.js";
 import { defaultSettings, filterNames } from "./scannerSettings.mjs";
 import ScannerHeader from "./ScannerHeader.jsx";
 import useDocuments from "./useDocuments.js";
@@ -12,8 +12,8 @@ import { formatEventDate } from "../eventDates.js";
 // A page as it will be saved, drawn no larger than edge px.
 export function PagePicture({ page, edge = 1200, label }) {
   const ref = useRef(null);
-  const { preview, corners, brightness, contrast, filter, rotation } = page;
-  const flat = useMemo(() => flatten(within(preview, preview.width, preview.height, edge), corners), [preview, corners, edge]);
+  const { preview, corners, enhance, kind, brightness, contrast, filter, rotation } = page;
+  const flat = useMemo(() => straighten(within(preview, preview.width, preview.height, edge), { corners, enhance, kind }), [preview, corners, enhance, kind, edge]);
   useEffect(() => {
     const picture = renderPage({ brightness, contrast, filter, rotation }, flat);
     const canvas = ref.current;
@@ -49,6 +49,7 @@ export function AdjustSheet({ look, pageNumber, onChange, onCrop, onRotate, onRe
       <button type="button" onClick={onCrop}><Crop size={18} aria-hidden="true" /> Crop</button>
       <button type="button" onClick={onRotate}><RotateCw size={18} aria-hidden="true" /> Rotate</button>
     </div>}
+    <Switch label="Auto Enhance" hint="Removes shadows and makes the writing clear." checked={look.enhance} onChange={(enhance) => onChange({ enhance })} />
     <div className="fk-scan-sliders">
       <label>Brightness<input type="range" min="-60" max="60" value={look.brightness} onChange={(event) => onChange({ brightness: Number(event.target.value) })} /></label>
       <label>Contrast<input type="range" min="-40" max="60" value={look.contrast} onChange={(event) => onChange({ contrast: Number(event.target.value) })} /></label>
@@ -160,6 +161,8 @@ export function ScannerSettings({ settings, onChange, onBack }) {
         <Switch label="Auto Edge Detection" hint="Finds the document and crops to its edges." checked={settings.edges} onChange={(edges) => onChange({ edges })} />
       </section>
       <section><h3>Image Preferences</h3>
+        <Switch label="Auto Enhance" hint="Removes shadows, whitens paper and sharpens writing. Stamps, signatures and photos keep their colours."
+          checked={settings.enhance} onChange={(enhance) => onChange({ enhance })} />
         {choose("Default Filter", "filter", Object.entries(filterNames))}
         {choose("Scan Quality", "quality", [["standard", "Standard"], ["high", "High Quality"]], "High Quality keeps small print sharper and makes larger files.")}
       </section>
@@ -172,7 +175,7 @@ export function ScannerSettings({ settings, onChange, onBack }) {
       <section><h3>Other</h3>
         <button type="button" className="fk-scan-row" onClick={() => onChange(defaultSettings)}><RotateCcw size={18} aria-hidden="true" /> Reset Scanner Settings</button>
         <button type="button" className="fk-scan-row" aria-expanded={about} onClick={() => setAbout(!about)}><Info size={18} aria-hidden="true" /> About Scanner</button>
-        {about && <p>FamilyKit Scanner finds, crops and cleans up pages on this phone. A scan can have up to 20 pages. Nothing is uploaded until you tap Done, and you check the details before they are saved.</p>}
+        {about && <p>FamilyKit Scanner finds, crops and cleans up pages on this phone. A scan can have up to 20 pages. Nothing is uploaded until you tap Extract, and you check the details before they are saved.</p>}
       </section>
       <small>These settings are saved on this phone.</small>
     </div>

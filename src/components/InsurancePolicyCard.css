@@ -52,6 +52,7 @@
   color: #2d0b84;
   font-size: 11px;
 }
+.fk-insurance-policy-due[data-overdue="true"] { background: #ffebeb; color: #b42318; }
 .fk-insurance-policy-due strong { margin-inline-start: auto; text-align: end; }
 .fk-insurance-policy-paid { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-top: -2px; }
 .fk-insurance-policy-paid small { flex: 1 1 160px; color: #4d485a; font-size: 11px; }

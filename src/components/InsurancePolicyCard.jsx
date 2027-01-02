@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { CalendarDays, Check, ChevronDown, CreditCard, Eye, EyeOff, FileText, Phone, ShieldCheck, Upload } from "lucide-react";
 import { saveScanReview, scannerRequest } from "../api/documentScannerApi.js";
 import { OPEN_DOCUMENT_UPLOAD } from "../api/documentsApi.js";
-import { dayNumber, premiumPaidFieldId, premiumPaidThrough, premiumSchedule, singlePremiumPolicy } from "./insurancePremiumSchedule.mjs";
+import { dayNumber, missedPremiumDay, premiumPaidFieldId, premiumPaidThrough, premiumSchedule, singlePremiumPolicy } from "./insurancePremiumSchedule.mjs";
 import ScannedDocumentCard from "./ScannedDocumentCard.jsx";
 import "./InsurancePolicyCard.css";
 
@@ -83,15 +83,19 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
   const documentType = detail?.documentType || item.subcategory;
   const singlePremium = singlePremiumPolicy(policy);
   const expired = Number.isFinite(dayNumber(policy.expiryDate)) && dayNumber(policy.expiryDate) < today;
-  const schedule = premiumSchedule(policy, documentType, detail?.policyCaptions?.renewalDate, today, premiumPaidThrough(customFields));
+  const terms = [policy, documentType, detail?.policyCaptions?.renewalDate, today, premiumPaidThrough(customFields)];
+  // A missed premium comes first, so it can be marked as paid before the card moves on to the next one.
+  const missed = missedPremiumDay(...terms);
+  const overdue = Number.isFinite(missed);
+  const schedule = overdue ? { day: missed, kind: "premium" } : premiumSchedule(...terms);
   const dueDay = schedule?.day ?? NaN;
   const due = Number.isFinite(dueDay) ? calendar.format(dueDay * 86400000) : null;
   // Renewal for yearly cover (motor, health…); a premium otherwise. A worked-out date is marked as scheduled.
-  const dueLabel = schedule?.kind === "renewal" ? "Renewal Due" : due && !schedule.printed ? "Next Scheduled Premium Due"
+  const dueLabel = overdue ? "Premium Overdue" : schedule?.kind === "renewal" ? "Renewal Due" : due && !schedule.printed ? "Next Scheduled Premium Due"
     : schedule?.kind === "renewed" || (expired && !/\b(?:life|term)\b/i.test(documentType || "")) ? "Renewal" : "Next Premium Due";
   const daysUntilDue = dueDay - today;
   const portal = portals.find(([name]) => name.test(policy.insurer?.trim().replace(/\.$/, "") || ""));
-  const canPay = Boolean(!item.sharedSource && !singlePremium && portal && daysUntilDue >= 0 && daysUntilDue <= 30);
+  const canPay = Boolean(!item.sharedSource && !singlePremium && portal && (overdue || daysUntilDue >= 0) && daysUntilDue <= 30);
   const advisor = policyPhone(detail?.advisorContact?.mobile);
   const covered = Array.isArray(detail?.coveredMembers) ? detail.coveredMembers.filter(Boolean) : [];
   const insured = covered[0] || policy.policyholder || profileName;
@@ -144,7 +148,7 @@ export default function InsurancePolicyCard({ item, profileName, onViewRecords, 
       {policy.sumInsured && <div><dt>{detail.policyCaptions?.sumInsured || "Sum Insured"}</dt><dd>{policy.sumInsured}</dd></div>}
       {policy.premium && <div><dt>Premium</dt><dd>{policy.premium} {policy.paymentFrequency && <small>{policy.paymentFrequency}</small>}</dd></div>}
     </dl>
-    <div className="fk-insurance-policy-due"><CalendarDays size={16} aria-hidden="true" />
+    <div className="fk-insurance-policy-due" data-overdue={overdue}><CalendarDays size={16} aria-hidden="true" />
       <span title="Confirm payment status with your insurer.">{dueLabel}</span><strong>{due || (
         singlePremium ? "No recurring premium" : expired ? "Policy expired"
           : schedule?.kind === "complete" ? "All premiums paid" : schedule?.kind === "renewed" ? "Renewal paid"

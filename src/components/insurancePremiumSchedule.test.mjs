@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dayNumber, premiumSchedule } from "./insurancePremiumSchedule.mjs";
+import { dayNumber, missedPremiumDay, premiumSchedule } from "./insurancePremiumSchedule.mjs";
 
 const today = dayNumber("2026-12-26");
 const iso = (result) => result && Number.isFinite(result.day) ? new Date(result.day * 86400000).toISOString().slice(0, 10) : result?.kind ?? null;
@@ -53,4 +53,22 @@ test("marking a premium paid moves on to the next one", () => {
   assert.equal(run(life, undefined, "2027-01-15"), "2028-01-15");
   const motor = { coverageType: "Two-Wheeler Insurance", startDate: "2026-07-03", expiryDate: "2027-07-02" };
   assert.equal(run(motor, undefined, "2027-07-02"), "renewed");
+});
+
+test("a premium missed in the last 30 days is found until it is marked as paid", () => {
+  const missed = (policy, paid) => { const day = missedPremiumDay(policy, "Insurance Policy", undefined, today, dayNumber(paid || ""));
+    return Number.isFinite(day) ? new Date(day * 86400000).toISOString().slice(0, 10) : null; };
+  const life = { coverageType: "Life Insurance", startDate: "2020-12-10", expiryDate: "2045-12-10", paymentFrequency: "Annual" };
+  assert.equal(missed(life), "2026-12-10");
+  assert.equal(missed(life, "2026-12-10"), null);
+  assert.equal(missed(life, "2027-12-10"), null);
+  assert.equal(missed({ ...life, startDate: "2020-11-20" }), null, "more than 30 days ago");
+  assert.equal(missed({ ...life, startDate: "2026-12-10" }), null, "the first premium was paid at purchase");
+  assert.equal(missed({ ...life, startDate: "2020-12-26" }), null, "due today");
+  assert.equal(missed({ ...life, premiumPayingTerm: "5 years" }), null, "premiums have ended");
+  assert.equal(missed({ ...life, paymentFrequency: "Single" }), null);
+  assert.equal(missed({ ...life, paymentFrequency: "Monthly" }), null, "usually paid automatically");
+  assert.equal(missed({ ...life, paymentFrequency: "Monthly" }, "2026-11-10"), "2026-12-10");
+  assert.equal(missed({ ...life, paymentFrequency: "Monthly", nextPremiumDueDate: "2026-12-10" }), "2026-12-10");
+  assert.equal(missed({ coverageType: "Two-Wheeler Insurance", startDate: "2025-12-20", expiryDate: "2026-12-19" }), null, "expired");
 });

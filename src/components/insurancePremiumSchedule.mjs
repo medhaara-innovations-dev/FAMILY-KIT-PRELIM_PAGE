@@ -74,6 +74,25 @@ export function premiumSchedule(policy, documentType, renewalCaption, today, pai
   return null;
 }
 
+// How long an unpaid bill or premium stays on Home after its due date.
+export const OVERDUE_DAYS = 30;
+
+/**
+ * The due date of a premium missed in the last OVERDUE_DAYS, or NaN. The first premium (on the start date) was paid when
+ * the policy was bought. A monthly premium worked out from the policy is usually debited automatically, so it counts only
+ * once the member has marked a premium of this policy as paid.
+ */
+export function missedPremiumDay(policy, documentType, renewalCaption, today, paidThrough = NaN) {
+  const expiry = dayNumber(policy.expiryDate);
+  if (Number.isFinite(expiry) && expiry < today) return NaN;
+  const missed = premiumSchedule(policy, documentType, renewalCaption, today - OVERDUE_DAYS, paidThrough);
+  if (missed?.kind !== "premium" || missed.day >= today) return NaN;
+  const starts = [policy.commencementDate, policy.inceptionDate, policy.startDate].map(dayNumber);
+  if (starts.some((start) => start >= missed.day)) return NaN;
+  if (!missed.printed && frequencyMonths(policy.paymentFrequency) === 1 && !Number.isFinite(paidThrough)) return NaN;
+  return missed.day;
+}
+
 export function premiumDueDay(policy, documentType, renewalCaption, today, paidThrough) {
   return premiumSchedule(policy, documentType, renewalCaption, today, paidThrough)?.day ?? NaN;
 }

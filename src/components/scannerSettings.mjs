@@ -12,7 +12,7 @@ export const settingChoices = {
   flash: ["auto", "on", "off"],
 };
 export const defaultSettings = {
-  autoCapture: true, edges: true, filter: "color", quality: "standard", documentType: "auto", format: "image", flash: "auto",
+  autoCapture: true, edges: true, enhance: true, filter: "color", quality: "standard", documentType: "auto", format: "image", flash: "auto",
 };
 
 export function cleanSettings(saved) {
@@ -46,11 +46,11 @@ export const scanKinds = {
 // Bank-card shape (1.586), with room for a tilted phone. A4 paper is 1.414.
 export const looksLikeCard = (ratio) => ratio >= 1.48 && ratio <= 1.75;
 
-// Which outlines count, by what is being scanned. Cards fill less of the picture than a sheet of paper.
+// Which outlines count, by what is being scanned. Cards and long receipts fill less of the picture than a sheet of paper.
 export const accepts = {
-  document: (area) => area >= 0.14,
+  document: (area, ratio) => area >= 0.14 || (area >= 0.07 && ratio >= 2.2),
   card: (area, ratio) => area >= 0.05 && ratio >= 1.3 && ratio <= 1.95,
-  auto: (area, ratio) => area >= 0.14 || (area >= 0.05 && looksLikeCard(ratio)),
+  auto: (area, ratio) => area >= 0.14 || (area >= 0.07 && ratio >= 2.2) || (area >= 0.05 && looksLikeCard(ratio)),
 };
 
 /**

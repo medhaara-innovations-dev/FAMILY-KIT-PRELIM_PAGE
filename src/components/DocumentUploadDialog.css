@@ -542,3 +542,6 @@
 :is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-use-pin:disabled { opacity: .55; cursor: not-allowed; }
 :is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-links { display: flex; justify-content: center; gap: 18px; }
 :is(.fk-document-dialog, .fk-settings-pin-dialog) .fk-pin-pass-links .fk-pin-pass-forgot { display: inline-flex; align-items: center; gap: 5px; }
+.fk-image-upload-review .fk-scan-review > button.fk-image-enhance { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.fk-image-enhance b { font-weight: 600; color: var(--muted); }
+.fk-image-enhance[aria-checked="true"] b { color: #16a34a; }

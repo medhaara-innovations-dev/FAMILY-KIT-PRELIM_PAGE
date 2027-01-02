@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, ChevronRight, FileStack, IdCard, Image, ScanLine, Settings, SlidersHorizontal, X, Zap, ZapOff } from "lucide-react";
-import { analyzeFrame, sampleFrame, stableCorners, STABILITY_MS } from "./smartScanImage.js";
+import { analyzeFrame, sampleFrame, steadyWatch } from "./smartScanImage.js";
 import { accepts, cornerMarks, guideCorners, guideRect, looksLikeCard, scanKinds, videoRect } from "./scannerSettings.mjs";
 import { canvasFor } from "./scannerPages.js";
 import ScannerHeader from "./ScannerHeader.jsx";
@@ -50,14 +50,14 @@ export default function ScannerCamera({ settings, onFlash, kind, onKind, findKin
     try { await track.current.applyConstraints({ advanced: [{ torch: on }] }); } catch { setHasFlash(false); }
   }
 
-  async function capture() {
+  function capture() {
     const source = video.current;
     const { rect, guide, kind } = live.current;
     if (latch.current || live.current.paused || !source?.videoWidth || source.readyState < 2 || !rect) return;
     latch.current = true;
     try {
       const frame = canvasFor(source, source.videoWidth, source.videoHeight);
-      await live.current.onCapture(frame, latest.current || guideCorners(guide, rect), kind);
+      live.current.onCapture(frame, latest.current || guideCorners(guide, rect), kind);
     } catch {
       latch.current = false;
       setFeedback({ tone: "error", text: "The page could not be captured. Try again." });
@@ -78,7 +78,8 @@ export default function ScannerCamera({ settings, onFlash, kind, onKind, findKin
 
   useEffect(() => {
     let stopped = false, stream, interval, generation = 0;
-    let anchor = null, stableSince = 0, shown = null, missed = 0, cards = 0, dark = 0;
+    const steady = steadyWatch();
+    let shown = null, lost = performance.now(), missed = 0, cards = 0, dark = 0;
     // A page just scanned is often still in view: automatic capture waits until it has been taken away.
     let armed = pageCount === 0 || replacing, emptySince = 0;
     const sample = document.createElement("canvas");
@@ -91,7 +92,7 @@ export default function ScannerCamera({ settings, onFlash, kind, onKind, findKin
       element.srcObject = null;
       track.current = null;
       torch.current = false;
-      anchor = null;
+      steady.reset();
       shown = null;
       latest.current = null;
     };
@@ -130,20 +131,23 @@ export default function ScannerCamera({ settings, onFlash, kind, onKind, findKin
       }
       const name = scanKinds[kind].subject;
       if (!result.corners) {
-        anchor = null;
+        steady.see(null, performance.now());
         emptySince ||= performance.now();
-        if (performance.now() - emptySince > 400) armed = true;
-        setFeedback({ tone: "idle", text: `Place the ${name} inside the frame` });
+        if (performance.now() - emptySince >= 180) armed = true;
+        // Most often the phone is too close and an edge is out of view.
+        const unseen = performance.now() - lost > 2500;
+        setFeedback({ tone: "idle", text: unseen ? "Move back to show all four edges" : `Place the ${name} inside the frame` });
         return;
       }
       emptySince = 0;
+      lost = performance.now();
       if (!result.quality) {
-        anchor = null;
+        steady.see(null, performance.now());
         setFeedback({ tone: "warn", text: "Too dark or blurry. Add light and hold steady." });
         return;
       }
       if (!settings.autoCapture || paused) {
-        anchor = null;
+        steady.reset();
         setFeedback({ tone: "ready", text: `${name[0].toUpperCase()}${name.slice(1)} found. Tap to capture.` });
         return;
       }
@@ -151,13 +155,8 @@ export default function ScannerCamera({ settings, onFlash, kind, onKind, findKin
         setFeedback({ tone: "ready", text: "Place the next page, or tap to capture." });
         return;
       }
-      const now = performance.now();
-      if (!stableCorners(anchor, result.corners)) {
-        anchor = result.corners;
-        stableSince = now;
-      }
       setFeedback({ tone: "ready", text: "Hold still. Capturing…" });
-      if (now - stableSince >= STABILITY_MS) capture();
+      if (steady.see(result.corners, performance.now())) capture();
     }
     async function open() {
       const request = ++generation;

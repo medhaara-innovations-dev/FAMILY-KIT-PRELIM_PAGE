@@ -424,11 +424,13 @@ Replaces:
 ## Full-screen document scanner
 
 - **Date** — 2027-01-02
-- **Decision** — Scan Document opens a full-screen camera in the owner's design: close, logo and title, flash; a large camera picture with the Document / ID Card selector; and Gallery, Multi, Capture, Adjustments and Settings. After a capture, Scanned Pages shows the page, a strip of pages, and Add from Camera, Add from Gallery, Adjustments and Done. Retake, Delete, page order and discard are in the page's own menus. Auto Capture is in Scanner Settings instead of on the camera screen. Done sends all pages as one document to the existing upload, extraction and review.
+- **Decision** — Scan Document opens a full-screen camera in the owner's design: close, logo and title, flash; a large camera picture with the Document / ID Card selector; and Gallery, Multi, Capture, Adjustments and Settings. After a capture, Scanned Pages shows the page, a strip of pages, and Adjustments and Extract (first named Done). Add Page offers Scan with Camera and Choose from Gallery; these replaced two separate buttons in the bottom bar. Retake, Delete, page order and discard are in the page's own menus. Auto Capture is in Scanner Settings instead of on the camera screen. Extract sends all pages as one document to the existing upload, extraction and review.
 - **Gallery** — Photos from the phone become pages of the current scan, in the order chosen. A photo already in the scan is not added twice. Each addition and deletion can be undone.
 - **Multi** — Lists the user's own saved documents (not drafts or documents shared by others). Chosen pages are copied into the current scan and the saved document is not changed. The list has no thumbnails, because opening a protected original asks for the PIN.
 - **Settings** — Kept on the phone: auto capture, edge detection, default filter, quality, document type, file format and flash. Defaults keep the earlier behaviour: auto capture on, colour, and a single page saved as an image. More than one page is always one PDF.
 - **Flash** — Automatic (on when it stays dark), on or off. Disabled when the camera has no light that the browser can control.
+- **Auto capture** — Paper is found on light and medium surfaces as well as dark ones, by colour as well as brightness, and small hand movements or a briefly missed outline do not restart the wait. When no outline is seen for a few seconds, the camera asks the user to move back until all four edges show.
+- **Auto Enhance** — On by default, with a switch for each page and in Scanner Settings. Paper: shadows and lamp colour are removed, paper turns white and writing darker; stamps, signatures, photos and coloured paper keep their colours. ID cards, photos and dark pictures only get better light and sharpness. It also applies to Upload Images, with its own switch. Files added with Upload files and pages copied from saved documents are not changed. It works on the phone; the chosen picture is kept until the document is finished.
 - **Edges** — Rounded and slanted outlines now keep their real corners. Auto Detect switches to ID / Card for card-shaped outlines until the user picks a mode. After adding a page, automatic capture waits until that page has been taken away.
 - **Why** — Owner design and request: a fuller camera picture and less cluttered screens after it.
 - **Replaces** — The camera and Review & Adjust screens of D-026. Upload files and Upload Images are unchanged.
@@ -438,3 +440,12 @@ Replaces:
 - **Date** — 2027-01-02
 - **Decision** — Need Attention shows items due today and tomorrow. Coming Up shows later items, up to 30 days ahead.
 - **Why** — Owner report: items due tomorrow appeared in both.
+
+## Home: swipe cards, View All and overdue items
+
+- **Date** — 2027-01-02
+- **Decision** — Need Attention and Coming Up show their number of items in the title and up to three cards to swipe, most urgent first. With more than three, a fourth card opens the full list. The cards do not move by themselves. One item is a plain card; with none, the number and View All are hidden. Arrows appear where there is a mouse.
+- **View All** — Both open one screen (`/due-soon`) with a Need Attention and a Coming Up tab, grouped by Overdue, Today, Tomorrow or date.
+- **Overdue** — Unpaid bills and missed insurance premiums stay in Need Attention for 30 days after the due date, or until marked as paid. The insurance card shows a missed premium first, so it can be marked as paid. Monthly premiums worked out from the policy are usually debited automatically, so they count as missed only once a premium of that policy has been marked as paid. Expired policies, renewals, identity documents and other dated documents are not shown as overdue, because they cannot be marked as paid.
+- **Why** — Owner request: five or more items took too much of Home, and a bill disappeared from Home the day after it was due.
+- **Replaces** — The full list on Home, and Coming Up's link to Events.

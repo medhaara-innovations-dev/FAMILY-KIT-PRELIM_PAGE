@@ -1,0 +1,61 @@
+/* Swipe cards of Home's Need Attention and Coming Up, and their View All screen (HomeItemsPage.jsx). */
+.fk-home-overdue { color: #b42318; font-weight: 700; }
+
+/* The row reaches past its section by --bleed, so the next card shows at the edge and shadows are not cut. */
+.fk-home-swiper { --bleed: 14px; }
+.fk-home-swiper ul {
+  display: flex;
+  gap: 10px;
+  margin: -4px calc(-1 * var(--bleed)) 0;
+  padding: 4px var(--bleed) 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--bleed);
+  scrollbar-width: none;
+  list-style: none;
+}
+.fk-home-swiper ul::-webkit-scrollbar { display: none; }
+.fk-home-swiper li { flex: 0 0 88%; display: grid; min-width: 0; scroll-snap-align: start; }
+.fk-home-swiper .fk-dash-upcoming-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.fk-home-swiper .fk-home-view-all {
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  color: #32108e;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fk-home-swiper :is(.fk-dash-upcoming-event, .fk-home-view-all):focus-visible { outline: 2px solid #4e1caa; outline-offset: -2px; }
+
+.fk-home-swiper-nav, .fk-home-swiper-nav > span { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.fk-home-swiper-nav { gap: 12px; }
+.fk-home-swiper-nav i { width: 6px; height: 6px; border-radius: 3px; background: #d3c6ee; transition: width 180ms ease; }
+.fk-home-swiper-nav i[data-active="true"] { width: 18px; background: #32108e; }
+/* Arrows only where there is a mouse; phones swipe. */
+.fk-home-swiper-nav button { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .fk-home-swiper-nav button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: #32108e;
+    cursor: pointer;
+  }
+  .fk-home-swiper-nav button:disabled { opacity: .45; cursor: default; }
+}
+@media (min-width: 768px) { .fk-home-swiper { --bleed: 8px; } }
+
+.fk-home-items-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fk-home-items-page .fk-home-items-list .fk-dash-events-card { min-height: 76px; }

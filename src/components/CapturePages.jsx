@@ -3,6 +3,7 @@ import { Camera, Check, ChevronLeft, ChevronRight, CircleCheck, Crop, Images, Pl
 import DocumentPreview from "./DocumentPreview.jsx";
 import { snapshotSelectedFiles } from "./snapshotSelectedFiles.mjs";
 import { compressPhoto, MAX_DOCUMENT_PAGES, PHOTO_PICK_LIMIT, photosToPdf, sizeText } from "./photoCompression.mjs";
+import { enhancePage } from "./enhancePage.mjs";
 import { CropViewport, cropDocumentImage } from "./SmartDocumentScanner.jsx";
 
 function ImageCrop({ file, onCancel, onApply, disabled }) {
@@ -27,7 +28,7 @@ function ImageCrop({ file, onCancel, onApply, disabled }) {
     <div className="fk-capture-actions">
       <button type="button" onClick={onCancel}>Cancel</button>
       <button type="button" className="fk-document-primary" disabled={!source}
-        onClick={() => onApply(cropDocumentImage(source, crop))}><Check size={16} aria-hidden="true" /> Apply crop</button>
+        onClick={() => onApply((picture) => cropDocumentImage(picture, crop))}><Check size={16} aria-hidden="true" /> Apply crop</button>
     </div>
   </fieldset>;
 }
@@ -52,6 +53,44 @@ function looksBlurry(canvas) {
     }
   }
   return energy / count < 35;
+}
+
+// Enhanced picture → the same picture as it was chosen, for the Auto Enhanced switch. Cropping and turning do both.
+const originals = new WeakMap();
+
+async function redraw(file, draw, quality = 0.92) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = draw(bitmap);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (!blob) throw new Error("Could not prepare the image.");
+    return new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: blob.type });
+  } finally { bitmap.close(); }
+}
+
+async function enhanceFile(file) {
+  const result = await redraw(file, (bitmap) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    enhancePage(image);
+    context.putImageData(image, 0, 0);
+    return canvas;
+  });
+  originals.set(result, file);
+  return result;
+}
+
+// The same edit on the picture shown and, when it is enhanced, on its original.
+async function editBoth(file, draw) {
+  const result = await redraw(file, draw);
+  if (originals.has(file)) originals.set(result, await redraw(originals.get(file), draw));
+  return result;
 }
 
 export default function CapturePages({ pages, setPages, camera, onExtract, disabled }) {
@@ -119,9 +158,13 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     try {
       // Picked photos are made smaller on the device, so several pages fit one upload.
       // One at a time, so a phone never holds many full-size photos at once.
-      const originals = fromPicker ? [] : files;
-      if (fromPicker) for (const file of await snapshotSelectedFiles(files)) originals.push(await compressPhoto(file));
-      setPages(replace ? pages.map((item, i) => i === index ? originals[0] : item) : [...pages, ...originals]);
+      const chosen = fromPicker ? [] : files;
+      if (fromPicker) for (const file of await snapshotSelectedFiles(files)) {
+        const small = await compressPhoto(file);
+        // A picture that cannot be enhanced is used as it is.
+        chosen.push(await enhanceFile(small).catch(() => small));
+      }
+      setPages(replace ? pages.map((item, i) => i === index ? chosen[0] : item) : [...pages, ...chosen]);
       setActive(replace ? index : pages.length);
       setLive(false);
     } catch (failure) {
@@ -180,8 +223,7 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
     setWorking(true);
     setError("");
     try {
-      const bitmap = await createImageBitmap(page);
-      try {
+      const file = await editBoth(page, (bitmap) => {
         const canvas = document.createElement("canvas");
         const x = rotate ? 0 : Math.round(bitmap.width * crop / 100);
         const y = rotate ? 0 : Math.round(bitmap.height * crop / 100);
@@ -192,10 +234,21 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         const context = canvas.getContext("2d");
         if (rotate) { context.translate(height, 0); context.rotate(Math.PI / 2); }
         context.drawImage(bitmap, x, y, width, height, 0, 0, width, height);
-        const file = await canvasFile(canvas, page.name.replace(/\.[^.]+$/, ".jpg"));
-        setPages(pages.map((item, i) => i === index ? file : item));
-      } finally { bitmap.close(); }
+        return canvas;
+      });
+      setPages(pages.map((item, i) => i === index ? file : item));
     } catch { setError("Could not edit this image."); }
+    finally { setWorking(false); }
+  }
+
+  // Shows the picture as it was chosen, or enhanced again.
+  async function toggleEnhance() {
+    setWorking(true);
+    setError("");
+    try {
+      const file = originals.get(page) || await enhanceFile(page);
+      setPages(pages.map((item, i) => i === index ? file : item));
+    } catch { setError("Could not enhance this image."); }
     finally { setWorking(false); }
   }
 
@@ -219,11 +272,11 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
         replacing.current = false;
       }} />
     {!camera && page && showCrop ? <ImageCrop file={page} disabled={locked}
-      onCancel={() => setShowCrop(false)} onApply={async (canvas) => {
+      onCancel={() => setShowCrop(false)} onApply={async (draw) => {
         setWorking(true);
         setError("");
         try {
-          const file = await canvasFile(canvas, page.name.replace(/\.[^.]+$/, ".jpg"));
+          const file = await editBoth(page, draw);
           setPages(pages.map((item, i) => i === index ? file : item));
           setShowCrop(false);
         } catch { setError("Could not crop this image."); }
@@ -302,6 +355,8 @@ export default function CapturePages({ pages, setPages, camera, onExtract, disab
           <button type="button" disabled={locked} onClick={() => setPages(pages.filter((_, i) => i !== index))}><Trash2 size={18} aria-hidden="true" />Delete</button>
           {!camera && <button type="button" disabled={locked} onClick={() => setShowCrop(true)}><Crop size={18} aria-hidden="true" />Crop</button>}
         </div>
+        {!camera && <button type="button" className="fk-image-enhance" role="switch" aria-checked={originals.has(page)} disabled={locked} onClick={toggleEnhance}>
+          <Sparkles size={16} aria-hidden="true" />Auto Enhance <b>{originals.has(page) ? "On" : "Off"}</b></button>}
         {camera && <details open={showCrop} className="fk-camera-crop-settings"><summary><Crop size={18} aria-hidden="true" />Crop</summary><label>Trim edges ({crop}%)
           <input type="range" min="1" max="30" value={crop} onChange={(event) => setCrop(Number(event.target.value))} /></label>
           <button type="button" disabled={locked} onClick={() => { transform(false); setShowCrop(false); }}>Apply crop</button>
